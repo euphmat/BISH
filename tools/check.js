@@ -73,6 +73,9 @@ head("2. ファイルをまたいだ名前の重複");
 /* ===== 起動 (仮の DOM) ===== */
 const store = {};
 const consoleLog = [];
+// ドラッグの試験用: 指の下にあるもの (document.elementFromPoint が返す)
+let hitUnderPointer = null;
+const fakeEl = (sel, data) => ({ closest: s => s === sel ? { dataset: data } : null });
 function boot(){
   const listeners = {};
   const on = tgt => (ev, fn) => { (listeners[tgt + ":" + ev] ||= []).push(fn); };
@@ -91,7 +94,7 @@ function boot(){
     return { id, style: {}, checked: false, hidden: false, clientWidth: id === "minimap" ? 156 : 0, dataset: {},
       classList: { add: c => cls.add(c), remove: c => cls.delete(c), toggle: (c, f) => { (f === undefined ? !cls.has(c) : f) ? cls.add(c) : cls.delete(c); }, contains: c => cls.has(c) },
       addEventListener: on(id), setAttribute(){}, getContext: () => ctx2d, width: 0, height: 0, firstElementChild: { textContent: "" },
-      querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, top: 0, width: 1200, height: 800 }),
+      querySelectorAll: () => [], querySelector: () => mkEl("_q"), getBoundingClientRect: () => ({ left: 0, top: 0, width: 1200, height: 800 }),
       appendChild(){}, append(){}, insertBefore(){}, remove(){}, set innerHTML(v){ this._html = v; }, get innerHTML(){ return this._html; },
       set textContent(v){ this._text = v; }, get textContent(){ return this._text; } };
   };
@@ -105,7 +108,7 @@ function boot(){
     navigator: { maxTouchPoints: 0 }, location: { reload(){}, search: "" }, btoa, atob, performance,
     Image: class { set src(v){ this._src = v; } },
     document: { getElementById: id => els[id] || null, createElement: () => mkEl("_new"), addEventListener: on("document"), hidden: false,
-      body: mkEl("body"), getElementsByTagName: () => [] },
+      body: mkEl("body"), getElementsByTagName: () => [], elementFromPoint: () => hitUnderPointer },
     console: { log: capture("log"), warn: capture("warn"), error: capture("error") },
   };
   win.window = win;
@@ -115,7 +118,8 @@ function boot(){
   vm.runInContext(`(function(){ const Math = globalThis.Math;\n${src}\n;globalThis.__G = {
     get player(){ return player; }, state, drill, get started(){ return started; }, get broken(){ return planetBroken; },
     PLANET_TOTAL, MATS, MAT_LIST, EQUIPS, SLOTS, SVG_ASSETS, svgBody, TEX_PIXEL, EQUIP_ART, texSheet, texStats, svgStats,
-    blockAlive, w2g, g2w, BS, D, PLAYER_R, locationAt, drillStats, isPaused, setZoom: z => { zoom = z; }, updatePlayer, updateDrill, draw, perf };})()`,
+    blockAlive, w2g, g2w, BS, D, PLAYER_R, locationAt, drillStats, isPaused, setZoom: z => { zoom = z; }, updatePlayer, updateDrill, draw, perf,
+    equipItem, unequipSlot, setEquipModal, get equipOpen(){ return equipOpen; } };})()`,
     context, { filename: "bish-bundle.js" });
   let t = 0;
   const step = n => { for (let i = 0; i < n; i++){ t += 1000 / 60; const q = rafQ; rafQ = []; q.forEach(f => f(t)); } };
@@ -232,8 +236,39 @@ if (!QUICK){
   check(G.broken > 10 && got === G.broken, `掘ったブロック ${G.broken} 個 = 手に入れた素材 ${got} 個`);
   key("w", true); key(" ", true); B.step(60 * 3); key("w", false); key(" ", false);
   check(G.locationAt(G.player.x, G.player.y).depth < 0, "掘った穴を通って宇宙へ戻れる");
-  const hangar = B.els.hangar._html || "";
-  check(hangar.includes("<svg") && hangar.includes(G.EQUIPS.drill_starter.name), "格納庫に自機と装備の絵が出る");
+  check((B.els.shipCard._html || "").includes("<svg"), "右パネルの機体カードに機体の絵が出る");
+
+  // 装備モーダル
+  key("e", true); key("e", false);
+  check(G.equipOpen && G.isPaused(), "E キーで装備モーダルが開き、ゲームが止まる");
+  check((B.els.eqmShip._html || "").includes("<svg") && (B.els.eqmSockets._html || "").includes('data-slot="nose"'), "モーダルに機体と機首の受け口が出る");
+  // ドラッグで外す: 付いているドリルを掴んで、機体の外で離す
+  const ptr = (type, x, extra) => B.fire(type === "pointerdown" ? "equipOverlay" : "window", type, Object.assign({ pointerId: 1, clientX: x, clientY: 0, preventDefault(){} }, extra));
+  hitUnderPointer = null;
+  ptr("pointerdown", 0, { target: fakeEl(".socket.filled", { slot: "nose" }) });
+  ptr("pointermove", 40); ptr("pointerup", 40);
+  check(G.state.equip.nose === "" && !G.drillStats(), "ドラッグで機体の外へ出すとドリルが外れる");
+  check((B.els.eqmInv._html || "").includes('data-key="drill_starter"'), "外したドリルは予備に入る");
+  B.step(2);   // ドリル無しで描いても壊れない
+  // ドラッグで付ける: 予備のドリルを掴んで、機首の受け口で離す
+  ptr("pointerdown", 0, { target: fakeEl(".inv-item", { key: "drill_starter" }) });
+  hitUnderPointer = fakeEl(".socket", { slot: "nose" });
+  ptr("pointermove", 40);
+  check((B.els.eqmStat._html || "").includes("掘る力"), "受け口の上では、付けたときの掘る力が見える");
+  ptr("pointerup", 40);
+  hitUnderPointer = null;
+  check(G.state.equip.nose === "drill_starter" && !!G.drillStats(), "ドラッグで機首の受け口に落とすと付く");
+  // タップで付ける
+  G.unequipSlot("nose");
+  ptr("pointerdown", 0, { target: fakeEl(".inv-item", { key: "drill_starter" }) }); ptr("pointerup", 0);
+  check(G.state.equip.nose === "drill_starter", "予備の装備はタップでも付く");
+  // 空きのスロットはセーブしても空きのまま (既定の装備が勝手に戻らない)
+  G.unequipSlot("nose");
+  B.fire("window", "pagehide", {});
+  { const B3 = boot(); B3.step(1); check(B3.G.state.equip.nose === "" && !B3.G.drillStats(), "外した状態で保存して読み込んでも、外れたまま"); }
+  G.equipItem("drill_starter");
+  B.fire("window", "keydown", { key: "Escape", code: "Escape", target: {}, preventDefault(){} });
+  check(!G.equipOpen && !G.isPaused(), "Esc で閉じてゲームに戻る");
   // 保存 → 読み込み
   B.fire("window", "pagehide", {});
   const before = G.broken, lv = G.state.lv;

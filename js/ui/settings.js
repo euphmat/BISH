@@ -6,6 +6,7 @@
 let settingsOpen = false;
 
 function setSettings(open){
+  if (open && equipOpen) setEquipModal(false);   // 設定と装備モーダルは同時に開かない
   settingsOpen = open;
   $("settingsOverlay").classList.toggle("open", open);
   if (open){ clearInput(); if (window.mobileStickReset) mobileStickReset(); }

@@ -21,7 +21,7 @@ js/svg/     kit (SVG の土台) / ship / equip / materials (素材アイコン) 
 js/data/    materials (素材26種) / planet (星の生成・明るさ・保存) / equipment (スロットと装備)
 js/game/    input / view (キャンバス・ズーム) / physics (衝突) / player (移動) / drill (掘削・獲得・レベル) / loop
 js/render/  art (焼いた機体と装備を描く) / block-tex (ブロックのテクスチャ) / blocks (惑星) / fx (火花・破片) / draw
-js/ui/      notify / hud / panel (格納庫・素材・記録) / title / minimap / settings / devhud (F3) / mobile
+js/ui/      notify / hud / panel (機体カード・素材・記録) / title / minimap / settings / devhud (F3) / equip-modal (装備・E) / mobile
 js/main.js  起動 (最後)
 tools/      check.js (点検) / gallery.html (アセット図鑑。ブラウザで開くだけ)
 ```
@@ -82,7 +82,9 @@ tools/      check.js (点検) / gallery.html (アセット図鑑。ブラウザ�
 2. `js/svg/equip.js`: `defSVG("equip/<キー>", vb, (args) => …)`。原点 = スロットの取り付け点。`args.anim` で DOM 用の動き、`args.off` などでキャンバス用のコマ
 3. `js/render/art.js`: `EQUIP_ART.<キー> = { frames: [...svgBake], draw(slot, S, now) }`
 4. 装備の効果 (game/ に新しいファイルか drill.js の隣)。`loop.js` から呼ぶ
-5. 手に入れる方法を決めたら `state.owned[キー] = true`。付け替えは格納庫のボタン (`equipItem`) がもうある
+5. 手に入れる方法を決めたら `state.owned[キー] = true`。付け替えは装備モーダル (ui/equip-modal.js) がそのまま扱う:
+   SLOTS の `area` が受け口になり、予備の装備をドラッグ (またはタップ) で付け、機体の外へドラッグで外す
+6. 空きのスロットは `state.equip[slot] = ""` (キーを消さない。消すとセーブの読み込みで既定の装備が戻る)
 
 ### UI アイコンを足す
 `js/svg/ui.js` に `defSVG("ui/<キー>", [0,0,24,24], …)`、使う側は `uiIcon("キー")`。
@@ -102,6 +104,13 @@ tools/      check.js (点検) / gallery.html (アセット図鑑。ブラウザ�
 - `bish-save` (状態, `SAVE_VERSION`) と `bish-planet-v<PLANET_VER>` (壊したセルのビットマップ)
 - state に項目を足すときは `defaultState()` に既定値を足すだけでよい (読み込みは型が合うものだけ採る)
 - 形を壊す変更は `SAVE_VERSION` を上げる (開発中は古いセーブを捨てて新しく始める)
+
+## UI のきまり
+
+- 説明文は書かない・数字は1つに絞る (ユーザーの方針: 「胡散臭い説明や、細かすぎる UI は不要」)。名前と、いちばん大事な数字だけ
+- 同じものを同じ画面に何度も描かない (例: 装備は機体の上か予備のどちらか一方にだけ出す)
+- 付け替えなどの操作は、ドラッグ & ドロップを基本に、タップでもできるようにする (pointer イベントで、マウス・指・ペン共通)
+- 開いている間ゲームを止める画面 (設定・装備モーダル) は `isPaused()` (game/loop.js) に足す
 
 ## 変えないこと (決めたこと)
 

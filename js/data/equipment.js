@@ -12,8 +12,9 @@
    スロットの x, y は機体アートの座標 (+x が機首。js/svg/ship.js の機体と同じ座標系)。
    ========================================================= */
 
+/* x, y: 取り付け点 / area: 装備モーダルで「ここに落とすと付く」範囲 [x, y, w, h] (機体アートの座標) */
 const SLOTS = {
-  nose: { name: "機首", x: 16.6, y: 0 },
+  nose: { name: "機首", x: 16.6, y: 0, area: [10.5, -8, 30, 16] },
 };
 
 const EQUIP_KINDS = {
@@ -47,10 +48,22 @@ function drillStats(){
   return { e, dps: e.dps * lvPower(state.lv), reach: e.reach, radius: e.radius };
 }
 
-// 装備を付け替える (同じスロットの装備と入れ替わる)
-function equipItem(key){
-  const e = EQUIPS[key];
-  if (!e || !state.owned[key]) return false;
-  state.equip[e.slot] = key;
+/* 付け替え。空きのスロットは "" にする (キーを消すと、セーブの読み込みで既定の装備が戻ってしまうため)。
+   同じ装備は1つのスロットにしか付かない。付いていた装備は予備に戻る */
+function canEquip(key, slot){ const e = EQUIPS[key]; return !!e && !!state.owned[key] && e.slot === slot; }
+function equipItem(key, slot){
+  slot = slot || (EQUIPS[key] && EQUIPS[key].slot);
+  if (!canEquip(key, slot)) return false;
+  for (const s in state.equip) if (state.equip[s] === key) state.equip[s] = "";
+  state.equip[slot] = key;
   return true;
 }
+function unequipSlot(slot){
+  if (!state.equip[slot]) return false;
+  state.equip[slot] = "";
+  return true;
+}
+// 装備の組み合わせの「掘る力」(毎秒)。機首にドリルが無ければ 0
+const digPower = equip => { const e = EQUIPS[equip.nose]; return e && e.kind === "drill" ? e.dps * lvPower(state.lv) : 0; };
+// 付けていない (予備の) 装備のキー
+const spareEquips = equip => Object.keys(EQUIPS).filter(k => state.owned[k] && !Object.values(equip || state.equip).includes(k));

@@ -23,7 +23,8 @@ BILLION SHOOTING の続編。いまは最序盤だけ遊べる。
 | 移動 (ドリルを押し当てて掘る) | WASD / 矢印キー | 右下のバーチャルスティック |
 | 高速移動 (×10) | スペース長押し | » ボタン (トグル) |
 | ズーム | マウスホイール | ピンチ / ＋－ボタン |
-| 格納庫・素材・記録 | 右パネル | 左下メニュー → 格納庫 |
+| 装備の付け替え (ドラッグ & ドロップ) | E キー / 右パネルの機体 / 右上の装備 | 左下メニュー → 装備 |
+| 素材・記録 | 右パネル | 左下メニュー → 素材 |
 | 設定 | 右パネルの歯車 (Esc で閉じる) | 左下メニュー → 設定 |
 
 ## 開発
@@ -51,7 +52,7 @@ js/svg/               kit (SVG アセットの土台) / ship / equip / materials
 js/data/              materials (素材26種) / planet (はじまりの星の生成・明るさ・保存) / equipment (スロットと装備)
 js/game/              input / view (キャンバス・ズーム) / physics (衝突) / player (移動) / drill (掘削・獲得・レベル) / loop
 js/render/            art (焼いた機体と装備を描く) / block-tex (ブロックのテクスチャ) / blocks (惑星の描画) / fx (火花・破片) / draw
-js/ui/                notify / hud / panel (格納庫・素材・記録) / title / minimap / settings / devhud / mobile
+js/ui/                notify / hud / panel (機体カード・素材・記録) / title / minimap / settings / devhud / equip-modal (装備) / mobile
 js/main.js            起動 (最後に読み込む)
 tools/                check.js (点検) / gallery.html + gallery.js (アセット図鑑)
 ```

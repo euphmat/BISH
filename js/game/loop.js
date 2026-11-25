@@ -4,8 +4,8 @@
    ========================================================= */
 
 let started = false;
-// タイトル画面・設定を開いている間はゲームを止める
-const isPaused = () => !started || settingsOpen;
+// タイトル画面・設定・装備モーダルを開いている間はゲームを止める
+const isPaused = () => !started || settingsOpen || equipOpen;
 
 // オーバーレイが出ている間はスマホの操作系を隠す (css/mobile.css の body.ui-open)
 function syncUiOpen(){ document.body.classList.toggle("ui-open", isPaused()); }

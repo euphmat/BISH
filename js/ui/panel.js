@@ -2,7 +2,7 @@
 /* =========================================================
    ui/panel.js - 右パネル (スマホではボトムシート)
    ヘッダー: 惑星の名前と破壊率
-   格納庫:   自機と装備の SVG、スロットの一覧、ドリルの性能、持っている装備 (付け替え)
+   機体:     自機と装備の絵 + 掘る力。押すと装備モーダル (ui/equip-modal.js) が開く
    素材:     素材ごとの個数 (まだ見つけていないものは伏せる)
    記録:     プレイ時間・移動距離・壊した数・最深到達
    ========================================================= */
@@ -14,46 +14,21 @@ function renderPanel(){
   panelDirty = false;
   $("planetIco").innerHTML = uiIcon("planet", "ph-svg");
   setText($("planetName"), PLANET_NAME);
-  renderHangar();
+  renderShipCard();
   renderMaterials();
   renderRecords();
   updatePanel();
 }
 
-function renderHangar(){
-  const ds = drillStats(), noseKey = state.equip.nose, nose = EQUIPS[noseKey];
-  const slotRows = Object.keys(SLOTS).map(slot => {
-    const key = state.equip[slot], e = EQUIPS[key];
-    return `<div class="slot-row ${e ? "filled" : ""}">
-      <span class="slot-k">${SLOTS[slot].name}</span>
-      <span class="slot-ico">${e ? svgUse(e.art, "eq-svg") : ""}</span>
-      <div class="slot-main"><b>${e ? e.name : "空き"}</b><small>${e ? EQUIP_KINDS[e.kind].name : "—"}</small></div>
-      ${e ? `<span class="tag on">装備中</span>` : ""}
+// 機体カード: 機体の絵と掘る力だけ。押すと装備モーダルが開く (付け替えはモーダルでだけ行う)
+function renderShipCard(){
+  const p = digPower(state.equip);
+  $("shipCard").innerHTML = `
+    <div class="sc-view"><div class="sc-grid"></div>${shipComposite({ cls: "sc-ship", animate: true })}</div>
+    <div class="sc-foot">
+      <span class="sc-stat">${p ? `掘る力 <b>${fmt1(p)}</b>/秒` : `<span class="none">ドリル無し</span>`}</span>
+      <span class="sc-btn">装備を変更<kbd class="b-long">E</kbd></span>
     </div>`;
-  }).join("");
-  const owned = Object.keys(EQUIPS).filter(k => state.owned[k]).map(k => {
-    const e = EQUIPS[k], on = state.equip[e.slot] === k;
-    return `<div class="own-card ${on ? "on" : ""}">
-      <span class="own-ico">${svgUse(e.art, "eq-svg")}</span>
-      <div class="own-main"><b>${e.name}</b><small>${SLOTS[e.slot].name} ・ ${EQUIP_KINDS[e.kind].name}</small></div>
-      <button class="own-btn" data-equip="${k}" ${on ? "disabled" : ""}>${on ? "装備中" : "付ける"}</button>
-    </div>`;
-  }).join("");
-  $("hangar").innerHTML = `
-    <div class="hangar-view">
-      <div class="hv-grid"></div>
-      ${shipComposite({ cls: "hv-ship", animate: true })}
-      <span class="hv-tag" style="--x:72%">${SLOTS.nose.name}</span>
-    </div>
-    <div class="slot-list">${slotRows}</div>
-    ${ds ? `<div class="eq-stats">
-      <div class="st"><em>威力</em><b id="pnDps">${fmt1(ds.dps)}</b><small>/秒</small></div>
-      <div class="st"><em>レベル補正</em><b id="pnLvMul">×${lvPower(state.lv).toFixed(2)}</b></div>
-      <div class="st"><em>掘る幅</em><b>${fmt1(ds.radius * 2 / BS)}</b><small>ブロック</small></div>
-    </div>
-    <p class="eq-desc">${nose.desc} レベルが 1 上がるごとに威力 ×${LV_POWER}。</p>` : ""}
-    <div class="own-h">持っている装備</div>
-    <div class="own-list">${owned}</div>`;
 }
 
 // 素材のめずらしさ (1〜3): 経験値の多い素材ほどめずらしい
@@ -107,9 +82,4 @@ function updatePanel(){
   setText($("recDeep"), Math.floor(Math.max(0, state.maxDepth)) + "m");
 }
 
-// 装備の付け替え (持っている装備のボタン)
-$("hangar").addEventListener("click", e => {
-  const b = e.target.closest("[data-equip]");
-  if (!b || b.disabled) return;
-  if (equipItem(b.dataset.equip)){ panelDirty = true; updatePanel(); updateHUD(); saveState(); }
-});
+$("shipCard").addEventListener("click", () => setEquipModal(true));

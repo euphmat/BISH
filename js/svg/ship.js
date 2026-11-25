@@ -66,13 +66,16 @@ defSVG("ship/flame", [-27, -6, 30, 12], `<defs>${SV.lin("o", 0, 0, -24, 0, [[0, 
 
 defSVG("ship/ghost", SHIP_VB, `<defs>${SV.blur("b", 1.6)}</defs><path d="${SHIP_OUTLINE}" fill="${SHIP_CYAN}" opacity=".45" filter="url(#$b)"/><path d="${SHIP_OUTLINE}" fill="${SHIP_CYAN}" fill-opacity=".16" stroke="${SHIP_CYAN}" stroke-width="1.1" stroke-linejoin="round"/>`, { canvas: true });
 
-// 機体 + 装備している装備を1枚の SVG に (右パネルの格納庫・タイトル)。animate = 装備のアニメーションを動かす
+// 機体 + 装備を1枚の SVG に (右パネル・装備モーダル・タイトル)
+//   opts.equip: スロット → 装備のキー (省略時はいまの装備。装備モーダルのドラッグ中の「付けたらこうなる」に使う)
+//   opts.animate: 装備のアニメーションを動かす
+const SHIP_VIEW = [-21, -19, 62, 38];   // 機体 + 機首の装備が収まる範囲
 function shipComposite(opts){
   opts = opts || {};
-  const parts = [{ name: "ship/body" }];
-  for (const slot in state.equip){
-    const e = EQUIPS[state.equip[slot]], s = SLOTS[slot];
+  const equip = opts.equip || state.equip, parts = [{ name: "ship/body" }];
+  for (const slot in equip){
+    const e = EQUIPS[equip[slot]], s = SLOTS[slot];
     if (e && s && svgHas(e.art)) parts.push({ name: e.art, args: { anim: !!opts.animate }, transform: `translate(${s.x} ${s.y})` });
   }
-  return svgCompose(opts.view || [-21, -19, 62, 38], parts, opts.cls);
+  return svgCompose(opts.view || SHIP_VIEW, parts, opts.cls);
 }

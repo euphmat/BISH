@@ -92,9 +92,13 @@
       <button id="mZoomIn"  class="mbtn" aria-label="拡大">＋</button>
     </div>
     <nav id="mMenu" aria-label="メニュー">
-      <button id="mMenuPanel" class="mmbtn" aria-label="格納庫を開く">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20V9l9-5 9 5v11"/><path d="M7 20v-7h10v7"/><path d="M7 16.5h10"/></svg>
-        <span>格納庫</span>
+      <button id="mMenuEquip" class="mmbtn" aria-label="装備を開く">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h9l3-4.5h3l3 4.5-3 4.5h-3L12 12"/><path d="M15 7.5v9"/><circle cx="7" cy="12" r="1.2"/></svg>
+        <span>装備</span>
+      </button>
+      <button id="mMenuPanel" class="mmbtn" aria-label="素材と記録を開く">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 4h11L21.5 9.5 12 20.5 2.5 9.5z"/><path d="M2.5 9.5h19M9 4 7.5 9.5 12 20.5l4.5-11L15 4"/></svg>
+        <span>素材</span>
       </button>
       <button id="mMenuGear" class="mmbtn" aria-label="設定を開く">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33 1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82 1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -126,8 +130,8 @@
 
     <div id="panels">
       <section class="sec">
-        <h4 class="sec-h"><span>格納庫</span><em>HANGAR</em></h4>
-        <div id="hangar"></div>
+        <h4 class="sec-h"><span>機体</span><em>SHIP</em></h4>
+        <button id="shipCard" class="ship-card" aria-label="装備を変更する"></button>
       </section>
       <section class="sec">
         <h4 class="sec-h"><span>素材</span><em>MATERIALS</em><b id="matTotal"></b></h4>
@@ -137,6 +141,26 @@
         <h4 class="sec-h"><span>記録</span><em>LOG</em></h4>
         <div id="recGrid"></div>
       </section>
+    </div>
+  </div>
+
+  <!-- ================= 装備モーダル (ui/equip-modal.js。開いている間はゲームが止まる) ================= -->
+  <div id="equipOverlay" hidden>
+    <div class="eqm plate" role="dialog" aria-modal="true" aria-labelledby="eqmTitle">
+      <header class="eqm-head">
+        <h3 id="eqmTitle">装備</h3>
+        <span class="eqm-hint"><span class="b-long">ドラッグで付け替え</span><span class="b-short">ドラッグかタップで付け替え</span></span>
+        <button id="eqmClose" class="icon-btn" aria-label="閉じる">×</button>
+      </header>
+      <div class="eqm-bay">
+        <div class="eqm-grid"></div>
+        <div class="eqm-ship-box"><div id="eqmShip"></div><div id="eqmSockets"></div></div>
+      </div>
+      <div class="eqm-stat" id="eqmStat"></div>
+      <div class="eqm-inv-wrap">
+        <div class="eqm-inv-h">予備</div>
+        <div class="eqm-inv" id="eqmInv"></div>
+      </div>
     </div>
   </div>
 
@@ -208,6 +232,7 @@
 <script src="js/ui/minimap.js"></script>
 <script src="js/ui/settings.js"></script>
 <script src="js/ui/devhud.js"></script>
+<script src="js/ui/equip-modal.js"></script>
 <script src="js/ui/mobile.js"></script>
 <script src="js/game/loop.js"></script>
 <script src="js/main.js"></script>

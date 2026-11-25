@@ -109,6 +109,7 @@ function setSheet(open){
 (() => {
   const side = $("side"), handle = $("sheetHandle");
   $("mMenuPanel").addEventListener("click", () => setSheet(!sheetOpen()));
+  $("mMenuEquip").addEventListener("click", () => { setSheet(false); setEquipModal(true); });
   $("mMenuGear").addEventListener("click", () => setSettings(true));
   $("sheetBack").addEventListener("click", () => setSheet(false));
 
