@@ -1,0 +1,311 @@
+#!/usr/bin/env node
+"use strict";
+/* =========================================================
+   tools/check.js - BISH の点検 (変更したら必ず実行する)
+
+     node tools/check.js          全部
+     node tools/check.js --quick  遊びのシミュレーションを省く
+
+   ブラウザを使わずに、Node の上で次を確かめる:
+   1. 構文と読み込み順 (index.html の <script> が全部あり、構文エラーが無い)
+   2. ファイルをまたいだトップレベルの名前の重複 (ブラウザではファイルごと読めなくなる)
+   3. SVG アセット: 壊れた形・id の書き方 ($名前)・参照切れ・使ってはいけない要素・大きさの上限
+   4. 抜け: 素材のアイコンとテクスチャ、装備の絵、コードで使っている SVG 名が全部あるか
+   5. 起動: 仮の DOM で全部を読み込み、警告やエラーが出ないか
+   6. 遊び: 出撃して掘り、すり抜けないこと・素材が増えること・保存と読み込み
+   7. 重さ: 1フレームの処理時間・描画命令の数・テクスチャを焼く時間が目安に収まるか
+   ========================================================= */
+
+const fs = require("fs"), path = require("path"), vm = require("vm");
+const ROOT = path.resolve(__dirname, "..");
+const QUICK = process.argv.includes("--quick");
+
+let fails = 0, warns = 0;
+const ok = m => console.log("  \x1b[32m✔\x1b[0m " + m);
+const ng = m => { fails++; console.log("  \x1b[31m✘ " + m + "\x1b[0m"); };
+const warn = m => { warns++; console.log("  \x1b[33m! " + m + "\x1b[0m"); };
+const head = m => console.log("\n\x1b[1m" + m + "\x1b[0m");
+const check = (c, m) => c ? ok(m) : ng(m);
+
+/* ---------- 予算 (重くならないための目安) ---------- */
+const BUDGET = {
+  assetBytes: 12 * 1024,     // SVG アセット1つの大きさ
+  updateMs: 2,               // 移動と掘削 (Node で計測。ブラウザでもほぼ同じ)
+  drawCallsDetail: 20000,    // 寄ったズームで1フレームに出す描画命令の数
+  drawCallsFar: 1500,        // 引いたズーム (惑星を縮小画像で描く) の描画命令の数
+  texBakeMs: 120,            // 素材1つのテクスチャ (シート) を焼く時間 (Node。ブラウザはもっと速い)
+  planetGenMs: 600,          // 惑星の生成
+  planetBlocks: [90000, 110000],
+};
+
+/* ===== 1. 構文と読み込み順 ===== */
+head("1. 構文と読み込み順");
+const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
+const sources = {};
+for (const s of scripts){
+  const p = path.join(ROOT, s);
+  if (!fs.existsSync(p)){ ng(`見つからない: ${s}`); continue; }
+  sources[s] = fs.readFileSync(p, "utf8");
+  try { new vm.Script(sources[s], { filename: s }); } catch (e){ ng(`構文エラー ${s}: ${e.message}`); }
+}
+check(Object.keys(sources).length === scripts.length, `${scripts.length} 個のスクリプト`);
+const jsFiles = [];
+(function walk(d){ for (const f of fs.readdirSync(d)){ const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (f.endsWith(".js")) jsFiles.push(path.relative(ROOT, p)); } })(path.join(ROOT, "js"));
+const unused = jsFiles.filter(f => !scripts.includes(f));
+check(!unused.length, unused.length ? `index.html から読まれていない JS: ${unused.join(", ")}` : "js/ の全ファイルが読み込まれている");
+const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
+const dupIds = ids.filter((v, i) => ids.indexOf(v) !== i);
+check(!dupIds.length, dupIds.length ? `index.html の id の重複: ${dupIds.join(", ")}` : `index.html の id ${ids.length} 個に重複なし`);
+
+/* ===== 2. トップレベルの名前の重複 ===== */
+head("2. ファイルをまたいだ名前の重複");
+{
+  const seen = {}; let dup = 0;
+  for (const s of scripts){
+    for (const m of (sources[s] || "").matchAll(/^(?:const|let|var|function|class)\s+([A-Za-z_$][\w$]*)/gm)){
+      if (seen[m[1]]){ ng(`${m[1]} が ${seen[m[1]]} と ${s} の両方にある`); dup++; } else seen[m[1]] = s;
+    }
+  }
+  if (!dup) ok(`トップレベルの名前 ${Object.keys(seen).length} 個に重複なし`);
+}
+
+/* ===== 起動 (仮の DOM) ===== */
+const store = {};
+const consoleLog = [];
+function boot(){
+  const listeners = {};
+  const on = tgt => (ev, fn) => { (listeners[tgt + ":" + ev] ||= []).push(fn); };
+  const fire = (tgt, ev, e) => (listeners[tgt + ":" + ev] || []).forEach(f => f(e));
+  const calls = { n: 0, bad: [] };
+  const ctx2d = new Proxy({}, {
+    get(t, k){
+      if (k in t) return t[k];
+      if (k === "createImageData") return (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) });
+      return (...a) => { calls.n++; for (const v of a) if (typeof v === "number" && !isFinite(v)) calls.bad.push(String(k)); return { addColorStop(){} }; };
+    },
+    set(t, k, v){ t[k] = v; return true; },
+  });
+  const mkEl = id => {
+    const cls = new Set();
+    return { id, style: {}, checked: false, hidden: false, clientWidth: id === "minimap" ? 156 : 0, dataset: {},
+      classList: { add: c => cls.add(c), remove: c => cls.delete(c), toggle: (c, f) => { (f === undefined ? !cls.has(c) : f) ? cls.add(c) : cls.delete(c); }, contains: c => cls.has(c) },
+      addEventListener: on(id), setAttribute(){}, getContext: () => ctx2d, width: 0, height: 0, firstElementChild: { textContent: "" },
+      querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, top: 0, width: 1200, height: 800 }),
+      appendChild(){}, append(){}, insertBefore(){}, remove(){}, set innerHTML(v){ this._html = v; }, get innerHTML(){ return this._html; },
+      set textContent(v){ this._text = v; }, get textContent(){ return this._text; } };
+  };
+  const els = Object.fromEntries(ids.map(i => [i, mkEl(i)]));
+  let rafQ = [];
+  const capture = level => (...a) => consoleLog.push([level, a.map(String).join(" ")]);
+  const win = {
+    addEventListener: on("window"), devicePixelRatio: 2, matchMedia: () => ({ matches: false, addEventListener(){} }),
+    localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
+    requestAnimationFrame: f => rafQ.push(f), setTimeout: () => 0, clearTimeout(){}, setInterval: () => 0, clearInterval(){}, confirm: () => true,
+    navigator: { maxTouchPoints: 0 }, location: { reload(){}, search: "" }, btoa, atob, performance,
+    Image: class { set src(v){ this._src = v; } },
+    document: { getElementById: id => els[id] || null, createElement: () => mkEl("_new"), addEventListener: on("document"), hidden: false,
+      body: mkEl("body"), getElementsByTagName: () => [] },
+    console: { log: capture("log"), warn: capture("warn"), error: capture("error") },
+  };
+  win.window = win;
+  const context = vm.createContext(win);
+  const src = scripts.map(s => sources[s] || "").join("\n;\n");
+  // Math を関数の中に持ち込む (vm のグローバル参照は遅く、ブラウザとかけ離れた時間になるため)
+  vm.runInContext(`(function(){ const Math = globalThis.Math;\n${src}\n;globalThis.__G = {
+    get player(){ return player; }, state, drill, get started(){ return started; }, get broken(){ return planetBroken; },
+    PLANET_TOTAL, MATS, MAT_LIST, EQUIPS, SLOTS, SVG_ASSETS, svgBody, TEX_PIXEL, EQUIP_ART, texSheet, texStats, svgStats,
+    blockAlive, w2g, g2w, BS, D, PLAYER_R, locationAt, drillStats, isPaused, setZoom: z => { zoom = z; }, updatePlayer, updateDrill, draw, perf };})()`,
+    context, { filename: "bish-bundle.js" });
+  let t = 0;
+  const step = n => { for (let i = 0; i < n; i++){ t += 1000 / 60; const q = rafQ; rafQ = []; q.forEach(f => f(t)); } };
+  return { G: context.__G, fire, step, els, calls };
+}
+
+head("3. 起動");
+let B;
+const tBoot = performance.now();
+try { B = boot(); ok(`仮の DOM で起動 (${(performance.now() - tBoot).toFixed(0)}ms、惑星の生成を含む)`); }
+catch (e){ ng("起動に失敗: " + (e.stack || e).toString().split("\n").slice(0, 3).join(" / ")); process.exit(1); }
+const G = B.G;
+B.step(3);
+const bootWarns = consoleLog.filter(([l]) => l !== "log");
+check(!bootWarns.length, bootWarns.length ? `起動中の警告: ${bootWarns.map(w => w[1]).join(" | ")}` : "起動中の警告・エラーなし");
+check(G.PLANET_TOTAL >= BUDGET.planetBlocks[0] && G.PLANET_TOTAL <= BUDGET.planetBlocks[1], `惑星のブロック数 ${G.PLANET_TOTAL.toLocaleString()} (目安 ${BUDGET.planetBlocks.join("〜")})`);
+
+/* ===== 4. SVG アセット ===== */
+head("4. SVG アセット");
+// 最低限の XML 整形チェック (タグの対応と属性の引用符)
+function xmlProblem(s){
+  const stack = [];
+  const re = /<!--[\s\S]*?-->|<(\/?)([A-Za-z][\w:-]*)((?:\s+[\w:-]+\s*=\s*"[^"]*")*)\s*(\/?)>|<[^>]*>/g;
+  let m;
+  while ((m = re.exec(s))){
+    if (m[0].startsWith("<!--")) continue;
+    if (!m[2]) return `読めないタグ: ${m[0].slice(0, 60)}`;
+    const names = [...(m[3] || "").matchAll(/([\w:-]+)\s*=/g)].map(a => a[1]);
+    const dupAttr = names.find((a, i) => names.indexOf(a) !== i);
+    if (dupAttr) return `<${m[2]}> に ${dupAttr}= が2回ある (キャンバスに焼けなくなる)`;
+    if (m[1]){ const top = stack.pop(); if (top !== m[2]) return `閉じタグの対応が違う: </${m[2]}> (開いていたのは <${top}>)`; }
+    else if (!m[4]) stack.push(m[2]);
+  }
+  if (/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-f]+);)/i.test(s)) return "& はそのまま書けない (&amp; と書く)";
+  return stack.length ? `閉じていないタグ: <${stack.join("> <")}>` : null;
+}
+const FORBIDDEN = [[/<text[\s>]/, "<text> (キャンバスに焼くとフォントが無い)"], [/<image[\s>]/, "<image>"], [/<script/, "<script>"], [/\son\w+\s*=/, "on〜 属性"], [/(?:href|url\()\s*=?\s*"?https?:/, "外部 URL"], [/<foreignObject/, "<foreignObject>"]];
+let assetN = 0, assetBytes = 0;
+for (const name of Object.keys(G.SVG_ASSETS)){
+  const a = G.SVG_ASSETS[name];
+  assetN++;
+  const bad = msg => ng(`${name}: ${msg}`);
+  if (!/^[a-z]+\/[A-Za-z0-9_]+$/.test(name)) bad("名前は 種類/キー の形にする");
+  if (!Array.isArray(a.vb) || a.vb.length !== 4 || !a.vb.every(Number.isFinite) || a.vb[2] <= 0 || a.vb[3] <= 0){ bad("viewBox が不正"); continue; }
+  const variants = typeof a.body === "function" ? [{}, { anim: true }, { off: 1 }] : [{}];
+  for (const args of variants){
+    let raw;
+    try { raw = typeof a.body === "function" ? a.body(args) : a.body; } catch (e){ bad("本文を作れない: " + e.message); continue; }
+    if (typeof raw !== "string" || !raw.trim()){ bad("本文が空"); continue; }
+    assetBytes += raw.length;
+    if (raw.length > BUDGET.assetBytes) bad(`大きすぎる ${(raw.length / 1024).toFixed(1)}KB (上限 ${BUDGET.assetBytes / 1024}KB)`);
+    const px = xmlProblem(raw); if (px) bad(px);
+    for (const [re, what] of FORBIDDEN) if (re.test(raw)) bad(`使えない要素: ${what}`);
+    const defined = new Set([...raw.matchAll(/\sid="([^"]*)"/g)].map(m => m[1]));
+    for (const id of defined) if (!id.startsWith("$")) bad(`id="${id}" は $${id} と書く (自動で一意になる)`);
+    for (const m of raw.matchAll(/(?:url\(#|href="#)([^)"]+)/g)){
+      if (!m[1].startsWith("$")) bad(`#${m[1]} の参照は $ を付ける`);
+      else if (!defined.has(m[1])) bad(`#${m[1]} を参照しているが定義が無い`);
+    }
+  }
+}
+if (!fails) ok(`${assetN} 個のアセット (合計 ${(assetBytes / 1024).toFixed(0)}KB) に問題なし`);
+
+/* ===== 5. 抜け ===== */
+head("5. 抜け (素材・装備・コードで使っている名前)");
+{
+  const missing = [];
+  for (const m of G.MAT_LIST){
+    if (!G.SVG_ASSETS["mat/" + m.key]) missing.push(`素材「${m.name}」のアイコン mat/${m.key} (js/svg/materials.js)`);
+    if (!G.TEX_PIXEL[m.key]) missing.push(`素材「${m.name}」のテクスチャ TEX_PIXEL.${m.key} (js/render/block-tex.js)`);
+    if (!/^#[0-9a-f]{6}$/i.test(m.color)) missing.push(`素材「${m.name}」の色 ${m.color}`);
+  }
+  for (const [k, e] of Object.entries(G.EQUIPS)){
+    if (!G.SVG_ASSETS[e.art]) missing.push(`装備「${e.name}」の絵 ${e.art} (js/svg/equip.js)`);
+    if (!G.EQUIP_ART[k]) missing.push(`装備「${e.name}」のキャンバスの描き方 EQUIP_ART.${k} (js/render/art.js)`);
+    if (!G.SLOTS[e.slot]) missing.push(`装備「${e.name}」のスロット ${e.slot}`);
+  }
+  // コードの中で文字列で指定している SVG の名前
+  const used = new Set();
+  for (const s of scripts){
+    // 文字列そのままで指定しているものだけ ("ui/" + key のように組み立てる名前は、実行時の警告で見つかる)
+    for (const m of (sources[s] || "").matchAll(/svg(?:Use|Inline|Bake|Body)\(\s*"([^"]+)"\s*[,)]/g)) used.add(m[1]);
+    for (const m of (sources[s] || "").matchAll(/uiIcon\(\s*"([^"]+)"\s*[,)]/g)) used.add("ui/" + m[1]);
+    for (const m of (sources[s] || "").matchAll(/matIcon\(\s*"([^"]+)"\s*[,)]/g)) used.add("mat/" + m[1]);
+  }
+  for (const n of used) if (!G.SVG_ASSETS[n]) missing.push(`コードで使っている SVG ${n}`);
+  if (missing.length) missing.forEach(m => ng("無い: " + m));
+  else ok(`素材 ${G.MAT_LIST.length} 種・装備 ${Object.keys(G.EQUIPS).length} 種・コード中の SVG 名 ${used.size} 個がそろっている`);
+}
+
+/* ===== 6. 遊び ===== */
+const overlap = () => {
+  const p = G.player; let m = 0;
+  for (let gy = G.w2g(p.y) - 2; gy <= G.w2g(p.y) + 2; gy++) for (let gx = G.w2g(p.x) - 2; gx <= G.w2g(p.x) + 2; gx++){
+    if (!G.blockAlive(gx, gy)) continue;
+    const bx = G.g2w(gx), by = G.g2w(gy);
+    const cx = Math.max(bx, Math.min(p.x, bx + G.BS)), cy = Math.max(by, Math.min(p.y, by + G.BS));
+    m = Math.max(m, G.PLAYER_R - Math.hypot(p.x - cx, p.y - cy));
+  }
+  return m;
+};
+const key = (k, down) => B.fire("window", down ? "keydown" : "keyup", { key: k, code: k === " " ? "Space" : "Key" + k.toUpperCase(), target: {}, preventDefault(){} });
+if (!QUICK){
+  head("6. 遊び");
+  B.fire("startBtn", "click", {});
+  check(!G.isPaused(), "出撃できる");
+  key("s", true);
+  let ov = 0, firstDrill = -1;
+  for (let f = 0; f < 60 * 20; f++){ B.step(1); ov = Math.max(ov, overlap()); if (firstDrill < 0 && G.drill.on) firstDrill = f; }
+  key("s", false);
+  check(firstDrill >= 0, `惑星に着いて掘り始める (${firstDrill} フレーム目)`);
+  check(ov < 0.5, `ブロックをすり抜けない (めり込み最大 ${ov.toFixed(3)})`);
+  const got = Object.values(G.state.mats).reduce((a, b) => a + b, 0);
+  check(G.broken > 10 && got === G.broken, `掘ったブロック ${G.broken} 個 = 手に入れた素材 ${got} 個`);
+  key("w", true); key(" ", true); B.step(60 * 3); key("w", false); key(" ", false);
+  check(G.locationAt(G.player.x, G.player.y).depth < 0, "掘った穴を通って宇宙へ戻れる");
+  const hangar = B.els.hangar._html || "";
+  check(hangar.includes("<svg") && hangar.includes(G.EQUIPS.drill_starter.name), "格納庫に自機と装備の絵が出る");
+  // 保存 → 読み込み
+  B.fire("window", "pagehide", {});
+  const before = G.broken, lv = G.state.lv;
+  const B2 = boot(); B2.step(2);
+  check(B2.G.broken === before && B2.G.state.lv === lv, `保存して読み込むと元どおり (壊した ${before}・Lv ${lv})`);
+}
+
+/* ===== 7. 重さ ===== */
+head("7. 重さ (いちばん描くものが多い「地中」で計る)");
+{
+  // 自機を地表から少し潜った所 (花の草原の下) へ置く: 画面がブロックで埋まる
+  const p = G.player, depthAt = 18;
+  { let y = -6000; while (G.locationAt(0, y).depth < depthAt) y += 12; p.x = 0; p.y = y; }
+  check(G.locationAt(p.x, p.y).depth >= depthAt, `計測地点: 地下 ${Math.floor(G.locationAt(p.x, p.y).depth)}m`);
+  // 移動と掘削の処理時間 (下に押し当てて掘り続ける)
+  key("s", true);
+  const N = 600, t0 = performance.now(); let drilling = 0;
+  for (let i = 0; i < N; i++){ G.updatePlayer(1 / 60, i * 16.7); G.updateDrill(1 / 60, i * 16.7); if (G.drill.on) drilling++; }
+  key("s", false);
+  const upd = (performance.now() - t0) / N;
+  check(drilling > N * 0.5, `計測中に掘っていた (${drilling}/${N} フレーム)`);
+  check(upd < BUDGET.updateMs, `移動と掘削 ${upd.toFixed(3)}ms / フレーム (目安 ${BUDGET.updateMs}ms)`);
+  // 描画命令の数と、描画の JS 側の時間 (キャンバスそのものの時間は含まない)
+  for (const z of [2.4, 1.1, 0.5, 0.2]){
+    G.setZoom(z);
+    G.draw(1000);   // 1回目はテクスチャを焼くので数えない
+    const c0 = B.calls.n, t1 = performance.now(); G.draw(1016); const ms = performance.now() - t1, n = B.calls.n - c0;
+    const lim = z * G.BS >= 10 ? BUDGET.drawCallsDetail : BUDGET.drawCallsFar;
+    check(n < lim, `ズーム x${z}: 描画命令 ${n.toLocaleString()} 回 (目安 ${lim.toLocaleString()})・JS ${ms.toFixed(2)}ms・ブロック ${G.perf.blocks.toLocaleString()}・角丸 ${G.perf.clips}・光 ${G.perf.glows}`);
+  }
+  G.setZoom(1.1);
+  check(!B.calls.bad.length, B.calls.bad.length ? `NaN / Infinity を渡した描画命令: ${[...new Set(B.calls.bad)].join(", ")}` : "描画命令に NaN / Infinity なし");
+  // テクスチャを焼く時間 (全素材)
+  let worst = ["", 0];
+  for (const m of G.MAT_LIST){
+    const t1 = performance.now(); G.texSheet(m.id); const ms = performance.now() - t1;
+    if (ms > worst[1]) worst = [m.name, ms];
+  }
+  check(worst[1] < BUDGET.texBakeMs, `テクスチャを焼く時間: いちばん重い「${worst[0]}」${worst[1].toFixed(0)}ms (目安 ${BUDGET.texBakeMs}ms)`);
+  const mb = G.texStats.bytes / 1048576;
+  (mb < 64 ? ok : warn)(`全素材のテクスチャを焼いたときのメモリ ${mb.toFixed(1)}MB (目安 64MB)`);
+}
+
+/* ===== 8. アセット図鑑 (tools/gallery.html) ===== */
+head("8. アセット図鑑");
+{
+  const gHtml = fs.readFileSync(path.join(ROOT, "tools/gallery.html"), "utf8");
+  const gScripts = [...gHtml.matchAll(/<script src="([^"]+)"/g)].map(m => path.join(ROOT, "tools", m[1]));
+  const missing = gScripts.filter(p => !fs.existsSync(p));
+  check(!missing.length, missing.length ? `図鑑が読むファイルが無い: ${missing.map(p => path.relative(ROOT, p)).join(", ")}` : `図鑑が読む ${gScripts.length} 個のファイルがそろっている`);
+  if (!missing.length){
+    const els = {}, logs = [];
+    const el = id => els[id] ||= { id, innerHTML: "", textContent: "", classList: { toggle(){} }, dataset: {}, appendChild(){}, append(){}, insertAdjacentHTML(){},
+      set onclick(f){}, getContext: () => new Proxy({}, { get: (t, k) => k === "createImageData" ? (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : () => ({ addColorStop(){} }), set: () => true }) };
+    let raf = [];
+    const win = { document: { getElementById: el, createElement: () => el("_c" + Math.random()), documentElement: { dataset: {} }, body: el("body") },
+      navigator: { maxTouchPoints: 0 }, matchMedia: () => ({ matches: false }), localStorage: { getItem: () => null, setItem(){} },
+      requestAnimationFrame: f => raf.push(f), performance, btoa, atob, Image: class { set src(v){} },
+      console: { log(){}, warn: (...a) => logs.push(a.join(" ")), error: (...a) => logs.push(a.join(" ")) } };
+    win.window = win;
+    try {
+      const ctx = vm.createContext(win);
+      vm.runInContext("(function(){const Math=globalThis.Math;" + gScripts.map(p => fs.readFileSync(p, "utf8")).join("\n;\n") + "\n})()", ctx);
+      for (let i = 0; i < 40 && raf.length; i++){ const q = raf; raf = []; q.forEach(f => f(i * 16)); }
+      const n = (els.out.innerHTML.match(/class="card/g) || []).length;
+      check(n > 0 && !logs.length, `図鑑を組み立てられる (カード ${n} 枚${logs.length ? "・警告: " + logs.slice(0, 3).join(" | ") : ""})`);
+    } catch (e){ ng("図鑑の組み立てに失敗: " + e.message); }
+  }
+}
+
+const late = consoleLog.filter(([l]) => l !== "log").slice(bootWarns.length);
+check(!late.length, late.length ? `遊んでいる間の警告: ${[...new Set(late.map(w => w[1]))].slice(0, 5).join(" | ")}` : "遊んでいる間の警告・エラーなし");
+
+console.log(`\n${fails ? "\x1b[31m✘ " + fails + " 件の問題" : "\x1b[32m✔ すべて OK"}\x1b[0m${warns ? `  (注意 ${warns} 件)` : ""}`);
+process.exit(fails ? 1 : 0);

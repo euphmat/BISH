@@ -1,0 +1,11 @@
+# macOS
+.DS_Store
+
+# エディタ・ローカル設定
+.vscode/
+.idea/
+.claude/settings.local.json
+
+# ログ・一時ファイル
+*.log
+node_modules/

@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>BISH</title>
+<meta name="description" content="BILLION SHOOTING の続編。機首のドリルで惑星を掘り進める。">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/mobile.css">
+</head>
+<body>
+<div id="app">
+  <!-- ================= MAIN (ゲーム画面) ================= -->
+  <div id="main">
+    <canvas id="game"></canvas>
+
+    <!-- 左上: 機体名 / Lv / 経験値 / 耐久 -->
+    <div id="hudTL" class="plate">
+      <div class="lv-hex">
+        <svg viewBox="0 0 52 58" aria-hidden="true">
+          <defs>
+            <linearGradient id="lvRim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7df9ff"/><stop offset="1" stop-color="#2a6f86"/></linearGradient>
+            <linearGradient id="lvFace" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f2232"/><stop offset="1" stop-color="#03080e"/></linearGradient>
+          </defs>
+          <polygon points="26,2 49,15 49,43 26,56 3,43 3,15" fill="url(#lvFace)" stroke="url(#lvRim)" stroke-width="2"/>
+          <polygon points="26,7.5 44.5,18 44.5,40 26,50.5 7.5,40 7.5,18" fill="none" stroke="rgba(125,249,255,.22)"/>
+          <path d="M3 15 L10 19 M49 15 L42 19 M26 56 V50" stroke="#7df9ff" stroke-width="1" opacity=".5"/>
+        </svg>
+        <span class="lv-k">LV</span><b id="lvNum">1</b>
+      </div>
+      <div class="hud-bars">
+        <div class="hud-name">BISH-01 <em>採掘艇</em></div>
+        <div class="hbar xp"><span class="hb-k">EXP</span><div class="hb-track"><i id="xpFill"></i></div><span class="hb-v" id="xpText"></span></div>
+        <div class="hbar hp"><span class="hb-k">HULL</span><div class="hb-track"><i id="hpFill"></i></div><span class="hb-v" id="hpText"></span></div>
+      </div>
+    </div>
+
+    <!-- 右上: 装備 / 現在地 / 速度 / 惑星破壊 -->
+    <div id="hudTR">
+      <div id="eqChip" class="plate">
+        <span class="eq-ico" id="eqIco"></span>
+        <div class="eq-main">
+          <div class="eq-k" id="eqSlot">機首</div>
+          <div class="eq-n" id="eqName"></div>
+          <div class="eq-v" id="eqDps"></div>
+        </div>
+      </div>
+      <div class="chip" id="locChip"><span id="locIco"></span><span id="locText"></span></div>
+      <div class="chip" id="spdChip"><span id="spdIco"></span><span id="spdText"></span></div>
+      <div class="chip" id="pctChip"><span id="pctIco"></span><span>惑星破壊 <b id="hudPct">0%</b></span></div>
+    </div>
+
+    <div id="mapFrame" class="plate"><canvas id="minimap"></canvas><span class="mf-label">MAP</span></div>
+    <div id="noteLog" aria-live="polite"></div>
+    <div id="devHud" hidden></div>
+
+    <div id="startOverlay" class="overlay">
+      <div id="titleArt"></div>
+      <h1 class="logo" aria-label="BISH">
+        <svg viewBox="0 0 520 132" aria-hidden="true">
+          <defs>
+            <linearGradient id="logoFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#cfe9f7"/><stop offset="1" stop-color="#6f93ad"/></linearGradient>
+            <filter id="logoGlow" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+          </defs>
+          <text x="260" y="104" text-anchor="middle" font-size="112" font-weight="900" letter-spacing="34" fill="#7df9ff" opacity=".55" filter="url(#logoGlow)">BISH</text>
+          <text x="260" y="104" text-anchor="middle" font-size="112" font-weight="900" letter-spacing="34" fill="url(#logoFill)" stroke="#7df9ff" stroke-width="1.4">BISH</text>
+          <path d="M40 120 H200 M320 120 H480" stroke="#7df9ff" stroke-width="1.5" opacity=".6"/>
+          <path d="M200 120 l8 -5 h104 l8 5" stroke="#ffc83d" stroke-width="1.5" fill="none"/>
+        </svg>
+      </h1>
+      <p class="sub">BILLION SHOOTING 2</p>
+      <p class="how">
+        <span class="b-long"><kbd>WASD</kbd>/<kbd>矢印</kbd> 移動 ・ <kbd>Space</kbd> 長押しで高速移動 ・ ホイールでズーム</span>
+        <span class="b-short">右下のスティックで移動 ・ » で高速移動 ・ ピンチでズーム</span><br>
+        機首のドリルをブロックに押し当てて掘り進め、素材を集めよう。<br>6つの地方と、地底の洞窟と、星の中心の「星核」が待っている。
+      </p>
+      <button class="bigbtn" id="startBtn"><span>出撃する</span></button>
+    </div>
+
+    <!-- ================= スマホ用の操作系 (CSS でスマホのときだけ表示) ================= -->
+    <div id="stickZone">
+      <div id="stickBase"><span class="st-cross"></span><div id="stickKnob"></div></div>
+    </div>
+    <div id="mBtns">
+      <button id="mBoost" class="mbtn" aria-label="高速移動モード" aria-pressed="false">»</button>
+      <button id="mZoomOut" class="mbtn" aria-label="縮小">－</button>
+      <button id="mZoomIn"  class="mbtn" aria-label="拡大">＋</button>
+    </div>
+    <nav id="mMenu" aria-label="メニュー">
+      <button id="mMenuPanel" class="mmbtn" aria-label="格納庫を開く">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20V9l9-5 9 5v11"/><path d="M7 20v-7h10v7"/><path d="M7 16.5h10"/></svg>
+        <span>格納庫</span>
+      </button>
+      <button id="mMenuGear" class="mmbtn" aria-label="設定を開く">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33 1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82 1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>設定</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ================= SIDE (右パネル / スマホではボトムシート) ================= -->
+  <div id="sheetBack"></div>
+  <div id="side">
+    <button id="sheetHandle" aria-label="パネルを閉じる"><span></span></button>
+    <header id="sideHead">
+      <div class="ph-row">
+        <span class="ph-ico" id="planetIco"></span>
+        <div class="ph-main">
+          <div class="ph-k">PLANET</div>
+          <div class="ph-name" id="planetName"></div>
+        </div>
+        <button id="gearBtn" class="icon-btn" title="設定" aria-label="設定">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33 1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82 1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+      <div class="ph-progress">
+        <div class="ph-track"><i id="sideProgress"></i></div>
+        <div class="ph-label"><span>破壊 <b id="sidePct">0%</b></span><span id="sideCount"></span></div>
+      </div>
+    </header>
+
+    <div id="panels">
+      <section class="sec">
+        <h4 class="sec-h"><span>格納庫</span><em>HANGAR</em></h4>
+        <div id="hangar"></div>
+      </section>
+      <section class="sec">
+        <h4 class="sec-h"><span>素材</span><em>MATERIALS</em><b id="matTotal"></b></h4>
+        <div id="matGrid"></div>
+      </section>
+      <section class="sec">
+        <h4 class="sec-h"><span>記録</span><em>LOG</em></h4>
+        <div id="recGrid"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ================= SETTINGS POPUP ================= -->
+  <div id="settingsOverlay">
+    <div class="settings-card plate" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="settings-head">
+        <h3 id="settingsTitle">設定</h3>
+        <button id="settingsClose" class="icon-btn" aria-label="閉じる">×</button>
+      </div>
+      <div class="settings-row">
+        <div>
+          <div class="settings-label">演出を控えめにする</div>
+          <div class="settings-desc">火花・破片・高速移動の残像とスピードラインを減らします</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="fxLowToggle"><span class="slider"></span></label>
+      </div>
+      <div class="settings-row">
+        <div>
+          <div class="settings-label">省電力モード</div>
+          <div class="settings-desc">描画を 30fps・低めの解像度にして、発熱と電池の減りを抑えます (スマホでは最初から ON)</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="powerSaveToggle"><span class="slider"></span></label>
+      </div>
+      <div class="settings-row">
+        <div>
+          <div class="settings-label">開発者表示</div>
+          <div class="settings-desc">fps・処理時間・描いたブロック数・画像のメモリを画面に出します (F3 でも切り替え)</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="devToggle"><span class="slider"></span></label>
+      </div>
+      <div class="settings-row">
+        <div>
+          <div class="settings-label">セーブデータ</div>
+          <div class="settings-desc">位置・素材・掘った惑星の状態などをブラウザ内に自動保存します</div>
+        </div>
+      </div>
+      <button id="resetBtn" class="danger-btn">セーブを削除して最初から</button>
+    </div>
+  </div>
+</div>
+
+<!-- モジュールは使わず、全ファイルが通常の <script> としてグローバルを共有する (読み込み順に注意) -->
+<script src="js/core/util.js"></script>
+<script src="js/core/perf.js"></script>
+<script src="js/core/state.js"></script>
+<script src="js/svg/kit.js"></script>
+<script src="js/svg/ship.js"></script>
+<script src="js/svg/equip.js"></script>
+<script src="js/svg/materials.js"></script>
+<script src="js/svg/ui.js"></script>
+<script src="js/data/materials.js"></script>
+<script src="js/data/planet.js"></script>
+<script src="js/data/equipment.js"></script>
+<script src="js/game/input.js"></script>
+<script src="js/game/view.js"></script>
+<script src="js/game/physics.js"></script>
+<script src="js/game/player.js"></script>
+<script src="js/game/drill.js"></script>
+<script src="js/render/art.js"></script>
+<script src="js/render/block-tex.js"></script>
+<script src="js/render/blocks.js"></script>
+<script src="js/render/fx.js"></script>
+<script src="js/render/draw.js"></script>
+<script src="js/ui/notify.js"></script>
+<script src="js/ui/hud.js"></script>
+<script src="js/ui/panel.js"></script>
+<script src="js/ui/title.js"></script>
+<script src="js/ui/minimap.js"></script>
+<script src="js/ui/settings.js"></script>
+<script src="js/ui/devhud.js"></script>
+<script src="js/ui/mobile.js"></script>
+<script src="js/game/loop.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

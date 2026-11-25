@@ -1,0 +1,173 @@
+/* =========================================================
+   BISH - mobile.css
+   スマホ (〜860px) 用のレイアウトと操作系。
+   ・右パネルは画面下から出るボトムシートになる
+   ・右下にバーチャルスティックと » / ズーム ±、左下にアイコンメニュー (パネル / 設定)
+   デスクトップの見た目は 860px 超では一切変わらない。
+   ========================================================= */
+
+/* ---------- PC / スマホで出し分ける文言 ---------- */
+.b-short { display:none !important; }
+
+/* ---------- スマホ用の操作系は既定では隠す ---------- */
+#stickZone, #mBtns, #mMenu, #sheetBack, #sheetHandle { display:none; }
+
+@media (max-width: 860px){
+
+  .b-short { display:inline !important; }
+  .b-long  { display:none !important; }
+
+  html, body { overscroll-behavior:none; }
+  #app, button, label { touch-action:manipulation; }
+  #app { display:block; border:none; }
+
+  /* ---- ゲーム画面を全面に ---- */
+  #main { position:absolute; inset:0; border-right:none; width:auto; height:auto; }
+  #game { touch-action:none; cursor:default; }
+
+  /* ---- 上段 HUD: 左に Lv / 右に装備などを縦に積む ---- */
+  #hudTL { top:calc(6px + env(safe-area-inset-top)); left:calc(6px + env(safe-area-inset-left)); gap:7px; padding:5px 9px 6px 5px; }
+  .lv-hex { width:36px; height:41px; }
+  .lv-k { font-size:7px; }
+  .lv-hex b { font-size:15px; }
+  .hud-bars { width:118px; gap:3px; }
+  .hud-name { font-size:9.5px; letter-spacing:.1em; }
+  .hud-name em { display:none; }
+  .hb-k { width:24px; font-size:7.5px; }
+  .hb-track { height:6px; }
+  .hb-v { display:none; }
+  #hudTR { top:calc(6px + env(safe-area-inset-top)); right:calc(6px + env(safe-area-inset-right)); gap:4px; }
+  #eqChip { min-width:0; padding:4px 9px 4px 4px; gap:6px; }
+  .eq-ico { width:44px; height:24px; }
+  .eq-k { display:none; }
+  .eq-n { font-size:10.5px; }
+  .eq-v { font-size:9px; }
+  .chip { font-size:9.5px; padding:2px 7px 2px 5px; }
+  .chip svg { width:12px; height:12px; }
+  #spdChip { display:none; }
+
+  /* 左下はメニュー列なので、通知ログは画面上部 (HUD の下) に出す */
+  #noteLog { left:calc(8px + env(safe-area-inset-left)); bottom:auto; top:calc(62px + env(safe-area-inset-top)); max-width:62%; }
+  #noteLog .note { font-size:11px; }
+
+  #devHud { top:auto; bottom:calc(150px + env(safe-area-inset-bottom)); left:calc(8px + env(safe-area-inset-left)); font-size:9px; padding:4px 6px; }
+
+  /* ---- ミニマップ: 右下の操作系の上 ---- */
+  #mapFrame {
+    width:96px; height:96px; padding:3px;
+    right:calc(10px + env(safe-area-inset-right));
+    bottom:calc(224px + env(safe-area-inset-bottom));
+  }
+  .mf-label { font-size:7.5px; }
+
+  /* ---- バーチャルスティック (右下) ---- */
+  #stickZone {
+    display:block; position:absolute; z-index:6;
+    right:calc(14px + env(safe-area-inset-right));
+    bottom:calc(18px + env(safe-area-inset-bottom));
+    width:132px; height:132px; touch-action:none;
+  }
+  #stickBase {
+    position:absolute; inset:0; border-radius:50%;
+    border:1.5px solid rgba(255,255,255,.4); background:rgba(0,0,0,.34);
+    -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px);
+    transition:border-color .15s, background .15s;
+  }
+  #stickZone.on #stickBase { border-color:rgba(255,255,255,.85); background:rgba(0,0,0,.5); }
+  .st-cross { position:absolute; inset:0; border-radius:50%; opacity:.3;
+    background:
+      linear-gradient(to right, transparent calc(50% - .5px), #fff calc(50% - .5px), #fff calc(50% + .5px), transparent calc(50% + .5px)) center/60% 1px no-repeat,
+      linear-gradient(to bottom, transparent calc(50% - .5px), #fff calc(50% - .5px), #fff calc(50% + .5px), transparent calc(50% + .5px)) center/1px 60% no-repeat;
+  }
+  #stickKnob {
+    position:absolute; left:50%; top:50%; width:56px; height:56px; margin:-28px 0 0 -28px; border-radius:50%;
+    background:rgba(255,255,255,.62); border:2px solid rgba(255,255,255,.9); box-shadow:0 0 14px rgba(255,255,255,.25);
+    transition:transform .07s linear, background .15s;
+  }
+  #stickZone.on #stickKnob { transition:none; background:rgba(255,255,255,.92); }
+
+  /* ---- » / ズームボタン: スティックの上に横並び ---- */
+  #mBtns {
+    display:flex; flex-direction:row; gap:8px; position:absolute; z-index:6;
+    right:calc(14px + env(safe-area-inset-right));
+    bottom:calc(160px + env(safe-area-inset-bottom));
+  }
+  .mbtn {
+    width:56px; height:50px; border-radius:12px; background:rgba(0,0,0,.6); color:#fff;
+    border:1.5px solid rgba(255,255,255,.6); font-size:21px; line-height:1; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; position:relative;
+    -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px);
+  }
+  .mbtn:active { background:#fff; color:#000; }
+  #mBoost { color:#7df9ff; border-color:rgba(125,249,255,.75); font-weight:700; }
+  #mBoost.on { background:rgba(125,249,255,.85); color:#04222b; border-color:#7df9ff; box-shadow:0 0 16px rgba(125,249,255,.55); }
+
+  /* ---- 左下メニュー ---- */
+  #mMenu {
+    display:flex; flex-direction:column; gap:9px; position:absolute; z-index:6;
+    left:calc(12px + env(safe-area-inset-left));
+    bottom:calc(18px + env(safe-area-inset-bottom));
+  }
+  .mmbtn {
+    width:58px; height:56px; border-radius:14px; background:rgba(0,0,0,.6); color:#fff;
+    border:1.5px solid rgba(255,255,255,.45); cursor:pointer; position:relative;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+    -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px);
+  }
+  .mmbtn svg { width:23px; height:23px; flex:none; }
+  .mmbtn span { font-size:8.5px; letter-spacing:.1em; line-height:1; opacity:.85; }
+  .mmbtn:active { background:#fff; color:#000; }
+
+  /* START / 設定が出ている間は操作系を隠す */
+  body.ui-open #stickZone, body.ui-open #mBtns, body.ui-open #mMenu, body.ui-open #mapFrame { display:none; }
+
+  /* ---- 右パネル: 下から出るボトムシート ---- */
+  #sheetBack {
+    display:block; position:absolute; inset:0; z-index:38; background:rgba(0,0,0,.55);
+    opacity:0; pointer-events:none; transition:opacity .25s;
+  }
+  body.sheet-open #sheetBack { opacity:1; pointer-events:auto; }
+  #side {
+    position:absolute; left:0; right:0; bottom:0; top:auto;
+    flex:none; width:auto; height:70dvh; max-height:70dvh; z-index:40;
+    border-top:1px solid #fff; border-radius:16px 16px 0 0; overflow:hidden;
+    box-shadow:0 -12px 34px rgba(0,0,0,.75);
+    transform:translateY(101%); transition:transform .26s cubic-bezier(.3,.9,.3,1);
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  body.sheet-open #side { transform:translateY(0); }
+  #sheetHandle {
+    display:flex; align-items:center; justify-content:center; flex:none;
+    width:100%; height:26px; background:none; border:none; cursor:pointer; padding:0; touch-action:none;
+  }
+  #sheetHandle span { display:block; width:46px; height:4px; border-radius:2px; background:#666; }
+  #sheetHandle:active span { background:#fff; }
+  #sideHead { padding:2px 12px 8px; }
+  #panels { overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+
+  /* ---- オーバーレイ (START / 設定) ---- */
+  .overlay { padding:calc(20px + env(safe-area-inset-top)) 18px calc(20px + env(safe-area-inset-bottom)); overflow-y:auto; gap:12px; }
+  .overlay p { font-size:12px; line-height:1.95; }
+  .bigbtn span { padding:15px 50px; font-size:16px; }
+  #titleArt { width:min(380px, 96%); }
+  .settings-card { width:auto; max-width:none; margin:0 14px; padding:18px 18px calc(18px + env(safe-area-inset-bottom)); max-height:88dvh; overflow-y:auto; border-radius:14px; }
+}
+
+/* ---------- 横向きで背が低いとき: 操作系を詰める ---------- */
+@media (max-width: 860px) and (max-height: 480px){
+  #side { height:90dvh; max-height:90dvh; }
+  #stickZone { width:108px; height:108px; bottom:calc(10px + env(safe-area-inset-bottom)); }
+  #stickKnob { width:46px; height:46px; margin:-23px 0 0 -23px; }
+  #mBtns { right:calc(134px + env(safe-area-inset-right)); bottom:calc(10px + env(safe-area-inset-bottom)); }
+  .mbtn { width:50px; height:44px; }
+  #mMenu { flex-direction:row; bottom:calc(10px + env(safe-area-inset-bottom)); left:calc(10px + env(safe-area-inset-left)); }
+  .mmbtn { width:52px; height:48px; border-radius:12px; }
+  .mmbtn svg { width:20px; height:20px; }
+  #mapFrame { width:76px; height:76px; bottom:calc(128px + env(safe-area-inset-bottom)); }
+  #titleArt { width:min(300px, 60%); }
+}
+
+@media (max-width: 380px){
+  .hud-bars { width:96px; }
+  #stickZone { width:118px; height:118px; }
+}
