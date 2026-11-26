@@ -36,7 +36,7 @@
       <div class="hud-bars">
         <div class="hud-name">BISH-01 <em>採掘艇</em></div>
         <div class="hbar xp"><span class="hb-k">EXP</span><div class="hb-track"><i id="xpFill"></i></div><span class="hb-v" id="xpText"></span></div>
-        <div class="hbar hp"><span class="hb-k">HULL</span><div class="hb-track"><i id="hpFill"></i></div><span class="hb-v" id="hpText"></span></div>
+        <div class="hbar hp" id="hpBar"><span class="hb-k">HULL</span><div class="hb-track"><i id="hpFill"></i></div><span class="hb-v" id="hpText"></span></div>
       </div>
     </div>
 
@@ -62,7 +62,7 @@
       <p class="how">
         <span class="b-long"><kbd>WASD</kbd>/<kbd>矢印</kbd> 移動 ・ <kbd>Space</kbd> 長押しで高速移動 ・ ホイールでズーム</span>
         <span class="b-short">右下のスティックで移動 ・ » で高速移動 ・ ピンチでズーム</span><br>
-        機首のドリルをブロックに押し当てて掘り進め、素材を集めよう。<br>6つの地方と、地底の洞窟と、星の中心の「星核」が待っている。
+        宇宙基地から出撃し、機首のドリルをブロックに押し当てて掘り進め、素材を集めよう。<br>6つの地方と、地底の洞窟と、星の中心の「星核」が待っている。
       </p>
       <button class="bigbtn" id="startBtn"><span>出撃する</span></button>
     </div>
@@ -118,7 +118,7 @@
         <h4 class="sec-h"><span>機体</span><em>SHIP</em></h4>
         <button id="shipCard" class="ship-card" aria-label="装備を変更する"></button>
       </section>
-      <!-- 強化: メインウェポン | サブウェポン | ボット | 素材 (ui/panel.js の PANEL_TABS) -->
+      <!-- 強化: メインウェポン | サブウェポン | ボット | 船体 | 素材 (ui/panel.js の PANEL_TABS) -->
       <section class="sec">
         <div id="panelTabs" class="ptabs" role="tablist" aria-label="強化"></div>
         <div id="tabBody" role="tabpanel"></div>
@@ -204,9 +204,11 @@
 <script src="js/svg/equip.js"></script>
 <script src="js/svg/materials.js"></script>
 <script src="js/svg/ui.js"></script>
+<script src="js/svg/base.js"></script>
 <script src="js/data/materials.js"></script>
 <script src="js/data/planet.js"></script>
 <script src="js/data/equipment.js"></script>
+<script src="js/data/ship.js"></script>
 <script src="js/sound/synth.js"></script>
 <script src="js/sound/sfx.js"></script>
 <script src="js/sound/mat-sfx.js"></script>
@@ -214,6 +216,7 @@
 <script src="js/game/input.js"></script>
 <script src="js/game/view.js"></script>
 <script src="js/game/physics.js"></script>
+<script src="js/game/base.js"></script>
 <script src="js/game/player.js"></script>
 <script src="js/game/drill.js"></script>
 <script src="js/game/blade.js"></script>

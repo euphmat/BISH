@@ -2,6 +2,7 @@
 /* =========================================================
    ui/minimap.js - ミニマップ
    惑星を中心に大きく映し (掘った跡も見える)、自機が惑星から離れたら宙域全体まで引く。
+   宇宙基地はシアンの四角 (入港中は明るく)
    ========================================================= */
 
 const mmCv = $("minimap"), mm = mmCv.getContext("2d");
@@ -17,8 +18,8 @@ function drawMinimap(){
   mm.setTransform(dpr, 0, 0, dpr, 0, 0);
   mm.clearRect(0, 0, size, size);
   const c = size / 2;
-  // 映す範囲 (中心からの半径): 惑星の少し外まで。自機がそれより外にいたら自機まで入るように広げる (なめらかに)
-  const planetW = (SEA + 50) * BS, want = Math.max(planetW, Math.hypot(player.x, player.y) * 1.12);
+  // 映す範囲 (中心からの半径): 惑星の上の宇宙基地まで。自機がそれより外にいたら自機まで入るように広げる (なめらかに)
+  const planetW = (SEA + 74) * BS, want = Math.max(planetW, Math.hypot(player.x, player.y) * 1.12);
   mmRange = mmRange ? mmRange + (want - mmRange) * 0.08 : want;
   const k = (c - 6) / mmRange;
 
@@ -35,6 +36,13 @@ function drawMinimap(){
   const s = D * BS * k;
   mm.imageSmoothingEnabled = true;
   mm.drawImage(planetCv, c + g2w(0) * k, c + g2w(0) * k, s, s);
+
+  // 宇宙基地
+  const bx = c + BASE_X * k, by = c + BASE_Y * k;
+  mm.fillStyle = base.docked ? "#7df9ff" : "rgba(125,249,255,.75)";
+  mm.fillRect(bx - 2.5, by - 2.5, 5, 5);
+  mm.strokeStyle = "rgba(255,255,255,.7)"; mm.lineWidth = 1;
+  mm.strokeRect(bx - 3.5, by - 3.5, 7, 7);
 
   // 画面に映っている範囲
   const px = c + player.x * k, py = c + player.y * k;

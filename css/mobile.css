@@ -167,7 +167,7 @@
 }
 
 @media (max-width: 380px){
-  .ptab { font-size:10.5px; letter-spacing:.02em; }   /* 4つのタブを1行に収める */
+  .ptab { font-size:10px; letter-spacing:0; }   /* 5つのタブを1行に収める */
   .hud-bars { width:96px; }
   #stickZone { width:118px; height:118px; }
 }

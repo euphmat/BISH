@@ -16,7 +16,7 @@ function startGame(){
   $("startOverlay").classList.add("hide");
   syncUiOpen();
   sfx("start");
-  toast(state.playTime > 0 ? "前回の場所から再開" : `${PLANET_NAME} の上空に到着 — ドリルを押し当てて掘ろう`, "good");
+  toast(state.playTime > 0 ? "前回の場所から再開" : `宇宙基地から ${PLANET_NAME} へ — 降りてドリルを押し当てて掘ろう`, "good");
 }
 
 /* 発熱対策: 省電力モードでは 30fps に間引く。止まっている間は画面がほぼ変わらないので 4fps まで落とす */
@@ -35,6 +35,7 @@ function frame(now){
   if (!paused){
     state.playTime += dt;
     updatePlayer(dt, now);
+    updateBase(dt, now);    // 宇宙基地 (入港・修復・耐久の知らせ)
     updateDrill(dt, now);   // メインウェポン
     updateBlade(dt, now);   // サブウェポン
     updateBot(dt, now);     // ボット

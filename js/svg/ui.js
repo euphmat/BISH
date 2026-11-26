@@ -15,6 +15,10 @@ defSVG("ui/route", [0, 0, 24, 24], `<path d="M5 19c0-5 14-3 14-9 0-3-3-5-6-5" st
 defSVG("ui/blocks", [0, 0, 24, 24], `<path d="M4 10l5-2.5L14 10v6l-5 2.5L4 16z" fill="#7d5030"/><path d="M4 10l5 2.5 5-2.5L9 7.5z" fill="#5fae3e"/><path d="M12 6.5l4.5-2.2L21 6.5v5.4l-4.5 2.2-4.5-2.2z" fill="#8c9097"/><path d="M12 6.5l4.5 2.2L21 6.5l-4.5-2.2z" fill="#b4b8bf"/>`, { dom: true });
 defSVG("ui/deep", [0, 0, 24, 24], `<path d="M12 3v15" stroke="#9fb6c8" stroke-width="1.6" stroke-dasharray="2 2"/><path d="M7 14l5 6 5-6" fill="#7df9ff"/><path d="M3 5h18" stroke="#6fc35a" stroke-width="2"/>`, { dom: true });
 defSVG("ui/level", [0, 0, 24, 24], `<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.3 6L12 16.4 6.6 19.4l1.3-6L3.4 9.3l6-.7z" fill="#ffd60a" stroke="#fff2b0" stroke-width=".6"/>`, { dom: true });
+defSVG("ui/base", [0, 0, 24, 24], `<circle cx="12" cy="12" r="8" fill="none" stroke="#9fb6c8" stroke-width="2.4"/><circle cx="12" cy="12" r="8" fill="none" stroke="#7df9ff" stroke-width=".8" stroke-dasharray="2 3"/>
+    <path d="M1.5 10.5h4v3h-4zM18.5 10.5h4v3h-4z" fill="#3e6a90" stroke="#bfe6ff" stroke-width=".6"/><circle cx="12" cy="12" r="3.4" fill="#dce7f1"/><circle cx="12" cy="12" r="1.4" fill="#7df9ff"/>`, { dom: true });
+defSVG("ui/hull", [0, 0, 24, 24], `<path d="M12 2.6l7.6 3v5.6c0 4.6-3.2 8.4-7.6 10.2C7.6 19.6 4.4 15.8 4.4 11.2V5.6z" fill="#1b3350" stroke="#dce7f1" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M12 6.4v11.2M8 10.6h8" stroke="#57e39a" stroke-width="2.2" stroke-linecap="round"/>`, { dom: true });
 
 // 使いやすい呼び名 (DOM 用。共有シンボルを <use> で置く)
 const uiIcon = (key, cls) => svgUse("ui/" + key, cls || "ui-ico");

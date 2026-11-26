@@ -1,6 +1,8 @@
 # BISH — 開発のきまり (AI・人の両方が読む)
 
 BILLION SHOOTING の続編。機首のドリルで「はじまりの星」(約10万ブロック・26素材・6地方) を掘り進める。
+惑星の真上の **宇宙基地** から出撃し、掘る・時間・高速移動で減る **耐久 (エネルギー)** が尽きる前に基地へ戻って修復 (ゆっくり) → 素材で強化 → もっと深くへ、の繰り返し。
+星核にたどり着くまで **約30時間** のバランスを目指す (check.js の「10. バランス」で見積もる)。
 グラフィックに大量の SVG を足していく前提で、**壊れない・重くならない・AI が迷わない** ことを最優先にした作り。
 
 ## 絶対のきまり
@@ -13,17 +15,21 @@ BILLION SHOOTING の続編。機首のドリルで「はじまりの星」(約10
 6. コメント・画面の文言は日本語。各ファイルの先頭に「何のファイルか」のコメントを書く
 7. 回収ボット・スキルツリー・新しい装備は、ユーザーが言うまで作らない。いまある装備はユーザーが決めた3つだけ:
    メインウェポン = スターター・ドリル / サブウェポン = リーフブレード (葉 500) / ボット = クラウドボット (雲 100)
-8. **ダメージは 1 以上の整数。小数は使わない** (ユーザーの指示)。ブロックの HP も整数。威力は `weaponDmg` (data/equipment.js) を通す
+   作った装備は、その素材 (葉・雲) で強化する。スターター・ドリルは掘り進んだ先の硬い素材 (石 → 銅 → 鉄 → 水晶 → 岩盤) で強化する
+8. **ダメージは 1 以上の整数。小数は使わない** (ユーザーの指示)。ブロックの HP・装甲・耐久も整数。
+   ブロックに入るダメージ = `blockDmg(威力, 素材)` = max(1, 威力 − 装甲)。威力は `weaponDmg(e)` (data/equipment.js。強化の段ごとの表)
+9. **自機のレベルで武器の威力は上がらない** (ユーザーの指示)。レベルで上がるのは耐久の上限 (長く掘っていられる)
+10. **制作・強化・修復は宇宙基地でだけ** (ユーザーの指示)。`craftItem` / `upgradeItem` / `hullUpgrade` は `atBase()` を確かめる
 
 ## ファイルの地図 (読み込み順 = index.html の順)
 
 ```
 js/core/    util (DOM・数値表示・ノイズ) / perf (重さの計測) / state (セーブ)
-js/svg/     kit (SVG の土台) / ship / equip / materials (素材アイコン) / ui (UI アイコン)   ← 絵はすべてここ
-js/data/    materials (素材26種) / planet (星の生成・明るさ・保存) / equipment (スロット・装備・制作)
-js/game/    input / view (キャンバス・ズーム) / physics (衝突) / player (移動) / drill (掘削・ダメージ・獲得・レベル) / blade (サブウェポン) / bot (ボット) / loop
+js/svg/     kit (SVG の土台) / ship / equip / materials (素材アイコン) / ui (UI アイコン) / base (宇宙基地)   ← 絵はすべてここ
+js/data/    materials (素材26種・装甲) / planet (星の生成・明るさ・保存) / equipment (スロット・装備・制作・強化) / ship (耐久・船体の強化)
+js/game/    input / view (キャンバス・ズーム) / physics (衝突) / base (宇宙基地・入港・修復) / player (移動) / drill (掘削・ダメージ・耐久・獲得・レベル) / blade (サブウェポン) / bot (ボット) / loop
 js/render/  art (焼いた機体と装備を描く) / block-tex (ブロックのテクスチャ) / blocks (惑星) / fx (火花・破片) / dmg-pop (与ダメージの数字) / draw
-js/ui/      notify / hud / panel (機体カード・強化のタブ・記録) / title / minimap / settings / devhud (F3) / equip-modal (装備・E) / mobile
+js/ui/      notify / hud / panel (機体カード・強化のタブ: 武器3つ | 船体 | 素材) / title / minimap / settings / devhud (F3) / equip-modal (装備・E) / mobile
 js/main.js  起動 (最後)
 tools/      check.js (点検) / gallery.html (アセット図鑑。ブラウザで開くだけ)
 ```
@@ -36,7 +42,7 @@ tools/      check.js (点検) / gallery.html (アセット図鑑。ブラウザ�
 ### SVG アセット (js/svg/kit.js)
 
 すべての SVG は `defSVG("種類/キー", [x, y, w, h], 本文, { canvas, dom })` で登録する。
-- 名前: `mat/<素材キー>` `ui/<キー>` `ship/<部品>` `equip/<装備キー>` (新しい種類を作ってもよい: `bg/…` `fx/…` など)
+- 名前: `mat/<素材キー>` `ui/<キー>` `ship/<部品>` `equip/<装備キー>` `base/<部品>` (新しい種類を作ってもよい: `bg/…` `fx/…` など)
 - 本文は文字列か `(args) => 文字列`。**id は必ず `$名前` と書く** (`id="$body"` / `url(#$body)`)。使う場所ごとに自動で一意になる
 - 使ってはいけない: `<text>` (キャンバスで焼けない) / `<image>` / `<script>` / `on〜` 属性 / 外部 URL / `<foreignObject>`
 - 1アセット 12KB まで
@@ -73,12 +79,13 @@ tools/      check.js (点検) / gallery.html (アセット図鑑。ブラウザ�
 ## 作り方 (レシピ)
 
 ### 素材を足す
-1. `js/data/materials.js` の MATS に `{ key, g (まとまり), name, color, hp, xp, desc, glow? }` を足す
+1. `js/data/materials.js` の MATS に `{ key, g (まとまり), name, color, hp, ar (装甲), xp, desc, glow? }` を足す
 2. `js/render/block-tex.js` の TEX_PIXEL にテクスチャを足す
 3. `js/svg/materials.js` の MAT_ICONS にアイコンを足す
 4. `js/data/planet.js` の生成で、どこに出るかを決める (出ない素材にしない)
 5. 生成を変えたら `PLANET_VER` を上げる (古いセーブの破壊ビットマップを読まないため)
-6. `node tools/check.js` → 図鑑 (tools/gallery.html) で見た目をユーザーに確かめてもらう
+6. 強化のコストに使うなら、check.js の「10. バランス」で星にある量の 60% 以内か・星核までの時間を確かめる
+7. `node tools/check.js` → 図鑑 (tools/gallery.html) で見た目をユーザーに確かめてもらう
 
 ### 装備の種類 (スロット = 右パネルのタブ)
 
@@ -88,21 +95,47 @@ tools/      check.js (点検) / gallery.html (アセット図鑑。ブラウザ�
 | サブウェポン | `wing` (両翼) | sub | リーフブレード (葉 500) | game/blade.js |
 | ボット | `bot` (随伴。機体には付かず飛び回る) | bot | クラウドボット (雲 100) | game/bot.js |
 
-ダメージは整数: 装備は `dmg` (1回の威力) と `hz` (1秒に当てる回数)。`hitCount` / `hitSpend` で回数を数え、
-`cutCircle` (円に触れたブロック) か `damageBlock` (1つ) で当てる (どれも game/drill.js)。威力は `weaponDmg(e)` (レベル込み・整数)。
+ダメージは整数: 装備は `dmg` (強化の段ごとの1回の威力の表) と `hz` (1秒に当てる回数) と `enHits` (この回数当てるごとに耐久が 1 減る)。
+`hitCount` で回数を数え、`energyHits` (耐久が尽きていたら 0) を通し、`cutCircle(…, n, 威力, …)` (円に触れたブロック。装甲はブロックごとに引く)
+か `damageBlock(i, n * blockDmg(威力, 素材))` (1つ) で当て、当たったら `spendHits(e, n)`、最後に `hitSpend` (game/drill.js・data/ship.js)。
 当てた装備 `e` を最後の引数で渡すと、与ダメージの数字がその種類の色で出る (render/dmg-pop.js。とどめの一撃は大きく)。
+威力が装甲に届かないと毎回 1 しか入らない。ボットはそういう硬いブロックを狙わない。
 
 ### 装備を足す (ミサイル / ビーム / 別のボット …)
-1. `js/data/equipment.js`: EQUIPS に `{ slot, kind, art: "equip/<キー>", icon?, name, desc, dmg, hz, cost?: { 素材: 個数 }, 性能 }`。
+1. `js/data/equipment.js`: EQUIPS に `{ slot, kind, art: "equip/<キー>", icon?, name, desc, dmg: [段ごとの威力], hz, enHits, cost?: { 素材: 個数 }, up: [段ごとの強化の素材], 性能 }`。
+   `up` は `dmg` より1つ少ない (up[n-1] = Lv n → n+1)。作った装備はその素材で強化する。
    新しい種類なら EQUIP_KINDS (名前と、与ダメージの数字の色 `pop`)・SLOTS (機体アートの座標・`areas` = 装備モーダルの受け口)・ui/panel.js の PANEL_TABS にも足す
 2. `js/svg/equip.js`: `defSVG("equip/<キー>", vb, (args) => …)`。原点 = スロットの取り付け点。`args.anim` で DOM 用の動き、`args.off` などでキャンバス用のコマ
 3. `js/render/art.js`: `EQUIP_ART.<キー> = { frames: [...svgBake], draw(slot, S, now) }` (機体に付くもの) か `drawWorld(now)` (ボットのように飛ぶもの)
 4. 装備の効果 (game/ に新しいファイル)。`loop.js` から呼ぶ。check.js の「7. 重さ」の計測にも足す
-5. 手に入れ方: `cost` を書けば右パネルのタブで制作できる (`craftItem`)。付け替えは装備モーダル (ui/equip-modal.js) と武器のタブがそのまま扱う
+5. 手に入れ方: `cost` を書けば右パネルのタブで制作できる (`craftItem`。宇宙基地でだけ)。強化 (`upgradeItem`) も同じタブ。付け替えは装備モーダル (ui/equip-modal.js) と武器のタブがそのまま扱う (どこでもできる)
 6. 空きのスロットは `state.equip[slot] = ""` (キーを消さない。消すとセーブの読み込みで既定の装備が戻る)
 
 ### UI アイコンを足す
 `js/svg/ui.js` に `defSVG("ui/<キー>", [0,0,24,24], …)`、使う側は `uiIcon("キー")`。
+
+## 耐久と宇宙基地 (ゲームの基本の流れ)
+
+- **耐久** (`state.hp`、HUD の HULL・緑) = エネルギー。いつも整数。減り方は3つ (data/ship.js):
+  攻撃 (`enHits` 回当てるごとに 1。ドリルは 4 回) / 時間 (基地の外で `ENERGY_TIME` = 2 秒で 1) / 高速移動 (`ENERGY_BOOST` = さらに 1 秒で 3)。
+  端数は `drainEnergy` が `energy.debt` にためて 1 ずつ引く (回復は `fillEnergy`)。
+  0 になると掘れず (ドリルは空回り・ボットは狙わない)、高速移動もできない。少ないと HUD が黄色、尽きたら赤く点滅し、画面の端に基地の方向の矢印が出る
+- 上限 = `shipMaxHp()` = 基本 (`HULL_BASE` = 100) + 自機のレベル × `HULL_PER_LV` + 船体の強化 (`HULL`。data/ship.js)
+- 船体の強化に使うのは硬い素材だけ (砂利・石・石炭・銅・鉄・苔石・化石・水晶・岩盤。ユーザーの指示)。強化しても耐久はそのまま (増えた分は基地で回復)
+- **宇宙基地** (game/base.js): 惑星の真上・雲より高い所。新しいゲームはここの発着台から始まる。
+  中心から `DOCK_R` 以内に入ると入港 → 耐久が**ゆっくり**回復 (空から満タンまで `REPAIR_SEC` = 20 秒。上限が増えても同じ秒数)。
+  満タンで「修復完了」。入港中だけ右パネルの「制作」「強化」が押せる (`atBase()`)
+- 素材がそろうと、右パネルのタブとカードに黄色の印 (基地の外でも出る = 帰る目安)
+
+## バランス (星核まで約30時間)
+
+- 数字はすべてデータの表にある: 素材の `hp` `ar` (data/materials.js)・深さの硬さ `hpDepthMul` (data/planet.js)・
+  装備の `dmg` `up` (data/equipment.js)・船体の `HULL` と耐久 (data/ship.js)・経験値 `xpNeed` (core/state.js)
+- 変えたら `node tools/check.js` の「10. バランス」を見る:
+  - 制作と強化に使う素材の合計が、星にある量の 60% 以内か (星は増えないので、超えると先へ進めなくなる)
+  - 星核にたどり着くまでの見積もり (むだなく動いたとき) が 12〜24 時間か。実際のプレイは寄り道・探索で 1.5〜2 倍 = 約30時間を狙う
+- 層ごとの壁: 土の層 (装甲 0〜3) → 石の層 (石 8・石炭 10・銅 14・鉄 20) → 洞窟の水晶 (28) → 岩盤の輪 (45) → 星核 (70)
+- 目安を変えるときは BUDGET (`costShare` `coreHours`) をユーザーに相談してから
 
 ## 重さのきまり
 
@@ -118,6 +151,7 @@ tools/      check.js (点検) / gallery.html (アセット図鑑。ブラウザ�
 ## セーブ
 
 - `bish-save` (状態, `SAVE_VERSION`) と `bish-planet-v<PLANET_VER>` (壊したセルのビットマップ)
+- セーブが読めない (無い・版が違う) ときは新しいゲーム: 宇宙基地から始まり、惑星も新品 (前の破壊ビットマップは読まず、最初の保存で上書き)
 - state に項目を足すときは `defaultState()` に既定値を足すだけでよい (読み込みは型が合うものだけ採る)
 - 形を壊す変更は `SAVE_VERSION` を上げる (開発中は古いセーブを捨てて新しく始める)
 
@@ -127,9 +161,13 @@ tools/      check.js (点検) / gallery.html (アセット図鑑。ブラウザ�
 - 同じものを同じ画面に何度も描かない (例: 装備は機体の上か予備のどちらか一方にだけ出す)
 - 付け替えなどの操作は、ドラッグ & ドロップを基本に、タップでもできるようにする (pointer イベントで、マウス・指・ペン共通)
 - 開いている間ゲームを止める画面 (設定・装備モーダル) は `isPaused()` (game/loop.js) に足す
+- 制作・強化のボタンは基地の外では押せない (無効にして「制作と強化は宇宙基地で」の札を出す)。付け替えはどこでもできる
 
 ## 変えないこと (決めたこと)
 
 - ドリルは近接装備。だから機体はワールドの大きさで描く (引きすぎたときだけ最小の大きさを保つ: draw.js の SHIP_MIN_ZOOM)
 - 慣性なしの移動・スペースで ×10 の高速移動は前作から引き継ぐ
 - 惑星は同心円の地層ではなく、6つの地方がぐるりと並ぶ形
+- 自機のレベルで武器の威力は上がらない (耐久が増える)。武器は素材で強化する。ダメージは max(1, 威力 − 装甲)
+- 新しいゲームは宇宙基地から。修復・制作・強化は宇宙基地でだけ。修復はゆっくり
+- 耐久は掘る・時間・高速移動で減る。初期値は 100

@@ -276,8 +276,8 @@ function setIf(bx, by, m, test){ const i = cellAt(bx, by); if (i >= 0 && test(i)
     PLANET_TOTAL++;
   }
 })();
-// 深さによる硬さの倍率 (地表 1 → 中心 2.5)
-function hpDepthMul(r){ return 1 + 1.5 * clamp(1 - r / SEA, 0, 1); }
+// 深さによる硬さの倍率 (地表 1 → 中心 4)
+function hpDepthMul(r){ return 1 + 3 * clamp(1 - r / SEA, 0, 1); }
 
 // いる場所: depth > 0 なら地中 (ブロック数)、< 0 なら地表から離れた距離。inSea = 海の中
 function locationAt(x, y){
@@ -375,7 +375,9 @@ function savePlanet(force){
 }
 function loadPlanet(){
   let raw = null;
-  try { raw = localStorage.getItem(PLANET_KEY); } catch (e) {}
+  // 新しいゲームは新品の惑星 (前のゲームの破壊は読まず、最初の保存で上書きする)
+  if (saveLoaded) try { raw = localStorage.getItem(PLANET_KEY); } catch (e) {}
+  else planetDirty = true;
   if (raw){
     try {
       const bin = atob(raw);

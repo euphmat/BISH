@@ -1,7 +1,8 @@
 "use strict";
 /* =========================================================
    render/draw.js - 1フレームの描画
-   奥から: 星 (視差) → 宙域の格子 → 惑星 → 宙域の縁 → 高速移動の演出 → ボット → 自機と装備 → 採掘の演出 → スピードライン → 与ダメージの数字
+   奥から: 星 (視差) → 宙域の格子 → 惑星 → 宇宙基地 → 宙域の縁 → 高速移動の演出 → ボット → 自機と装備 → 採掘の演出
+           → スピードライン → 与ダメージの数字 → 宇宙基地の方向の矢印 (耐久が少ないとき)
    ========================================================= */
 
 // ---------- 星 (3層の視差) ----------
@@ -67,6 +68,45 @@ function drawWorldEdge(){
   ctx.strokeStyle = "rgba(255,90,74,.65)"; ctx.lineWidth = 2; ctx.setLineDash([10, 8]);
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
   ctx.setLineDash([]); ctx.lineWidth = 1;
+}
+
+// ---------- 宇宙基地 (game/base.js)。ワールドの大きさで描く。画面の外なら描かない ----------
+const BASE_VIEW_R = 150;   // 太陽電池パネルの先までの半径 (ワールド単位)
+const BASE_PANEL_X = 30;   // パネルの付け根 (ハブの中心から)
+function drawBase(now){
+  const sx = toScreenX(BASE_X), sy = toScreenY(BASE_Y), S = zoom, rr = BASE_VIEW_R * S;
+  if (sx < -rr || sy < -rr || sx > CW + rr || sy > CH + rr) return;
+  uaXf(sx, sy, 0); uaImg(BASE_ART.panel, BASE_PANEL_X * S, 0, S);
+  uaXf(sx, sy, 0, -1, 1); uaImg(BASE_ART.panel, BASE_PANEL_X * S, 0, S);   // 左は鏡写し
+  uaXf(sx, sy, base.spin); uaImg(BASE_ART.ring, 0, 0, S);
+  uaXf(sx, sy, 0); uaImg(BASE_ART.hub, 0, 0, S);
+  uaEnd();
+  // 発着台の光: 入港中は脈打ち (回復している間は速く・緑)、入港した瞬間は広がる輪
+  const age = (now - base.dockAt) / 700;
+  if (base.docked || age < 1){
+    ctx.strokeStyle = base.charging ? "#57e39a" : "#7df9ff"; ctx.lineWidth = Math.max(1, 1.5 * S);
+    ctx.globalAlpha = base.docked ? 0.35 + 0.25 * Math.sin(now / (base.charging ? 110 : 260)) : 0;
+    ctx.beginPath(); ctx.arc(sx, sy, 15 * S, 0, Math.PI * 2); ctx.stroke();
+    if (age < 1){
+      ctx.globalAlpha = 1 - age;
+      ctx.beginPath(); ctx.arc(sx, sy, (15 + age * 50) * S, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.globalAlpha = 1; ctx.lineWidth = 1;
+  }
+}
+// 耐久が少ない / 尽きたとき、宇宙基地が画面の外なら、画面の端に基地の方向の矢印を出す
+function drawBaseArrow(now){
+  if (base.docked || state.hp >= shipMaxHp() * ENERGY_LOW) return;
+  const bx = toScreenX(BASE_X), by = toScreenY(BASE_Y), m = 44;
+  if (bx > m && by > m && bx < CW - m && by < CH - m) return;
+  const cx = CW / 2, cy = CH / 2, dx = bx - cx, dy = by - cy;
+  const k = Math.min((CW / 2 - m) / Math.max(Math.abs(dx), 1e-6), (CH / 2 - m) / Math.max(Math.abs(dy), 1e-6));
+  ctx.save();
+  ctx.translate(cx + dx * k, cy + dy * k); ctx.rotate(Math.atan2(dy, dx));
+  ctx.globalAlpha = 0.65 + 0.35 * Math.sin(now / 150);
+  ctx.fillStyle = state.hp > 0 ? "#ffc83d" : "#ff6a5a";
+  ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-9, -11); ctx.lineTo(-3, 0); ctx.lineTo(-9, 11); ctx.closePath(); ctx.fill();
+  ctx.restore();
 }
 
 /* ---------- 自機 ----------
@@ -148,6 +188,7 @@ function draw(now){
   drawStars();
   drawGrid();
   drawPlanet(now);
+  drawBase(now);
   drawWorldEdge();
   drawBoostFx(now);
   drawEquipWorld(now);
@@ -155,4 +196,5 @@ function draw(now){
   drawFx(now);
   if (player.boosting && !state.fxLow) drawSpeedLines(now);
   drawDmgPops(now);   // 与ダメージの数字 (render/dmg-pop.js)
+  drawBaseArrow(now);
 }

@@ -7,18 +7,20 @@
    ========================================================= */
 
 const SAVE_KEY = "bish-save";
-const SAVE_VERSION = 2;
+const SAVE_VERSION = 3;
 
 function defaultState(){
   return {
     v: SAVE_VERSION,
-    // --- 自機 (位置は player.js が「惑星の上空」に決める。NaN = まだ無い) ---
+    // --- 自機 (位置は player.js が「宇宙基地」に決める。NaN = まだ無い) ---
     px: NaN, py: NaN, angle: Math.PI / 2,
     lv: 1, xp: 0,
-    hp: 100, maxHp: 100,
-    // --- 装備: スロット → 装備のキー (data/equipment.js。空きは "") / 持っている装備 ---
+    hp: NaN,               // 耐久 (エネルギー)。NaN = 満タンで始める (上限は data/ship.js の shipMaxHp)
+    hullLv: 1,             // 船体の強化の段 (data/ship.js の HULL)
+    // --- 装備: スロット → 装備のキー (data/equipment.js。空きは "") / 持っている装備 / 強化の段 ---
     equip: { nose: "drill_starter", wing: "", bot: "" },
     owned: { drill_starter: true },
+    wlv: { drill_starter: 1 },
     // --- 素材: キー → 個数 (一度でも手に入れたものは found に残る) ---
     mats: {},
     found: {},
@@ -45,6 +47,7 @@ function loadState(){
   let raw = null;
   try { raw = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); } catch (e) { raw = null; }
   if (!isPlainObj(raw) || raw.v !== SAVE_VERSION) return s;
+  saveLoaded = true;
   for (const k of Object.keys(s)){
     const v = raw[k], d = s[k];
     if (isPlainObj(d)){ if (isPlainObj(v)) s[k] = Object.assign(d, v); }
@@ -54,6 +57,7 @@ function loadState(){
   return s;
 }
 
+let saveLoaded = false;   // セーブを読み込めたか (読めなかったら新しいゲーム: 古い惑星の破壊も読まない)
 const state = loadState();
 
 let saveBlocked = false;   // セーブ削除中は、ページを離れる時の自動保存で書き戻さない

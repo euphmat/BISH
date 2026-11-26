@@ -1,6 +1,6 @@
 "use strict";
 /* =========================================================
-   render/art.js - 焼いたアートをキャンバスに描く (自機と装備)
+   render/art.js - 焼いたアートをキャンバスに描く (自機と装備・宇宙基地)
 
    アートの中身 (SVG) は js/svg/ にあり、ここでは svgBake で焼いた画像を drawImage するだけ。
    毎フレーム SVG を描き直すことはしない (重くなるため)。
@@ -34,6 +34,13 @@ const ART = {
   shadow: svgBake("ship/shadow", 2),
   flame: svgBake("ship/flame", 5),
   ghost: svgBake("ship/ghost", 3),
+};
+
+// 宇宙基地の部品 (svg/base.js)。1 アート単位 = 1 ワールド単位。描き方は render/draw.js の drawBase
+const BASE_ART = {
+  ring: svgBake("base/ring", 3.4),
+  hub: svgBake("base/hub", 4),
+  panel: svgBake("base/panel", 4),
 };
 
 /* ---------- 装備ごとのキャンバスでの描き方 (キー = data/equipment.js の装備のキー) ----------

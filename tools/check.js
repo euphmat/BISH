@@ -12,8 +12,11 @@
    3. SVG アセット: 壊れた形・id の書き方 ($名前)・参照切れ・使ってはいけない要素・大きさの上限
    4. 抜け: 素材のアイコンとテクスチャ、装備の絵、コードで使っている SVG 名が全部あるか
    5. 起動: 仮の DOM で全部を読み込み、警告やエラーが出ないか
-   6. 遊び: 出撃して掘り、すり抜けないこと・素材が増えること・保存と読み込み
-            右パネルのタブ・制作 (リーフブレード / クラウドボット)・ブレードとボットがブロックを壊すこと
+   6. 遊び: 宇宙基地から出撃して掘り、すり抜けないこと・素材が増えること・保存と読み込み
+            装甲 (硬いブロックには 1 しか入らない)
+            耐久 (掘る・時間・高速移動で減り、尽きたら掘れず高速移動もできない、入港するとゆっくり回復)
+            レベルアップで耐久が増え、武器の威力は変わらないこと
+            右パネルのタブ・制作と強化は宇宙基地でだけ (リーフブレード / クラウドボット / 船体)・ブレードとボットがブロックを壊すこと
             当てるたびに与ダメージの数字が出ること (値・とどめ・書き方)
    ダメージと HP はすべて 1 以上の整数 (小数は使わない) ことも確かめる
    7. 重さ: 1フレームの処理時間・描画命令の数・テクスチャを焼く時間が目安に収まるか
@@ -21,6 +24,7 @@
    8. 音: 全部の効果音を焼いて、割れ・無音・NaN・ループのつなぎ目・焼く時間とメモリを確かめる。
           仮の Web Audio で鳴らし (掘る・壊す・装備・BGM)、効果音と BGM の大きさのバランスを LUFS で測る
    9. アセット図鑑が組み立てられるか
+  10. バランス: 制作と強化に使う素材が星にある量に収まるか・星核にたどり着くまでの時間の見積もり
    ========================================================= */
 
 const fs = require("fs"), path = require("path"), vm = require("vm");
@@ -49,6 +53,8 @@ const BUDGET = {
   soundNodesPerSec: 90,      // 掘っている間に1秒に作る Web Audio のノード (鳴らす音1つにつき1つ)
   dmgPopMs: 3,               // 与ダメージの数字を同時に出せるだけ出したときの描画の JS 時間 (Node)
   dmgPopCallsWorst: 6000,    // 同上で、全部ちがう数字のとき (札が足りず1字ずつ描く分が出る) の描画命令
+  costShare: 0.6,            // 制作と強化に使う素材の合計 ÷ 星にある量 (星は増えないので、超えると先へ進めなくなる)
+  coreHours: [12, 24],       // 星核にたどり着くまでの見積もり (むだなく動いたとき。実際は寄り道・探索で 1.5〜2 倍の 30 時間ほどを目指す)
 };
 
 /* ===== 1. 構文と読み込み順 ===== */
@@ -178,7 +184,10 @@ function boot(){
     HP, MAXHP, ORIG, NCELL, cellAlive, weaponDmg, weaponDps, canCraft, updateBlade, updateBot, blade, bot,
     SFX, MAT_SFX, sfxBake, dspLoud, SND_LOUD, SND_SR, SND_MIX, MUSIC_SRC, snd, sndStats, bgm, gsnd, sfx, sndUnlock, sndPump, sndQueue, sndData,
     updateSound, volCurve, MUS_BPM,
-    dmgPop, spawnDmgPop, drawDmgPops, popGlyphs, POP_G, POP_GLYPHS, fmt, damageBlock, EQUIP_KINDS };})()`,
+    dmgPop, spawnDmgPop, drawDmgPops, popGlyphs, POP_G, POP_GLYPHS, fmt, damageBlock, EQUIP_KINDS,
+    base, BASE_X, BASE_Y, DOCK_R, atBase, updateBase, shipMaxHp, HULL, HULL_BASE, HULL_PER_LV, hullLv, xpNeed, addXp,
+    MAT_AR, MAT_ID, blockDmg, cutCircle, weaponLv, weaponMaxLv, upCost, canUpgrade, upgradeItem, hullUpgrade, SEA, GC,
+    ENERGY_TIME, ENERGY_BOOST, REPAIR_SEC, energy };})()`,
     context, { filename: "bish-bundle.js" });
   let t = 0;
   const step = n => { for (let i = 0; i < n; i++){ t += 1000 / 60; audio.now = t / 1000; const q = rafQ; rafQ = []; q.forEach(f => f(t)); } };
@@ -200,16 +209,24 @@ const hpNotInt = () => { let n = 0; for (let i = 0; i < G.NCELL; i++) if (G.ORIG
 {
   const badMat = G.MAT_LIST.filter(m => !Number.isInteger(m.hp) || m.hp < 1).map(m => m.key);
   check(!badMat.length && !hpNotInt(), badMat.length ? `素材の hp が整数でない: ${badMat.join(", ")}` : "ブロックの HP はすべて 1 以上の整数");
-  const bad = [], lv0 = G.state.lv;
-  for (let lv = 1; lv <= 150; lv++){
-    G.state.lv = lv;
-    for (const [k, e] of Object.entries(G.EQUIPS)){
-      const d = G.weaponDmg(e);
-      if (!Number.isInteger(d) || d < 1 || !Number.isInteger(e.hz) || e.hz < 1 || !Number.isInteger(G.weaponDps(e))) bad.push(`${k} Lv${lv}: 威力 ${d} × ${e.hz}回`);
-    }
+  const bad = [];
+  for (const [k, e] of Object.entries(G.EQUIPS)){
+    if (!Array.isArray(e.dmg) || !e.dmg.length) { bad.push(`${k}: dmg は段ごとの配列`); continue; }
+    if (!Array.isArray(e.up) || e.up.length !== e.dmg.length - 1) bad.push(`${k}: 強化の段 up は dmg より1つ少ない (${(e.up || []).length} / ${e.dmg.length - 1})`);
+    if (!Number.isInteger(e.hz) || e.hz < 1 || !Number.isInteger(e.enHits) || e.enHits < 1) bad.push(`${k}: hz と enHits は 1 以上の整数`);
+    e.dmg.forEach((d, i) => {
+      if (!Number.isInteger(d) || d < 1) bad.push(`${k} Lv${i + 1}: 威力 ${d}`);
+      if (i && d <= e.dmg[i - 1]) bad.push(`${k} Lv${i + 1}: 強化しても威力が上がらない (${e.dmg[i - 1]} → ${d})`);
+      for (const m of G.MAT_LIST){ const x = G.blockDmg(d, m.id); if (!Number.isInteger(x) || x < 1) bad.push(`${k} Lv${i + 1} → ${m.key}: ${x}`); }
+    });
   }
+  check(!bad.length, bad.length ? `威力が整数でない・段がおかしい: ${bad.slice(0, 3).join(" | ")}` : `武器 ${Object.keys(G.EQUIPS).length} 種の威力は全部の段で 1 以上の整数・強化するほど上がる・装甲を引いても 1 以上`);
+  const badAr = G.MAT_LIST.filter(m => !Number.isInteger(m.ar) || m.ar < 0).map(m => m.key);
+  check(!badAr.length, badAr.length ? `素材の装甲 ar が 0 以上の整数でない: ${badAr.join(", ")}` : "素材の装甲はすべて 0 以上の整数");
+  const lv0 = G.state.lv, badHp = [];
+  for (let lv = 1; lv <= 150; lv++) for (let h = 1; h <= G.HULL.length; h++){ const v = G.shipMaxHp(lv, h); if (!Number.isInteger(v) || v < 1) badHp.push(`Lv${lv} 船体${h}: ${v}`); }
   G.state.lv = lv0;
-  check(!bad.length, bad.length ? `威力が整数でない: ${bad.slice(0, 3).join(" | ")}` : `武器 ${Object.keys(G.EQUIPS).length} 種の威力は Lv 1〜150 で 1 以上の整数`);
+  check(!badHp.length && Number.isInteger(G.state.hp), badHp.length ? `耐久の上限が整数でない: ${badHp.slice(0, 3).join(" | ")}` : `耐久の上限は自機 Lv 1〜150 ・船体 ${G.HULL.length} 段で整数`);
 }
 
 /* ===== 4. SVG アセット ===== */
@@ -273,6 +290,7 @@ head("5. 抜け (素材・装備・コードで使っている名前)");
     if (!G.SLOTS[e.slot]) missing.push(`装備「${e.name}」のスロット ${e.slot}`);
     if (e.icon && !G.SVG_ASSETS[e.icon]) missing.push(`装備「${e.name}」のアイコン ${e.icon} (js/svg/equip.js)`);
     for (const m in e.cost || {}) if (!G.MAT_LIST.some(x => x.key === m)) missing.push(`装備「${e.name}」の制作に使う素材 ${m}`);
+    (e.up || []).forEach((c, i) => { for (const m in c) if (!G.MAT_LIST.some(x => x.key === m) || !(c[m] > 0)) missing.push(`装備「${e.name}」の強化 Lv${i + 2} に使う素材 ${m}`); });
   }
   // コードの中で文字列で指定している SVG の名前
   const used = new Set();
@@ -295,6 +313,7 @@ head("5. 抜け (素材・装備・コードで使っている名前)");
     }
   }
   for (const n of usedSnd) if (!G.SFX[n]) missing.push(`コードで鳴らしている音 ${n} (js/sound/sfx.js)`);
+  G.HULL.forEach((h, i) => { for (const m in h.cost || {}) if (!G.MAT_LIST.some(x => x.key === m) || !(h.cost[m] > 0)) missing.push(`船体の強化 Lv${i + 1} に使う素材 ${m}`); });
   for (const k of Object.keys(G.SLOTS)) if (!G.SFX["eq/" + k]) missing.push(`スロット「${G.SLOTS[k].name}」に付けた音 eq/${k} (js/sound/sfx.js)`);
   if (missing.length) missing.forEach(m => ng("無い: " + m));
   else ok(`素材 ${G.MAT_LIST.length} 種・装備 ${Object.keys(G.EQUIPS).length} 種・コード中の SVG 名 ${used.size} 個・音の名前 ${usedSnd.size} 個がそろっている`);
@@ -316,6 +335,8 @@ if (!QUICK){
   head("6. 遊び");
   B.fire("startBtn", "click", {});
   check(!G.isPaused(), "出撃できる");
+  B.step(1);
+  check(G.atBase() && Math.hypot(G.player.x - G.BASE_X, G.player.y - G.BASE_Y) < 1 && G.state.hp === G.shipMaxHp(), `新しいゲームは宇宙基地の発着台から、耐久 ${G.state.hp} の満タンで始まる`);
   key("s", true);
   let ov = 0, firstDrill = -1;
   for (let f = 0; f < 60 * 20; f++){ B.step(1); ov = Math.max(ov, overlap()); if (firstDrill < 0 && G.drill.on) firstDrill = f; }
@@ -324,8 +345,52 @@ if (!QUICK){
   check(ov < 0.5, `ブロックをすり抜けない (めり込み最大 ${ov.toFixed(3)})`);
   const got = Object.values(G.state.mats).reduce((a, b) => a + b, 0);
   check(G.broken > 10 && got === G.broken, `掘ったブロック ${G.broken} 個 = 手に入れた素材 ${got} 個`);
+  check(!G.atBase() && G.state.hp < G.shipMaxHp() && Number.isInteger(G.state.hp), `掘ると耐久が減る (${G.state.hp} / ${G.shipMaxHp()})`);
   key("w", true); key(" ", true); B.step(60 * 3); key("w", false); key(" ", false);
   check(G.locationAt(G.player.x, G.player.y).depth < 0, "掘った穴を通って宇宙へ戻れる");
+  // 装甲: スターター・ドリル (威力 6) で石 (装甲 8) を削ると 1 ずつしか入らない
+  {
+    const stone = G.MAT_ID.stone, e = G.EQUIPS.drill_starter;
+    let i = -1;
+    for (let k = 0; k < G.NCELL && i < 0; k++) if (G.cellAlive(k) && G.ORIG[k] === stone && G.HP[k] > 10) i = k;
+    const cx = G.g2w(i % G.D) + G.BS / 2, cy = G.g2w((i / G.D) | 0) + G.BS / 2, hp0 = G.HP[i];
+    G.cutCircle(cx, cy, 2, 3, G.weaponDmg(e), 80000, {}, cx, cy, e);
+    check(G.HP[i] === hp0 - 3 && G.blockDmg(15, stone) === 15 - G.MAT_AR[stone], `装甲: 威力 6 のドリルで石 (装甲 ${G.MAT_AR[stone]}) には 1 ずつ・威力 15 なら ${15 - G.MAT_AR[stone]} ずつ`);
+  }
+  // 耐久が尽きると掘れない → 宇宙基地に入港すると満タン
+  {
+    const p = G.player;
+    let y = -6000; while (G.locationAt(0, y).depth < -0.6) y += 2;
+    p.x = 0; p.y = y; p.angle = Math.PI / 2; G.state.hp = 0;
+    const b0 = G.broken;
+    key("s", true); B.step(60 * 2); key("s", false);
+    check(G.broken === b0 && !G.drill.on && G.state.hp === 0, "耐久が尽きると、押し当ててもブロックを掘れない");
+    p.x = G.BASE_X + 1500; p.y = G.BASE_Y;
+    const x0 = p.x;
+    key("a", true); key(" ", true); B.step(30); key("a", false); key(" ", false);
+    check(!G.player.boosting && x0 - p.x < 200, `耐久が尽きると高速移動もできない (0.5秒で ${(x0 - p.x).toFixed(0)} 進む = ふつうの速さ)`);
+    // 時間と高速移動でも減る (宇宙基地の外)
+    G.state.hp = 80; G.energy.debt = 0; B.step(60 * 10);
+    const idle = 80 - G.state.hp;
+    G.state.hp = 80; G.energy.debt = 0;
+    key("d", true); key(" ", true); B.step(60); key("d", false); key(" ", false);   // 基地から離れる向きへ
+    const boost = 80 - G.state.hp;
+    check(Math.abs(idle - 10 * G.ENERGY_TIME) <= 1 && Math.abs(boost - (G.ENERGY_TIME + G.ENERGY_BOOST)) <= 1,
+      `宇宙基地の外では何もしなくても耐久が減り (10秒で ${idle})、高速移動の間はもっと減る (1秒で ${boost})`);
+    // 入港するとゆっくり回復する
+    G.state.hp = 0;
+    p.x = G.BASE_X; p.y = G.BASE_Y + 20; B.step(60);
+    const after1 = G.state.hp, max = G.shipMaxHp();
+    check(G.atBase() && after1 > 0 && after1 < max * 0.2, `宇宙基地に入港すると、耐久がゆっくり回復する (1秒で ${after1} / ${max})`);
+    B.step(60 * G.REPAIR_SEC);
+    check(G.state.hp === max && !G.base.charging, `${G.REPAIR_SEC} 秒ほどで満タンになる (修復完了)`);
+  }
+  // レベルアップ: 耐久の上限が増え、武器の威力は変わらない
+  {
+    const e = G.EQUIPS.drill_starter, d0 = G.weaponDmg(e), m0 = G.shipMaxHp(), lv0 = G.state.lv;
+    G.addXp(G.xpNeed(G.state.lv), 90000);
+    check(G.state.lv === lv0 + 1 && G.weaponDmg(e) === d0 && G.shipMaxHp() === m0 + G.HULL_PER_LV, `レベルアップで耐久の上限が ${G.HULL_PER_LV} 増え、ドリルの威力 ${d0} は変わらない`);
+  }
   check((B.els.shipCard._html || "").includes("<svg"), "右パネルの機体カードに機体の絵が出る");
 
   // 装備モーダル
@@ -370,9 +435,13 @@ if (!QUICK){
 
   // 右パネルのタブ
   const tabs = B.els.panelTabs._html || "";
-  check(["メインウェポン", "サブウェポン", "ボット", "素材"].every(t => tabs.includes(`>${t}`)) && (tabs.match(/data-tab=/g) || []).length === 4, "右パネルに 4 つのタブ (メインウェポン | サブウェポン | ボット | 素材)");
+  check(["メインウェポン", "サブウェポン", "ボット", "船体", "素材"].every(t => tabs.includes(`>${t}`)) && (tabs.match(/data-tab=/g) || []).length === 5, "右パネルに 5 つのタブ (メインウェポン | サブウェポン | ボット | 船体 | 素材)");
   const tab = k => B.fire("panelTabs", "click", { target: fakeEl("[data-tab]", { tab: k }) });
   const craft = k => B.fire("tabBody", "click", { target: fakeEl("[data-craft]", { craft: k }) });
+  const upgrade = k => B.fire("tabBody", "click", { target: fakeEl("[data-up]", { up: k }) });
+  // 宇宙基地に入る / 出る (右パネルは 0.2 秒ごとに組み直すので、それより長く進める)
+  const goBase = () => { G.player.x = G.BASE_X; G.player.y = G.BASE_Y; B.step(15); };
+  const leaveBase = () => { G.player.x = G.BASE_X + 400; G.player.y = G.BASE_Y; B.step(15); };
   tab("mats");
   check(G.state.tab === "mats" && (B.els.tabBody._html || "").includes("mat-card"), "素材のタブに素材が並ぶ");
   tab("main");
@@ -384,10 +453,36 @@ if (!QUICK){
   craft("blade_leaf");
   check(!G.state.owned.blade_leaf && G.state.mats.leaves === 499, "葉 499 枚では制作できない");
   G.state.mats.leaves = 520;
-  B.step(15);   // 数回/秒の更新で「作れる」に変わる
-  check(/data-tab="sub">サブウェポン<i class="pt-dot">/.test(B.els.panelTabs._html || "") && !/data-craft="blade_leaf" disabled/.test(B.els.tabBody._html || ""), "葉が 500 枚たまると、タブに印が付き制作できる");
+  leaveBase();   // 数回/秒の更新で「作れる」に変わる
+  check(/data-tab="sub">サブウェポン<i class="pt-dot">/.test(B.els.panelTabs._html || "") && /data-craft="blade_leaf" disabled/.test(B.els.tabBody._html || "") && (B.els.tabBody._html || "").includes("制作と強化は宇宙基地で"), "葉が 500 枚たまるとタブに印が付く。でも宇宙基地の外では制作できない");
+  craft("blade_leaf");
+  check(!G.state.owned.blade_leaf && G.state.mats.leaves === 520, "宇宙基地の外では、素材がそろっていても制作されない");
+  goBase();
+  check(G.atBase() && !/data-craft="blade_leaf" disabled/.test(B.els.tabBody._html || "") && (B.els.tabBody._html || "").includes("宇宙基地に入港中"), "宇宙基地に入港すると制作できる");
   craft("blade_leaf");
   check(G.state.owned.blade_leaf && G.state.equip.wing === "blade_leaf" && G.state.mats.leaves === 20, "リーフブレードを制作すると葉を 500 枚使い、サブウェポン (両翼) に付く");
+  // 強化: 作った武器はその素材 (葉) で強くなる。宇宙基地でだけ
+  {
+    const e = G.EQUIPS.blade_leaf, need = e.up[0].leaves;
+    G.state.mats.leaves = need; B.step(15);
+    check((B.els.tabBody._html || "").includes('data-up="blade_leaf"') && !/data-up="blade_leaf" disabled/.test(B.els.tabBody._html || ""), `リーフブレードのカードに「強化」(葉 ${need} 枚)`);
+    leaveBase(); upgrade("blade_leaf");
+    check(G.weaponLv(e) === 1 && G.state.mats.leaves === need, "宇宙基地の外では強化できない");
+    goBase(); upgrade("blade_leaf");
+    check(G.weaponLv(e) === 2 && G.weaponDmg(e) === e.dmg[1] && G.state.mats.leaves === 0, `入港して強化すると葉を ${need} 枚使い、Lv2・威力 ${e.dmg[0]} → ${e.dmg[1]}`);
+  }
+  // 船体の強化: 耐久の上限が増える
+  {
+    tab("hull");
+    const h = G.HULL[1], m0 = G.shipMaxHp();
+    for (const m in h.cost) G.state.mats[m] = h.cost[m];
+    B.step(15);
+    check(/data-tab="hull">船体<i class="pt-dot">/.test(B.els.panelTabs._html || "") && (B.els.tabBody._html || "").includes("耐久"), "船体のタブ: 素材がそろうと印が付き、耐久が見える");
+    const hp0 = G.state.hp;
+    B.fire("tabBody", "click", { target: fakeEl("[data-hull]", { hull: "1" }) });
+    check(G.hullLv() === 2 && G.shipMaxHp() === m0 + h.hp && G.state.hp === hp0 && Object.keys(h.cost).every(m => G.state.mats[m] === 0), `船体を強化すると耐久の上限が ${m0} → ${G.shipMaxHp()} (増えた分は基地でゆっくり回復)`);
+    tab("sub");
+  }
   // ブレード: 刃の当たりの円にあるブロックを、刃だけで壊せる
   {
     const e = G.EQUIPS.blade_leaf, p = G.player;
@@ -420,6 +515,7 @@ if (!QUICK){
     check(!bad.length, bad.length ? `数字の書き方が fmt とちがう: ${bad.slice(0, 4).join(" | ")}` : "数字の書き方は fmt と同じ (1万以上は 12.3K など。カンマなし)");
   }
   // ボット: 雲 100 個でクラウドボットを作る → 自機が止まっていても、まわりのブロックを壊す
+  goBase();
   G.state.mats.cloud = 100;
   tab("bot");
   craft("bot_cloud");
@@ -434,6 +530,7 @@ if (!QUICK){
     for (let f = 0; f < 60 * 8; f++){ B.step(1); far = Math.max(far, Math.hypot(G.bot.x - p.x, G.bot.y - p.y)); }
     const got = Object.values(G.state.mats).reduce((a, c) => a + c, 0) - m0, n = G.broken - b0;
     check(G.bot.active && n > 3 && got === n, `クラウドボットが自機のまわりのブロックを壊す (8秒で ${n} 個・素材 ${got} 個)`);
+    check(G.bot.target < 0 || G.MAT_AR[G.ORIG[G.bot.target]] < G.weaponDmg(G.EQUIPS.bot_cloud), "ボットは威力が装甲に届かない硬いブロックを狙わない");
     check(far < G.EQUIPS.bot_cloud.range * 1.6, `ボットは自機から離れすぎない (最大 ${far.toFixed(0)})`);
     G.equipItem("drill_starter"); G.equipItem("blade_leaf");
   }
@@ -444,7 +541,7 @@ if (!QUICK){
   B.fire("window", "keydown", { key: "Escape", code: "Escape", target: {}, preventDefault(){} });
   // 作った装備は保存して読み込んでも残る
   B.fire("window", "pagehide", {});
-  { const B4 = boot(); B4.step(1); const s4 = B4.G.state; check(s4.owned.blade_leaf && s4.owned.bot_cloud && s4.equip.wing === "blade_leaf" && s4.equip.bot === "bot_cloud" && s4.tab === "bot", "作った装備とタブは、保存して読み込んでも残る"); }
+  { const B4 = boot(); B4.step(1); const s4 = B4.G.state; check(s4.owned.blade_leaf && s4.owned.bot_cloud && s4.equip.wing === "blade_leaf" && s4.equip.bot === "bot_cloud" && s4.tab === "bot" && s4.wlv.blade_leaf === 2 && s4.hullLv === 2, "作った装備・強化の段・船体・タブは、保存して読み込んでも残る"); }
 }
 
 /* ===== 7. 重さ ===== */
@@ -456,6 +553,7 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
   check(G.locationAt(p.x, p.y).depth >= depthAt, `計測地点: 地下 ${Math.floor(G.locationAt(p.x, p.y).depth)}m`);
   // 移動と掘削の処理時間 (全部の武器を付けて、下に押し当てて掘り続ける)
   for (const k in G.EQUIPS){ G.state.owned[k] = true; G.equipItem(k); }
+  G.state.hp = 1e6;   // 計測中に耐久が尽きないように
   key("s", true);
   const N = 600, t0 = performance.now(); let drilling = 0, cutting = 0;
   for (let i = 0; i < N; i++){
@@ -564,6 +662,7 @@ head("8. 音 (焼く・鳴らす・音量バランス)");
   const p = G.player;
   { let y = -6000; while (G.locationAt(0, y).depth < 18) y += 12; p.x = 0; p.y = y; }
   for (const k in G.EQUIPS){ G.state.owned[k] = true; G.equipItem(k); }
+  G.state.hp = 1e6;   // 計測中に耐久が尽きないように
   const by0 = Object.assign({}, G.sndStats.byName), sum = re => Object.entries(G.sndStats.byName).filter(([k]) => re.test(k)).reduce((a, [k, v]) => a + v - (by0[k] || 0), 0);
   key("s", true); B.step(30);
   const nodes0 = audio.nodes, params0 = audio.params, src0 = audio.sources, frames = 60 * 4;
@@ -662,6 +761,110 @@ head("9. アセット図鑑");
       check(n > 0 && !logs.length, `図鑑を組み立てられる (カード ${n} 枚${logs.length ? "・警告: " + logs.slice(0, 3).join(" | ") : ""})`);
     } catch (e){ ng("図鑑の組み立てに失敗: " + e.message); }
   }
+}
+
+/* ===== 10. バランス ===== */
+/* 星核にたどり着くまでの時間の見積もり (むだなく動くプレイヤーを数式で追う。ゲームを動かすわけではない)
+   - いちばん早く手に入る強化 (ドリル・船体・ブレード・ボットの次の段) を順に買い、ドリルが最後の段になったら星核まで掘る
+   - 素材 m を集めるときは、m がいちばん多く残っている深さ (半径 10 ブロックの帯) で掘る
+       多い素材 (帯の 25% 以上) は全部掘る / めずらしい素材 (鉱石) は見えているかたまりへ一直線に掘る
+       残りが少なくなるほど遠くなる。掘ったブロックはその帯の中身どおりに手に入り、経験値になる
+   - ブロック1つの時間 = ceil(HP ÷ max(1, ドリルの威力 − 装甲)) ÷ 1秒に当てる回数 ÷ 1.3 (一度に2つに触れる分)
+   - 耐久: 当てた回数 ÷ enHits と、時間 (ENERGY_TIME) で減る。尽きたら基地へ戻る
+       行き帰り 30 秒 + 深さ 1 ブロックにつき 0.25 秒 (そのうち高速移動 (64 + 深さ) ÷ 28 秒) + 基地での回復 REPAIR_SEC 秒
+       行き帰りで減る分は、その回に掘れる耐久から引く。ブレードとボットの手伝いは数えない
+   寄り道・探索・迷う時間は入らないので、実際のプレイはこの 1.5〜2 倍ほどかかる */
+function estimateCore(G){
+  const NM = G.MATS.length, BW = 10, NB = 26, SIM = 1.3, TRIP_S = 30, TRIP_PER_BLOCK = 0.25;
+  const cnt = [...Array(NB)].map(() => new Float64Array(NM)), hps = [...Array(NB)].map(() => new Float64Array(NM)), tot = new Float64Array(NB), supply = new Float64Array(NM);
+  for (let i = 0; i < G.NCELL; i++){
+    const m = G.ORIG[i]; if (!m) continue;
+    const b = Math.min(NB - 1, Math.floor(Math.hypot(i % G.D - G.GC + 0.5, ((i / G.D) | 0) - G.GC + 0.5) / BW));
+    cnt[b][m]++; hps[b][m] += G.MAXHP[i]; tot[b]++; supply[m]++;
+  }
+  const E = G.EQUIPS, drill = E.drill_starter;
+  const S = { drill: 1, blade: 0, bot: 0, hull: 1, lv: 1, xp: 0, inv: new Float64Array(NM), taken: new Float64Array(NM), t: 0 };
+  const maxHp = s => G.HULL_BASE + G.HULL_PER_LV * (s.lv - 1) + G.HULL[s.hull - 1].hp;
+  // ブロックの HP を合わせて hits 回分、深さ depth で掘る秒 (基地との行き帰りと回復を含む)
+  function mineTime(s, hits, depth){
+    const ev = hits / SIM, sec = ev / drill.hz, en = ev / drill.enHits + sec * G.ENERGY_TIME;
+    const travel = TRIP_S + depth * TRIP_PER_BLOCK, boost = (64 + depth) / 28;
+    const usable = Math.max(maxHp(s) * 0.25, maxHp(s) - travel * G.ENERGY_TIME - boost * G.ENERGY_BOOST);
+    return sec + en / usable * (travel + G.REPAIR_SEC);
+  }
+  // 素材 m を n 個集める (s を書き換える)。かかった秒を返す
+  function gather(s, m, n){
+    let t = 0;
+    while (n > 0.01){
+      const left = supply[m] - s.taken[m];
+      if (left < 1) return Infinity;
+      let b = -1, bw = 0;
+      for (let k = 0; k < NB; k++){ const rem = cnt[k][m] * (1 - s.taken[m] / supply[m]); if (rem > bw){ bw = rem; b = k; } }
+      const rho = cnt[b][m] / tot[b], scarce = 1 / Math.sqrt(Math.max(0.1, 1 - s.taken[m] / supply[m]));
+      const per = (rho > 0.25 ? 1 / rho : 1 + 0.65 / Math.sqrt(rho)) * scarce;   // 1個あたりに掘るブロック
+      const k = Math.min(n, Math.max(1, left * 0.05)), blocks = k * per, D = drill.dmg[s.drill - 1], other = tot[b] - cnt[b][m];
+      let hits = 0;
+      for (let x = 1; x < NM; x++){
+        const nx = x === m ? k : (blocks - k) * cnt[b][x] / other;
+        if (!nx) continue;
+        hits += nx * Math.ceil(hps[b][x] / cnt[b][x] / G.blockDmg(D, x));
+        s.inv[x] += nx; s.taken[x] = Math.min(supply[x], s.taken[x] + nx); s.xp += nx * G.MATS[x].xp;
+      }
+      t += mineTime(s, hits, Math.max(0, G.SEA - (b + 0.5) * BW));
+      while (s.xp >= G.xpNeed(s.lv)){ s.xp -= G.xpNeed(s.lv); s.lv++; }
+      n -= k;
+    }
+    return t;
+  }
+  function buy(s, cost){
+    let t = 0;
+    for (const k in cost){ const m = G.MAT_ID[k], need = cost[k] - s.inv[m]; if (need > 0) t += gather(s, m, need); if (!isFinite(t)) return Infinity; }
+    for (const k in cost) s.inv[G.MAT_ID[k]] -= cost[k];
+    return t;
+  }
+  const clone = s => Object.assign({}, s, { inv: s.inv.slice(), taken: s.taken.slice() });
+  const steps = [];
+  for (let guard = 0; guard < 300; guard++){
+    const cs = [];
+    if (S.drill < drill.dmg.length) cs.push(["drill", drill.up[S.drill - 1]]);
+    if (S.hull < G.HULL.length) cs.push(["hull", G.HULL[S.hull].cost]);
+    for (const [k, key] of [["blade", "blade_leaf"], ["bot", "bot_cloud"]]){ const e = E[key]; if (!S[k]) cs.push([k, e.cost]); else if (S[k] < e.dmg.length) cs.push([k, e.up[S[k] - 1]]); }
+    if (!cs.length) break;
+    let best = null;
+    for (const [k, cost] of cs){ const t = buy(clone(S), cost); if (!best || t < best[1]) best = [k, t, cost]; }
+    if (!isFinite(best[1])) return { stuck: `${best[0]} の素材が星に足りない`, hours: Infinity, steps };
+    S.t += buy(S, best[2]); S[best[0]]++;
+    steps.push({ what: best[0], lv: S[best[0]], h: S.t / 3600 });
+  }
+  // 最後: 地表から星核まで一直線に掘る (幅 2 ブロック)
+  const D = drill.dmg[S.drill - 1];
+  let hits = 0;
+  for (let b = Math.floor(G.SEA / BW); b >= 0; b--) for (let x = 1; x < NM; x++) if (cnt[b][x]) hits += BW * 2 * cnt[b][x] / tot[b] * Math.ceil(hps[b][x] / cnt[b][x] / G.blockDmg(D, x));
+  S.t += mineTime(S, hits, G.SEA / 2);
+  return { hours: S.t / 3600, steps, lv: S.lv, maxHp: maxHp(S) };
+}
+head("10. バランス (星核までの道のり)");
+{
+  // 10-1. 制作と強化に使う素材の合計が、星にある量に収まるか (星は増えないので、超えると先へ進めなくなる)
+  const supply = {}, need = {};
+  for (let i = 0; i < G.NCELL; i++) if (G.ORIG[i]){ const k = G.MATS[G.ORIG[i]].key; supply[k] = (supply[k] || 0) + 1; }
+  const add = c => { for (const m in c || {}) need[m] = (need[m] || 0) + c[m]; };
+  for (const e of Object.values(G.EQUIPS)){ add(e.cost); (e.up || []).forEach(add); }
+  G.HULL.forEach(h => add(h.cost));
+  const shares = Object.keys(need).map(m => [m, need[m] / (supply[m] || 0)]).sort((a, b) => b[1] - a[1]);
+  const name = m => G.MATS[G.MAT_ID[m]].name, over = shares.filter(([, r]) => !(r <= BUDGET.costShare));
+  check(!over.length, over.length ? `使う素材が星にある量の ${BUDGET.costShare * 100}% を超える: ${over.map(([m, r]) => `${name(m)} ${(r * 100).toFixed(0)}%`).join("・")}`
+    : `制作と強化に使う素材は、星にある量の ${BUDGET.costShare * 100}% 以内 (多いもの: ${shares.slice(0, 4).map(([m, r]) => `${name(m)} ${(r * 100).toFixed(0)}%`).join("・")})`);
+  // 10-2. 星核までの時間の見積もり
+  const t0 = performance.now(), est = estimateCore(G), ms = performance.now() - t0;
+  const at = (what, lv) => { const x = est.steps.find(q => q.what === what && q.lv === lv); return x ? x.h.toFixed(1) + "h" : "—"; };
+  const dl = G.EQUIPS.drill_starter.dmg.length;
+  console.log(`    ドリル: ${[2, 4, 6, 8, 10, 12, 14, dl].map(lv => `Lv${lv} ${at("drill", lv)}`).join(" / ")}`);
+  console.log(`    船体: ${G.HULL.map((h, i) => i ? `Lv${i + 1} ${at("hull", i + 1)}` : "").filter(Boolean).join(" / ")}`);
+  console.log(`    ブレード 制作 ${at("blade", 1)}・ボット 制作 ${at("bot", 1)} ・ 星核に着くころ 自機 Lv${est.lv}・耐久 ${(est.maxHp || 0).toLocaleString()}`);
+  const [lo, hi] = BUDGET.coreHours;
+  check(!est.stuck && est.hours >= lo && est.hours <= hi, est.stuck ? `見積もりが止まった: ${est.stuck}`
+    : `星核にたどり着くまで 約 ${est.hours.toFixed(1)} 時間 (むだなく動いたとき。目安 ${lo}〜${hi} 時間 = 実際のプレイで 30 時間ほど・計算 ${ms.toFixed(0)}ms)`);
 }
 
 const late = consoleLog.filter(([l]) => l !== "log").slice(bootWarns.length);

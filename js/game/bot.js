@@ -3,7 +3,9 @@
    game/bot.js - ボット (自機のまわりを飛び回り、近くのブロックを自分で選んで壊す)
 
    - 自機から range 以内で空気に面しているブロックのうち、ボットにいちばん近いものを狙う (0.2秒ごとに探す)
-   - 狙ったブロックの、自機の側のそばまで飛び、1秒に hz 回 雷を落とす (威力は整数: weaponDmg)
+     威力が装甲に届かない硬いブロックは狙わない (耐久のむだ使いになるので)
+   - 狙ったブロックの、自機の側のそばまで飛び、1秒に hz 回 雷を落とす (ダメージは max(1, 威力 − 装甲))
+   - 雷を enHits 回落とすごとに機体の耐久が 1 減る。耐久が尽きたら狙わずに自機のまわりを回る
    - 狙うものが無いときは自機のまわりを回る。自機から離れるほど速く追いかけ (高速移動にもついて来る)、
      離れすぎたら自機のそばへ飛び移る
    - ボットは雲なので、ブロックを通り抜けて飛ぶ
@@ -25,15 +27,15 @@ const bot = {
 
 function botPlace(){ bot.x = player.x - 30; bot.y = player.y - 24; bot.vx = bot.vy = 0; bot.target = -1; }
 
-// 狙うブロック: 自機から range 以内・空気に面している (LIGHT = 1)・ボットにいちばん近い
-function botFindTarget(range){
+// 狙うブロック: 自機から range 以内・空気に面している (LIGHT = 1)・装甲が威力 dmg より低い・ボットにいちばん近い
+function botFindTarget(range, dmg){
   const r = Math.ceil(range / BS), cgx = w2g(player.x), cgy = w2g(player.y), r2 = range * range;
   let best = -1, bd = Infinity;
   for (let gy = cgy - r; gy <= cgy + r; gy++){
     for (let gx = cgx - r; gx <= cgx + r; gx++){
       if (!blockAlive(gx, gy)) continue;
       const i = gy * D + gx;
-      if (LIGHT[i] !== 1) continue;
+      if (LIGHT[i] !== 1 || MAT_AR[ORIG[i]] >= dmg) continue;
       const cx = g2w(gx) + BS / 2 - player.x, cy = g2w(gy) + BS / 2 - player.y;
       if (cx * cx + cy * cy > r2) continue;
       const bx = cx + player.x - bot.x, by = cy + player.y - bot.y, d = bx * bx + by * by;
@@ -55,8 +57,10 @@ function updateBot(dt, now){
     const i = bot.target, cx = g2w(i % D) + BS / 2 - player.x, cy = g2w((i / D) | 0) + BS / 2 - player.y, lim = e.range * 1.25;
     if (!cellAlive(i) || cx * cx + cy * cy > lim * lim) bot.target = -1;
   }
+  const dmg = weaponDmg(e);
+  if (state.hp <= 0) bot.target = -1;   // 耐久が尽きた
   bot.seekT -= dt;
-  if (bot.target < 0 && bot.seekT <= 0){ bot.seekT = 0.2; bot.target = botFindTarget(e.range); }
+  if (bot.target < 0 && bot.seekT <= 0 && state.hp > 0){ bot.seekT = 0.2; bot.target = botFindTarget(e.range, dmg); }
 
   // 行き先: 狙ったブロックの自機の側 / 無ければ自機のまわり
   let gx, gy;
@@ -79,7 +83,7 @@ function updateBot(dt, now){
   if (Math.abs(bot.vx) > 25) bot.face = bot.vx > 0 ? 1 : -1;
 
   // 雷: 狙ったブロックの面に届く距離なら当てる
-  const n = hitCount(bot, e.hz, dt);
+  const n = energyHits(hitCount(bot, e.hz, dt));
   let zapping = false;
   if (bot.target >= 0){
     const i = bot.target, bx = g2w(i % D), by = g2w((i / D) | 0);
@@ -90,7 +94,8 @@ function updateBot(dt, now){
       if (n > 0){
         const m = ORIG[i];
         botBolt(cx, cy, now);
-        damageBlock(i, n * weaponDmg(e), now, e);
+        damageBlock(i, n * blockDmg(dmg, m), now, e);
+        spendHits(e, n);
         sndZap(cx, cy, m, i);   // 雷と削る音 (game/sound.js)
         spawnSparks(cx, cy, m, now, Math.atan2(bot.y - cy, bot.x - cx));
       }

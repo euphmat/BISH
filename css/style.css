@@ -62,6 +62,12 @@ kbd { font-family:var(--mono); font-size:10px; border:1px solid var(--line-2); b
 .hb-track i { display:block; height:100%; width:0; transition:width .2s linear; }
 .hbar.xp i { background:linear-gradient(90deg, #2c8fd8, var(--cyan)); box-shadow:0 0 8px rgba(125,249,255,.6); }
 .hbar.hp i { background:linear-gradient(90deg, #2fb86a, #9dffb0); box-shadow:0 0 8px rgba(87,227,154,.5); }
+/* 耐久が少ない (黄) / 尽きた (赤く点滅): 宇宙基地へ戻る合図 */
+.hbar.hp.low i { background:linear-gradient(90deg, #d88a1c, var(--warn)); box-shadow:0 0 8px rgba(255,200,61,.6); }
+.hbar.hp.low .hb-v { color:var(--warn); }
+.hbar.hp.empty .hb-k, .hbar.hp.empty .hb-v { color:var(--bad); animation:hpBlink .9s steps(2, jump-none) infinite; }
+.hbar.hp.empty .hb-track { border-color:rgba(255,106,90,.7); }
+@keyframes hpBlink { 50% { opacity:.25; } }
 .hb-v { width:58px; flex:none; text-align:right; font-family:var(--mono); font-size:9.5px; color:#cfe3f0; font-variant-numeric:tabular-nums; }
 
 .ui-ico { width:15px; height:15px; flex:none; }
@@ -238,7 +244,7 @@ kbd { font-family:var(--mono); font-size:10px; border:1px solid var(--line-2); b
 .eqm-ghost .inv-svg { width:100px; height:52px; }
 #equipOverlay.dragging, #equipOverlay.dragging * { cursor:grabbing !important; }
 
-/* 強化のタブ (メインウェポン | サブウェポン | ボット | 素材)。作れるものがあるタブに黄色の印 */
+/* 強化のタブ (メインウェポン | サブウェポン | ボット | 船体 | 素材)。素材がそろったものがあるタブに黄色の印 */
 .ptabs { display:flex; gap:2px; margin-bottom:9px; border-bottom:1px solid rgba(125,249,255,.12); }
 .ptab {
   position:relative; flex:1 1 auto; padding:8px 3px 7px; background:none; border:none; cursor:pointer; white-space:nowrap;
@@ -283,6 +289,18 @@ kbd { font-family:var(--mono); font-size:10px; border:1px solid var(--line-2); b
 .uc-btn.craft:hover { background:rgba(255,200,61,.22); box-shadow:0 0 12px rgba(255,200,61,.3); }
 .uc-btn:disabled, .uc-btn:disabled:hover { cursor:default; color:var(--mute); border-color:rgba(255,255,255,.12); background:none; box-shadow:none; }
 .up-empty { font-size:11.5px; color:var(--mute); text-align:center; padding:18px 0; }
+.uc-act { display:flex; flex-direction:column; align-items:stretch; gap:5px; }
+.uc-act .uc-tag { text-align:center; }
+.uc-tag.max { color:var(--gold); border-color:rgba(255,214,10,.5); }
+.uc-lv { font-style:normal; font-family:var(--mono); font-size:10px; font-weight:600; color:var(--cyan); margin-left:6px; letter-spacing:.04em; }
+.uc-next { font-size:10.5px; color:var(--warn); margin-left:5px; font-variant-numeric:tabular-nums; }
+.uc-svg.hull { width:40px; height:40px; }
+/* 宇宙基地にいるか (制作と強化は入港中だけ) */
+.base-note { display:flex; align-items:center; gap:6px; margin-bottom:7px; padding:5px 8px; border-radius:5px;
+  font-size:10.5px; letter-spacing:.08em; color:var(--mute); border:1px dashed rgba(255,255,255,.12); }
+.base-note .ui-ico { opacity:.5; }
+.base-note.on { color:var(--cyan); border:1px solid var(--line-2); background:rgba(125,249,255,.07); }
+.base-note.on .ui-ico { opacity:1; }
 
 /* 素材 (地方ごとのまとまり) */
 .mat-groups { display:flex; flex-direction:column; gap:9px; }

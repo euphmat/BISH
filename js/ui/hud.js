@@ -1,11 +1,11 @@
 "use strict";
 /* =========================================================
    ui/hud.js - ゲーム画面の HUD
-   左上: Lv / 経験値 / 耐久
+   左上: Lv / 経験値 / 耐久 (エネルギー。少ないと黄色、尽きたら赤く点滅)
    ========================================================= */
 
 const hudEl = {};
-["lvNum", "xpFill", "xpText", "hpFill", "hpText"].forEach(id => { hudEl[id] = $(id); });
+["lvNum", "xpFill", "xpText", "hpBar", "hpFill", "hpText"].forEach(id => { hudEl[id] = $(id); });
 
 function setWidth(el, pct){
   const w = clamp(pct, 0, 100).toFixed(2) + "%";
@@ -20,6 +20,12 @@ function updateHUD(){
   const need = xpNeed(state.lv);
   setWidth(hudEl.xpFill, state.xp / need * 100);
   setText(hudEl.xpText, `${fmt(state.xp)} / ${fmt(need)}`);
-  setWidth(hudEl.hpFill, state.hp / state.maxHp * 100);
-  setText(hudEl.hpText, `${fmt(state.hp)} / ${fmt(state.maxHp)}`);
+  const max = shipMaxHp(), lvl = state.hp <= 0 ? "empty" : state.hp < max * ENERGY_LOW ? "low" : "";
+  setWidth(hudEl.hpFill, state.hp / max * 100);
+  setText(hudEl.hpText, `${fmt(state.hp)} / ${fmt(max)}`);
+  if (hudEl.hpLvl !== lvl){
+    hudEl.hpLvl = lvl;
+    hudEl.hpBar.classList.toggle("low", lvl === "low");
+    hudEl.hpBar.classList.toggle("empty", lvl === "empty");
+  }
 }

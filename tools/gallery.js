@@ -1,7 +1,7 @@
 "use strict";
 /* =========================================================
    tools/gallery.js - アセット図鑑の中身
-   素材 (アイコン + ブロックのテクスチャの明るさ4段と奥の壁) / 自機と装備 (メインウェポン・サブウェポン・ボット) / UI アイコン / 全アセットの一覧 (大きさ)
+   素材 (アイコン + ブロックのテクスチャの明るさ4段と奥の壁) / 自機と装備 (メインウェポン・サブウェポン・ボット) / 宇宙基地 / UI アイコン / 全アセットの一覧 (大きさ)
    ========================================================= */
 
 (() => {
@@ -15,7 +15,7 @@
       <div class="ico">${svgHas("mat/" + m.key) ? matIcon(m.key, "") : "?"}</div>
       <div>
         <h3>${esc(m.name)} <code>${m.key}</code></h3>
-        <div class="meta"><span class="sw"></span> ${m.color} ・ HP ${m.hp} ・ XP ${m.xp}${m.glow ? " ・ 光る" : ""} ・ ${esc(MAT_GROUPS.find(g => g[0] === m.g)[1])}<br>${esc(m.desc)}<br><span id="bake-${m.key}"></span></div>
+        <div class="meta"><span class="sw"></span> ${m.color} ・ HP ${m.hp} ・ 装甲 ${m.ar} ・ XP ${m.xp}${m.glow ? " ・ 光る" : ""} ・ ${esc(MAT_GROUPS.find(g => g[0] === m.g)[1])}<br>${esc(m.desc)}<br><span id="bake-${m.key}"></span></div>
         <div class="tex" id="tex-${m.key}"></div>
       </div>
     </div>`;
@@ -30,11 +30,19 @@
   html += `<div class="card">${shipComposite({ animate: true, equip: full })}<div class="lbl">全スロットに装備</div></div>`;
   for (const [k, e] of Object.entries(EQUIPS)){
     const cost = e.cost ? " ・ 制作: " + Object.entries(e.cost).map(([m, n]) => `${esc(MATS[MAT_ID[m]].name)} ${n}`).join(" + ") : "";
-    html += `<div class="card">${svgInline(e.art, "", { anim: true })}<div class="lbl">${esc(e.name)} <code>${e.art}</code> ・ ${SLOTS[e.slot].name} ・ 威力 ${e.dmg} × ${e.hz}回/秒${cost}</div></div>`;
+    html += `<div class="card">${svgInline(e.art, "", { anim: true })}<div class="lbl">${esc(e.name)} <code>${e.art}</code> ・ ${SLOTS[e.slot].name} ・ 威力 ${e.dmg.join(" → ")} (強化 ${e.dmg.length} 段) × ${e.hz}回/秒${cost}</div></div>`;
     if (e.icon) html += `<div class="card">${svgInline(e.icon, "")}<div class="lbl">一覧のアイコン <code>${e.icon}</code></div></div>`;
   }
   for (const n of ["ship/flame", "ship/ghost", "ship/shadow", "equip/drill_heat"]) html += `<div class="card">${svgInline(n, "")}<div class="lbl"><code>${n}</code></div></div>`;
   html += `<div class="card">${svgInline("equip/blade_leaf_one", "", { lo: true })}<div class="lbl"><code>equip/blade_leaf_one</code> 下の翼用 (lo)</div></div>`;
+  html += `</div>`;
+
+  // ---- 宇宙基地 (キャンバスで描くものを、DOM で重ねて見せる) ----
+  html += `<h2 id="sec-base">宇宙基地 <small>base/* ・ ワールドの大きさ (ブロック 1 辺 = 24) ・ リングはゲームの中でゆっくり回る</small></h2><div class="big">`;
+  html += `<div class="card">${svgCompose([-150, -80, 300, 160], [
+    { name: "base/panel", transform: "translate(30 0)" }, { name: "base/panel", transform: "translate(-30 0) scale(-1 1)" },
+    { name: "base/ring" }, { name: "base/hub" }, { name: "ship/body", transform: "rotate(90) scale(.75)" }], "")}<div class="lbl">宇宙基地 + 入港した自機</div></div>`;
+  for (const n of ["base/ring", "base/hub", "base/panel"]) html += `<div class="card">${svgInline(n, "")}<div class="lbl"><code>${n}</code></div></div>`;
   html += `</div>`;
 
   // ---- UI アイコン ----

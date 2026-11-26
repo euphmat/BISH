@@ -201,6 +201,33 @@ sfxDef("craft", { bus: "ui", gain: 0.36, jit: 0, pri: 3 }, rnd => {
   return o;
 });
 
+// 強化: 2回打って締め、上がっていく唸りの先で「強くなった」ベル (D → G)
+sfxDef("upgrade", { bus: "ui", gain: 0.34, jit: 0, pri: 3 }, rnd => {
+  const o = dspNew(1.6);
+  [NOTE(-5), NOTE(0)].forEach((f, i) => sfxClank(o, rnd, i * MUS_32 * 2, f, 0.14, 0.6));
+  dspTone(o, rnd, { t: MUS_32 * 3, len: 0.5, f: [NOTE(-12), NOTE(7)], glide: 0.35, wave: "saw", a: 0.25, d: 0.08, amp: 0.08 });
+  const t = MUS_32 * 6;
+  [14, 19, 24].forEach((n, i) => sfxBell(o, rnd, t + i * MUS_32, n, 0.3, 0.45, 1.3));
+  dspGrains(o, rnd, { t, len: 0.5, n: 10, notes: [36, 52], g: 0.05, amp: 0.1, kind: "tone", fall: 0.5 });
+  return o;
+});
+// 宇宙基地に入港: 発着台に固定する「ガシャン」→ 修復が始まる低いうなり
+sfxDef("dock", { bus: "ui", gain: 0.34, jit: 0, pri: 3 }, rnd => {
+  const o = dspNew(1.2);
+  sfxClank(o, rnd, 0, NOTE(-12), 0.2, 0.7);
+  dspNoise(o, rnd, { len: 0.18, type: "lp", f: [900, 300], q: 0.7, a: 0.004, d: 0.06, amp: 0.4, brown: 0.5 });
+  dspTone(o, rnd, { t: 0.12, len: 0.8, f: [NOTE(-24), NOTE(-12)], glide: 0.5, wave: "tri", a: 0.25, d: 0.25, amp: 0.25 });
+  sfxBell(o, rnd, 0.16, 12, 0.3, 0.2, 1);
+  return o;
+});
+// 修復完了 (耐久が満タン): G の和音が上がって「満ちた」
+sfxDef("charged", { bus: "ui", gain: 0.3, jit: 0, pri: 3 }, rnd => {
+  const o = dspNew(1.6);
+  [12, 16, 19, 24].forEach((n, i) => sfxBell(o, rnd, i * MUS_32 * 0.7, n, 0.3, 0.4, 1.2));
+  [0, 4, 7].forEach(n => dspTone(o, rnd, { t: MUS_32 * 2, len: 1, f: [NOTE(n + 12)], wave: "tri", a: 0.04, d: 0.35, amp: 0.13, vib: [5, 0.003] }));
+  return o;
+});
+
 /* =========================================================
    ゲームの出来事。知らせの音 (出撃・レベルアップ・発見・警告) は ui バス (場所の響きやダッキングを受けず、いつも澄んで聞こえる)。
    世界の中の音 (かけら・雷・噴射) は sfx バス (地中で響き、海の中でこもる)
