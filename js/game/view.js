@@ -10,7 +10,11 @@ let CW = 0, CH = 0;       // キャンバスの大きさ (CSS px)
 
 const ZOOM_MIN = 0.12, ZOOM_MAX = 2.5;
 let zoom = clamp(state.zoom, ZOOM_MIN, ZOOM_MAX);
-function applyZoom(f){ zoom = clamp(zoom * f, ZOOM_MIN, ZOOM_MAX); state.zoom = zoom; }
+function applyZoom(f){
+  const z0 = zoom;
+  zoom = clamp(zoom * f, ZOOM_MIN, ZOOM_MAX); state.zoom = zoom;
+  if (zoom !== z0) sndZoom(zoom);   // ダイヤルの目盛りの音 (game/sound.js)
+}
 
 function resize(){
   const r = $("main").getBoundingClientRect(), dpr = Math.min(dprCap, window.devicePixelRatio || 1);

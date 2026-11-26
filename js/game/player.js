@@ -66,6 +66,7 @@ function updatePlayer(dt, now){
   if (hitEdge && player.moving && edgeNoteT <= 0){
     edgeNoteT = 6;
     toast("宙域の果て — これより先へは進めない", "warn", "edge");
+    sfx("edge");
   }
   spawnBoostFx(dt, now);
 }

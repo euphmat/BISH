@@ -16,8 +16,8 @@ function defaultState(){
     px: NaN, py: NaN, angle: Math.PI / 2,
     lv: 1, xp: 0,
     hp: 100, maxHp: 100,
-    // --- 装備: スロット → 装備のキー (data/equipment.js) / 持っている装備 ---
-    equip: { nose: "drill_starter" },
+    // --- 装備: スロット → 装備のキー (data/equipment.js。空きは "") / 持っている装備 ---
+    equip: { nose: "drill_starter", wing: "", bot: "" },
     owned: { drill_starter: true },
     // --- 素材: キー → 個数 (一度でも手に入れたものは found に残る) ---
     mats: {},
@@ -27,10 +27,14 @@ function defaultState(){
     dist: 0,         // 移動したワールド距離
     maxDepth: 0,     // 最も深く潜った深さ (ブロック)
     // --- 画面 / 設定 ---
+    tab: "main",           // 右パネルで開いているタブ (ui/panel.js の PANEL_TABS)
     zoom: 1.1,
     fxLow: false,
     powerSave: TOUCH_UI,   // スマホは最初から省電力
     dev: false,            // 開発者表示 (重さの計測。ui/devhud.js)
+    musicVol: 0.7,         // 音楽の音量 (0〜1。sound/mixer.js の volCurve で倍率にする)
+    sfxVol: 0.8,           // 効果音の音量
+    mute: false,           // M キーで全部消す
   };
 }
 

@@ -27,8 +27,6 @@ function fmt(n){
   while (n >= 1000 && u < FMT_UNITS.length - 1){ n /= 1000; u++; }
   return sign + (n < 100 ? n.toFixed(1) : Math.floor(n)) + FMT_UNITS[u];
 }
-// 小数を少しだけ見せる (威力など): 10 未満は小数1桁
-const fmt1 = n => n < 10 ? n.toFixed(1) : fmt(n);
 // 秒 → "h:mm:ss" / "m:ss"
 function fmtTime(sec){
   sec = Math.max(0, Math.floor(sec || 0));

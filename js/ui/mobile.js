@@ -89,6 +89,7 @@ if (TOUCH_UI) document.body.classList.add("touch");
   const boost = $("mBoost");
   if (boost) boost.addEventListener("click", () => {
     boostTouchOn = !boostTouchOn;
+    sfx(boostTouchOn ? "ui/on" : "ui/off");
     boost.classList.toggle("on", boostTouchOn);
     boost.setAttribute("aria-pressed", boostTouchOn ? "true" : "false");
   });
@@ -103,6 +104,7 @@ const sheetOpen = () => document.body.classList.contains("sheet-open");
 function setSheet(open){
   if (open === sheetOpen()) return;
   document.body.classList.toggle("sheet-open", open);
+  sfx(open ? "ui/open" : "ui/close", 0.75, dspSemi(2));
   $("side").style.transform = "";
   if (open){ updateHUD(); if (window.mobileStickReset) mobileStickReset(); }
 }

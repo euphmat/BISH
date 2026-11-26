@@ -40,21 +40,6 @@
       </div>
     </div>
 
-    <!-- 右上: 装備 / 現在地 / 速度 / 惑星破壊 -->
-    <div id="hudTR">
-      <div id="eqChip" class="plate">
-        <span class="eq-ico" id="eqIco"></span>
-        <div class="eq-main">
-          <div class="eq-k" id="eqSlot">機首</div>
-          <div class="eq-n" id="eqName"></div>
-          <div class="eq-v" id="eqDps"></div>
-        </div>
-      </div>
-      <div class="chip" id="locChip"><span id="locIco"></span><span id="locText"></span></div>
-      <div class="chip" id="spdChip"><span id="spdIco"></span><span id="spdText"></span></div>
-      <div class="chip" id="pctChip"><span id="pctIco"></span><span>惑星破壊 <b id="hudPct">0%</b></span></div>
-    </div>
-
     <div id="mapFrame" class="plate"><canvas id="minimap"></canvas><span class="mf-label">MAP</span></div>
     <div id="noteLog" aria-live="polite"></div>
     <div id="devHud" hidden></div>
@@ -96,9 +81,9 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h9l3-4.5h3l3 4.5-3 4.5h-3L12 12"/><path d="M15 7.5v9"/><circle cx="7" cy="12" r="1.2"/></svg>
         <span>装備</span>
       </button>
-      <button id="mMenuPanel" class="mmbtn" aria-label="素材と記録を開く">
+      <button id="mMenuPanel" class="mmbtn" aria-label="強化と素材を開く">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 4h11L21.5 9.5 12 20.5 2.5 9.5z"/><path d="M2.5 9.5h19M9 4 7.5 9.5 12 20.5l4.5-11L15 4"/></svg>
-        <span>素材</span>
+        <span>強化</span>
       </button>
       <button id="mMenuGear" class="mmbtn" aria-label="設定を開く">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33 1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82 1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -124,7 +109,7 @@
       </div>
       <div class="ph-progress">
         <div class="ph-track"><i id="sideProgress"></i></div>
-        <div class="ph-label"><span>破壊 <b id="sidePct">0%</b></span><span id="sideCount"></span></div>
+        <div class="ph-label"><span>破壊 <b id="sidePct">0%</b></span></div>
       </div>
     </header>
 
@@ -133,13 +118,10 @@
         <h4 class="sec-h"><span>機体</span><em>SHIP</em></h4>
         <button id="shipCard" class="ship-card" aria-label="装備を変更する"></button>
       </section>
+      <!-- 強化: メインウェポン | サブウェポン | ボット | 素材 (ui/panel.js の PANEL_TABS) -->
       <section class="sec">
-        <h4 class="sec-h"><span>素材</span><em>MATERIALS</em><b id="matTotal"></b></h4>
-        <div id="matGrid"></div>
-      </section>
-      <section class="sec">
-        <h4 class="sec-h"><span>記録</span><em>LOG</em></h4>
-        <div id="recGrid"></div>
+        <div id="panelTabs" class="ptabs" role="tablist" aria-label="強化"></div>
+        <div id="tabBody" role="tabpanel"></div>
       </section>
     </div>
   </div>
@@ -170,6 +152,16 @@
       <div class="settings-head">
         <h3 id="settingsTitle">設定</h3>
         <button id="settingsClose" class="icon-btn" aria-label="閉じる">×</button>
+      </div>
+      <div class="settings-row vol-row">
+        <div class="settings-label">音楽</div>
+        <input type="range" class="vol" id="musicVol" min="0" max="100" step="5" aria-label="音楽の音量">
+        <b class="vol-v" id="musicVolText"></b>
+      </div>
+      <div class="settings-row vol-row">
+        <div class="settings-label">効果音</div>
+        <input type="range" class="vol" id="sfxVol" min="0" max="100" step="5" aria-label="効果音の音量">
+        <b class="vol-v" id="sfxVolText"></b>
       </div>
       <div class="settings-row">
         <div>
@@ -215,11 +207,18 @@
 <script src="js/data/materials.js"></script>
 <script src="js/data/planet.js"></script>
 <script src="js/data/equipment.js"></script>
+<script src="js/sound/synth.js"></script>
+<script src="js/sound/sfx.js"></script>
+<script src="js/sound/mat-sfx.js"></script>
+<script src="js/sound/mixer.js"></script>
 <script src="js/game/input.js"></script>
 <script src="js/game/view.js"></script>
 <script src="js/game/physics.js"></script>
 <script src="js/game/player.js"></script>
 <script src="js/game/drill.js"></script>
+<script src="js/game/blade.js"></script>
+<script src="js/game/bot.js"></script>
+<script src="js/game/sound.js"></script>
 <script src="js/render/art.js"></script>
 <script src="js/render/block-tex.js"></script>
 <script src="js/render/blocks.js"></script>
@@ -233,6 +232,7 @@
 <script src="js/ui/settings.js"></script>
 <script src="js/ui/devhud.js"></script>
 <script src="js/ui/equip-modal.js"></script>
+<script src="js/ui/ui-sound.js"></script>
 <script src="js/ui/mobile.js"></script>
 <script src="js/game/loop.js"></script>
 <script src="js/main.js"></script>

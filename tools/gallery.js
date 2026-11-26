@@ -1,7 +1,7 @@
 "use strict";
 /* =========================================================
    tools/gallery.js - アセット図鑑の中身
-   素材 (アイコン + ブロックのテクスチャの明るさ4段と奥の壁) / 自機と装備 / UI アイコン / 全アセットの一覧 (大きさ)
+   素材 (アイコン + ブロックのテクスチャの明るさ4段と奥の壁) / 自機と装備 (メインウェポン・サブウェポン・ボット) / UI アイコン / 全アセットの一覧 (大きさ)
    ========================================================= */
 
 (() => {
@@ -25,10 +25,16 @@
   // ---- 自機と装備 ----
   html += `<h2 id="sec-ship">自機と装備 <small>格納庫と同じ合成 (shipComposite) ・ 装備は単体でも表示</small></h2><div class="big">`;
   html += `<div class="card">${shipComposite({ animate: true })}<div class="lbl">自機 + 装備中の装備 <code>ship/body</code></div></div>`;
+  const full = {};
+  for (const [k, e] of Object.entries(EQUIPS)) if (!full[e.slot]) full[e.slot] = k;   // スロットごとに最初の装備を全部付けた姿
+  html += `<div class="card">${shipComposite({ animate: true, equip: full })}<div class="lbl">全スロットに装備</div></div>`;
   for (const [k, e] of Object.entries(EQUIPS)){
-    html += `<div class="card">${svgInline(e.art, "", { anim: true })}<div class="lbl">${esc(e.name)} <code>${e.art}</code> ・ ${SLOTS[e.slot].name}</div></div>`;
+    const cost = e.cost ? " ・ 制作: " + Object.entries(e.cost).map(([m, n]) => `${esc(MATS[MAT_ID[m]].name)} ${n}`).join(" + ") : "";
+    html += `<div class="card">${svgInline(e.art, "", { anim: true })}<div class="lbl">${esc(e.name)} <code>${e.art}</code> ・ ${SLOTS[e.slot].name} ・ 威力 ${e.dmg} × ${e.hz}回/秒${cost}</div></div>`;
+    if (e.icon) html += `<div class="card">${svgInline(e.icon, "")}<div class="lbl">一覧のアイコン <code>${e.icon}</code></div></div>`;
   }
   for (const n of ["ship/flame", "ship/ghost", "ship/shadow", "equip/drill_heat"]) html += `<div class="card">${svgInline(n, "")}<div class="lbl"><code>${n}</code></div></div>`;
+  html += `<div class="card">${svgInline("equip/blade_leaf_one", "", { lo: true })}<div class="lbl"><code>equip/blade_leaf_one</code> 下の翼用 (lo)</div></div>`;
   html += `</div>`;
 
   // ---- UI アイコン ----

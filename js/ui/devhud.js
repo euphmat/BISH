@@ -23,10 +23,11 @@ function updateDevHud(now){
     `update <b${ok(perf.updateMs, 2)}>${perf.updateMs.toFixed(2)}ms</b>  draw <b${ok(perf.drawMs, 8)}>${perf.drawMs.toFixed(2)}ms</b><br>` +
     `blocks <b${ok(perf.blocks, 4000)}>${fmt(perf.blocks)}</b>  round ${perf.clips}  glow ${perf.glows}<br>` +
     `sprites ${svgStats.sprites} (${fmtMB(svgStats.bytes)})  sheets ${texStats.sheets}/${texStats.mats}mat (${fmtMB(texStats.bytes)})<br>` +
-    `bake svg ${svgStats.bakeMs.toFixed(0)}ms tex ${texStats.bakeMs.toFixed(0)}ms  DOM ${document.getElementsByTagName("*").length}<br>` +
+    `bake svg ${svgStats.bakeMs.toFixed(0)}ms tex ${texStats.bakeMs.toFixed(0)}ms snd ${sndStats.bakeMs.toFixed(0)}ms  DOM ${document.getElementsByTagName("*").length}<br>` +
+    `sound <b${ok(perf.soundMs, 0.5)}>${perf.soundMs.toFixed(2)}ms</b>  voices ${sndVoices()}  ${sndStats.buffers} snd (${fmtMB(sndStats.bytes)})${snd.ctx ? "" : "  (音: 未起動)"}<br>` +
     `zoom x${zoom.toFixed(2)}  dpr ${DPR}  ${state.powerSave ? "省電力" : ""}`;
 }
-window.addEventListener("keydown", e => { if (e.key === "F3"){ e.preventDefault(); setDevHud(!state.dev); } });
-$("devToggle").addEventListener("change", e => { setDevHud(e.target.checked); saveState(); });
+window.addEventListener("keydown", e => { if (e.key === "F3"){ e.preventDefault(); setDevHud(!state.dev); sfx(state.dev ? "ui/on" : "ui/off"); } });
+$("devToggle").addEventListener("change", e => { setDevHud(e.target.checked); sfx(e.target.checked ? "ui/on" : "ui/off"); saveState(); });
 if (/[?&]dev\b/.test(location.search || "")) state.dev = true;
 setDevHud(!!state.dev);

@@ -70,7 +70,9 @@ function svgUse(name, cls){
   const a = SVG_ASSETS[name];
   if (!a){ console.warn("svg: 未登録のアセット", name); return ""; }
   svgEnsureSymbol(name);
-  return `<svg class="${cls || ""}" viewBox="${svgVB(a)}" aria-hidden="true"><use href="#${svgPrefix(name)}"/></svg>`;
+  // <use> の位置と大きさを viewBox にそろえる (省くと原点 (0, 0) に置かれ、viewBox が負から始まる絵 (装備など) がずれて切れる)
+  const [x, y, w, h] = a.vb;
+  return `<svg class="${cls || ""}" viewBox="${svgVB(a)}" aria-hidden="true"><use href="#${svgPrefix(name)}" x="${x}" y="${y}" width="${w}" height="${h}"/></svg>`;
 }
 
 /* ---------- DOM: 中身ごと置く ---------- */

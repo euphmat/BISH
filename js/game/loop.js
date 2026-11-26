@@ -15,6 +15,7 @@ function startGame(){
   started = true;
   $("startOverlay").classList.add("hide");
   syncUiOpen();
+  sfx("start");
   toast(state.playTime > 0 ? "前回の場所から再開" : `${PLANET_NAME} の上空に到着 — ドリルを押し当てて掘ろう`, "good");
 }
 
@@ -34,19 +35,22 @@ function frame(now){
   if (!paused){
     state.playTime += dt;
     updatePlayer(dt, now);
-    updateDrill(dt, now);
+    updateDrill(dt, now);   // メインウェポン
+    updateBlade(dt, now);   // サブウェポン
+    updateBot(dt, now);     // ボット
     saveT -= dt;
     if (saveT <= 0){ saveT = SAVE_EVERY; saveState(); }
   } else {
     player.moving = player.boosting = false; player.vx = player.vy = 0;
-    drill.on = false;
+    drill.on = blade.on = false;
   }
   const t1 = performance.now();
+  updateSound(dt, now);   // 音 (止まっている間も: 持続音を下げ、BGM をこもらせる)
+  const t2 = performance.now();
   draw(now);
   drawMinimap();
-  perfAdd("updateMs", t1 - t0); perfAdd("drawMs", performance.now() - t1);
+  perfAdd("updateMs", t1 - t0); perfAdd("soundMs", t2 - t1); perfAdd("drawMs", performance.now() - t2);
   updateDevHud(now);
-  updateLiveHUD();
   hudT -= dt;
   if (hudT <= 0){ hudT = 0.2; updateHUD(); updatePanel(); }
 }

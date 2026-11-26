@@ -36,15 +36,6 @@
   .hb-k { width:24px; font-size:7.5px; }
   .hb-track { height:6px; }
   .hb-v { display:none; }
-  #hudTR { top:calc(6px + env(safe-area-inset-top)); right:calc(6px + env(safe-area-inset-right)); gap:4px; }
-  #eqChip { min-width:0; padding:4px 9px 4px 4px; gap:6px; }
-  .eq-ico { width:44px; height:24px; }
-  .eq-k { display:none; }
-  .eq-n { font-size:10.5px; }
-  .eq-v { font-size:9px; }
-  .chip { font-size:9.5px; padding:2px 7px 2px 5px; }
-  .chip svg { width:12px; height:12px; }
-  #spdChip { display:none; }
 
   /* 左下はメニュー列なので、通知ログは画面上部 (HUD の下) に出す */
   #noteLog { left:calc(8px + env(safe-area-inset-left)); bottom:auto; top:calc(62px + env(safe-area-inset-top)); max-width:62%; }
@@ -176,6 +167,7 @@
 }
 
 @media (max-width: 380px){
+  .ptab { font-size:10.5px; letter-spacing:.02em; }   /* 4つのタブを1行に収める */
   .hud-bars { width:96px; }
   #stickZone { width:118px; height:118px; }
 }

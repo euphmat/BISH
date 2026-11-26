@@ -11,17 +11,19 @@ BILLION SHOOTING の続編。機首のドリルで「はじまりの星」(約10
 4. ビルド不要の素の HTML / CSS / JS。フレームワーク・npm・モジュール (import) は使わない
 5. 全ファイルが通常の `<script>` としてグローバルを共有する。**トップレベルの名前 (const/let/function) はファイルをまたいで重ねない** (ブラウザではそのファイルごと読めなくなる。check.js が見つける)
 6. コメント・画面の文言は日本語。各ファイルの先頭に「何のファイルか」のコメントを書く
-7. 攻撃ボット・回収ボット・スキルツリーは、ユーザーが言うまで作らない。装備は初期装備 (スターター・ドリル) だけ
+7. 回収ボット・スキルツリー・新しい装備は、ユーザーが言うまで作らない。いまある装備はユーザーが決めた3つだけ:
+   メインウェポン = スターター・ドリル / サブウェポン = リーフブレード (葉 500) / ボット = クラウドボット (雲 100)
+8. **ダメージは 1 以上の整数。小数は使わない** (ユーザーの指示)。ブロックの HP も整数。威力は `weaponDmg` (data/equipment.js) を通す
 
 ## ファイルの地図 (読み込み順 = index.html の順)
 
 ```
 js/core/    util (DOM・数値表示・ノイズ) / perf (重さの計測) / state (セーブ)
 js/svg/     kit (SVG の土台) / ship / equip / materials (素材アイコン) / ui (UI アイコン)   ← 絵はすべてここ
-js/data/    materials (素材26種) / planet (星の生成・明るさ・保存) / equipment (スロットと装備)
-js/game/    input / view (キャンバス・ズーム) / physics (衝突) / player (移動) / drill (掘削・獲得・レベル) / loop
+js/data/    materials (素材26種) / planet (星の生成・明るさ・保存) / equipment (スロット・装備・制作)
+js/game/    input / view (キャンバス・ズーム) / physics (衝突) / player (移動) / drill (掘削・ダメージ・獲得・レベル) / blade (サブウェポン) / bot (ボット) / loop
 js/render/  art (焼いた機体と装備を描く) / block-tex (ブロックのテクスチャ) / blocks (惑星) / fx (火花・破片) / draw
-js/ui/      notify / hud / panel (機体カード・素材・記録) / title / minimap / settings / devhud (F3) / equip-modal (装備・E) / mobile
+js/ui/      notify / hud / panel (機体カード・強化のタブ・記録) / title / minimap / settings / devhud (F3) / equip-modal (装備・E) / mobile
 js/main.js  起動 (最後)
 tools/      check.js (点検) / gallery.html (アセット図鑑。ブラウザで開くだけ)
 ```
@@ -66,6 +68,7 @@ tools/      check.js (点検) / gallery.html (アセット図鑑。ブラウザ�
 - 色の意味: シアン `#7df9ff` = 自機・操作 / 黄 `#ffd60a` = レベル・めずらしい / 警告帯 `#ffc83d` = 装備・スロット / 緑 = 耐久 / 赤 = 危険・宙域の縁
 - 素材の色は data/materials.js の `color` とアイコン・テクスチャで揃える
 - 自機の座標: +x が機首、中心が原点。装備はスロット (data/equipment.js の SLOTS) の位置が原点
+- 機体と全スロットの装備は SHIP_VIEW (svg/ship.js) に収める。ボットは機体の右上に浮かべて見せる
 
 ## 作り方 (レシピ)
 
@@ -77,13 +80,24 @@ tools/      check.js (点検) / gallery.html (アセット図鑑。ブラウザ�
 5. 生成を変えたら `PLANET_VER` を上げる (古いセーブの破壊ビットマップを読まないため)
 6. `node tools/check.js` → 図鑑 (tools/gallery.html) で見た目をユーザーに確かめてもらう
 
-### 装備を足す (ドリル / ミサイル / ポッド / ビーム …)
-1. `js/data/equipment.js`: 必要ならスロット (SLOTS。機体アートの座標) を足し、EQUIPS に `{ slot, kind, art: "equip/<キー>", name, desc, 性能 }`
+### 装備の種類 (スロット = 右パネルのタブ)
+
+| 種類 | スロット | タブ | いまある装備 | 効果のファイル |
+|---|---|---|---|---|
+| メインウェポン | `nose` (機首) | main | スターター・ドリル | game/drill.js |
+| サブウェポン | `wing` (両翼) | sub | リーフブレード (葉 500) | game/blade.js |
+| ボット | `bot` (随伴。機体には付かず飛び回る) | bot | クラウドボット (雲 100) | game/bot.js |
+
+ダメージは整数: 装備は `dmg` (1回の威力) と `hz` (1秒に当てる回数)。`hitCount` / `hitSpend` で回数を数え、
+`cutCircle` (円に触れたブロック) か `damageBlock` (1つ) で当てる (どれも game/drill.js)。威力は `weaponDmg(e)` (レベル込み・整数)。
+
+### 装備を足す (ミサイル / ビーム / 別のボット …)
+1. `js/data/equipment.js`: EQUIPS に `{ slot, kind, art: "equip/<キー>", icon?, name, desc, dmg, hz, cost?: { 素材: 個数 }, 性能 }`。
+   新しい種類なら SLOTS (機体アートの座標・`areas` = 装備モーダルの受け口) と、ui/panel.js の PANEL_TABS にも足す
 2. `js/svg/equip.js`: `defSVG("equip/<キー>", vb, (args) => …)`。原点 = スロットの取り付け点。`args.anim` で DOM 用の動き、`args.off` などでキャンバス用のコマ
-3. `js/render/art.js`: `EQUIP_ART.<キー> = { frames: [...svgBake], draw(slot, S, now) }`
-4. 装備の効果 (game/ に新しいファイルか drill.js の隣)。`loop.js` から呼ぶ
-5. 手に入れる方法を決めたら `state.owned[キー] = true`。付け替えは装備モーダル (ui/equip-modal.js) がそのまま扱う:
-   SLOTS の `area` が受け口になり、予備の装備をドラッグ (またはタップ) で付け、機体の外へドラッグで外す
+3. `js/render/art.js`: `EQUIP_ART.<キー> = { frames: [...svgBake], draw(slot, S, now) }` (機体に付くもの) か `drawWorld(now)` (ボットのように飛ぶもの)
+4. 装備の効果 (game/ に新しいファイル)。`loop.js` から呼ぶ。check.js の「7. 重さ」の計測にも足す
+5. 手に入れ方: `cost` を書けば右パネルのタブで制作できる (`craftItem`)。付け替えは装備モーダル (ui/equip-modal.js) と武器のタブがそのまま扱う
 6. 空きのスロットは `state.equip[slot] = ""` (キーを消さない。消すとセーブの読み込みで既定の装備が戻る)
 
 ### UI アイコンを足す

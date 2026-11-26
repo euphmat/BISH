@@ -37,7 +37,8 @@ const ART = {
 };
 
 /* ---------- 装備ごとのキャンバスでの描き方 (キー = data/equipment.js の装備のキー) ----------
-   draw(slot, S, now): 機体の座標系が uaXf で置かれている前提。S = アート1単位の画面 px */
+   draw(slot, S, now): 機体に付く装備。機体の座標系が uaXf で置かれている前提。S = アート1単位の画面 px
+   drawWorld(now):     機体に付かない装備 (ボット)。ワールドの位置に自分で描く (render/draw.js の drawEquipWorld) */
 const EQUIP_ART = {
   drill_starter: {
     frames: Array.from({ length: DRILL_FRAMES }, (_, f) => svgBake("equip/drill_starter", 4.5, { off: f * DRILL_PITCH / DRILL_FRAMES }, "f" + f)),
@@ -47,6 +48,44 @@ const EQUIP_ART = {
       const jx = drill.on && !state.fxLow ? (Math.random() - 0.5) * 0.5 * S : 0;   // 削っている間は細かく震える
       uaImg(this.frames[fi], slot.x * S + jx, slot.y * S, S);
       if (drill.heat > 0.02){ ctx.globalAlpha = drill.heat * (0.75 + 0.25 * Math.sin(now / 40)); uaImg(this.heat, (slot.x + DRILL_TIP - 1) * S, 0, S * (0.8 + drill.heat * 0.6)); ctx.globalAlpha = 1; }
+    },
+  },
+
+  /* リーフブレード: 1枚を焼き (上の翼用と、光を逆にした下の翼用)、付け根を中心に回して両翼に描く。
+     ふだんはゆっくり揺れ、切っている間は外へ大きく振る (game/blade.js の blade.swing / amp) */
+  blade_leaf: {
+    up: svgBake("equip/blade_leaf_one", 4.5, { lo: false }, "u"),
+    lo: svgBake("equip/blade_leaf_one", 4.5, { lo: true }, "l"),
+    draw(slot, S){
+      const w = Math.sin(blade.swing);
+      const a = BLADE_ANG * Math.PI / 180 + 0.04 * w * (1 - blade.amp) + 0.3 * blade.amp * (0.5 + 0.5 * w);
+      const x = slot.x * S, y = BLADE_ROOT_Y * S;
+      ctx.save(); ctx.translate(x, -y); ctx.rotate(-a); uaImg(this.up, 0, 0, S); ctx.restore();
+      ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.scale(1, -1); uaImg(this.lo, 0, 0, S); ctx.restore();
+    },
+  },
+
+  /* クラウドボット: 機体には付かない。自機のまわりを飛ぶ本体と、落とした雷を描く (game/bot.js の bot) */
+  bot_cloud: {
+    body: svgBake("equip/bot_cloud", 6),
+    drawWorld(now){
+      if (!bot.active) return;
+      const S = shipPx();
+      // 雷 (落としてから 0.11 秒だけ。シアン = 自機の色)
+      const age = (now - bot.zapAt) / 110;
+      if (age >= 0 && age < 1){
+        const b = bot.bolt;
+        ctx.beginPath(); ctx.moveTo(toScreenX(b[0]), toScreenY(b[1]));
+        for (let k = 1; k < 6; k++) ctx.lineTo(toScreenX(b[k * 2]), toScreenY(b[k * 2 + 1]));
+        ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 1 - age; ctx.lineJoin = "round";
+        ctx.strokeStyle = "rgba(125,249,255,.5)"; ctx.lineWidth = Math.max(2, 4 * zoom); ctx.stroke();
+        ctx.strokeStyle = "#f2ffff"; ctx.lineWidth = Math.max(1, 1.4 * zoom); ctx.stroke();
+        ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1; ctx.lineWidth = 1;
+      }
+      const sy = toScreenY(bot.y) + Math.sin(now / 380) * 1.2 * S;   // ふわふわ上下する
+      uaXf(toScreenX(bot.x), sy, clamp(bot.vx * 0.0012, -0.25, 0.25), bot.face, 1);
+      uaImg(this.body, 0, 0, S);
+      uaEnd();
     },
   },
 };

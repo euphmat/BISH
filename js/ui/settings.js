@@ -7,6 +7,7 @@ let settingsOpen = false;
 
 function setSettings(open){
   if (open && equipOpen) setEquipModal(false);   // 設定と装備モーダルは同時に開かない
+  if (open !== settingsOpen) sfx(open ? "ui/open" : "ui/close");
   settingsOpen = open;
   $("settingsOverlay").classList.toggle("open", open);
   if (open){ clearInput(); if (window.mobileStickReset) mobileStickReset(); }
@@ -20,9 +21,11 @@ function setSettings(open){
   fx.addEventListener("change", () => {
     state.fxLow = fx.checked;
     if (state.fxLow){ boostGhosts.length = 0; boostParts.length = 0; sparks.length = 0; debris.length = 0; }
+    sfx(fx.checked ? "ui/on" : "ui/off");
     saveState();
   });
-  ps.addEventListener("change", () => { state.powerSave = ps.checked; applyPowerSave(); saveState(); });
+  // 省電力モードでは、残響 (重い) も切る
+  ps.addEventListener("change", () => { state.powerSave = ps.checked; applyPowerSave(); sndVerb(!state.powerSave); sfx(ps.checked ? "ui/on" : "ui/off"); saveState(); });
 
   $("gearBtn").addEventListener("click", () => setSettings(true));
   $("settingsClose").addEventListener("click", () => setSettings(false));
@@ -31,6 +34,7 @@ function setSettings(open){
   window.addEventListener("keydown", e => { if (e.key === "Escape" && settingsOpen) setSettings(false); });
 
   $("resetBtn").addEventListener("click", () => {
+    sfx("ui/warn");
     if (confirm("セーブを削除して最初からやり直しますか？ (元に戻せません)")) resetSave();
   });
 })();

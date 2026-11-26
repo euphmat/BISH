@@ -1,7 +1,7 @@
 "use strict";
 /* =========================================================
    render/draw.js - 1フレームの描画
-   奥から: 星 (視差) → 宙域の格子 → 惑星 → 宙域の縁 → 高速移動の演出 → 自機と装備 → 採掘の演出 → スピードライン
+   奥から: 星 (視差) → 宙域の格子 → 惑星 → 宙域の縁 → 高速移動の演出 → ボット → 自機と装備 → 採掘の演出 → スピードライン
    ========================================================= */
 
 // ---------- 星 (3層の視差) ----------
@@ -111,11 +111,18 @@ function drawPlayerShip(now){
   uaImg(ART.flame, -18.2 * S, -7.9 * S, S * len, S * wid);
   uaImg(ART.flame, -18.2 * S, 7.9 * S, S * len, S * wid);
   uaImg(ART.ship, 0, 0, S);
-  for (const slot in state.equip){
-    const a = EQUIP_ART[state.equip[slot]], sd = SLOTS[slot];
-    if (a && sd) a.draw(sd, S, now);
+  for (let k = 0; k < SLOT_KEYS.length; k++){
+    const slot = SLOT_KEYS[k], a = EQUIP_ART[state.equip[slot]];
+    if (a && a.draw) a.draw(SLOTS[slot], S, now);
   }
   uaEnd();
+}
+// 機体に付かない装備 (ボット) を、ワールドの位置に描く
+function drawEquipWorld(now){
+  for (let k = 0; k < SLOT_KEYS.length; k++){
+    const a = EQUIP_ART[state.equip[SLOT_KEYS[k]]];
+    if (a && a.drawWorld) a.drawWorld(now);
+  }
 }
 
 // ---------- 画面端のスピードライン (高速移動中) ----------
@@ -143,6 +150,7 @@ function draw(now){
   drawPlanet(now);
   drawWorldEdge();
   drawBoostFx(now);
+  drawEquipWorld(now);
   drawPlayerShip(now);
   drawFx(now);
   if (player.boosting && !state.fxLow) drawSpeedLines(now);

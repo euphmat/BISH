@@ -1,0 +1,40 @@
+"use strict";
+/* =========================================================
+   game/blade.js - サブウェポン (両翼のブレード)
+
+   - 両翼の刃の当たりの円 (EQUIPS の at / radius。左右対称) に触れているブロックを、1秒に hz 回切る
+   - ダメージは整数 (weaponDmg)。ドリルと同じ hitCount / cutCircle を使う (game/drill.js)
+   - 切っている間は刃を大きく振る。描画は render/art.js の EQUIP_ART.blade_leaf
+   ========================================================= */
+
+const blade = {
+  on: false,                 // どちらかの刃がブロックを切っているか
+  hitT: 0,                   // 次に当てるまでの溜め
+  swing: 0, amp: 0,          // 刃の振りの位相 (rad) と大きさ (0〜1。描画用)
+  contactX: 0, contactY: 0, contactMat: 0, contactI: -1,   // 切っている点 (火花を出す場所・削る音)
+  sparkT: 0,
+};
+
+function updateBlade(dt, now){
+  const e = equippedIn("wing");
+  blade.on = false;
+  if (e && e.kind === "blade"){
+    const n = hitCount(blade, e.hz, dt), dmg = n * weaponDmg(e);
+    const ca = Math.cos(player.angle), sa = Math.sin(player.angle), f = e.at[0];
+    const spark = blade.sparkT <= 0 && !state.fxLow;
+    let sounded = false;   // 削る音は1回当てるごとに1つ (両方の刃が当たっても)
+    // 機体の座標 (前 f, 横 s) → ワールド座標。side = -1 が上の翼 (機体アートの -y)
+    for (let side = -1; side <= 1; side += 2){
+      const s = e.at[1] * side, tx = player.x + ca * f - sa * s, ty = player.y + sa * f + ca * s;
+      if (!cutCircle(tx, ty, e.radius, dmg, now, blade, tx, ty)) continue;
+      blade.on = true;
+      if (n > 0 && !sounded){ sounded = true; sndHit(1, blade.contactMat, blade.contactX, blade.contactY, blade.contactI); }
+      if (spark) spawnSparks(blade.contactX, blade.contactY, blade.contactMat, now, Math.atan2(player.y - blade.contactY, player.x - blade.contactX));
+    }
+    hitSpend(blade, e.hz, n, blade.on);
+    if (spark && blade.on) blade.sparkT = 0.07;
+  }
+  blade.sparkT -= dt;
+  blade.amp = clamp(blade.amp + (blade.on ? 5 : -2.5) * dt, 0, 1);
+  blade.swing = (blade.swing + dt * (blade.on ? 17 : 2.2)) % (Math.PI * 2);
+}

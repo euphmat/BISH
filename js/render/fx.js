@@ -1,6 +1,6 @@
 "use strict";
 /* =========================================================
-   render/fx.js - 採掘の演出 (火花・破片・素材の吸い込み・レベルアップの輪)
+   render/fx.js - 採掘の演出 (火花・破片・素材の吸い込み・レベルアップの輪)。ドリル・ブレード・ボット共通
    すべて「生まれた時刻」から位置と濃さを計算するので、毎フレームの更新処理は要らない。
    ========================================================= */
 
@@ -30,12 +30,12 @@ const boostFlameSpr = (() => {
   return c;
 })();
 
-// ドリルの接点から、機体の方へ跳ね返る火花と土ぼこり
-function spawnSparks(x, y, m, now){
+// 武器の接点から、dir の向き (rad。ドリルなら機体の方) へ跳ね返る火花と土ぼこり
+function spawnSparks(x, y, m, now, dir){
   if (state.fxLow) return;
-  const back = player.angle + Math.PI, col = m ? MATS[m].color : "#ffffff";
+  const col = m ? MATS[m].color : "#ffffff";
   for (let k = 0; k < 2; k++){
-    const a = back + (Math.random() - 0.5) * 2.2, sp = 60 + Math.random() * 170;
+    const a = dir + (Math.random() - 0.5) * 2.2, sp = 60 + Math.random() * 170;
     capPush(sparks, FX_MAX.sparks, { x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: now, life: 180 + Math.random() * 220, c: k ? col : null });
   }
 }

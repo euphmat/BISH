@@ -69,11 +69,12 @@ defSVG("ship/ghost", SHIP_VB, `<defs>${SV.blur("b", 1.6)}</defs><path d="${SHIP_
 // 機体 + 装備を1枚の SVG に (右パネル・装備モーダル・タイトル)
 //   opts.equip: スロット → 装備のキー (省略時はいまの装備。装備モーダルのドラッグ中の「付けたらこうなる」に使う)
 //   opts.animate: 装備のアニメーションを動かす
-const SHIP_VIEW = [-21, -19, 62, 38];   // 機体 + 機首の装備が収まる範囲
+//   装備はスロットの順 (data/equipment.js の SLOT_KEYS) に重ねる。ボットは機体の右上に浮かべて見せる
+const SHIP_VIEW = [-21, -21.5, 62, 43];   // 機体 + 全スロットの装備が収まる範囲 (css の .eqm-ship-box の縦横比と合わせる)
 function shipComposite(opts){
   opts = opts || {};
   const equip = opts.equip || state.equip, parts = [{ name: "ship/body" }];
-  for (const slot in equip){
+  for (const slot of SLOT_KEYS){
     const e = EQUIPS[equip[slot]], s = SLOTS[slot];
     if (e && s && svgHas(e.art)) parts.push({ name: e.art, args: { anim: !!opts.animate }, transform: `translate(${s.x} ${s.y})` });
   }

@@ -1,0 +1,176 @@
+"use strict";
+/* =========================================================
+   game/sound.js - ゲームの音 (持続音・出来事の音のまとめ・場所の響き・BGM の混ぜ具合)
+
+   - ドリル: モーター (回転に合わせて D2 → G2 → D3 と上がり、硬い素材に当たると少し負けて下がる)
+             + 素材ごとの擦れる音 (素材が変わったらクロスフェード) + 1回当たるごとの削る音 (壊れかけほど少し高い)
+   - ブレード: 削る音 + 刃の「シャッ」、大きく振るたびに「ヒュッ」 / ボット: 雷 + 削る音 (離れるほど小さく、左右に振る)
+   - ブロックの破壊: 1フレームに壊れた分をまとめて鳴らす (同じ素材は1回に、数が多いほど大きく)。
+     素材のかけらが自機に届く時刻に「チン」(続けて取ると、ト長調の5音を上がって下がる)
+   - 場所の響き (0.25秒ごと): 地中ほど残響が深い / 海の中はこもって少し低い / 宇宙は乾いて細い
+   - BGM: 掘っている間は少し下げて削る音を聞かせ、設定・装備を開いている間はこもらせる
+   毎フレームは「値が変わったときだけ」AudioParam を動かす。新しいノードを作るのは音が鳴る出来事のときだけ
+   ========================================================= */
+
+// 素材ごとの音の名前 (毎回文字列をつなげないように先に作る) と硬さ (0〜1。モーターが負ける量)
+const SND_HIT = MATS.map(m => m ? "hit/" + m.key : "");
+const SND_BRK = MATS.map(m => m ? "brk/" + m.key : "");
+const SND_GRIND = MATS.map(m => m ? "grind/" + m.key : "");
+const SND_HARD = new Float32Array(MATS.map(m => m ? clamp((m.hp - 15) / 300, 0, 1) : 0));
+const SND_ATTACH = { nose: "eq/nose", wing: "eq/wing", bot: "eq/bot" };   // 装備を付けた音 (スロットごと)
+const SND_HOVER_RATE = { nose: 1, wing: dspSemi(2), bot: dspSemi(5) };     // 受け口の上の音程 (D4 / E4 / G4)
+const SND_BRK_MAX = 4;
+const gsnd = {
+  motor: null, engine: null, grind: null, grindMat: 0, want: 0, wantT: 0,
+  boost: false, swing: 0, botOn: false, envT: 0, water: false, digT: 9,
+  brkN: 0, brkM: new Uint8Array(SND_BRK_MAX), brkC: new Uint16Array(SND_BRK_MAX), brkX: new Float32Array(SND_BRK_MAX), brkY: new Float32Array(SND_BRK_MAX),
+  combo: 0, comboT: -1e9, zoomStep: -1, zoomT: 0,
+};
+const sndWarmed = new Uint8Array(MATS.length);   // 素材の音を焼く順番に入れたか
+
+/* ---------- 世界の中の位置 → 左右と大きさ ---------- */
+const sndPan = x => clamp((x - player.x) * zoom / Math.max(240, CW * 0.5), -1, 1) * 0.75;
+function sndAtt(x, y){ const d = Math.hypot(x - player.x, y - player.y) / 300; return 1 / (1 + d * d); }
+function sfxAt(name, x, y, gain, rate, delay){ if (snd.ctx) sfx(name, (gain ?? 1) * sndAtt(x, y), rate, sndPan(x), delay); }
+
+/* ---------- 出来事 (game/ の各ファイルから呼ぶ) ---------- */
+// 武器が当たった (削る音)。kind: 0 ドリル / 1 ブレード / 2 ボット。i = 接点のセル (壊れかけほど少し高く鳴る)
+function sndHit(kind, m, x, y, i){
+  if (!snd.ctx || !m) return;
+  gsnd.digT = 0;
+  const left = i >= 0 && MAXHP[i] > 0 ? clamp(HP[i] / MAXHP[i], 0, 1) : 0, rate = 1 + 0.06 * (1 - left);
+  if (kind === 0) sfxAt(SND_HIT[m], x, y, 1, rate);
+  else if (kind === 1){ sfxAt(SND_HIT[m], x, y, 0.55, rate * dspSemi(2)); sfxAt("blade/slice", x, y); }
+  else sfxAt(SND_HIT[m], x, y, 0.4, rate * dspSemi(2));
+}
+function sndZap(x, y, m, i){
+  if (!snd.ctx) return;
+  sfxAt("zap", x, y);
+  sndHit(2, m, x, y, i);
+}
+// ブロックが壊れた: このフレームの分をためておき、updateSound でまとめて鳴らす
+function sndBreak(m, x, y){
+  if (!snd.ctx) return;
+  const B = gsnd;
+  let k = 0;
+  while (k < B.brkN && B.brkM[k] !== m) k++;
+  if (k === B.brkN){
+    if (B.brkN < SND_BRK_MAX){ B.brkN++; B.brkM[k] = m; B.brkC[k] = 0; B.brkX[k] = 0; B.brkY[k] = 0; }
+    else k = SND_BRK_MAX - 1;
+  }
+  B.brkC[k]++; B.brkX[k] += x; B.brkY[k] += y;
+}
+function sndBreakFlush(now){
+  const B = gsnd;
+  if (!B.brkN) return;
+  let rare = 0, total = 0;
+  for (let k = 0; k < B.brkN; k++){
+    const n = B.brkC[k], m = B.brkM[k];
+    sfxAt(SND_BRK[m], B.brkX[k] / n, B.brkY[k] / n, Math.min(1.7, 1 + 0.32 * Math.log2(n)));
+    rare = Math.max(rare, MATS[m].xp >= 6 ? 3 : 1);
+    total += n;
+  }
+  B.brkN = 0;
+  // かけらが届くころに「チン」。0.9秒以内に続けて取ると、5音を上がって下がる (G5 → E7 → G5 …)
+  B.combo = now - B.comboT < 900 ? B.combo + 1 : 0;
+  B.comboT = now;
+  const s = B.combo % 18, step = s < 10 ? s : 18 - s;
+  sfx(rare >= 3 ? "pickup_rare" : "pickup", Math.min(1.4, 1 + 0.12 * (total - 1)), dspSemi(pentaSemi(step)), 0, 0.33);
+}
+function sndLevelUp(){ sfx("levelup"); sndDuck(0.5, 0.8); sndMusicDuck(2.2); }
+function sndDiscover(){ sfx("discover"); sndDuck(0.6, 0.6); sndMusicDuck(1.8); }
+function sndClear(){ sfx("clear"); sndDuck(0.4, 1.5); sndMusicDuck(3.4); }
+function sndAttach(slot, delay){ sfx(SND_ATTACH[slot] || "eq/nose", 1, 1, 0, delay); }
+// ズーム: 段 (1段 ≒ ×1.25) が変わるたびに、目盛りの「ティッ」を5音の上で鳴らす (ダイヤルを回す手ざわり)
+function sndZoom(z){
+  if (!snd.ctx) return;
+  const step = Math.round(Math.log(z / ZOOM_MIN) / Math.log(1.25)), now = performance.now();
+  if (step === gsnd.zoomStep || now - gsnd.zoomT < 40) return;
+  gsnd.zoomStep = step; gsnd.zoomT = now;
+  sfx("ui/tick", 0.8, dspSemi(pentaSemi(step) + 12 - 19));
+}
+
+/* ---------- 毎フレーム ---------- */
+function updateSound(dt, now){
+  if (!snd.ctx) return;
+  const run = started && !isPaused(), menu = settingsOpen || equipOpen;
+
+  // --- ドリルのモーター ---
+  const de = equippedIn("nose"), hasDrill = !!(de && de.kind === "drill");
+  if (run && hasDrill && !gsnd.motor) gsnd.motor = sndLoop("loop/motor");
+  if (gsnd.motor){
+    if (!hasDrill){ sndLoopStop(gsnd.motor, 0.08); gsnd.motor = null; }
+    else {
+      const cut = run && drill.on, mv = run && player.moving;
+      sndSet(gsnd.motor.src.playbackRate, cut ? 1.498 * (1 - 0.045 * SND_HARD[drill.contactMat]) : mv ? 1 : 0.749, cut ? 0.05 : 0.22);
+      sndSet(gsnd.motor.g.gain, !run ? 0 : cut ? SND_MIX.motorCut : mv ? SND_MIX.motorMove : SND_MIX.motorIdle, 0.07);
+    }
+  }
+  // --- 擦れる音 (接点がブロックの境目でちらつくので、同じ素材が 70ms 続いたら切り替える) ---
+  const want = run && drill.on ? drill.contactMat : 0;
+  if (want !== gsnd.want){ gsnd.want = want; gsnd.wantT = now; }
+  if (want && want !== gsnd.grindMat && (now - gsnd.wantT > 70 || !gsnd.grind)){
+    sndLoopStop(gsnd.grind, 0.05);
+    gsnd.grind = sndLoop(SND_GRIND[want]); gsnd.grindMat = want;
+  }
+  if (gsnd.grind){
+    sndSet(gsnd.grind.g.gain, want ? SFX[SND_GRIND[gsnd.grindMat]].gain * SND_MIX.grind : 0, want ? 0.025 : 0.06);
+    if (!want && now - gsnd.wantT > 800){ sndLoopStop(gsnd.grind, 0.05); gsnd.grind = null; gsnd.grindMat = 0; }
+  }
+
+  // --- エンジン (速さで開いて明るくなる。高速移動で大きく) ---
+  if (run && !gsnd.engine) gsnd.engine = sndLoop("loop/engine", true);
+  if (gsnd.engine){
+    const sp = run ? Math.min(1, Math.hypot(player.vx, player.vy) / BASE_SPEED) : 0, bo = run && player.boosting;
+    sndSet(gsnd.engine.g.gain, !run ? 0 : bo ? SND_MIX.engineBoost : SND_MIX.engineIdle + (SND_MIX.engineMove - SND_MIX.engineIdle) * sp, 0.12);
+    sndSet(gsnd.engine.f.frequency, bo ? 4200 : 380 + 900 * sp, 0.15);
+    sndSet(gsnd.engine.src.playbackRate, bo ? 1.35 : 0.85 + 0.15 * sp, 0.25);
+  }
+  const bo = run && player.boosting;
+  if (bo !== gsnd.boost){ gsnd.boost = bo; if (run) sfx(bo ? "boost/on" : "boost/off"); }
+
+  // --- ブレードを大きく振った (振りの位相が半周を越えたとき) ---
+  if (run && blade.amp > 0.45 && gsnd.swing < Math.PI && blade.swing >= Math.PI) sfx("blade/swing", blade.amp);
+  gsnd.swing = blade.swing;
+  // --- ボットが現れた ---
+  if (run && bot.active && !gsnd.botOn) sfxAt("bot/puff", bot.x, bot.y);
+  gsnd.botOn = bot.active;
+
+  sndBreakFlush(now);
+
+  // --- 場所の響きと、近くの素材の音を先に焼く (0.25秒ごと) ---
+  gsnd.envT -= dt;
+  if (gsnd.envT <= 0){
+    gsnd.envT = 0.25;
+    const loc = locationAt(player.x, player.y);
+    gsnd.water = loc.inSea;
+    if (loc.inSea) sndEnv(1400, 0.3, dspSemi(-1));
+    else if (loc.depth > 1.5){ const k = clamp(loc.depth / 50, 0, 1); sndEnv(16000 - 5000 * k, 0.18 + 0.26 * k, 1); }
+    else if (loc.depth < -60) sndEnv(7000, 0.03, 1);
+    else sndEnv(20000, 0.09, 1);
+    sndWarmNear();
+  }
+
+  // --- BGM ---
+  gsnd.digT += dt;
+  sndMusicTick(dt, run && (gsnd.digT < 0.4 || drill.on || blade.on), menu, gsnd.water);
+}
+
+// 自機のまわりの素材の音を、触る前に焼いておく (空いている時間に)
+function sndWarmNear(){
+  const cx = w2g(player.x), cy = w2g(player.y), R = 10;
+  for (let gy = cy - R; gy <= cy + R; gy += 2){
+    if (gy < 0 || gy >= D) continue;
+    for (let gx = cx - R; gx <= cx + R; gx += 2){
+      if (gx < 0 || gx >= D) continue;
+      const m = ORIG[gy * D + gx];
+      if (m && !sndWarmed[m]){ sndWarmed[m] = 1; sndWarm(SND_GRIND[m]); sndWarm(SND_HIT[m]); sndWarm(SND_BRK[m]); }
+    }
+  }
+}
+
+// タイトル画面の空いている時間に、すぐ使う音を焼いておく (画面の音 → 出撃 → 持続音 → 出来事 → 出撃地点の素材)
+for (const n of Object.keys(SFX)) if (/^(ui|eq)\//.test(n)) sndWarm(n);
+["start", "loop/motor", "loop/engine", "pickup", "pickup_rare", "boost/on", "boost/off", "levelup", "discover", "craft",
+ "zap", "bot/puff", "blade/slice", "blade/swing", "edge"].forEach(sndWarm);
+["grass", "flower", "soil", "leaves", "wood", "cloud"].forEach(k => { const m = MAT_ID[k]; sndWarmed[m] = 1; sndWarm(SND_GRIND[m]); sndWarm(SND_HIT[m]); sndWarm(SND_BRK[m]); });

@@ -26,8 +26,8 @@ const ORIG = new Uint8Array(NCELL);      // 素材 (0 = 何もない: 宇宙 / �
 const BACK = new Uint8Array(NCELL);      // 奥の壁の素材 (地中のセル。掘った跡・洞窟の空洞に描く)。0 = 奥は宇宙
 const DEAD = new Uint8Array(NCELL);      // 1 = 破壊済み
 const LIGHT = new Uint8Array(NCELL);     // 0 = 空気。ブロックは空気までの距離 1〜4 (1 = 空気に面している)
-const HP = new Float32Array(NCELL);      // 残り HP
-const MAXHP = new Float32Array(NCELL);   // 最大 HP
+const HP = new Float32Array(NCELL);      // 残り HP (いつも整数。ダメージも整数なので)
+const MAXHP = new Float32Array(NCELL);   // 最大 HP (1 以上の整数)
 let PLANET_TOTAL = 0;                    // 惑星の総ブロック数
 let planetBroken = 0;                    // 壊した数
 let planetDirty = false;                 // 前回のセーブから壊したか
@@ -272,7 +272,7 @@ function setIf(bx, by, m, test){ const i = cellAt(bx, by); if (i >= 0 && test(i)
     const m = ORIG[i];
     if (!m) continue;
     const r = Math.hypot(i % D - GC, ((i / D) | 0) - GC);
-    MAXHP[i] = HP[i] = MATS[m].hp * hpDepthMul(r);
+    MAXHP[i] = HP[i] = Math.max(1, Math.round(MATS[m].hp * hpDepthMul(r)));   // HP は 1 以上の整数
     PLANET_TOTAL++;
   }
 })();

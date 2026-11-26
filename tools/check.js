@@ -13,7 +13,12 @@
    4. 抜け: 素材のアイコンとテクスチャ、装備の絵、コードで使っている SVG 名が全部あるか
    5. 起動: 仮の DOM で全部を読み込み、警告やエラーが出ないか
    6. 遊び: 出撃して掘り、すり抜けないこと・素材が増えること・保存と読み込み
+            右パネルのタブ・制作 (リーフブレード / クラウドボット)・ブレードとボットがブロックを壊すこと
+   ダメージと HP はすべて 1 以上の整数 (小数は使わない) ことも確かめる
    7. 重さ: 1フレームの処理時間・描画命令の数・テクスチャを焼く時間が目安に収まるか
+   8. 音: 全部の効果音を焼いて、割れ・無音・NaN・ループのつなぎ目・焼く時間とメモリを確かめる。
+          仮の Web Audio で鳴らし (掘る・壊す・装備・BGM)、効果音と BGM の大きさのバランスを LUFS で測る
+   9. アセット図鑑が組み立てられるか
    ========================================================= */
 
 const fs = require("fs"), path = require("path"), vm = require("vm");
@@ -36,6 +41,10 @@ const BUDGET = {
   texBakeMs: 120,            // 素材1つのテクスチャ (シート) を焼く時間 (Node。ブラウザはもっと速い)
   planetGenMs: 600,          // 惑星の生成
   planetBlocks: [90000, 110000],
+  soundBakeMs: 40,           // 効果音1つを焼く時間 (Node。空いている時間に焼くが、長いと1フレーム詰まる)
+  soundMB: 32,               // 全部の効果音を焼いたときのメモリ
+  soundMs: 0.3,              // 音の毎フレームの処理 (持続音・破壊の音のまとめ)
+  soundNodesPerSec: 90,      // 掘っている間に1秒に作る Web Audio のノード (鳴らす音1つにつき1つ)
 };
 
 /* ===== 1. 構文と読み込み順 ===== */
@@ -72,6 +81,47 @@ head("2. ファイルをまたいだ名前の重複");
 
 /* ===== 起動 (仮の DOM) ===== */
 const store = {};
+/* 仮の Web Audio と <audio>。鳴らした数・作ったノード・AudioParam への書き込みを数え、NaN を見つける */
+const audio = { now: 0, nodes: 0, sources: 0, params: 0, bad: [], els: 0, plays: 0, musicSrc: "", media: 0 };
+class FakeParam {
+  constructor(v){ this.value = v; }
+  _w(v, k){ audio.params++; if (!Number.isFinite(v)) audio.bad.push(k); this.value = v; return this; }
+  setValueAtTime(v){ return this._w(v, "setValueAtTime"); } setTargetAtTime(v){ return this._w(v, "setTargetAtTime"); }
+  linearRampToValueAtTime(v){ return this._w(v, "linearRamp"); } exponentialRampToValueAtTime(v){ return this._w(v, "expRamp"); }
+  cancelScheduledValues(){ return this; }
+}
+class FakeNode { constructor(){ audio.nodes++; } connect(n){ return n; } disconnect(){} }
+class FakeAudioCtx {
+  constructor(){ this.sampleRate = 48000; this.state = "running"; this.destination = new FakeNode(); }
+  get currentTime(){ return audio.now; }
+  createGain(){ const n = new FakeNode(); n.gain = new FakeParam(1); return n; }
+  createStereoPanner(){ const n = new FakeNode(); n.pan = new FakeParam(0); return n; }
+  createBiquadFilter(){ const n = new FakeNode(); n.frequency = new FakeParam(350); n.Q = new FakeParam(1); return n; }
+  createDynamicsCompressor(){ const n = new FakeNode(); for (const k of ["threshold", "knee", "ratio", "attack", "release"]) n[k] = new FakeParam(0); return n; }
+  createConvolver(){ return new FakeNode(); }
+  createMediaElementSource(){ audio.media++; return new FakeNode(); }
+  createBuffer(ch, len, sr){
+    if (!(len > 0) || !(sr >= 8000 && sr <= 96000)) throw new Error(`createBuffer(${ch}, ${len}, ${sr})`);
+    const d = Array.from({ length: ch }, () => new Float32Array(len));
+    return { length: len, sampleRate: sr, numberOfChannels: ch, duration: len / sr, getChannelData: i => d[i], copyToChannel(src, i){ d[i].set(src); } };
+  }
+  createBufferSource(){
+    const n = new FakeNode(); audio.sources++;
+    n.playbackRate = new FakeParam(1);
+    n.start = when => { if (n._on) throw new Error("start を2回"); if (!n.buffer) throw new Error("buffer なしで start"); if (!Number.isFinite(when)) audio.bad.push("start"); n._on = true; };
+    n.stop = () => { if (!n._on) throw new Error("start 前に stop"); };
+    return n;
+  }
+  resume(){ this.state = "running"; return Promise.resolve(); }
+  suspend(){ this.state = "suspended"; return Promise.resolve(); }
+}
+class FakeAudio {
+  constructor(){ audio.els++; this.paused = true; this.volume = 1; this.currentTime = 0; }
+  set src(v){ audio.musicSrc = v; } get src(){ return audio.musicSrc; }
+  addEventListener(){} setAttribute(){}
+  play(){ this.paused = false; audio.plays++; return Promise.resolve(); }
+  pause(){ this.paused = true; }
+}
 const consoleLog = [];
 // ドラッグの試験用: 指の下にあるもの (document.elementFromPoint が返す)
 let hitUnderPointer = null;
@@ -105,7 +155,8 @@ function boot(){
     addEventListener: on("window"), devicePixelRatio: 2, matchMedia: () => ({ matches: false, addEventListener(){} }),
     localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
     requestAnimationFrame: f => rafQ.push(f), setTimeout: () => 0, clearTimeout(){}, setInterval: () => 0, clearInterval(){}, confirm: () => true,
-    navigator: { maxTouchPoints: 0 }, location: { reload(){}, search: "" }, btoa, atob, performance,
+    navigator: { maxTouchPoints: 0 }, location: { reload(){}, search: "", protocol: "http:" }, btoa, atob, performance,
+    AudioContext: FakeAudioCtx, Audio: FakeAudio,
     Image: class { set src(v){ this._src = v; } },
     document: { getElementById: id => els[id] || null, createElement: () => mkEl("_new"), addEventListener: on("document"), hidden: false,
       body: mkEl("body"), getElementsByTagName: () => [], elementFromPoint: () => hitUnderPointer },
@@ -119,10 +170,13 @@ function boot(){
     get player(){ return player; }, state, drill, get started(){ return started; }, get broken(){ return planetBroken; },
     PLANET_TOTAL, MATS, MAT_LIST, EQUIPS, SLOTS, SVG_ASSETS, svgBody, TEX_PIXEL, EQUIP_ART, texSheet, texStats, svgStats,
     blockAlive, w2g, g2w, BS, D, PLAYER_R, locationAt, drillStats, isPaused, setZoom: z => { zoom = z; }, updatePlayer, updateDrill, draw, perf,
-    equipItem, unequipSlot, setEquipModal, get equipOpen(){ return equipOpen; } };})()`,
+    equipItem, unequipSlot, setEquipModal, get equipOpen(){ return equipOpen; },
+    HP, MAXHP, ORIG, NCELL, cellAlive, weaponDmg, weaponDps, canCraft, updateBlade, updateBot, blade, bot,
+    SFX, MAT_SFX, sfxBake, dspLoud, SND_LOUD, SND_SR, SND_MIX, MUSIC_SRC, snd, sndStats, bgm, gsnd, sfx, sndUnlock, sndPump, sndQueue, sndData,
+    updateSound, volCurve, MUS_BPM };})()`,
     context, { filename: "bish-bundle.js" });
   let t = 0;
-  const step = n => { for (let i = 0; i < n; i++){ t += 1000 / 60; const q = rafQ; rafQ = []; q.forEach(f => f(t)); } };
+  const step = n => { for (let i = 0; i < n; i++){ t += 1000 / 60; audio.now = t / 1000; const q = rafQ; rafQ = []; q.forEach(f => f(t)); } };
   return { G: context.__G, fire, step, els, calls };
 }
 
@@ -136,6 +190,22 @@ B.step(3);
 const bootWarns = consoleLog.filter(([l]) => l !== "log");
 check(!bootWarns.length, bootWarns.length ? `起動中の警告: ${bootWarns.map(w => w[1]).join(" | ")}` : "起動中の警告・エラーなし");
 check(G.PLANET_TOTAL >= BUDGET.planetBlocks[0] && G.PLANET_TOTAL <= BUDGET.planetBlocks[1], `惑星のブロック数 ${G.PLANET_TOTAL.toLocaleString()} (目安 ${BUDGET.planetBlocks.join("〜")})`);
+// ダメージと HP は 1 以上の整数 (BISH のきまり: 最小ダメージは 1、小数は使わない)
+const hpNotInt = () => { let n = 0; for (let i = 0; i < G.NCELL; i++) if (G.ORIG[i] && (!Number.isInteger(G.MAXHP[i]) || G.MAXHP[i] < 1 || !Number.isInteger(G.HP[i]) || G.HP[i] > G.MAXHP[i])) n++; return n; };
+{
+  const badMat = G.MAT_LIST.filter(m => !Number.isInteger(m.hp) || m.hp < 1).map(m => m.key);
+  check(!badMat.length && !hpNotInt(), badMat.length ? `素材の hp が整数でない: ${badMat.join(", ")}` : "ブロックの HP はすべて 1 以上の整数");
+  const bad = [], lv0 = G.state.lv;
+  for (let lv = 1; lv <= 150; lv++){
+    G.state.lv = lv;
+    for (const [k, e] of Object.entries(G.EQUIPS)){
+      const d = G.weaponDmg(e);
+      if (!Number.isInteger(d) || d < 1 || !Number.isInteger(e.hz) || e.hz < 1 || !Number.isInteger(G.weaponDps(e))) bad.push(`${k} Lv${lv}: 威力 ${d} × ${e.hz}回`);
+    }
+  }
+  G.state.lv = lv0;
+  check(!bad.length, bad.length ? `威力が整数でない: ${bad.slice(0, 3).join(" | ")}` : `武器 ${Object.keys(G.EQUIPS).length} 種の威力は Lv 1〜150 で 1 以上の整数`);
+}
 
 /* ===== 4. SVG アセット ===== */
 head("4. SVG アセット");
@@ -196,6 +266,8 @@ head("5. 抜け (素材・装備・コードで使っている名前)");
     if (!G.SVG_ASSETS[e.art]) missing.push(`装備「${e.name}」の絵 ${e.art} (js/svg/equip.js)`);
     if (!G.EQUIP_ART[k]) missing.push(`装備「${e.name}」のキャンバスの描き方 EQUIP_ART.${k} (js/render/art.js)`);
     if (!G.SLOTS[e.slot]) missing.push(`装備「${e.name}」のスロット ${e.slot}`);
+    if (e.icon && !G.SVG_ASSETS[e.icon]) missing.push(`装備「${e.name}」のアイコン ${e.icon} (js/svg/equip.js)`);
+    for (const m in e.cost || {}) if (!G.MAT_LIST.some(x => x.key === m)) missing.push(`装備「${e.name}」の制作に使う素材 ${m}`);
   }
   // コードの中で文字列で指定している SVG の名前
   const used = new Set();
@@ -206,8 +278,21 @@ head("5. 抜け (素材・装備・コードで使っている名前)");
     for (const m of (sources[s] || "").matchAll(/matIcon\(\s*"([^"]+)"\s*[,)]/g)) used.add("mat/" + m[1]);
   }
   for (const n of used) if (!G.SVG_ASSETS[n]) missing.push(`コードで使っている SVG ${n}`);
+  // 音: 素材の音色と、コードで鳴らしている音の名前 (sfx("…") / sfxAt("…") / sndWarm("…") と、"種類/キー" の形の文字列)
+  for (const m of G.MAT_LIST) if (!G.MAT_SFX[m.key]) missing.push(`素材「${m.name}」の音 MAT_SFX.${m.key} (js/sound/mat-sfx.js)`);
+  const usedSnd = new Set();
+  for (const s of scripts){
+    if (s.startsWith("js/svg/") || s.startsWith("js/sound/synth")) continue;
+    for (const line of (sources[s] || "").split("\n")){
+      if (!/\b(?:sfx|sfxAt|sndWarm|sndLoop|eqmCommit)\(|SND_ATTACH\s*=/.test(line)) continue;
+      for (const m of line.matchAll(/\b(?:sfx|sfxAt|sndWarm|sndLoop)\(\s*"([^"]+)"/g)) usedSnd.add(m[1]);
+      for (const m of line.matchAll(/"((?:ui|eq|boost|blade|bot|loop)\/[a-z_]+)"/g)) usedSnd.add(m[1]);
+    }
+  }
+  for (const n of usedSnd) if (!G.SFX[n]) missing.push(`コードで鳴らしている音 ${n} (js/sound/sfx.js)`);
+  for (const k of Object.keys(G.SLOTS)) if (!G.SFX["eq/" + k]) missing.push(`スロット「${G.SLOTS[k].name}」に付けた音 eq/${k} (js/sound/sfx.js)`);
   if (missing.length) missing.forEach(m => ng("無い: " + m));
-  else ok(`素材 ${G.MAT_LIST.length} 種・装備 ${Object.keys(G.EQUIPS).length} 種・コード中の SVG 名 ${used.size} 個がそろっている`);
+  else ok(`素材 ${G.MAT_LIST.length} 種・装備 ${Object.keys(G.EQUIPS).length} 種・コード中の SVG 名 ${used.size} 個・音の名前 ${usedSnd.size} 個がそろっている`);
 }
 
 /* ===== 6. 遊び ===== */
@@ -274,6 +359,67 @@ if (!QUICK){
   const before = G.broken, lv = G.state.lv;
   const B2 = boot(); B2.step(2);
   check(B2.G.broken === before && B2.G.state.lv === lv, `保存して読み込むと元どおり (壊した ${before}・Lv ${lv})`);
+  check(hpNotInt() === 0, "掘ったあとも、ブロックの HP は整数のまま");
+  { const tb = B.els.tabBody._html || "", sc = B.els.shipCard._html || "";
+    check(/威力 <b>[\d,]+<\/b>/.test(tb) && !/威力 <b>[\d,]*\./.test(tb) && /掘る力 <b>[\d,]+<\/b>/.test(sc), "威力の表示に小数が無い"); }
+
+  // 右パネルのタブ
+  const tabs = B.els.panelTabs._html || "";
+  check(["メインウェポン", "サブウェポン", "ボット", "素材"].every(t => tabs.includes(`>${t}`)) && (tabs.match(/data-tab=/g) || []).length === 4, "右パネルに 4 つのタブ (メインウェポン | サブウェポン | ボット | 素材)");
+  const tab = k => B.fire("panelTabs", "click", { target: fakeEl("[data-tab]", { tab: k }) });
+  const craft = k => B.fire("tabBody", "click", { target: fakeEl("[data-craft]", { craft: k }) });
+  tab("mats");
+  check(G.state.tab === "mats" && (B.els.tabBody._html || "").includes("mat-card"), "素材のタブに素材が並ぶ");
+  tab("main");
+  check((B.els.tabBody._html || "").includes("スターター・ドリル") && (B.els.tabBody._html || "").includes("装備中"), "メインウェポンのタブにスターター・ドリル (装備中)");
+  // サブウェポン: 葉 500 枚でリーフブレードを作る
+  G.state.mats.leaves = 499;
+  tab("sub");
+  check((B.els.tabBody._html || "").includes("リーフブレード") && /data-craft="blade_leaf" disabled/.test(B.els.tabBody._html || ""), "サブウェポンのタブ: 葉が足りないとリーフブレードは作れない");
+  craft("blade_leaf");
+  check(!G.state.owned.blade_leaf && G.state.mats.leaves === 499, "葉 499 枚では制作できない");
+  G.state.mats.leaves = 520;
+  B.step(15);   // 数回/秒の更新で「作れる」に変わる
+  check(/data-tab="sub">サブウェポン<i class="pt-dot">/.test(B.els.panelTabs._html || "") && !/data-craft="blade_leaf" disabled/.test(B.els.tabBody._html || ""), "葉が 500 枚たまると、タブに印が付き制作できる");
+  craft("blade_leaf");
+  check(G.state.owned.blade_leaf && G.state.equip.wing === "blade_leaf" && G.state.mats.leaves === 20, "リーフブレードを制作すると葉を 500 枚使い、サブウェポン (両翼) に付く");
+  // ブレード: 刃の当たりの円にあるブロックを、刃だけで壊せる
+  {
+    const e = G.EQUIPS.blade_leaf, p = G.player;
+    let i = -1;
+    for (let k = 0; k < G.NCELL && i < 0; k++) if (G.cellAlive(k) && G.MAXHP[k] <= 40) i = k;
+    const cx = G.g2w(i % G.D) + G.BS / 2, cy = G.g2w((i / G.D) | 0) + G.BS / 2;
+    p.angle = 0; p.x = cx - e.at[0]; p.y = cy + e.at[1];   // 上の翼の刃 (機体の -y 側) がブロックの中心に来る
+    let on = false, f = 0;
+    for (; f < 60 * 10 && G.cellAlive(i); f++){ G.updateBlade(1 / 60, 50000 + f * 16.7); on = on || G.blade.on; }
+    check(on && !G.cellAlive(i), `リーフブレードが翼の先のブロックを切って壊す (${(f / 60).toFixed(1)}秒)`);
+  }
+  // ボット: 雲 100 個でクラウドボットを作る → 自機が止まっていても、まわりのブロックを壊す
+  G.state.mats.cloud = 100;
+  tab("bot");
+  craft("bot_cloud");
+  check(G.state.owned.bot_cloud && G.state.equip.bot === "bot_cloud" && G.state.mats.cloud === 0, "クラウドボットを制作すると雲を 100 個使い、ボットに付く");
+  {
+    const p = G.player;
+    let y = -6000; while (G.locationAt(0, y).depth < -0.8) y += 2;
+    p.x = 0; p.y = y; p.angle = -Math.PI / 2;
+    G.unequipSlot("nose"); G.unequipSlot("wing");   // ボットだけで壊せるか
+    const b0 = G.broken, m0 = Object.values(G.state.mats).reduce((a, c) => a + c, 0);
+    let far = 0;
+    for (let f = 0; f < 60 * 8; f++){ B.step(1); far = Math.max(far, Math.hypot(G.bot.x - p.x, G.bot.y - p.y)); }
+    const got = Object.values(G.state.mats).reduce((a, c) => a + c, 0) - m0, n = G.broken - b0;
+    check(G.bot.active && n > 3 && got === n, `クラウドボットが自機のまわりのブロックを壊す (8秒で ${n} 個・素材 ${got} 個)`);
+    check(far < G.EQUIPS.bot_cloud.range * 1.6, `ボットは自機から離れすぎない (最大 ${far.toFixed(0)})`);
+    G.equipItem("drill_starter"); G.equipItem("blade_leaf");
+  }
+  check(hpNotInt() === 0, "ブレードとボットのあとも、ブロックの HP は整数のまま");
+  // 装備モーダル: 3つの受け口
+  key("e", true); key("e", false);
+  check(["nose", "wing", "bot"].every(s => (B.els.eqmSockets._html || "").includes(`data-slot="${s}"`)), "装備モーダルにメインウェポン・サブウェポン・ボットの受け口が出る");
+  B.fire("window", "keydown", { key: "Escape", code: "Escape", target: {}, preventDefault(){} });
+  // 作った装備は保存して読み込んでも残る
+  B.fire("window", "pagehide", {});
+  { const B4 = boot(); B4.step(1); const s4 = B4.G.state; check(s4.owned.blade_leaf && s4.owned.bot_cloud && s4.equip.wing === "blade_leaf" && s4.equip.bot === "bot_cloud" && s4.tab === "bot", "作った装備とタブは、保存して読み込んでも残る"); }
 }
 
 /* ===== 7. 重さ ===== */
@@ -283,14 +429,20 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
   const p = G.player, depthAt = 18;
   { let y = -6000; while (G.locationAt(0, y).depth < depthAt) y += 12; p.x = 0; p.y = y; }
   check(G.locationAt(p.x, p.y).depth >= depthAt, `計測地点: 地下 ${Math.floor(G.locationAt(p.x, p.y).depth)}m`);
-  // 移動と掘削の処理時間 (下に押し当てて掘り続ける)
+  // 移動と掘削の処理時間 (全部の武器を付けて、下に押し当てて掘り続ける)
+  for (const k in G.EQUIPS){ G.state.owned[k] = true; G.equipItem(k); }
   key("s", true);
-  const N = 600, t0 = performance.now(); let drilling = 0;
-  for (let i = 0; i < N; i++){ G.updatePlayer(1 / 60, i * 16.7); G.updateDrill(1 / 60, i * 16.7); if (G.drill.on) drilling++; }
+  const N = 600, t0 = performance.now(); let drilling = 0, cutting = 0;
+  for (let i = 0; i < N; i++){
+    const now = 90000 + i * 16.7;
+    G.updatePlayer(1 / 60, now); G.updateDrill(1 / 60, now); G.updateBlade(1 / 60, now); G.updateBot(1 / 60, now);
+    if (G.drill.on) drilling++;
+    if (G.blade.on) cutting++;
+  }
   key("s", false);
   const upd = (performance.now() - t0) / N;
-  check(drilling > N * 0.5, `計測中に掘っていた (${drilling}/${N} フレーム)`);
-  check(upd < BUDGET.updateMs, `移動と掘削 ${upd.toFixed(3)}ms / フレーム (目安 ${BUDGET.updateMs}ms)`);
+  check(drilling > N * 0.5, `計測中に掘っていた (ドリル ${drilling}/${N}・ブレード ${cutting}/${N} フレーム)`);
+  check(upd < BUDGET.updateMs, `移動と掘削 (ドリル・ブレード・ボット) ${upd.toFixed(3)}ms / フレーム (目安 ${BUDGET.updateMs}ms)`);
   // 描画命令の数と、描画の JS 側の時間 (キャンバスそのものの時間は含まない)
   for (const z of [2.4, 1.1, 0.5, 0.2]){
     G.setZoom(z);
@@ -312,8 +464,130 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
   (mb < 64 ? ok : warn)(`全素材のテクスチャを焼いたときのメモリ ${mb.toFixed(1)}MB (目安 64MB)`);
 }
 
-/* ===== 8. アセット図鑑 (tools/gallery.html) ===== */
-head("8. アセット図鑑");
+/* ===== 8. 音 ===== */
+head("8. 音 (焼く・鳴らす・音量バランス)");
+{
+  // --- 8-1. 全部の音を焼く ---
+  const SR = G.SND_SR, bad = [];
+  let n = 0, bytes = 0, worst = ["", 0], quiet = ["", 0];
+  for (const [name, d] of Object.entries(G.SFX)){
+    for (let v = 0; v < d.vars; v++){
+      const t0 = performance.now(), b = G.sfxBake(name, v), ms = performance.now() - t0;
+      n++; bytes += b.length * 4;
+      if (ms > worst[1]) worst = [`${name}#${v}`, ms];
+      let pk = 0, nan = 0;
+      for (let i = 0; i < b.length; i++){ const x = b[i]; if (!Number.isFinite(x)) nan++; else if (Math.abs(x) > pk) pk = Math.abs(x); }
+      const sec = b.length / SR, loud = nan ? 0 : G.dspLoud(b), id = `${name}#${v}`;
+      if (nan){ bad.push(`${id}: NaN が ${nan} 個`); continue; }
+      if (pk > 1) bad.push(`${id}: 割れる (最大 ${pk.toFixed(2)})`);
+      if (pk < 0.05) bad.push(`${id}: ほぼ無音 (最大 ${pk.toFixed(3)})`);
+      if (sec > 4) bad.push(`${id}: 長すぎる ${sec.toFixed(1)}秒`);
+      if (loud > G.SND_LOUD + 0.5) bad.push(`${id}: 大きすぎる ${loud.toFixed(1)}dB (そろえる大きさ ${G.SND_LOUD}dB)`);
+      if (G.SND_LOUD - loud > quiet[1]) quiet = [id, G.SND_LOUD - loud];
+      if (d.loop){
+        let avg = 0;
+        for (let i = 1; i < b.length; i++) avg += Math.abs(b[i] - b[i - 1]);
+        avg /= b.length - 1;
+        const seam = Math.abs(b[0] - b[b.length - 1]);
+        if (seam > avg * 4 + 0.01) bad.push(`${name}: ループのつなぎ目に段差 ${seam.toFixed(3)} (ふだんの差 ${avg.toFixed(3)})`);
+        if (Math.abs(sec - d.loop) > 0.002) bad.push(`${name}: ループの長さ ${sec.toFixed(3)}秒 (決めた長さ ${d.loop}秒)`);
+      }
+    }
+  }
+  bad.slice(0, 12).forEach(ng);
+  check(!bad.length, `${Object.keys(G.SFX).length} 種・${n} コマの音を焼いた: 割れ・無音・NaN・ループのつなぎ目に問題なし (いちばん小さいのは「${quiet[0]}」で ${quiet[1].toFixed(1)}dB 控えめ)`);
+  const again = G.sfxBake("brk/stone", 1), first = G.sfxBake("brk/stone", 1);
+  check(again.length === first.length && again.every((x, i) => x === first[i]), "同じ音は何度焼いても同じ (乱数は名前から決まる)");
+  check(worst[1] < BUDGET.soundBakeMs, `いちばん焼くのに時間がかかる音「${worst[0]}」${worst[1].toFixed(1)}ms (目安 ${BUDGET.soundBakeMs}ms。空いている時間に焼く)`);
+  check(bytes / 1048576 < BUDGET.soundMB, `全部の音を焼いたときのメモリ ${(bytes / 1048576).toFixed(1)}MB (目安 ${BUDGET.soundMB}MB。使う音だけ焼く)`);
+
+  // --- 8-2. 鳴らす (仮の Web Audio) ---
+  check(!!G.snd.ctx, "キーやクリックで音が使えるようになる (AudioContext を作る)");
+  check(fs.existsSync(path.join(ROOT, G.MUSIC_SRC)) && audio.musicSrc === G.MUSIC_SRC && audio.plays > 0, `BGM ${G.MUSIC_SRC} がある・流れ始める`);
+  check(G.bgm.routed && audio.media === 1, "http(s) では BGM を Web Audio に通す (ダッキングとこもらせるため)");
+  let threw = "";
+  for (const name of Object.keys(G.SFX)) if (!G.SFX[name].loop){ try { G.sfx(name, 1, 1, 0.3); } catch (e){ threw = `${name}: ${e.message}`; break; } }
+  check(!threw, threw ? `鳴らせない音: ${threw}` : "どの音も鳴らせる");
+  // 掘る: 地中で全部の武器を付け、下に押し当てて 4 秒
+  if (!G.started) B.fire("startBtn", "click", {});
+  const p = G.player;
+  { let y = -6000; while (G.locationAt(0, y).depth < 18) y += 12; p.x = 0; p.y = y; }
+  for (const k in G.EQUIPS){ G.state.owned[k] = true; G.equipItem(k); }
+  const by0 = Object.assign({}, G.sndStats.byName), sum = re => Object.entries(G.sndStats.byName).filter(([k]) => re.test(k)).reduce((a, [k, v]) => a + v - (by0[k] || 0), 0);
+  key("s", true); B.step(30);
+  const nodes0 = audio.nodes, params0 = audio.params, src0 = audio.sources, frames = 60 * 4;
+  let grindOn = 0, motorOn = 0;
+  for (let f = 0; f < frames; f++){ B.step(1); if (G.gsnd.grind) grindOn++; if (G.gsnd.motor) motorOn++; }
+  key("s", false);
+  const sec = frames / 60, nps = (audio.nodes - nodes0) / sec, pps = (audio.params - params0) / frames;
+  check(sum(/^hit\//) > 20 && sum(/^brk\//) > 3 && sum(/^pickup/) > 2, `掘ると削る音 ${sum(/^hit\//)}・壊す音 ${sum(/^brk\//)}・かけらの音 ${sum(/^pickup/)} 回が鳴る (4秒)`);
+  check(grindOn > frames * 0.4 && motorOn === frames, `ドリルのモーターと擦れる音が鳴り続ける (擦れる音 ${grindOn}/${frames} フレーム)`);
+  check(sum(/^zap$/) > 0, `ボットの雷 ${sum(/^zap$/)} 回 (ブレードの刃 ${sum(/^blade\/slice$/)} 回: まっすぐ下に掘ると翼の先は当たらない)`);
+  check(nps < BUDGET.soundNodesPerSec, `掘っている間に作るノード ${nps.toFixed(0)} 個/秒 (目安 ${BUDGET.soundNodesPerSec}・鳴らした音 ${((audio.sources - src0) / sec).toFixed(0)} 個/秒)`);
+  check(pps < 4, `AudioParam への書き込み ${pps.toFixed(2)} 回/フレーム (変わったときだけ書く)`);
+  check(G.perf.soundMs < BUDGET.soundMs, `音の毎フレームの処理 ${G.perf.soundMs.toFixed(3)}ms (目安 ${BUDGET.soundMs}ms)`);
+  check(G.snd.pools.sfx.length + G.snd.pools.ui.length === 30 && !audio.bad.length, audio.bad.length ? `NaN を渡した: ${[...new Set(audio.bad)].join(", ")}` : "声は 30 (効果音 20・画面 10) を使い回す・NaN を渡していない");
+  check(Math.abs(G.snd.mus.gain.value - G.SND_MIX.musicTrim * G.volCurve(G.state.musicVol)) < 1e-6 && G.snd.musDuck.gain.value < 1, "掘っている間は BGM を少し下げる (ダッキング)");
+
+  // --- 8-3. 音量バランス (LUFS: ITU-R BS.1770 の K 特性・ゲート付き) ---
+  const K = (x) => {   // 48kHz の K 特性 (2段の双二次)
+    const y = new Float64Array(x.length);
+    const run = (src, dst, b, a) => { let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < src.length; i++){ const v = b[0] * src[i] + b[1] * x1 + b[2] * x2 - a[1] * y1 - a[2] * y2; x2 = x1; x1 = src[i]; y2 = y1; y1 = v; dst[i] = v; } };
+    run(x, y, [1.53512485958697, -2.69169618940638, 1.19839281085285], [1, -1.69065929318241, 0.73248077421585]);
+    run(y, y, [1, -2, 1], [1, -1.99004745483398, 0.99007225036621]);
+    return y;
+  };
+  const lufs = s => {   // s = 左右同じ信号 (片方の ch)。2ch の和として測る
+    const k = K(s), W = Math.round(0.4 * SR), H = W / 4, blocks = [];
+    for (let i = 0; i + W <= k.length; i += H){ let m = 0; for (let j = i; j < i + W; j++) m += k[j] * k[j]; blocks.push(2 * m / W); }
+    const L = ms => -0.691 + 10 * Math.log10(ms);
+    let g = blocks.filter(m => L(m) > -70);
+    const rel = L(g.reduce((a, b) => a + b, 0) / g.length) - 10;
+    g = g.filter(m => L(m) > rel);
+    return L(g.reduce((a, b) => a + b, 0) / g.length);
+  };
+  const M = G.SND_MIX, fxv = M.sfxTrim * G.volCurve(G.state.sfxVol);
+  // 声は真ん中に等パワーで振る (片 ch は 0.707 倍)。ループは振らずに両 ch へそのまま
+  const mix = (sec, parts) => {
+    const n = Math.round(sec * SR), out = new Float32Array(n);
+    for (const q of parts){
+      const g = q.gain * fxv * (q.loop ? 1 : Math.SQRT1_2);
+      if (q.loop){ for (let i = 0; i < n; i++) out[i] += q.buf[i % q.buf.length] * g; continue; }
+      let k = 0;
+      for (let t = q.t0 || 0; t < sec; t += q.every, k++){
+        const b = q.bufs[k % q.bufs.length], i0 = Math.round(t * SR);
+        for (let i = 0; i < b.length && i0 + i < n; i++) out[i0 + i] += b[i] * g;
+      }
+    }
+    return out;
+  };
+  const bufs = (name, vars) => Array.from({ length: vars }, (_, v) => G.sfxBake(name, v));
+  const S = G.SFX;
+  const dig = mat => lufs(mix(8, [
+    { loop: true, buf: G.sfxBake("loop/motor", 0), gain: M.motorCut },
+    { loop: true, buf: G.sfxBake("grind/" + mat, 0), gain: S["grind/" + mat].gain * M.grind },
+    { loop: true, buf: G.sfxBake("loop/engine", 0), gain: M.engineMove * 0.6 },
+    { bufs: bufs("hit/" + mat, 4), gain: S["hit/" + mat].gain, every: 0.1 },
+    { bufs: bufs("brk/" + mat, 3), gain: S["brk/" + mat].gain * 1.2, every: 0.5, t0: 0.25 },
+    { bufs: bufs("pickup", 1), gain: S.pickup.gain, every: 0.5, t0: 0.58 },
+  ]));
+  const digs = ["soil", "stone", "sand", "leaves", "iron", "crystal"].map(m => [m, dig(m)]);
+  const digAvg = digs.reduce((a, d) => a + d[1], 0) / digs.length;
+  const musicAt = duck => M.musicLufs + 20 * Math.log10(M.musicTrim * G.volCurve(G.state.musicVol) * duck);
+  const musIdle = musicAt(1), musDig = musicAt(M.duckDig);
+  const fly = lufs(mix(6, [{ loop: true, buf: G.sfxBake("loop/engine", 0), gain: M.engineMove }]));
+  const spread = Math.max(...digs.map(d => d[1])) - Math.min(...digs.map(d => d[1]));
+  console.log(`    掘っている音 (既定の音量 効果音 ${Math.round(G.state.sfxVol * 100)}・音楽 ${Math.round(G.state.musicVol * 100)}): ` + digs.map(([m, l]) => `${m} ${l.toFixed(1)}`).join(" / ") + " LUFS");
+  console.log(`    BGM: ふだん ${musIdle.toFixed(1)} LUFS ・ 掘っている間 ${musDig.toFixed(1)} LUFS ・ 飛んでいるだけのエンジン ${fly.toFixed(1)} LUFS`);
+  check(digAvg > -22 && digAvg < -16, `掘っている間の効果音 ${digAvg.toFixed(1)} LUFS (目安 -22〜-16)`);
+  check(musIdle > -25 && musIdle < -19, `ふだんの BGM ${musIdle.toFixed(1)} LUFS (目安 -25〜-19)`);
+  check(digAvg - musDig >= 2 && digAvg - musDig <= 8, `掘っている間は効果音が BGM より ${(digAvg - musDig).toFixed(1)} LU 前に出る (目安 2〜8: 削る音がはっきり聞こえ、BGM も消えない)`);
+  check(spread < 4, `素材による掘る音の大きさの差 ${spread.toFixed(1)} LU (目安 4 未満)`);
+  check(fly < musIdle - 4, `飛んでいるだけのエンジン音 ${fly.toFixed(1)} LUFS は BGM より十分小さい (BGM を邪魔しない)`);
+}
+
+/* ===== 9. アセット図鑑 (tools/gallery.html) ===== */
+head("9. アセット図鑑");
 {
   const gHtml = fs.readFileSync(path.join(ROOT, "tools/gallery.html"), "utf8");
   const gScripts = [...gHtml.matchAll(/<script src="([^"]+)"/g)].map(m => path.join(ROOT, "tools", m[1]));
