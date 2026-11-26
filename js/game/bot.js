@@ -90,7 +90,7 @@ function updateBot(dt, now){
       if (n > 0){
         const m = ORIG[i];
         botBolt(cx, cy, now);
-        damageBlock(i, n * weaponDmg(e), now);
+        damageBlock(i, n * weaponDmg(e), now, e);
         sndZap(cx, cy, m, i);   // 雷と削る音 (game/sound.js)
         spawnSparks(cx, cy, m, now, Math.atan2(bot.y - cy, bot.x - cx));
       }

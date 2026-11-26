@@ -11,6 +11,7 @@ const perf = {
   updateMs: 0, drawMs: 0,   // 1フレームの処理時間 (移動・掘削 / 描画)
   soundMs: 0,               // 音の処理時間 (持続音・破壊の音のまとめ。焼く時間は含まない: 空いている時間に焼く)
   blocks: 0, clips: 0, glows: 0,   // このフレームに描いたブロック数 / 角を丸めた数 / 光
+  pops: 0,                  // このフレームに描いた与ダメージの数字 (render/dmg-pop.js)
 };
 // なめらかにした平均に足し込む
 function perfAdd(key, v){ perf[key] += (v - perf[key]) * 0.08; }

@@ -47,36 +47,57 @@ defSVG("equip/drill_starter", [-1, -6, 23, 12], (args) => {
 defSVG("equip/drill_heat", [-6, -6, 12, 12], `<defs>${SV.rad("h", 0, 0, 6, [[0, "#ffffff"], [0.25, "#ffe08a"], [0.55, "#ff8a2a", 0.7], [1, "#ff5a1a", 0]])}</defs><circle r="6" fill="url(#$h)"/>`, { canvas: true });
 
 /* ---------- リーフブレード (サブウェポン) ----------
-   葉の形の刃を、両翼の前の縁から前へ向けて付ける。外側の縁が研いだ刃 (明るい線)。
+   葉の形の刃を、両翼の前に出した軸に付けて、装着中は常に回す (葉の真ん中が回転の軸)。
    1枚の座標: 原点 = 付け根 (金具)、+x へ伸び、-y が外側 (刃)。
-   機体には「付け根 (0, ∓BLADE_ROOT_Y)・外へ BLADE_ANG 度」で付く (原点はスロット wing の取り付け点)。
+   機体には「付け根 (0, ∓BLADE_ROOT_Y)」で付き、付け根から前へ BLADE_HUB の所に回転の軸がある
+   (原点はスロット wing の取り付け点)。金具と軸は翼に残り、葉だけが回る。
    lo: 下の翼用 (上下を反転して描くので、光の当たり方を逆にした版) */
-const BLADE_ROOT_Y = 14.6, BLADE_ANG = 12;
+const BLADE_ROOT_Y = 14.6, BLADE_HUB = 9.5;
+const BLADE_CX = 8.1, BLADE_CY = -0.6;   // 1枚の座標での回転の中心 (葉の真ん中)
 const BLADE_LEAF = "M0.4 0C3.4 -4.1 9.8 -4 15.8 0C10.2 2 4.2 2.3 0.4 0Z";
 const BLADE_EDGE = "M0.4 0C3.4 -4.1 9.8 -4 15.8 0";
-function bladeLeafBody(t, lo){
+// 葉 (刃) だけ
+function bladeLeafShape(t, lo){
   const face = lo
     ? [[0, "#1d5a2a"], [0.45, "#3a9a46"], [0.8, "#5cbf4f"], [1, "#a6e07e"]]
     : [[0, "#d2f7a4"], [0.32, "#62c252"], [0.68, "#2f8a3c"], [1, "#164d22"]];
-  return `<defs>
-    ${SV.lin(t + "f", 0, -3.4, 0, 2, face)}
-    ${SV.lin(t + "m", 0, -1.5, 0, 1.5, [[0, "#d4dee8"], [0.5, "#566676"], [1, "#1c252e"]])}
-  </defs>
+  return `<defs>${SV.lin(t + "f", 0, -3.4, 0, 2, face)}</defs>
   <path d="${BLADE_EDGE}" stroke="${SHIP_CYAN}" stroke-width="1.6" stroke-linecap="round" fill="none" opacity=".22"/>
   <path d="${BLADE_LEAF}" fill="url(#$${t}f)" stroke="#123d1b" stroke-width=".45" stroke-linejoin="round"/>
   <path d="M4 -0.3L5.4 -2.3M6.8 -0.45L8.4 -2.7M9.6 -0.45L11.1 -2.3M12.3 -0.3L13.4 -1.4M5 -0.2L6.2 1.2M8.2 -0.35L9.4 1.15M11.2 -0.3L12.2 0.75" stroke="#1c5326" stroke-width=".3" opacity=".6" fill="none"/>
   <path d="M1 0.1Q8 -0.5 15.2 0" stroke="#e3f7c8" stroke-width=".45" opacity=".75" fill="none"/>
-  <path d="${BLADE_EDGE}" stroke="#f4ffe4" stroke-width=".55" stroke-linecap="round" fill="none" opacity="${lo ? 0.7 : 0.95}"/>
+  <path d="${BLADE_EDGE}" stroke="#f4ffe4" stroke-width=".55" stroke-linecap="round" fill="none" opacity="${lo ? 0.7 : 0.95}"/>`;
+}
+// 付け根の金具 (原点)
+function bladeMount(t){
+  return `<defs>${SV.lin(t + "m", 0, -1.5, 0, 1.5, [[0, "#d4dee8"], [0.5, "#566676"], [1, "#1c252e"]])}</defs>
   <rect x="-1.5" y="-1.5" width="3.6" height="3" rx=".8" fill="url(#$${t}m)" stroke="#c9d6e2" stroke-width=".35"/>
   <rect x="1.5" y="-1.2" width=".7" height="2.4" fill="#ffc83d"/>
   <circle cx=".2" cy="0" r=".45" fill="#e8eef4"/>`;
 }
-// 刃をゆっくり振る (DOM 用)。付け根を中心に外側へ
-const bladeSway = anim => anim ? `<animateTransform attributeName="transform" type="rotate" values="0;-7;0" keyTimes="0;.5;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1" dur="1.8s" repeatCount="indefinite"/>` : "";
-defSVG("equip/blade_leaf_one", [-1.8, -4.4, 18.2, 7.2], (args) => bladeLeafBody("b", !!args.lo), { canvas: true, dom: true });
-defSVG("equip/blade_leaf", [-2, -20.4, 18.4, 40.8], (args) => `
-  <g transform="translate(0 ${-BLADE_ROOT_Y}) rotate(${-BLADE_ANG})"><g>${bladeSway(args.anim)}${bladeLeafBody("u", false)}</g></g>
-  <g transform="translate(0 ${BLADE_ROOT_Y}) rotate(${BLADE_ANG}) scale(1 -1)"><g>${bladeSway(args.anim)}${bladeLeafBody("l", true)}</g></g>`, { dom: true });
+// 金具から回転の軸までの細い軸 (原点 = 付け根)
+const bladeArm = t => `
+  <path d="M1.8 0H${BLADE_HUB}" stroke="#1c252e" stroke-width="1.3" stroke-linecap="round"/>
+  <path d="M1.8 0H${BLADE_HUB}" stroke="#7d8d9c" stroke-width=".8" stroke-linecap="round"/>
+  <path d="M2 -0.2H${BLADE_HUB - 0.2}" stroke="#d4dee8" stroke-width=".25" stroke-linecap="round"/>
+  ${bladeMount(t)}`;
+// 回転の軸の留め具 (原点 = 軸。丸いので回しても見た目が変わらない)
+const bladeCap = t => `<defs>${SV.rad(t + "c", 0, 0, 1.3, [[0, "#ffffff"], [0.45, "#aebccb"], [1, "#3a4652"]])}</defs>
+  <circle r="1.25" fill="url(#$${t}c)" stroke="#1c252e" stroke-width=".3"/><circle r=".45" fill="#ffc83d"/>`;
+// 葉を軸に合わせて置く (原点 = 回転の軸)
+const bladeLeafCentered = (t, lo) => `<g transform="translate(${-BLADE_CX} ${-BLADE_CY})">${bladeLeafShape(t, lo)}</g>`;
+// 刃を回す (DOM 用)。下の翼は上下反転の中にあるので、逆回りになって左右対称に見える
+const bladeSpin = anim => anim ? `<animateTransform attributeName="transform" type="rotate" from="0" to="360" dur=".5s" repeatCount="indefinite"/>` : "";
+
+// 1枚 + 金具 (一覧のアイコン)
+defSVG("equip/blade_leaf_one", [-1.8, -4.4, 18.2, 7.2], (args) => bladeLeafShape("b", !!args.lo) + bladeMount("b"), { canvas: true, dom: true });
+// キャンバス用: 回る葉 (原点 = 回転の軸) / 金具と軸 (原点 = 付け根)
+defSVG("equip/blade_leaf_spin", [-9.4, -9.4, 18.8, 18.8], (args) => bladeLeafCentered("s", !!args.lo) + bladeCap("s"), { canvas: true });
+defSVG("equip/blade_arm", [-1.9, -1.9, BLADE_HUB + 2.6, 3.8], bladeArm("a"), { canvas: true });
+// 機体に付けた両翼の2枚 (DOM: 格納庫・装備モーダル)
+const bladeSide = (t, y, lo, anim) => `<g transform="translate(0 ${y})">${bladeArm(t)}
+  <g transform="translate(${BLADE_HUB} 0)${lo ? " scale(1 -1)" : ""}"><g>${bladeSpin(anim)}${bladeLeafCentered(t, lo)}</g>${bladeCap(t)}</g></g>`;
+defSVG("equip/blade_leaf", [-2, -24, BLADE_HUB + 9.2, 48], (args) => bladeSide("u", -BLADE_ROOT_Y, false, args.anim) + bladeSide("l", BLADE_ROOT_Y, true, args.anim), { dom: true });
 
 /* ---------- クラウドボット (ボット) ----------
    雲のかたまりに、黒いバイザーとシアンの目、黄色いアンテナ。原点 = 雲の中心。

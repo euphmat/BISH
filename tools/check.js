@@ -14,8 +14,10 @@
    5. 起動: 仮の DOM で全部を読み込み、警告やエラーが出ないか
    6. 遊び: 出撃して掘り、すり抜けないこと・素材が増えること・保存と読み込み
             右パネルのタブ・制作 (リーフブレード / クラウドボット)・ブレードとボットがブロックを壊すこと
+            当てるたびに与ダメージの数字が出ること (値・とどめ・書き方)
    ダメージと HP はすべて 1 以上の整数 (小数は使わない) ことも確かめる
    7. 重さ: 1フレームの処理時間・描画命令の数・テクスチャを焼く時間が目安に収まるか
+            与ダメージの数字を一度に数千出しても、描画命令と時間が目安に収まるか
    8. 音: 全部の効果音を焼いて、割れ・無音・NaN・ループのつなぎ目・焼く時間とメモリを確かめる。
           仮の Web Audio で鳴らし (掘る・壊す・装備・BGM)、効果音と BGM の大きさのバランスを LUFS で測る
    9. アセット図鑑が組み立てられるか
@@ -45,6 +47,8 @@ const BUDGET = {
   soundMB: 32,               // 全部の効果音を焼いたときのメモリ
   soundMs: 0.3,              // 音の毎フレームの処理 (持続音・破壊の音のまとめ)
   soundNodesPerSec: 90,      // 掘っている間に1秒に作る Web Audio のノード (鳴らす音1つにつき1つ)
+  dmgPopMs: 3,               // 与ダメージの数字を同時に出せるだけ出したときの描画の JS 時間 (Node)
+  dmgPopCallsWorst: 6000,    // 同上で、全部ちがう数字のとき (札が足りず1字ずつ描く分が出る) の描画命令
 };
 
 /* ===== 1. 構文と読み込み順 ===== */
@@ -173,7 +177,8 @@ function boot(){
     equipItem, unequipSlot, setEquipModal, get equipOpen(){ return equipOpen; },
     HP, MAXHP, ORIG, NCELL, cellAlive, weaponDmg, weaponDps, canCraft, updateBlade, updateBot, blade, bot,
     SFX, MAT_SFX, sfxBake, dspLoud, SND_LOUD, SND_SR, SND_MIX, MUSIC_SRC, snd, sndStats, bgm, gsnd, sfx, sndUnlock, sndPump, sndQueue, sndData,
-    updateSound, volCurve, MUS_BPM };})()`,
+    updateSound, volCurve, MUS_BPM,
+    dmgPop, spawnDmgPop, drawDmgPops, popGlyphs, POP_G, POP_GLYPHS, fmt, damageBlock, EQUIP_KINDS };})()`,
     context, { filename: "bish-bundle.js" });
   let t = 0;
   const step = n => { for (let i = 0; i < n; i++){ t += 1000 / 60; audio.now = t / 1000; const q = rafQ; rafQ = []; q.forEach(f => f(t)); } };
@@ -394,6 +399,26 @@ if (!QUICK){
     for (; f < 60 * 10 && G.cellAlive(i); f++){ G.updateBlade(1 / 60, 50000 + f * 16.7); on = on || G.blade.on; }
     check(on && !G.cellAlive(i), `リーフブレードが翼の先のブロックを切って壊す (${(f / 60).toFixed(1)}秒)`);
   }
+  // 与ダメージの数字: 当てるたびに1つ出る・値は与えたダメージ・とどめは大きく・色は武器の種類ごと
+  {
+    const P = G.dmgPop, last = () => (P.head - 1) & (P.x.length - 1);
+    check(P.total > 0, `掘っている間、当てるたびに与ダメージの数字が出る (ここまでで ${P.total.toLocaleString()} 個)`);
+    let i = -1;
+    for (let k = 0; k < G.NCELL && i < 0; k++) if (G.cellAlive(k) && G.HP[k] >= 3) i = k;
+    const t0 = P.total, hp = G.HP[i];
+    G.damageBlock(i, 1, 70000, G.EQUIPS.drill_starter);
+    const a = last(), ok1 = P.total === t0 + 1 && P.v[a] === 1 && !P.big[a] && P.key[a] % 8 === Object.keys(G.EQUIP_KINDS).indexOf("drill");
+    G.damageBlock(i, hp - 1, 70000, G.EQUIPS.bot_cloud);
+    const b = last(), ok2 = P.total === t0 + 2 && P.v[b] === hp - 1 && P.big[b] === 1 && !G.cellAlive(i) && P.key[b] % 8 === Object.keys(G.EQUIP_KINDS).indexOf("bot");
+    check(ok1 && ok2, "数字は与えたダメージの値・武器の種類の色で出て、とどめの一撃は大きく出る");
+    check(Object.values(G.EQUIP_KINDS).every(k => Array.isArray(k.pop) && k.pop.length === 3) && Object.keys(G.EQUIP_KINDS).length <= 8, "武器の種類ごとに数字の色 (EQUIP_KINDS の pop) がある (8 種類まで)");
+    const bad = [];
+    for (const v of [1, 7, 10, 99, 100, 999, 1000, 4096, 9999, 10000, 12345, 99999, 100000, 654321, 999999, 1234567, 1e9, 2.5e12, 3.3e15, 7.7e18, 4.2e20]){
+      const n = G.popGlyphs(v), s = Array.from(G.POP_G.subarray(0, n), g => G.POP_GLYPHS[g]).join("");
+      if (s !== G.fmt(v).replace(/,/g, "")) bad.push(`${v}: ${s} (fmt ${G.fmt(v)})`);
+    }
+    check(!bad.length, bad.length ? `数字の書き方が fmt とちがう: ${bad.slice(0, 4).join(" | ")}` : "数字の書き方は fmt と同じ (1万以上は 12.3K など。カンマなし)");
+  }
   // ボット: 雲 100 個でクラウドボットを作る → 自機が止まっていても、まわりのブロックを壊す
   G.state.mats.cloud = 100;
   tab("bot");
@@ -450,6 +475,32 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     const c0 = B.calls.n, t1 = performance.now(); G.draw(1016); const ms = performance.now() - t1, n = B.calls.n - c0;
     const lim = z * G.BS >= 10 ? BUDGET.drawCallsDetail : BUDGET.drawCallsFar;
     check(n < lim, `ズーム x${z}: 描画命令 ${n.toLocaleString()} 回 (目安 ${lim.toLocaleString()})・JS ${ms.toFixed(2)}ms・ブロック ${G.perf.blocks.toLocaleString()}・角丸 ${G.perf.clips}・光 ${G.perf.glows}`);
+  }
+  // 与ダメージの数字を一度に 5,000 個出す (画面いっぱいに散らす)。同時に描くのは POP_CAP 個まで
+  {
+    G.setZoom(1.1);
+    const P = G.dmgPop, cap = P.x.length, kinds = Object.keys(G.EQUIP_KINDS), cx = G.w2g(p.x), cy = G.w2g(p.y);
+    // step: 数字の間隔 (1万未満なら、ちがう値はちがう字の並びになる)
+    const burst = (n, distinct, step) => {
+      P.len = 0;
+      const t0 = performance.now();
+      for (let k = 0; k < n; k++) G.spawnDmgPop((cy + (k % 29) - 14) * G.D + cx + ((k * 7) % 41) - 20, 1 + (k % distinct) * step, kinds[k % kinds.length], k % 9 === 0, 200000);
+      return performance.now() - t0;
+    };
+    const measure = () => {
+      G.drawDmgPops(200040);   // 1回目は字の表と札を焼くので数えない
+      const c0 = B.calls.n, t1 = performance.now(); G.drawDmgPops(200056);
+      return [performance.now() - t1, B.calls.n - c0, G.perf.pops];
+    };
+    const spawnMs = burst(5000, 24, 37), [ms, n, drawn] = measure();
+    check(P.len === cap && drawn > cap * 0.5 && n <= drawn && ms < BUDGET.dmgPopMs,
+      `与ダメージの数字 5,000 個を一度に出す: 出す ${spawnMs.toFixed(2)}ms・描いた ${drawn} 個 (最大 ${cap})・描画命令 ${n.toLocaleString()} 回 (数字1つ = 1回)・JS ${ms.toFixed(2)}ms (目安 ${BUDGET.dmgPopMs}ms)`);
+    burst(5000, 5000, 1);   // 画面に 1,024 種類の数字 (札は 128 枚しかない)
+    const [ms2, n2, drawn2] = measure();
+    check(n2 > drawn2 && n2 < BUDGET.dmgPopCallsWorst && ms2 < BUDGET.dmgPopMs * 2,
+      `全部ちがう数字でも: 描いた ${drawn2} 個・描画命令 ${n2.toLocaleString()} 回 (目安 ${BUDGET.dmgPopCallsWorst.toLocaleString()})・JS ${ms2.toFixed(2)}ms`);
+    G.drawDmgPops(200000 + 5000);   // 寿命が過ぎたら全部消える
+    check(P.len === 0 && G.perf.pops === 0, "寿命が過ぎた数字は消える");
   }
   G.setZoom(1.1);
   check(!B.calls.bad.length, B.calls.bad.length ? `NaN / Infinity を渡した描画命令: ${[...new Set(B.calls.bad)].join(", ")}` : "描画命令に NaN / Infinity なし");

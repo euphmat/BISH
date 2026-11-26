@@ -22,7 +22,7 @@ js/core/    util (DOM・数値表示・ノイズ) / perf (重さの計測) / sta
 js/svg/     kit (SVG の土台) / ship / equip / materials (素材アイコン) / ui (UI アイコン)   ← 絵はすべてここ
 js/data/    materials (素材26種) / planet (星の生成・明るさ・保存) / equipment (スロット・装備・制作)
 js/game/    input / view (キャンバス・ズーム) / physics (衝突) / player (移動) / drill (掘削・ダメージ・獲得・レベル) / blade (サブウェポン) / bot (ボット) / loop
-js/render/  art (焼いた機体と装備を描く) / block-tex (ブロックのテクスチャ) / blocks (惑星) / fx (火花・破片) / draw
+js/render/  art (焼いた機体と装備を描く) / block-tex (ブロックのテクスチャ) / blocks (惑星) / fx (火花・破片) / dmg-pop (与ダメージの数字) / draw
 js/ui/      notify / hud / panel (機体カード・強化のタブ・記録) / title / minimap / settings / devhud (F3) / equip-modal (装備・E) / mobile
 js/main.js  起動 (最後)
 tools/      check.js (点検) / gallery.html (アセット図鑑。ブラウザで開くだけ)
@@ -90,10 +90,11 @@ tools/      check.js (点検) / gallery.html (アセット図鑑。ブラウザ�
 
 ダメージは整数: 装備は `dmg` (1回の威力) と `hz` (1秒に当てる回数)。`hitCount` / `hitSpend` で回数を数え、
 `cutCircle` (円に触れたブロック) か `damageBlock` (1つ) で当てる (どれも game/drill.js)。威力は `weaponDmg(e)` (レベル込み・整数)。
+当てた装備 `e` を最後の引数で渡すと、与ダメージの数字がその種類の色で出る (render/dmg-pop.js。とどめの一撃は大きく)。
 
 ### 装備を足す (ミサイル / ビーム / 別のボット …)
 1. `js/data/equipment.js`: EQUIPS に `{ slot, kind, art: "equip/<キー>", icon?, name, desc, dmg, hz, cost?: { 素材: 個数 }, 性能 }`。
-   新しい種類なら SLOTS (機体アートの座標・`areas` = 装備モーダルの受け口) と、ui/panel.js の PANEL_TABS にも足す
+   新しい種類なら EQUIP_KINDS (名前と、与ダメージの数字の色 `pop`)・SLOTS (機体アートの座標・`areas` = 装備モーダルの受け口)・ui/panel.js の PANEL_TABS にも足す
 2. `js/svg/equip.js`: `defSVG("equip/<キー>", vb, (args) => …)`。原点 = スロットの取り付け点。`args.anim` で DOM 用の動き、`args.off` などでキャンバス用のコマ
 3. `js/render/art.js`: `EQUIP_ART.<キー> = { frames: [...svgBake], draw(slot, S, now) }` (機体に付くもの) か `drawWorld(now)` (ボットのように飛ぶもの)
 4. 装備の効果 (game/ に新しいファイル)。`loop.js` から呼ぶ。check.js の「7. 重さ」の計測にも足す
@@ -110,6 +111,7 @@ tools/      check.js (点検) / gallery.html (アセット図鑑。ブラウザ�
 - HUD の数字の更新は 0.2秒ごと (loop.js の hudT)。開発者表示は 0.25秒ごと
 - 画面外は描かない (見えるセルの範囲だけループ)。画面のセルが `DETAIL_MAX_CELLS` を超えたら縮小画像で1回で描く
 - 大きな前計算 (テクスチャ・焼いた SVG) は「初めて使うとき」に作る。全部を起動時に作らない
+- 一度に大量に出るもの (与ダメージの数字など) は、型付き配列のリングに書くだけにする (出すのは O(1)・上限を超えたら古いものを上書き)。文字は焼いた画像を drawImage し、毎フレーム fillText しない (お手本: render/dmg-pop.js)
 - 開発者表示 (F3 / 設定 / `?dev`) の目安 (PC): **update < 2ms ・ draw < 8ms ・ ブロック < 4,000 ・ 焼いた画像の合計 < 64MB**
 - check.js の予算 (BUDGET) を超えたら、まず作りを見直す。予算を上げるのはユーザーに相談してから
 

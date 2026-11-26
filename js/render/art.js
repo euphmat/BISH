@@ -51,17 +51,18 @@ const EQUIP_ART = {
     },
   },
 
-  /* リーフブレード: 1枚を焼き (上の翼用と、光を逆にした下の翼用)、付け根を中心に回して両翼に描く。
-     ふだんはゆっくり揺れ、切っている間は外へ大きく振る (game/blade.js の blade.swing / amp) */
+  /* リーフブレード: 金具と軸は翼に固定し、葉だけを軸のまわりに回して両翼に描く。
+     装着中は常に回り、切っている間は速く回る (game/blade.js の blade.spin)。下の翼は上下反転 = 逆回り */
   blade_leaf: {
-    up: svgBake("equip/blade_leaf_one", 4.5, { lo: false }, "u"),
-    lo: svgBake("equip/blade_leaf_one", 4.5, { lo: true }, "l"),
+    up: svgBake("equip/blade_leaf_spin", 4.5, { lo: false }, "u"),
+    lo: svgBake("equip/blade_leaf_spin", 4.5, { lo: true }, "l"),
+    arm: svgBake("equip/blade_arm", 4.5),
     draw(slot, S){
-      const w = Math.sin(blade.swing);
-      const a = BLADE_ANG * Math.PI / 180 + 0.04 * w * (1 - blade.amp) + 0.3 * blade.amp * (0.5 + 0.5 * w);
-      const x = slot.x * S, y = BLADE_ROOT_Y * S;
-      ctx.save(); ctx.translate(x, -y); ctx.rotate(-a); uaImg(this.up, 0, 0, S); ctx.restore();
-      ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.scale(1, -1); uaImg(this.lo, 0, 0, S); ctx.restore();
+      const x = slot.x * S, y = BLADE_ROOT_Y * S, hx = x + BLADE_HUB * S, a = blade.spin;
+      uaImg(this.arm, x, -y, S);
+      uaImg(this.arm, x, y, S);
+      ctx.save(); ctx.translate(hx, -y); ctx.rotate(a); uaImg(this.up, 0, 0, S); ctx.restore();
+      ctx.save(); ctx.translate(hx, y); ctx.scale(1, -1); ctx.rotate(a); uaImg(this.lo, 0, 0, S); ctx.restore();
     },
   },
 

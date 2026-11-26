@@ -23,15 +23,16 @@
    tagBelow: 装備モーダルの名前の札を受け口の下に出す (上にボットの受け口があるので) */
 const SLOTS = {
   nose: { name: "メインウェポン", part: "機首", x: 16.6, y: 0,  areas: [[10.5, -8, 30, 16]], tagBelow: true },
-  wing: { name: "サブウェポン",   part: "翼",   x: -3.2, y: 0,  areas: [[-12.5, -21, 26, 12.5], [-12.5, 8.5, 26, 12.5]] },
+  wing: { name: "サブウェポン",   part: "翼",   x: -3.2, y: 0,  areas: [[-12.5, -23.5, 27, 15], [-12.5, 8.5, 27, 15]] },
   bot:  { name: "ボット",         part: "随伴", x: 31,   y: -13, areas: [[23.5, -21, 15, 12.5]] },
 };
 const SLOT_KEYS = Object.keys(SLOTS);   // スロットの順 (描く順・一覧の順)
 
+/* pop: 与ダメージの数字の色 [上, 下, 縁] (render/dmg-pop.js)。種類は 8 つまで */
 const EQUIP_KINDS = {
-  drill: { name: "ドリル" },
-  blade: { name: "ブレード" },
-  bot:   { name: "ボット" },
+  drill: { name: "ドリル",   pop: ["#ffffff", "#ffc061", "#3a1800"] },
+  blade: { name: "ブレード", pop: ["#f4ffd6", "#86e35b", "#0b3311"] },
+  bot:   { name: "ボット",   pop: ["#ffffff", "#7df9ff", "#05303c"] },
 };
 
 const EQUIPS = {
@@ -44,12 +45,12 @@ const EQUIPS = {
     dmg: 6, hz: 10, reach: 22, radius: 9,
   },
   /* ブレード: 両翼の刃。刃が触れたブロックを切る
-     at: [前, 横] 刃の当たりの円の中心 (ワールド単位。横は左右対称) / radius: その半径 */
+     at: [前, 横] 刃の当たりの円の中心 = 回る葉の軸 (ワールド単位。横は左右対称) / radius: その半径 (葉が回って届く範囲) */
   blade_leaf: {
     slot: "wing", kind: "blade", art: "equip/blade_leaf", icon: "equip/blade_leaf_one",
     name: "リーフブレード",
     desc: "葉を研いで作った刃を両翼に付ける。翼の先が触れたブロックを切る。",
-    dmg: 3, hz: 8, at: [4.2, 12.4], radius: 5,
+    dmg: 3, hz: 8, at: [4.7, 11], radius: 6,
     cost: { leaves: 500 },
   },
   /* ボット: 自機のまわりを飛び回り、近くのブロックを自分で選んで壊す

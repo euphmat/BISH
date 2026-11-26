@@ -5,6 +5,7 @@
    - ダメージはすべて 1 以上の整数。1秒に hz 回、1回の威力 (weaponDmg) ずつ HP を減らす (小数は使わない)
    - 機首の先 (reach) にある半径 radius の円に触れているブロックを削る
    - 止まっていても、先端が触れているブロックは削り続ける (壊れて届かなくなったら止まる)
+   - 当てるたびに与ダメージの数字が出る (render/dmg-pop.js。とどめの一撃は大きく)
    - 壊したブロックの素材はその場で手に入り、経験値でレベルが上がると全部の武器の威力が上がる
    サブウェポン (game/blade.js) とボット (game/bot.js) も、ここの hitCount / cutCircle / damageBlock を使う
    音 (削る・壊す・レベルアップ・発見) は game/sound.js の sndHit / sndBreak などを呼ぶだけ
@@ -31,15 +32,18 @@ function hitSpend(o, hz, n, touched){
   else if (o.hitT > 1 / hz) o.hitT = 1 / hz;
 }
 
-// ブロックに整数のダメージを与える。HP が 0 以下になったら壊す
-function damageBlock(i, dmg, now){
+// ブロックに整数のダメージを与える。HP が 0 以下になったら壊す。e = 当てた装備 (与ダメージの数字の色: render/dmg-pop.js)
+function damageBlock(i, dmg, now, e){
   HP[i] -= dmg;
-  if (HP[i] <= 0) breakBlock(i, now);
+  const kill = HP[i] <= 0;
+  spawnDmgPop(i, dmg, e ? e.kind : "", kill, now);
+  if (kill) breakBlock(i, now);
 }
 
 /* 円 (tx, ty, rad) に触れているブロック全部に dmg を与える (dmg = 0 なら触れているかを見るだけ)。
-   触れていたら true。o.contactX / contactY / contactMat / contactI に、(nx, ny) にいちばん近い接点を書く (火花の位置・削る音) */
-function cutCircle(tx, ty, rad, dmg, now, o, nx, ny){
+   触れていたら true。o.contactX / contactY / contactMat / contactI に、(nx, ny) にいちばん近い接点を書く (火花の位置・削る音)
+   e = 当てた装備 (damageBlock へ) */
+function cutCircle(tx, ty, rad, dmg, now, o, nx, ny, e){
   const r2 = rad * rad;
   const gx0 = w2g(tx - rad), gx1 = w2g(tx + rad), gy0 = w2g(ty - rad), gy1 = w2g(ty + rad);
   let best = Infinity, hit = false;
@@ -53,7 +57,7 @@ function cutCircle(tx, ty, rad, dmg, now, o, nx, ny){
       hit = true;
       const pd = (cx - nx) * (cx - nx) + (cy - ny) * (cy - ny);
       if (pd < best){ best = pd; o.contactX = cx; o.contactY = cy; o.contactMat = ORIG[i]; o.contactI = i; }
-      if (dmg > 0) damageBlock(i, dmg, now);
+      if (dmg > 0) damageBlock(i, dmg, now, e);
     }
   }
   return hit;
@@ -65,7 +69,7 @@ function updateDrill(dt, now){
   if (e && e.kind === "drill"){
     const n = hitCount(drill, e.hz, dt);
     const tx = player.x + Math.cos(player.angle) * e.reach, ty = player.y + Math.sin(player.angle) * e.reach;
-    drill.on = cutCircle(tx, ty, e.radius, n * weaponDmg(e), now, drill, player.x, player.y);
+    drill.on = cutCircle(tx, ty, e.radius, n * weaponDmg(e), now, drill, player.x, player.y, e);
     if (drill.on && n > 0) sndHit(0, drill.contactMat, drill.contactX, drill.contactY, drill.contactI);   // 削る音 (game/sound.js)
     hitSpend(drill, e.hz, n, drill.on);
   }

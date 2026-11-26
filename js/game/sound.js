@@ -129,9 +129,9 @@ function updateSound(dt, now){
   const bo = run && player.boosting;
   if (bo !== gsnd.boost){ gsnd.boost = bo; if (run) sfx(bo ? "boost/on" : "boost/off"); }
 
-  // --- ブレードを大きく振った (振りの位相が半周を越えたとき) ---
-  if (run && blade.amp > 0.45 && gsnd.swing < Math.PI && blade.swing >= Math.PI) sfx("blade/swing", blade.amp);
-  gsnd.swing = blade.swing;
+  // --- 切っている間、刃が1回転するごとに風切り音 (回転の角度が半周を越えたとき) ---
+  if (run && blade.amp > 0.45 && gsnd.swing < Math.PI && blade.spin >= Math.PI) sfx("blade/swing", blade.amp);
+  gsnd.swing = blade.spin;
   // --- ボットが現れた ---
   if (run && bot.active && !gsnd.botOn) sfxAt("bot/puff", bot.x, bot.y);
   gsnd.botOn = bot.active;
