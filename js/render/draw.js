@@ -1,8 +1,8 @@
 "use strict";
 /* =========================================================
    render/draw.js - 1フレームの描画
-   奥から: 星 (視差) → 宙域の格子 → 惑星 → 宇宙基地 → 宙域の縁 → 高速移動の演出 → ボット → 自機と装備 → 採掘の演出
-           → スピードライン → 与ダメージの数字 → 宇宙基地の方向の矢印 (耐久が少ないとき)
+   奥から: 星 (視差) → 宙域の格子 → 惑星 → 宇宙基地 (render/base.js) → 残骸 → 飛び散った素材 → 宙域の縁 → 高速移動の演出 → サブ機 → ボット・ボム → 自機と装備 → 採掘の演出
+           → スピードライン → 与ダメージの数字 → 救難の演出 → 画面の端の矢印 (宇宙基地: そろそろ帰る頃・満杯 / 残骸)
    ========================================================= */
 
 // ---------- 星 (3層の視差) ----------
@@ -70,43 +70,60 @@ function drawWorldEdge(){
   ctx.setLineDash([]); ctx.lineWidth = 1;
 }
 
-// ---------- 宇宙基地 (game/base.js)。ワールドの大きさで描く。画面の外なら描かない ----------
-const BASE_VIEW_R = 150;   // 太陽電池パネルの先までの半径 (ワールド単位)
-const BASE_PANEL_X = 30;   // パネルの付け根 (ハブの中心から)
-function drawBase(now){
-  const sx = toScreenX(BASE_X), sy = toScreenY(BASE_Y), S = zoom, rr = BASE_VIEW_R * S;
+/* ---------- 残骸 (耐久切れで落とした積み荷: game/cargo.js) ----------
+   コンテナの絵 (svg/ship.js の ship/pod。初めて残骸が出たときに焼く) と、脈打つ赤い輪。画面の外なら描かない */
+let podArt = null;
+function drawWreck(now){
+  if (!hasWreck()) return;
+  const S = Math.max(zoom, SHIP_MIN_ZOOM), sx = toScreenX(state.wreckX), sy = toScreenY(state.wreckY), rr = 70 * S;
   if (sx < -rr || sy < -rr || sx > CW + rr || sy > CH + rr) return;
-  uaXf(sx, sy, 0); uaImg(BASE_ART.panel, BASE_PANEL_X * S, 0, S);
-  uaXf(sx, sy, 0, -1, 1); uaImg(BASE_ART.panel, BASE_PANEL_X * S, 0, S);   // 左は鏡写し
-  uaXf(sx, sy, base.spin); uaImg(BASE_ART.ring, 0, 0, S);
-  uaXf(sx, sy, 0); uaImg(BASE_ART.hub, 0, 0, S);
-  uaEnd();
-  // 発着台の光: 入港中は脈打ち (回復している間は速く・緑)、入港した瞬間は広がる輪
-  const age = (now - base.dockAt) / 700;
-  if (base.docked || age < 1){
-    ctx.strokeStyle = base.charging ? "#57e39a" : "#7df9ff"; ctx.lineWidth = Math.max(1, 1.5 * S);
-    ctx.globalAlpha = base.docked ? 0.35 + 0.25 * Math.sin(now / (base.charging ? 110 : 260)) : 0;
-    ctx.beginPath(); ctx.arc(sx, sy, 15 * S, 0, Math.PI * 2); ctx.stroke();
-    if (age < 1){
-      ctx.globalAlpha = 1 - age;
-      ctx.beginPath(); ctx.arc(sx, sy, (15 + age * 50) * S, 0, Math.PI * 2); ctx.stroke();
-    }
-    ctx.globalAlpha = 1; ctx.lineWidth = 1;
-  }
+  if (!podArt) podArt = svgBake("ship/pod", 3);
+  const ph = (now % 1400) / 1400;
+  ctx.strokeStyle = "#ff5a4d"; ctx.lineWidth = Math.max(1, 1.6 * S);
+  ctx.globalAlpha = 0.7 * (1 - ph);
+  ctx.beginPath(); ctx.arc(sx, sy, (14 + ph * 44) * S, 0, Math.PI * 2); ctx.stroke();
+  ctx.globalAlpha = 1; ctx.lineWidth = 1;
+  uaXf(sx, sy + Math.sin(now / 520) * 2 * S, Math.sin(now / 900) * 0.15); uaImg(podArt, 0, 0, S); uaEnd();
 }
-// 耐久が少ない / 尽きたとき、宇宙基地が画面の外なら、画面の端に基地の方向の矢印を出す
-function drawBaseArrow(now){
-  if (base.docked || state.hp >= shipMaxHp() * ENERGY_LOW) return;
-  const bx = toScreenX(BASE_X), by = toScreenY(BASE_Y), m = 44;
+
+// 救難の演出: 自機から赤い輪が広がり、最後は上 (宇宙基地) から光に引き上げられる
+function drawRescue(){
+  if (!rescue.on) return;
+  const k = 1 - rescue.t / RESCUE_SEC, cx = CW / 2, cy = CH / 2;
+  ctx.strokeStyle = "#ff5a4d"; ctx.lineWidth = 2;
+  for (let i = 0; i < 3; i++){
+    const p = (k * 2.4 + i / 3) % 1;
+    ctx.globalAlpha = 0.75 * (1 - p);
+    ctx.beginPath(); ctx.arc(cx, cy, 14 + p * 110, 0, Math.PI * 2); ctx.stroke();
+  }
+  if (k > 0.55){
+    ctx.globalAlpha = (k - 0.55) / 0.45 * 0.7; ctx.fillStyle = "#7df9ff";
+    const w = 8 + (k - 0.55) * 60;
+    ctx.fillRect(cx - w / 2, 0, w, cy);
+  }
+  ctx.globalAlpha = 1; ctx.lineWidth = 1;
+}
+
+// 画面の外にあるもの (wx, wy) の方向を、画面の端の矢印で出す。wreck = 残骸 (矢印の後ろに丸い灯)
+function drawEdgeArrow(wx, wy, color, now, wreck){
+  const bx = toScreenX(wx), by = toScreenY(wy), m = 44;
   if (bx > m && by > m && bx < CW - m && by < CH - m) return;
   const cx = CW / 2, cy = CH / 2, dx = bx - cx, dy = by - cy;
   const k = Math.min((CW / 2 - m) / Math.max(Math.abs(dx), 1e-6), (CH / 2 - m) / Math.max(Math.abs(dy), 1e-6));
   ctx.save();
   ctx.translate(cx + dx * k, cy + dy * k); ctx.rotate(Math.atan2(dy, dx));
-  ctx.globalAlpha = 0.65 + 0.35 * Math.sin(now / 150);
-  ctx.fillStyle = state.hp > 0 ? "#ffc83d" : "#ff6a5a";
+  ctx.globalAlpha = 0.65 + 0.35 * Math.sin(now / (wreck ? 260 : 150));
+  ctx.fillStyle = color;
   ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-9, -11); ctx.lineTo(-3, 0); ctx.lineTo(-9, 11); ctx.closePath(); ctx.fill();
+  if (wreck){ ctx.beginPath(); ctx.arc(-17, 0, 5, 0, Math.PI * 2); ctx.fill(); }
   ctx.restore();
+}
+// 宇宙基地 (そろそろ帰る頃・満杯のとき) と残骸 (あるとき) の方向
+function drawEdgeArrows(now){
+  if (rescue.on) return;
+  const risk = riskLevel();
+  if (!base.docked && (risk >= 1 || cargoFull())) drawEdgeArrow(BASE_X, BASE_Y, risk >= 2 ? "#ff6a5a" : "#ffc83d", now, false);
+  if (hasWreck()) drawEdgeArrow(state.wreckX, state.wreckY, "#ff8a7a", now, true);
 }
 
 /* ---------- 自機 ----------
@@ -153,16 +170,23 @@ function drawPlayerShip(now){
   uaImg(ART.ship, 0, 0, S);
   for (let k = 0; k < SLOT_KEYS.length; k++){
     const slot = SLOT_KEYS[k], a = EQUIP_ART[state.equip[slot]];
-    if (a && a.draw) a.draw(SLOTS[slot], S, now);
+    if (a && a.draw) a.draw(SLOTS[slot], S, now, SHIP_MAIN);
   }
   uaEnd();
 }
-// 機体に付かない装備 (ボット) を、ワールドの位置に描く
+// 機体に付かない装備 (ボット。自機とサブ機の) を、ワールドの位置に描く。ボットは受け口ごとに1体。飛んでいるボムもここで
 function drawEquipWorld(now){
-  for (let k = 0; k < SLOT_KEYS.length; k++){
-    const a = EQUIP_ART[state.equip[SLOT_KEYS[k]]];
-    if (a && a.drawWorld) a.drawWorld(now);
+  for (let s = 0; s < SHIPS.length; s++){
+    const c = SHIPS[s];
+    if (!c.active()) continue;
+    const eq = c.eq();
+    for (let k = 0; k < c.bots.length; k++){
+      const b = c.bots[k], a = EQUIP_ART[eq[b.slot]];
+      if (b.active && a && a.drawBot) a.drawBot(now, b);
+    }
   }
+  drawBombs(now);     // 飛んでいるボムと爆発 (render/art.js)
+  drawThunder(now);   // 覚醒したボットの大きな雷 (render/art.js)
 }
 
 // ---------- 画面端のスピードライン (高速移動中) ----------
@@ -188,13 +212,17 @@ function draw(now){
   drawStars();
   drawGrid();
   drawPlanet(now);
-  drawBase(now);
+  drawBase(now);      // 宇宙基地 (render/base.js)
+  drawWreck(now);
+  drawDrops(now);     // 飛び散った素材 (render/drops.js)
   drawWorldEdge();
   drawBoostFx(now);
+  drawSub(now);       // サブ機 (render/sub.js)
   drawEquipWorld(now);
   drawPlayerShip(now);
   drawFx(now);
   if (player.boosting && !state.fxLow) drawSpeedLines(now);
   drawDmgPops(now);   // 与ダメージの数字 (render/dmg-pop.js)
-  drawBaseArrow(now);
+  drawRescue();
+  drawEdgeArrows(now);
 }

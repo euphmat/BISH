@@ -25,29 +25,60 @@
   #main { position:absolute; inset:0; border-right:none; width:auto; height:auto; }
   #game { touch-action:none; cursor:default; }
 
-  /* ---- 上段 HUD: 左に Lv / 右に装備などを縦に積む ---- */
-  #hudTL { top:calc(6px + env(safe-area-inset-top)); left:calc(6px + env(safe-area-inset-left)); gap:7px; padding:5px 9px 6px 5px; }
-  .lv-hex { width:36px; height:41px; }
-  .lv-k { font-size:7px; }
-  .lv-hex b { font-size:15px; }
-  .hud-bars { width:118px; gap:3px; }
-  .hud-name { font-size:9.5px; letter-spacing:.1em; }
-  .hud-name em { display:none; }
-  .hb-k { width:24px; font-size:7.5px; }
-  .hb-track { height:6px; }
-  .hb-v { display:none; }
+  /* ---- 上段 HUD: 見出し・Lv と経験値 / 耐久 / 積み荷を小さめに縦に積む (積み荷の素材のアイコンは省く) ---- */
+  #hudTL { top:calc(6px + env(safe-area-inset-top)); left:calc(6px + env(safe-area-inset-left)); width:180px; gap:4px; padding:5px 8px 6px 6px; }
+  .hud-head { height:14px; }
+  .hud-name { font-size:8.5px; letter-spacing:.12em; }
+  .hud-frag { height:14px; padding:0 5px 0 2px; }
+  .hf-svg { width:11px; height:11px; }
+  .hud-frag b { font-size:10.5px; }
+  .g-ico.lv { height:23px; }
+  .g-ico.lv b { font-size:10px; }
+  .g-p { font-size:8px; }
+  .gauge { gap:5px; }
+  .g-ico { width:20px; height:20px; border-radius:5px; }
+  .g-svg { width:14px; height:14px; }
+  .g-head { margin-bottom:2px; }
+  .g-k { font-size:8px; letter-spacing:.1em; }
+  .g-v { font-size:13px; }
+  .g-max { font-size:8px; }
+  .g-mats { display:none; }
+  .g-track { height:7px; }
+  .hud-risk { font-size:10px; padding:4px 7px; gap:5px; }
+  .sub-row { gap:5px; padding:2px 5px 2px 2px; }
+  .sr-ico { width:16px; height:16px; }
+  .sr-st { font-size:9.5px; }
+  .hr-svg { width:13px; height:13px; }
 
-  /* 左下はメニュー列なので、通知ログは画面上部 (HUD の下) に出す */
-  #noteLog { left:calc(8px + env(safe-area-inset-left)); bottom:auto; top:calc(62px + env(safe-area-inset-top)); max-width:62%; }
-  #noteLog .note { font-size:11px; }
+  /* 帰還の集計 / 救難: HUD の下・小さめに */
+  .bk-card { top:calc(150px + env(safe-area-inset-top)); min-width:0; width:90%; padding:10px 12px 11px; gap:8px; }
+  .bk-total { font-size:24px; }
+  .bk-hsvg { width:28px; height:28px; }
+  .bk-chip b { font-size:13px; }
+  .bk-mat { width:22px; height:22px; }
+  .sos-card { gap:10px; padding:10px 16px 10px 12px; }
+  .sos-ring { width:42px; height:42px; }
+  .sos-svg { width:24px; height:24px; }
+  .sos-main b { font-size:26px; }
+  .sos-lost b { font-size:22px; }
 
   /* ---- 装備モーダル: 下から出るシート。指で掴みやすい大きさに ---- */
   #equipOverlay { align-items:flex-end; }
   .eqm { width:100%; max-height:94dvh; overflow-y:auto; border-radius:16px 16px 0 0; padding:12px 12px calc(14px + env(safe-area-inset-bottom)); }
   .eqm-bay { padding:7% 3% 5%; }
   .eqm-head h3 { font-size:15px; }
+  .eqw { padding:2px 7px 2px 3px; font-size:10.5px; }
+  .eqw-svg { width:20px; height:20px; }
+  .eqm-who:not([hidden]) ~ .eqm-hint { display:none; }   /* 狭いので、切り替えがあるときは案内を隠す */
   .inv-item { width:calc(50% - 4px); padding:10px 8px; }
   .socket-tag { font-size:9px; }
+
+  /* ---- 積み荷の画面: 下から出るシート ---- */
+  #cargoOverlay { align-items:flex-end; }
+  .cgm { width:100%; max-height:92dvh; border-radius:16px 16px 0 0; padding:12px 12px calc(14px + env(safe-area-inset-bottom)); }
+  .cgm-grid { grid-template-columns:repeat(5, 1fr); max-height:52dvh; }
+  .cgm-bar { max-width:none; }
+  .cg-skip { width:24px; height:24px; }
 
   #devHud { top:auto; bottom:calc(150px + env(safe-area-inset-bottom)); left:calc(8px + env(safe-area-inset-left)); font-size:9px; padding:4px 6px; }
 
@@ -167,7 +198,12 @@
 }
 
 @media (max-width: 380px){
-  .ptab { font-size:10px; letter-spacing:0; }   /* 5つのタブを1行に収める */
-  .hud-bars { width:96px; }
+  .pt-svg { width:34px; height:28px; }   /* タブ6つを1行に収める */
+  .ptab.t-base .pt-svg { width:24px; height:24px; }
+  .up-card { grid-template-columns:64px 1fr auto; column-gap:8px; }
+  .uc-art { width:64px; }
+  .mc-ico { width:26px; height:26px; }
+  .pt-name { font-size:9px; letter-spacing:0; }
+  #hudTL { width:164px; }
   #stickZone { width:118px; height:118px; }
 }

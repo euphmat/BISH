@@ -10,6 +10,7 @@
    メインウェポン (機首): equip/drill_starter
    サブウェポン   (両翼): equip/blade_leaf (左右2枚) / equip/blade_leaf_one (1枚。キャンバスと一覧のアイコン)
    ボット         (随伴): equip/bot_cloud
+   ボム           (背中): equip/bomb_mud (台 + 泥爆弾 2つ。DOM) / equip/bomb_rack (台だけ) / equip/mud_ball (泥爆弾1つ) / fx/mud_burst (爆発の泥しぶき)
    ========================================================= */
 
 /* ---------- スターター・ドリル ----------
@@ -123,3 +124,53 @@ defSVG("equip/bot_cloud", [-7.8, -9.4, 15.8, 15], (args) => {
     ${SV.shine("M-2.4 -3.4Q-.6 -5.3 1.9 -5.2", 0.9, 0.85)}
   </g>`;
 }, { canvas: true, dom: true });
+
+/* ---------- 泥爆弾 (ボム) ----------
+   背中の台 (金属の枠・警告帯・2つの受け皿) に、泥を丸めた爆弾を2つ載せる。原点 = スロット bomb の取り付け点 (台の中心)。
+   爆弾は泥の玉 (左上から光・こぶ・濡れたつや) に、警告帯の帯とシアンの起爆灯。キャンバスでは台と玉を別に焼いて、投げた玉が戻る様子を描く */
+const BOMB_BALL_R = 3.4, BOMB_RACK_X = 2.2, BOMB_IN_RACK = 0.63;   // 玉の半径 (mud_ball) / 台の受け皿の位置 / 台に載せるときの大きさ
+function mudBall(t, r){
+  const f = v => (v * r).toFixed(2);
+  const lumps = [[-0.5, 0.35, 0.22], [0.35, 0.5, 0.18], [-0.1, -0.15, 0.14], [0.55, -0.05, 0.12]]
+    .map(([x, y, q]) => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(q)}" fill="#3e2e20" opacity=".55"/>`).join("");
+  return `<defs>${SV.rad(t + "m", -0.35 * r, -0.4 * r, r * 1.5, [[0, "#b99472"], [0.35, "#7a5f45"], [0.75, "#4a3828"], [1, "#2a1e14"]])}</defs>
+  <circle r="${r}" fill="url(#$${t}m)" stroke="#22180f" stroke-width="${f(0.12)}"/>
+  ${lumps}
+  <path d="M${f(-0.95)} ${f(0.1)}Q0 ${f(0.35)} ${f(0.95)} ${f(-0.1)}" stroke="#ffc83d" stroke-width="${f(0.2)}" fill="none" opacity=".9"/>
+  <circle cx="${f(0.42)}" cy="${f(-0.5)}" r="${f(0.3)}" fill="#c9d6e2" stroke="#3a4652" stroke-width="${f(0.06)}"/>
+  <circle cx="${f(0.42)}" cy="${f(-0.5)}" r="${f(0.14)}" fill="${SHIP_CYAN}"/>
+  ${SV.shine(`M${f(-0.62)} ${f(-0.3)}Q${f(-0.45)} ${f(-0.68)} ${f(-0.05)} ${f(-0.78)}`, f(0.16), 0.7)}`;
+}
+// 台 (枠・警告帯・受け皿)
+function bombRack(t){
+  return `<defs>${SV.lin(t + "f", 0, -4.4, 0, 4.4, [[0, "#d4dee8"], [0.45, "#566676"], [1, "#1c252e"]])}</defs>
+  <rect x="-5" y="-4.3" width="10" height="8.6" rx="1.6" fill="#000" opacity=".4" transform="translate(.5 .7)"/>
+  <rect x="-5" y="-4.3" width="10" height="8.6" rx="1.6" fill="url(#$${t}f)" stroke="#c9d6e2" stroke-width=".4"/>
+  <path d="M-5 -2.6h1.2v5.2h-1.2zM3.8 -2.6h1.2v5.2h-1.2z" fill="#ffc83d"/>
+  <path d="M-5 -1.2l1.2 -1M-5 .8l1.2 -1M-5 2.6l1.2 -1M3.8 -1.2l1.2 -1M3.8 .8l1.2 -1M3.8 2.6l1.2 -1" stroke="#2c1d05" stroke-width=".35"/>
+  <circle cx="${-BOMB_RACK_X}" cy="0" r="2.45" fill="#0b1118" stroke="#2c3a48" stroke-width=".35"/>
+  <circle cx="${BOMB_RACK_X}" cy="0" r="2.45" fill="#0b1118" stroke="#2c3a48" stroke-width=".35"/>
+  <path d="M-4.4 -3.7H4.4" stroke="#ffffff" stroke-width=".35" opacity=".6" stroke-linecap="round"/>`;
+}
+const bombInRack = (t, x) => `<g transform="translate(${x} 0) scale(${BOMB_IN_RACK})">${mudBall(t, BOMB_BALL_R)}</g>`;
+defSVG("equip/bomb_mud", [-5.6, -5, 11.6, 10.4], () => bombRack("r") + bombInRack("a", -BOMB_RACK_X) + bombInRack("b", BOMB_RACK_X), { canvas: true, dom: true });
+defSVG("equip/bomb_rack", [-5.6, -5, 11.6, 10.4], bombRack("r"), { canvas: true });
+defSVG("equip/mud_ball", [-4, -4, 8, 8], mudBall("m", BOMB_BALL_R), { canvas: true, dom: true });
+
+/* 爆発の泥しぶき (原点 = 爆発の中心。半径 16 ≒ ボムの半径。描くときに広げながら消す: render/art.js) */
+defSVG("fx/mud_burst", [-20, -20, 40, 40], () => {
+  let blob = "", drops = "";
+  for (let k = 0; k < 16; k++){
+    const a = k / 16 * Math.PI * 2, r = 10.5 + (k % 2 ? 3.2 : -0.8) + Math.sin(k * 2.3) * 1.4;
+    blob += `${k ? "L" : "M"}${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)} `;
+  }
+  for (let k = 0; k < 9; k++){
+    const a = (k + 0.3) / 9 * Math.PI * 2 + Math.sin(k) * 0.2, r = 15 + (k % 3) * 1.4, q = 1.1 + (k % 2) * 0.7;
+    drops += `<circle cx="${(r * Math.cos(a)).toFixed(2)}" cy="${(r * Math.sin(a)).toFixed(2)}" r="${q}" fill="#6e5640"/>`;
+  }
+  return `<defs>${SV.rad("b", -2, -3, 15, [[0, "#ffe7c2", 0.95], [0.3, "#c69a6a", 0.9], [0.75, "#5c4a37", 0.85], [1, "#2e2218", 0.6]])}</defs>
+  <circle r="16.5" fill="none" stroke="#ffe8c8" stroke-width="1.2" opacity=".45"/>
+  <path d="${blob}Z" fill="url(#$b)" stroke="#2e2218" stroke-width=".8" stroke-linejoin="round"/>
+  ${drops}
+  <circle r="4.5" fill="#fff6e4" opacity=".75"/>`;
+}, { canvas: true });

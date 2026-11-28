@@ -1,7 +1,7 @@
 "use strict";
 /* =========================================================
    game/physics.js - ブロックとの衝突 (押し出し)
-   自機を円として扱い、重なった生存ブロックの外へ押し出す。掘った穴には入れる。
+   自機を円として扱い、重なった生存ブロックと宇宙基地の外壁の外へ押し出す。掘った穴には入れる。
    ========================================================= */
 
 function resolveCollision(ent, rad){
@@ -28,6 +28,7 @@ function resolveCollision(ent, rad){
         moved = true;
       }
     }
+    if (resolveBaseWalls(ent, rad)) moved = true;   // 宇宙基地の外壁 (game/base.js)
     if (!moved) break;
   }
 }

@@ -15,10 +15,49 @@ defSVG("ui/route", [0, 0, 24, 24], `<path d="M5 19c0-5 14-3 14-9 0-3-3-5-6-5" st
 defSVG("ui/blocks", [0, 0, 24, 24], `<path d="M4 10l5-2.5L14 10v6l-5 2.5L4 16z" fill="#7d5030"/><path d="M4 10l5 2.5 5-2.5L9 7.5z" fill="#5fae3e"/><path d="M12 6.5l4.5-2.2L21 6.5v5.4l-4.5 2.2-4.5-2.2z" fill="#8c9097"/><path d="M12 6.5l4.5 2.2L21 6.5l-4.5-2.2z" fill="#b4b8bf"/>`, { dom: true });
 defSVG("ui/deep", [0, 0, 24, 24], `<path d="M12 3v15" stroke="#9fb6c8" stroke-width="1.6" stroke-dasharray="2 2"/><path d="M7 14l5 6 5-6" fill="#7df9ff"/><path d="M3 5h18" stroke="#6fc35a" stroke-width="2"/>`, { dom: true });
 defSVG("ui/level", [0, 0, 24, 24], `<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.3 6L12 16.4 6.6 19.4l1.3-6L3.4 9.3l6-.7z" fill="#ffd60a" stroke="#fff2b0" stroke-width=".6"/>`, { dom: true });
-defSVG("ui/base", [0, 0, 24, 24], `<circle cx="12" cy="12" r="8" fill="none" stroke="#9fb6c8" stroke-width="2.4"/><circle cx="12" cy="12" r="8" fill="none" stroke="#7df9ff" stroke-width=".8" stroke-dasharray="2 3"/>
-    <path d="M1.5 10.5h4v3h-4zM18.5 10.5h4v3h-4z" fill="#3e6a90" stroke="#bfe6ff" stroke-width=".6"/><circle cx="12" cy="12" r="3.4" fill="#dce7f1"/><circle cx="12" cy="12" r="1.4" fill="#7df9ff"/>`, { dom: true });
-defSVG("ui/hull", [0, 0, 24, 24], `<path d="M12 2.6l7.6 3v5.6c0 4.6-3.2 8.4-7.6 10.2C7.6 19.6 4.4 15.8 4.4 11.2V5.6z" fill="#1b3350" stroke="#dce7f1" stroke-width="1.5" stroke-linejoin="round"/>
-    <path d="M12 6.4v11.2M8 10.6h8" stroke="#57e39a" stroke-width="2.2" stroke-linecap="round"/>`, { dom: true });
+// 宇宙基地: 四隅の塔のある外壁・下の門・まん中の発着台 (基地のタブ)
+defSVG("ui/base", [0, 0, 24, 24], `<path d="M3.6 6.6h16.8v11.2H3.6z" fill="#1b3350" stroke="#9fb6c8" stroke-width="1.4" stroke-linejoin="round"/>
+    <g fill="#3e6a90" stroke="#dce7f1" stroke-width=".9"><rect x="1.6" y="4.4" width="4.4" height="4.4" rx=".8"/><rect x="18" y="4.4" width="4.4" height="4.4" rx=".8"/><rect x="1.6" y="15.4" width="4.4" height="4.4" rx=".8"/><rect x="18" y="15.4" width="4.4" height="4.4" rx=".8"/></g>
+    <path d="M9.4 16.4h5.2v2.6H9.4z" fill="#060b10"/><path d="M9.4 17.8h5.2" stroke="#ffc83d" stroke-width="1.1" stroke-dasharray="1.2 .9"/>
+    <circle cx="12" cy="11.6" r="3" fill="none" stroke="#7df9ff" stroke-width="1.3"/><circle cx="12" cy="11.6" r="1.1" fill="#7df9ff"/>`, { dom: true });
+// 船体: 耐久を蓄える緑の電池 (耐久の上限。船体の強化のカード・帰還の集計)
+defSVG("ui/hull", [0, 0, 24, 24], `<rect x="9" y="1.8" width="6" height="2.8" rx=".9" fill="#dce7f1"/>
+    <rect x="5" y="4.2" width="14" height="17.6" rx="2.6" fill="#0d1d2e" stroke="#dce7f1" stroke-width="1.4"/>
+    <rect x="7.2" y="6.6" width="9.6" height="12.8" rx="1.3" fill="#57e39a"/><rect x="7.2" y="6.6" width="9.6" height="2.4" rx="1.2" fill="#c8ffe2" opacity=".55"/>
+    <path d="M13.4 7.6 9.2 13.6h2.8l-1.2 4.8 4.4-6.2h-2.8z" fill="#0b2a1a" stroke-linejoin="round"/>`, { dom: true });
+
+// 耐久 (エネルギー): 緑の稲妻 (HUD の耐久のゲージ)
+defSVG("ui/energy", [0, 0, 24, 24], `<path d="M13.6 2.4 5 13.4h5.6L8.8 21.6 18.4 10h-5.8z" fill="#57e39a" stroke="#e2fff0" stroke-width="1" stroke-linejoin="round"/>`, { dom: true });
+// 積み荷: 警告帯を巻いた木箱 (HUD の積み荷・積載量・帰還の集計)
+defSVG("ui/cargo", [0, 0, 24, 24], `<path d="M3.5 8 12 4l8.5 4v9L12 21l-8.5-4z" fill="#8a5a32"/><path d="M3.5 8 12 12l8.5-4L12 4z" fill="#c9935a"/>
+    <path d="M12 12v9M3.5 8 12 12l8.5-4" fill="none" stroke="#3f2614" stroke-width="1.1"/><path d="M7.6 6 16 10.1v4.6" fill="none" stroke="#ffc83d" stroke-width="1.9"/>
+    <path d="M3.5 8 12 4l8.5 4v9L12 21l-8.5-4z" fill="none" stroke="#f3d6ae" stroke-width="1" stroke-linejoin="round"/>`, { dom: true });
+// 修復ドック: 回る矢印と緑の稲妻 (耐久を回復する速さ)
+defSVG("ui/dock", [0, 0, 24, 24], `<g fill="none" stroke="#7df9ff" stroke-width="2" stroke-linecap="round"><path d="M19.1 9.4A7.6 7.6 0 0 0 4.9 9.4"/><path d="M4.9 14.6A7.6 7.6 0 0 0 19.1 14.6"/></g>
+    <g fill="#7df9ff"><path d="M4.1 12.2 2.6 8.4 7 9.2z"/><path d="M19.9 11.8l1.5 3.8-4.4-.8z"/></g>
+    <path d="M13.4 6.4 8.8 12.8h3l-1.2 4.8 4.8-6.6h-3z" fill="#57e39a" stroke="#e2fff0" stroke-width=".8" stroke-linejoin="round"/>`, { dom: true });
+// 救難ビーコン: 赤い灯と電波 (救難の SOS)
+defSVG("ui/beacon", [0, 0, 24, 24], `<path d="M9 21.4h6l-1.5-9.4h-3z" fill="#3e6a90" stroke="#dce7f1" stroke-width="1" stroke-linejoin="round"/>
+    <path d="M7.6 5.4a6.6 6.6 0 0 0 0 8M16.4 5.4a6.6 6.6 0 0 1 0 8M4.6 3a10.4 10.4 0 0 0 0 12.8M19.4 3a10.4 10.4 0 0 1 0 12.8" fill="none" stroke="#ff8a7a" stroke-width="1.6" stroke-linecap="round"/>
+    <circle cx="12" cy="9.4" r="2.8" fill="#ff5a4d" stroke="#ffe2dc" stroke-width=".9"/>`, { dom: true });
+// 警告: 赤い三角 (積み荷を落とす危険・満杯)
+defSVG("ui/warn", [0, 0, 24, 24], `<path d="M12 2.8 22.2 20.6H1.8z" fill="#ff6a5a" stroke="#ffe2dc" stroke-width="1.1" stroke-linejoin="round"/>
+    <path d="M12 9v5.6" stroke="#2a0805" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="17.4" r="1.4" fill="#2a0805"/>`, { dom: true });
+
+// 拾わない: 赤い丸に斜線 (積み荷の画面の切り替え・HUD の印)
+defSVG("ui/skip", [0, 0, 24, 24], `<circle cx="12" cy="12" r="8.2" fill="none" stroke="#ff6a5a" stroke-width="2.6"/><path d="M6.4 17.6 17.6 6.4" stroke="#ff6a5a" stroke-width="2.6" stroke-linecap="round"/>`, { dom: true });
+// 捨てる: 開いたハッチから木箱が外へ出ていく (積み荷の画面の捨てる所)
+defSVG("ui/dump", [0, 0, 24, 24], `<path d="M2.6 19.4h12.2" stroke="#dce7f1" stroke-width="1.8" stroke-linecap="round"/><path d="M14.8 19.4l3.4-3.6" stroke="#ffc83d" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M9.4 4.6l6.2 1.6-1.6 6.2-6.2-1.6z" fill="#c9935a" stroke="#3f2614" stroke-width=".9"/><path d="M10.6 7.6l3.6.9" stroke="#ffc83d" stroke-width="1.1"/>
+    <path d="M5 15.4c3.4.4 7.2-.6 10.6-4.2M15.6 11.2l.4 3.2M15.6 11.2l-3 .9" fill="none" stroke="#ff8a7a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`, { dom: true });
+
+// フラグメント: 大水晶のかけら (紫の結晶片。光は左上から)。大水晶を削ると手に入る通貨 (右パネルの基地のタブ)
+defSVG("ui/frag", [0, 0, 24, 24], `<path d="M12 2.2 18.6 9.4 14.6 21.6H9.4L5.4 9.4z" fill="#6a46b8" stroke="#f0e6ff" stroke-width="1.1" stroke-linejoin="round"/>
+    <path d="M12 2.2 9.4 9.4 12 21.6 14.6 9.4z" fill="#b99aff"/><path d="M12 2.2 5.4 9.4h4z" fill="#e6dbff"/><path d="M5.4 9.4h13.2" stroke="#f0e6ff" stroke-width=".7" opacity=".7"/>
+    <path d="M19.6 3.4v3M18.1 4.9h3" stroke="#e6dbff" stroke-width="1.1" stroke-linecap="round"/>`, { dom: true });
+// サブ機: 上から見た小さな機体 (紫の灯)。HUD のサブ機の行・装備モーダルの切り替え
+defSVG("ui/sub", [0, 0, 24, 24], `<path d="M21 12 16.4 9.6 11 9.2 6.6 3.6 3.8 3 4.8 9.2 2.6 10.4V13.6L4.8 14.8 3.8 21 6.6 20.4 11 14.8 16.4 14.4z" fill="#33205a" stroke="#e4d4ff" stroke-width="1.1" stroke-linejoin="round"/>
+    <path d="M20.4 12 16 10.2H6.4L4.6 12 6.4 13.8H16z" fill="#dce7f1"/><ellipse cx="13" cy="12" rx="2.6" ry="1.4" fill="#c79bff"/>`, { dom: true });
 
 // 使いやすい呼び名 (DOM 用。共有シンボルを <use> で置く)
 const uiIcon = (key, cls) => svgUse("ui/" + key, cls || "ui-ico");

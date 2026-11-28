@@ -1,0 +1,873 @@
+"use strict";
+/* =========================================================
+   game/sub.js - サブ機 (フラグメントで買う。最大 SUB_MAX = 4 機。自分で考えて掘り、積み荷を持ち帰り、基地で修復する) と、船の形
+
+   船 (SHIPS): 武器の処理 (game/drill.js・blade.js・bot.js・bomb.js) は「船」を受け取って動く。
+     自機 = SHIP_MAIN (id 0) / サブ機 k = subs[k].ship (id k + 1)。SHIPS = [自機, サブ機 1〜4] (持っていないサブ機は active() が false)
+     { id, body (位置と向き: x, y, angle, vx, vy, moving), eq() 装備, active() 動いているか, live() 耐久が残っているか,
+       docked() 入港中か, work() 「掘っている」にする, drill・blade (武器の状態), bombW (ボムを投げる間隔), bots (ボット 3 体) }
+
+   サブ機のきまり (ユーザーの指示: 完全に独立して、自機と同じように 採掘 → 素材を持ち帰る → 耐久を回復 をくり返す)
+   - 宇宙基地でフラグメントで買う (subBuy)。値段は 1 機目から順に SUB_COSTS (data/station.js: 1,000 / 10,000 / 30,000 / 60,000)。
+     右パネルの「機体」のタブ (ui/panel.js)。発着台は基地の誘導路の上に横に並ぶ (SUB_PAD_DX)
+   - 持っているサブ機は state.subs (1 機 = { x, y, angle, hp, equip, cargo })。動きの状態は subs[k] (セーブしない)
+   - 装備は、どの機体も付けていない装備 (予備) を付ける (装備モーダルの見出しで機体を切り替える: ui/equip-modal.js)。
+     装備は1つずつなので、付けるとほかの機体からは外れる
+   - 耐久・積み荷は自機と同じきまり: 基地の外で 時間・掘る・高速移動 で耐久が減る (data/ship.js の ENERGY_*) / 拾った素材は積み荷へ (積載量まで) /
+     入港すると倉庫へ移り、大水晶の共鳴も溜まる (経験値は入らない: 自機のレベルが上がりすぎないように) / 修復は 1 秒に repairRate() ずつ /
+     耐久が尽きると積み荷の半分 (DROP_PCT) をその場に落とし (落とし物になる。だれでも拾える)、基地へ引き戻される
+   - 耐久の上限と積載量は、自機の船体・積載量の強化と同じ段 (自機のレベルの分は無い: subMaxHp / subCap)
+   - 拾わない素材 (state.skip) は、サブ機も拾わないし、掘りに行かない
+
+   考え方 (AI)
+   - 状態 (s.mode): 入港 (修復・次の行き先を考える) → 出撃 (道をたどって掘る) ⇄ 回収 (散らばった素材を拾う) → 帰還 → 入港 …
+     武器がボットとボムだけなら、掘れるブロックのそばの空気まで行き、しばらく浮かんで待つ (浮遊)
+   - 道さがし (nav): 惑星の格子の上のダイクストラ (掘る所さがし) / A* (帰り道)。1 フレームに NAV_SLICE ノードずつ進める (重くならないように)
+     道さがしの表は1つだけで、サブ機が順番に使う (navAsk で頼み、空いたら順に始まる。帰りの見積もりは後回し)。だから機体が増えても 1 フレームの重さは同じ
+     コスト (秒): 空気 = 1 マス進む時間 / ブロック = 進む時間 + 掘る時間 × SUB_DIG_W (耐久を多く使う)。水は × 2 (洞窟を開けると水が流れ込む)
+     掘るのに SUB_DIG_MAX 秒より長くかかる硬いブロック・宇宙基地の壁 (NAV_WALL)・掘れなかったブロック (しばらく) は通れない。
+     斜めは、空気どうしで角を削らないときだけ
+   - 掘るブロックの選び方 (navStartMine): いまの場所からダイクストラで広げ、届いたブロックごとに
+       点数 = 道の途中で掘るブロックの価値の合計 ÷ (道のコスト + SUB_C)
+     価値 (subWant): 次の強化に足りない素材 6 / ほかの強化に使う素材 2 / 使わない素材 0.5 (× めずらしさ)・拾わない素材 0
+     ほかのサブ機が向かっているブロックのそば (NAV_CLAIM マス) は選ばない (同じ所に群がらない)
+     いちばん点数の高いブロックまで掘り進み、着いたらまた選ぶ (鉱脈を自然にたどる)。行ける遠さは残りの耐久で決める
+   - 帰るとき (subCheckReturn): 積み荷が満杯 / 耐久が帰りに要る分 (subHomeNeed) を切った / 掘れる所が無い / 武器が無くなった
+     帰りに要る耐久は、ときどき (SUB_HOME_EVERY 秒) 基地までの A* の道を引いて見積もる (水が流れ込んだ穴を掘り直す分も入る)
+   - 動き: 道のセルの中心をたどり、見通せる所まで先を狙う (遠ければ高速移動)。次のセルがブロックなら、武器をそちらへ向けて押し当てる
+   - 帰り道では武器をしまう (s.stow。トンネルの壁を削って耐久を使わないように)。道がふさがっていて掘るときだけ出す
+   - 回収: いくつか掘ったら・帰る前に、まわり (SUB_SWEEP_R) の見通せる落とし物を拾いに行く (出たばかりのものは少し待つ)
+   - 詰まらない: 進めない時間が続いたら道を引き直す。掘りきれないブロックはしばらく避ける。何度も詰まったら基地へ引き戻す (積み荷は落とさない)
+   描画は render/sub.js。右パネルの「機体」のタブ (ui/panel.js) で買い、HUD (ui/hud.js) とミニマップに様子が出る
+   毎フレームの処理では配列もオブジェクトも作らない (道さがしは型付き配列を使い回す。新しい行き先を考えるときだけ価値の表を作り直す)
+   ========================================================= */
+
+const SUB_MAX = SUB_COSTS.length;                      // サブ機の数の上限 (4)
+const SUB_R = PLAYER_R;                                // 当たり半径 (自機と同じ)
+const SUB_PAD_Y = BASE_Y + 104;                        // サブ機の発着台 (基地の誘導路の上、門のすぐ内側)
+const SUB_PAD_DX = [-28, 28, -84, 84];                 // 発着台の横の位置 (基地の中心から。買った順)
+const SUB_SPEED = BASE_SPEED;                          // ふつうの速さ (高速移動は × BOOST_MUL)
+const SUB_DIG_SPEED = 90;      // 掘っている間に押し当てる速さ
+const SUB_BOOST_MIN = 220;     // 見通せる道がこれより長いと高速移動
+const SUB_DIG_MAX = 12;        // 掘るのにこれより長くかかるブロックは通らない (秒)
+const SUB_DIG_W = 2;           // 掘る時間のコストの重み (掘っている間は耐久が 5 倍減る)
+const SUB_C = 4;               // 点数の分母に足す秒 (すぐそばの安いブロックばかり選ばない)
+const SUB_HOME_K = 1.4;        // 帰りに要る耐久の見積もりの倍率
+const SUB_RESERVE = 0.08;      // さらに残しておく耐久 (上限の割合)
+const SUB_HOME_EVERY = 4;      // 帰り道の見積もりを引き直す間隔 (秒)
+const SUB_SWEEP_R = 220;       // 回収で拾いに行く落とし物の距離
+const SUB_SWEEP_MAX = 10;      // 回収の長さの上限 (秒)
+const SUB_SWEEP_EVERY = 4;     // ブロックをこれだけ掘ったら回収する
+const SUB_SWEEP_WAIT = 2.6;    // 出たばかりの落とし物を待つ長さの上限 (秒)
+const SUB_HOVER_MAX = 10;      // 浮遊 (ボットとボムだけ) で同じ所にいる長さ (秒)
+const SUB_IDLE_RETRY = 12;     // 掘れる所が見つからなかったら、これだけ待ってまた考える (秒)
+const SUB_STUCK_T = 1.5, SUB_STUCK_N = 4;   // この秒ごとに進んだかを見る / 続けてこれだけ詰まったら基地へ引き戻す
+const NAV_SLICE = 800;         // 道さがしの 1 フレームのノード数 (サブ機が何機でも、1 フレームにこれだけ)
+const NAV_LOCAL = 6000, NAV_WIDE = 40000, NAV_HOME = 80000;   // 道さがしのノードの上限 (近くの次の行き先 / 基地から / 帰り道)
+const NAV_PATH_MAX = 4096, NAV_OPEN_MAX = 1 << 16;
+const NAV_STEP = BS / SUB_SPEED;   // 空気を 1 マス進む秒
+const NAV_CLAIM = 3;               // ほかのサブ機が向かっているブロックから、このマス以内は選ばない
+const SUB_M = { DOCK: 0, GO: 1, SWEEP: 2, HOVER: 3, HOME: 4, RESCUE: 5 };
+const NAV_MINE = 1, NAV_HOMEJ = 2, NAV_HOMEBG = 3;   // 道さがしの種類 (掘る所 / 帰り道 / 帰りの見積もり)
+
+/* ---------- 船 ---------- */
+const SHIP_MAIN = {
+  id: 0, body: player, eq: () => state.equip, active: () => true, live: () => state.hp > 0,
+  docked: () => base.docked, work: markWork, drill, blade, bombW: bomb, bots,
+};
+// サブ機 k の動きの状態 (セーブしない)。S = state.subs[k] (持っていなければ null)
+function subMake(k){
+  const s = {
+    k, S: null, padX: BASE_X + SUB_PAD_DX[k], padY: SUB_PAD_Y,
+    x: BASE_X + SUB_PAD_DX[k], y: SUB_PAD_Y, angle: Math.PI / 2, vx: 0, vy: 0, moving: false, boosting: false,
+    mode: SUB_M.DOCK, docked: true, out: false,   // out = 基地の外で動いている (水が流れ込まない・落とし物を拾う)
+    n: 0,                       // 積み荷の個数
+    work: 0, debt: 0, fill: 0,  // 「掘っている」の残りの秒 / 耐久の減りと回復の端数
+    path: new Int32Array(NAV_PATH_MAX), pathN: 0, pi: 0, aimK: 0, aimT: 0,   // たどっている道 (セル) と、狙っている先
+    air: false,                 // いまの道は空気だけ (ボットとボムだけ: 着いたら浮遊)
+    target: false,              // いまの道の最後が掘りに行くブロック (無くなったら着いたことにする)
+    wait: 0,                    // 結果を待っている道さがしの種類 (頼んだ・進んでいる)
+    req: 0, reqMax: 0, reqG: 0, // 頼んでいて、まだ始まっていない道さがし (種類・ノードの上限・行ける遠さ)
+    think: 0,                   // 入港中: 次に考えるまでの秒
+    homeT: 0, homeE: -1, homeX: 0, homeY: 0,   // 帰りの見積もり (homeE = (homeX, homeY) から帰るのに要る耐久。-1 = まだ)
+    wantHome: false, direct: 0,                // 回収のあと帰る / 帰り道が引けなかった (まっすぐ帰る: 1 = 門の下へ・2 = 発着台へ)
+    digCell: -1, digT: 0, digMax: 0,           // 掘っているセルと、掘っている秒 (長すぎたら避ける)
+    stuckT: 0, stuckX: 0, stuckY: 0, stuckN: 0, holding: false,
+    stow: false,                // 武器をしまっている (帰り道。掘るときだけ出す)
+    sweepT: 0, sweepCnt: 0, dropI: -1, dropT: 0, scanT: 0, young: 0, hoverT: 0, hoverX: 0, hoverY: 0,
+    rescueT: 0, rescueAt: -1e9, dockAt: -1e9, sndT: k * 0.05,
+    trips: 0, banked: 0, rescues: 0, warps: 0, mined: 0,   // 記録 (点検用)
+  };
+  s.ship = {
+    id: k + 1, body: s, eq: () => s.S ? s.S.equip : SUB_NO_EQ, active: () => !!s.S,
+    live: () => !!s.S && s.S.hp > 0 && s.mode !== SUB_M.RESCUE && !s.stow, docked: () => s.docked,
+    work: () => { s.work = WORK_HOLD; },
+    drill: drillMake(), blade: bladeMake(), bombW: { cd: 0, reload: 1 }, bots: BOT_SLOTS.map((_, q) => botMake(q)),
+  };
+  return s;
+}
+const SUB_NO_EQ = { nose: "", wing: "", bomb: "", bot: "", bot2: "", bot3: "" };   // 持っていないサブ機の装備 (空き)
+const subs = Array.from({ length: SUB_MAX }, (_, k) => subMake(k));
+const SHIPS = [SHIP_MAIN].concat(subs.map(s => s.ship));
+
+const subCount = () => state.subs.length;                      // 持っているサブ機の数
+const subMaxHp = () => HULL_BASE + HULL[hullLv() - 1].hp;      // 自機のレベルの分は無い
+const subCap = () => cargoCap();
+const subTool = s => { const q = s.S.equip, d = EQUIPS[q.nose], b = EQUIPS[q.wing]; return d && d.kind === "drill" ? d : b && b.kind === "blade" ? b : null; };
+// ボットとボムで壊せる装甲 (いちばん強いものの威力。無ければ 0)
+function subHelpDmg(s){
+  let d = 0;
+  for (const q of SLOT_KEYS){ const e = EQUIPS[s.S.equip[q]]; if (e && (e.kind === "bot" || e.kind === "bomb")) d = Math.max(d, weaponDmg(e)); }
+  return d;
+}
+const subCanMine = s => !!subTool(s) || subHelpDmg(s) > 1;
+
+/* ---------- 読み込み (セーブの形を整える) ---------- */
+function subFresh(){ return { x: NaN, y: NaN, angle: Math.PI / 2, hp: NaN, equip: Object.assign({}, SUB_NO_EQ), cargo: {} }; }
+(() => {
+  if (!Array.isArray(state.subs)) state.subs = [];
+  state.subs = state.subs.filter(isPlainObj).slice(0, SUB_MAX);
+  const used = {};   // ほかの機体に付いている装備 (自機・前のサブ機)
+  for (const q of SLOT_KEYS) if (state.equip[q]) used[state.equip[q]] = true;
+  state.subs.forEach((S, k) => {
+    const s = subs[k];
+    s.S = S;
+    if (!isPlainObj(S.equip)) S.equip = {};
+    for (const q of SLOT_KEYS){
+      const v = S.equip[q];
+      S.equip[q] = typeof v === "string" && EQUIPS[v] && state.owned[v] && !used[v] && EQUIPS[v].slot === slotType(q) ? v : "";
+      if (S.equip[q]) used[S.equip[q]] = true;
+    }
+    if (!isPlainObj(S.cargo)) S.cargo = {};
+    let n = 0;
+    for (const m in S.cargo){ const v = Math.floor(S.cargo[m]) || 0; if (v > 0 && MAT_ID[m]){ S.cargo[m] = v; n += v; } else delete S.cargo[m]; }
+    s.n = n;
+    S.hp = isFinite(S.hp) ? clamp(Math.floor(S.hp), 0, subMaxHp()) : subMaxHp();
+    if (isFinite(S.x) && isFinite(S.y) && !planetFresh){
+      s.x = S.x; s.y = S.y; s.angle = isFinite(S.angle) ? S.angle : Math.PI / 2;
+      resolveCollision(s, SUB_R);
+      s.docked = insideBase(s.x, s.y);
+      s.mode = s.docked ? SUB_M.DOCK : SUB_M.HOME;   // 外にいたら、まず帰る
+    }
+  });
+})();
+
+// 次に買うサブ機の値段 (もう 4 機持っていれば 0)
+const subNextCost = () => subCount() < SUB_MAX ? SUB_COSTS[subCount()] : 0;
+const canBuySub = () => subCount() < SUB_MAX && state.frag >= subNextCost();
+// 買う (宇宙基地でだけ)。新しいサブ機は自分の発着台に満タンで来る
+function subBuy(){
+  if (!atBase() || !canBuySub()) return false;
+  state.frag -= subNextCost();
+  const S = subFresh(), k = state.subs.length, s = subs[k];
+  S.hp = subMaxHp();
+  state.subs.push(S);
+  s.S = S; s.n = 0; s.x = s.padX; s.y = s.padY; s.angle = Math.PI / 2;
+  s.mode = SUB_M.DOCK; s.docked = true; s.think = 0.5;
+  return true;
+}
+
+/* ---------- 宇宙基地の壁 (道さがしで通れないセル) ---------- */
+const NAV_WALL = new Uint8Array(NCELL);
+(() => {
+  const R = BASE_WALL_RECTS, C = BASE_WALL_CIRCLES, m = 2;
+  const gx0 = w2g(BASE_X - BASE_HALF_W - 60), gx1 = w2g(BASE_X + BASE_HALF_W + 60), gy0 = w2g(BASE_Y + BASE_TOP - 60), gy1 = w2g(BASE_Y + BASE_BOT + 60);
+  for (let gy = Math.max(0, gy0); gy <= Math.min(D - 1, gy1); gy++) for (let gx = Math.max(0, gx0); gx <= Math.min(D - 1, gx1); gx++){
+    const x0 = g2w(gx) - BASE_X + m, y0 = g2w(gy) - BASE_Y + m, x1 = x0 + BS - m * 2, y1 = y0 + BS - m * 2;
+    let hit = false;
+    for (let k = 0; k < R.length && !hit; k += 4) hit = x0 < R[k + 2] && x1 > R[k] && y0 < R[k + 3] && y1 > R[k + 1];
+    for (let k = 0; k < C.length && !hit; k += 3){
+      const dx = C[k] - clamp(C[k], x0, x1), dy = C[k + 1] - clamp(C[k + 1], y0, y1);
+      hit = dx * dx + dy * dy < C[k + 2] * C[k + 2];
+    }
+    if (!hit){   // 司令塔の大水晶
+      const dx = (x0 + x1) / 2 - (CRYSTAL_X - BASE_X), dy = (y0 + y1) / 2 - CRYSTAL_DY, a = CRYSTAL_RX + 14, b = CRYSTAL_RY + 14;
+      hit = dx * dx / (a * a) + dy * dy / (b * b) < 1;
+    }
+    if (hit) NAV_WALL[gy * D + gx] = 1;
+  }
+})();
+
+/* ---------- 道さがし ----------
+   g = 始まりからのコスト (秒) / from = ひとつ前のセル / val = 道の途中で掘るブロックの価値の合計 / mark = 見たか (stamp で毎回消さずに済ませる)
+   開いているセルは添字つきの二分ヒープ (hI・hK、セルの位置は hpos。閉じたら -2)
+   表は1つだけ: owner = いま使っているサブ機の番号。結果 (resKind・resOk・out) は resOwner のサブ機が受け取る (navTake) */
+const NAV_DI = new Int32Array([1, -1, D, -D, D + 1, D - 1, -D + 1, -D - 1]);
+const NAV_DX = new Int8Array([1, -1, 0, 0, 1, -1, 1, -1]), NAV_DY = new Int8Array([0, 0, 1, -1, 1, 1, -1, -1]);
+const nav = {
+  g: new Float32Array(NCELL), from: new Int32Array(NCELL), val: new Float32Array(NCELL), mark: new Uint32Array(NCELL), hpos: new Int32Array(NCELL), stamp: 0,
+  hI: new Int32Array(NAV_OPEN_MAX), hK: new Float32Array(NAV_OPEN_MAX), hn: 0,
+  job: 0, owner: -1, start: -1, goal: -1, nodes: 0, maxNodes: 0, gMax: 0, best: -1, bestS: 0, air: false,
+  turn: 0,                                 // 次にだれの頼みから見るか (順番に回す)
+  cl: new Int32Array(SUB_MAX),             // ほかのサブ機が向かっているセル (-1 = 無い)
+  V: new Float32Array(MATS.length),        // 素材の価値 (subWant)
+  perHit: new Float32Array(MATS.length),   // 道具の 1 回のダメージ (素材ごと)
+  hz: 1, helpDmg: 0,
+  avoid: new Uint8Array(NCELL), avoidQ: new Int32Array(64).fill(-1), avoidT: new Float64Array(64), avoidH: 0,
+  out: new Int32Array(NAV_PATH_MAX), outN: 0, outE: 0, resKind: 0, resOwner: -1, resOk: false,
+  total: 0, sliceMax: 0,                   // 点検用 (調べたノードの合計・1 フレームのいちばん長い時間 ms)
+};
+const navSolid = j => ORIG[j] !== 0 && DEAD[j] === 0;
+const navAir = j => (ORIG[j] === 0 || DEAD[j] !== 0) && !NAV_WALL[j];
+const cellCX = j => g2w(j % D) + BS / 2, cellCY = j => g2w((j / D) | 0) + BS / 2;
+// 道具でブロック j を掘る秒
+const navDigSec = j => Math.ceil(HP[j] / nav.perHit[ORIG[j]]) / nav.hz;
+// セル j に入るコスト (秒)。通れなければ -1
+function navEnter(j){
+  if (NAV_WALL[j]) return -1;
+  if (ORIG[j] === 0 || DEAD[j] !== 0) return NAV_STEP;
+  if (nav.air || nav.avoid[j]) return -1;
+  const t = navDigSec(j);
+  if (t > SUB_DIG_MAX) return -1;
+  return NAV_STEP + t * SUB_DIG_W * (ORIG[j] === MAT_ID.water ? 2 : 1);
+}
+// ほかのサブ機が向かっているブロックのそばか
+function navClaimed(i){
+  const gx = i % D, gy = (i / D) | 0;
+  for (let q = 0; q < SUB_MAX; q++){
+    const c = nav.cl[q];
+    if (c >= 0 && Math.abs(c % D - gx) <= NAV_CLAIM && Math.abs(((c / D) | 0) - gy) <= NAV_CLAIM) return true;
+  }
+  return false;
+}
+// 掘れなかったブロックを、しばらく (60 秒) 通らないことにする
+function navAvoid(j, now){
+  const k = nav.avoidH; nav.avoidH = (k + 1) % nav.avoidQ.length;
+  if (nav.avoidQ[k] >= 0) nav.avoid[nav.avoidQ[k]] = 0;
+  nav.avoidQ[k] = j; nav.avoidT[k] = now + 60000; nav.avoid[j] = 1;
+}
+function navAvoidExpire(now){
+  for (let k = 0; k < nav.avoidQ.length; k++) if (nav.avoidQ[k] >= 0 && now > nav.avoidT[k]){ nav.avoid[nav.avoidQ[k]] = 0; nav.avoidQ[k] = -1; }
+}
+
+// ヒープ
+function navUp(p){
+  const I = nav.hI, K = nav.hK, P = nav.hpos, i = I[p], k = K[p];
+  while (p > 0){
+    const q = (p - 1) >> 1;
+    if (K[q] <= k) break;
+    I[p] = I[q]; K[p] = K[q]; P[I[p]] = p; p = q;
+  }
+  I[p] = i; K[p] = k; P[i] = p;
+}
+function navDown(p){
+  const I = nav.hI, K = nav.hK, P = nav.hpos, n = nav.hn, i = I[p], k = K[p];
+  for (;;){
+    let c = p * 2 + 1;
+    if (c >= n) break;
+    if (c + 1 < n && K[c + 1] < K[c]) c++;
+    if (K[c] >= k) break;
+    I[p] = I[c]; K[p] = K[c]; P[I[p]] = p; p = c;
+  }
+  I[p] = i; K[p] = k; P[i] = p;
+}
+// j をキー k で開く (もう開いていれば、小さくなるときだけ直す)。開けなければ false
+function navOpen(j, k){
+  const N = nav;
+  if (N.mark[j] === N.stamp && N.hpos[j] >= 0){ const p = N.hpos[j]; if (k < N.hK[p]){ N.hK[p] = k; navUp(p); } return true; }
+  if (N.hn >= NAV_OPEN_MAX) return false;
+  const p = N.hn++;
+  N.hI[p] = j; N.hK[p] = k; navUp(p);
+  return true;
+}
+function navPop(){
+  const N = nav, i = N.hI[0];
+  N.hpos[i] = -2;
+  if (--N.hn > 0){ N.hI[0] = N.hI[N.hn]; N.hK[0] = N.hK[N.hn]; navDown(0); }
+  return i;
+}
+const navH = j => { const dx = j % D - nav.goal % D, dy = ((j / D) | 0) - ((nav.goal / D) | 0); return Math.sqrt(dx * dx + dy * dy) * NAV_STEP; };
+
+// 道具と価値の表を、サブ機 s のいまの装備で作る (新しく探しはじめるときだけ)
+function navSetTool(s){
+  const e = subTool(s), N = nav;
+  N.air = !e;
+  N.helpDmg = subHelpDmg(s);
+  if (e){
+    const d = weaponDmg(e);
+    for (let m = 1; m < MATS.length; m++) N.perHit[m] = blockDmg(d, m);
+    N.hz = weaponStat(e, "hz");
+  }
+}
+function navBegin(kind, s, maxNodes){
+  const N = nav;
+  if (++N.stamp >= 0xffffffff){ N.mark.fill(0); N.stamp = 1; }
+  navSetTool(s);
+  N.job = kind; N.owner = s.k; N.resKind = 0; N.nodes = 0; N.maxNodes = maxNodes; N.best = -1; N.bestS = 0; N.hn = 0;
+  const gx = clamp(w2g(s.x), 1, D - 2), gy = clamp(w2g(s.y), 1, D - 2), st = gy * D + gx;
+  N.start = st;
+  N.mark[st] = N.stamp; N.g[st] = 0; N.from[st] = -1; N.val[st] = 0; N.hpos[st] = -1;
+  navOpen(st, 0);
+}
+// サブ機 s の頼みを始める (掘る所さがし = ダイクストラ / 帰り道・帰りの見積もり = 発着台への A*)
+function navStart(s){
+  const kind = s.req;
+  s.req = 0;
+  if (kind === NAV_MINE){
+    subWant();
+    for (let q = 0; q < SUB_MAX; q++){ const o = subs[q]; nav.cl[q] = o !== s && o.S && o.target && o.pathN ? o.path[o.pathN - 1] : -1; }
+    navBegin(NAV_MINE, s, s.reqMax);
+    nav.gMax = s.reqG;
+  } else {
+    nav.goal = w2g(s.padY) * D + w2g(s.padX);
+    navBegin(kind, s, NAV_HOME);
+  }
+}
+function navCancel(){ nav.job = 0; nav.owner = -1; nav.resKind = 0; }
+/* 頼む (空いたら始まる: navSchedule)。帰りの見積もり (NAV_HOMEBG) は結果を待たない */
+function navAsk(s, kind, maxNodes, gMax){
+  s.req = kind; s.reqMax = maxNodes || 0; s.reqG = gMax || 0;
+  if (kind !== NAV_HOMEBG) s.wait = kind;
+}
+// s の頼み・進んでいる道さがしをやめる
+function navDrop(s){
+  s.req = 0; s.wait = 0;
+  if (nav.job && nav.owner === s.k) navCancel();
+  if (nav.resKind && nav.resOwner === s.k) nav.resKind = 0;
+}
+// s の kind の道さがしが、まだ終わっていないか (頼んだまま・進んでいる)
+const navPending = (s, kind) => s.req === kind || (nav.job === kind && nav.owner === s.k);
+// s の kind の結果を受け取る: 1 = 道がある / 0 = 無かった / -1 = 結果が無い
+function navTake(s, kind){
+  if (nav.resKind !== kind || nav.resOwner !== s.k) return -1;
+  nav.resKind = 0;
+  return nav.resOk ? 1 : 0;
+}
+// 空いていれば、次の頼みを始める (順番に回す。帰りの見積もりは後回し)。帰りの見積もりの途中でほかの頼みが来たら、見積もりはやめる
+function navSchedule(){
+  if (nav.resKind) nav.resKind = 0;   // だれも受け取らなかった結果は捨てる
+  let pick = -1;
+  for (let i = 0; i < SUB_MAX && pick < 0; i++){ const s = subs[(nav.turn + i) % SUB_MAX]; if (s.S && s.req && s.req !== NAV_HOMEBG) pick = s.k; }
+  if (pick >= 0 && nav.job === NAV_HOMEBG) navCancel();
+  if (nav.job) return;
+  for (let i = 0; i < SUB_MAX && pick < 0; i++){ const s = subs[(nav.turn + i) % SUB_MAX]; if (s.S && s.req) pick = s.k; }
+  if (pick < 0) return;
+  nav.turn = (pick + 1) % SUB_MAX;
+  navStart(subs[pick]);
+}
+
+// budget ノードだけ進める。終わったら nav.resKind に種類、nav.resOk に見つかったか
+function navRun(budget){
+  const N = nav, mine = N.job === NAV_MINE, st = N.stamp, V = N.V, t0 = performance.now();
+  while (budget-- > 0){
+    if (!N.hn || N.nodes >= N.maxNodes){ navFinish(); break; }
+    const i = navPop(), gi = N.g[i];
+    N.nodes++; N.total++;
+    if (mine){
+      if (gi > N.gMax){ navFinish(); break; }
+      // 候補: 掘るブロック (道具あり) / 掘れるブロックのそばの空気 (ボットとボムだけ)。ほかのサブ機が向かっている所のそばは選ばない
+      if (!N.air){
+        if (i !== N.start && navSolid(i)){ const s = N.val[i] / (gi + SUB_C); if (s > N.bestS && !navClaimed(i)){ N.bestS = s; N.best = i; } }
+      } else if (i !== N.start){
+        let v = 0;
+        for (let k = 0; k < 8; k++){ const j = i + NAV_DI[k]; if (navSolid(j) && MAT_AR[ORIG[j]] < N.helpDmg) v += V[ORIG[j]]; }
+        const s = v / (gi + SUB_C);
+        if (s > N.bestS && !navClaimed(i)){ N.bestS = s; N.best = i; }
+      }
+    } else if (i === N.goal){ N.best = i; navFinish(); break; }
+    const gx = i % D, gy = (i / D) | 0;
+    if (gx < 1 || gy < 1 || gx >= D - 1 || gy >= D - 1) continue;
+    const solidI = navSolid(i);
+    for (let k = 0; k < 8; k++){
+      const j = i + NAV_DI[k], seen = N.mark[j] === st;
+      if (seen && N.hpos[j] === -2) continue;
+      let c;
+      if (k >= 4){   // 斜め: 空気どうしで、角を削らないときだけ
+        if (solidI || !navAir(j) || !navAir(i + NAV_DX[k]) || !navAir(i + NAV_DY[k] * D)) continue;
+        c = NAV_STEP * Math.SQRT2;
+      } else if ((c = navEnter(j)) < 0) continue;
+      const ng = gi + c;
+      if (seen && ng >= N.g[j]) continue;
+      if (!seen){ N.mark[j] = st; N.hpos[j] = -1; }
+      N.g[j] = ng; N.from[j] = i;
+      N.val[j] = N.val[i] + (navSolid(j) ? V[ORIG[j]] : 0);
+      if (!navOpen(j, mine ? ng : ng + navH(j))){ navFinish(); return; }
+    }
+  }
+  const ms = performance.now() - t0;
+  if (ms > N.sliceMax) N.sliceMax = ms;
+}
+// 道をつなげる (最後のセルから前へたどって、逆に並べる)。帰るのに要る耐久も数える
+function navFinish(){
+  const N = nav, kind = N.job;
+  N.job = 0; N.resKind = kind; N.resOwner = N.owner; N.owner = -1; N.resOk = false; N.outN = 0;
+  if (N.best < 0 || (kind === NAV_MINE && N.bestS <= 0)) return;
+  let n = 0;
+  for (let j = N.best; j >= 0; j = N.from[j]){ if (++n > NAV_PATH_MAX) return; }
+  for (let j = N.best, k = n - 1; j >= 0; j = N.from[j], k--) N.out[k] = j;
+  N.outN = n; N.resOk = true;
+  // 耐久: 空気は進む時間 × ENERGY_TIME、ブロックは掘る時間 × (ENERGY_TIME + ENERGY_WORK)
+  let air = 0, dig = 0;
+  for (let k = 1; k < n; k++){
+    const j = N.out[k], p = N.out[k - 1], diag = (j - p !== 1 && j - p !== -1 && j - p !== D && j - p !== -D);
+    air += NAV_STEP * (diag ? Math.SQRT2 : 1);
+    if (navSolid(j) && !N.air) dig += navDigSec(j);
+  }
+  N.outE = air * ENERGY_TIME + dig * (ENERGY_TIME + ENERGY_WORK);
+}
+
+/* 素材の価値 (掘る所の点数)。次の強化に足りない素材 6 / ほかの強化に使う素材 2 / 使わない素材 0.5。めずらしいほど少し高く。拾わない素材は 0
+   (新しく探しはじめるときだけ。毎フレームは呼ばない) */
+const SUB_USED = new Uint8Array(MATS.length);   // どこかの強化・制作に使う素材
+(() => {
+  const add = c => { for (const m in c || {}) if (MAT_ID[m]) SUB_USED[MAT_ID[m]] = 1; };
+  for (const k in EQUIPS){ add(EQUIPS[k].cost); (EQUIPS[k].up || []).forEach(add); }
+  HULL.forEach(h => add(h.cost)); CARGO.forEach(c => add(c.cost));
+  for (const k of FAC_KEYS) FACILITIES[k].up.forEach(add);
+})();
+function subWant(){
+  const need = {};
+  const add = c => { if (c) for (const m in c) need[m] = (need[m] || 0) + c[m]; };
+  for (const k in EQUIPS){ if (!state.owned[k]) add(EQUIPS[k].cost); else add(upCost(k)); }
+  add(hullCost()); add(cargoUpCost());
+  for (const k of FAC_KEYS) add(facCost(k));
+  const V = nav.V;
+  for (let m = 1; m < MATS.length; m++){
+    const k = MATS[m].key;
+    let have = (state.mats[k] || 0) + (state.cargo[k] || 0);
+    for (const S of state.subs) have += S.cargo[k] || 0;
+    V[m] = state.skip[k] ? 0 : ((need[k] || 0) > have ? 6 : SUB_USED[m] ? 2 : 0.5) * (1 + MATS[m].xp / 10);
+  }
+}
+
+/* ---------- 見通し (道のセルを飛ばしてまっすぐ行けるか・落とし物が見えるか) ---------- */
+function navSolidAt(x, y){
+  const gx = w2g(x), gy = w2g(y);
+  if (gx < 0 || gy < 0 || gx >= D || gy >= D) return false;
+  const i = gy * D + gx;
+  return navSolid(i) || NAV_WALL[i] === 1;
+}
+// 自機の太さ (SUB_R) で (x0, y0) → (x1, y1) をまっすぐ通れるか
+function navClear(x0, y0, x1, y1){
+  const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy);
+  if (L < 1) return true;
+  const ux = dx / L, uy = dy / L, nx = -uy * SUB_R, ny = ux * SUB_R, n = Math.ceil(L / 8);
+  for (let q = 1; q <= n; q++){
+    const t = q / n * L, px = x0 + ux * t, py = y0 + uy * t;
+    if (navSolidAt(px, py) || navSolidAt(px + nx, py + ny) || navSolidAt(px - nx, py - ny)) return false;
+  }
+  return true;
+}
+
+/* ---------- 積み荷 ---------- */
+// サブ機 s に拾った素材 mat を n 個積む (game/drops.js)。積めた数を返す
+function subCargoAddN(s, mat, n){
+  if (!s.S || state.skip[mat.key]) return 0;
+  const t = Math.min(n, subCap() - s.n);
+  if (t <= 0) return 0;
+  const c = s.S.cargo;
+  c[mat.key] = (c[mat.key] || 0) + t;
+  s.n += t;
+  return t;
+}
+// サブ機 s が拾える位置を、拾う者 c として書く (game/drops.js の dropColSet から)。拾えないときは false
+function subDropCol(s, C, c){
+  if (!s.S || !s.out || s.n >= subCap()) return false;
+  C.x[c] = s.x; C.y[c] = s.y;
+  return true;
+}
+// 入港: 積み荷を倉庫へ (素材のアイコンが倉庫の区画へ吸い込まれる)。経験値は入らない。持ち帰った数だけ大水晶の共鳴が溜まる
+function subBank(s, now){
+  const S = s.S, items = [];
+  let total = 0;
+  for (const k in S.cargo){ const n = S.cargo[k]; state.mats[k] = (state.mats[k] || 0) + n; items.push({ key: k, n }); total += n; }
+  S.cargo = {}; s.n = 0;
+  if (!total) return;
+  items.sort((a, c) => c.n - a.n);
+  whSuck(items, now, s.x, s.y);   // render/base.js
+  fragChargeAdd(total);           // game/crystal.js
+  s.trips++; s.banked += total;
+  panelDirty = true;
+  sfxAt("dock", s.x, s.y, 0.5);
+}
+
+/* ---------- 帰る ---------- */
+// 帰りに要る耐久の見積もり (帰り道の A* の結果から。まだ無ければ、まっすぐの距離から多めに)
+function subHomeNeed(s){
+  if (s.docked) return 0;
+  const max = subMaxHp(), reserve = max * SUB_RESERVE + 3;
+  let e;
+  if (s.homeE >= 0) e = s.homeE + Math.hypot(s.x - s.homeX, s.y - s.homeY) / SUB_SPEED * ENERGY_TIME * 2;
+  else e = Math.hypot(s.x - s.padX, s.y - s.padY) / SUB_SPEED * ENERGY_TIME * 2.5;
+  return Math.ceil(e * SUB_HOME_K + reserve + 2 + subWaitAllow());   // (+2 = 帰り道を引く間に減る分)
+}
+// 道さがしの順番を待つ間に減る耐久の分 (ほかのサブ機が多いほど待つ)
+const subWaitAllow = () => (subCount() - 1) * 2;
+// 帰る。sweep = その前にまわりの落とし物を拾う
+function subGoHome(s, sweep){
+  if (s.wait) navDrop(s);
+  s.wait = 0; s.pathN = 0; s.direct = 0; s.wantHome = true; s.digCell = -1;
+  if (sweep && s.n < subCap()){ subSweepStart(s); return true; }
+  s.mode = SUB_M.HOME;
+  return true;
+}
+// 帰る頃か (出撃中に毎フレーム)。帰ることにしたら true
+function subCheckReturn(s){
+  if (s.n >= subCap()) return subGoHome(s, false);                 // 満杯
+  if (!subCanMine(s)) return subGoHome(s, false);                  // 武器を外された
+  if (s.S.hp <= subHomeNeed(s)) return subGoHome(s, false);        // 耐久が帰りの分だけになった
+  return false;
+}
+
+/* ---------- 動き ---------- */
+// (tx, ty) へ speed で寄る (行き過ぎない)。face = 進む向きへ機首を回す
+function subMoveToward(s, tx, ty, speed, dt, face){
+  const dx = tx - s.x, dy = ty - s.y, d = Math.hypot(dx, dy);
+  if (face && d > 2) s.angle = turnToward(s.angle, Math.atan2(dy, dx), dt);
+  if (d < 0.5) return;
+  const step = Math.min(speed * dt, d);
+  moveWithCollision(s, dx / d * step, dy / d * step, SUB_R);
+  clampToWorld(s);
+  s.moving = true;
+}
+// 道具を (tx, ty) へ向ける (ドリルは機首を、ブレードは近い方の翼を)
+function subFaceTool(s, tx, ty, dt){
+  const e = subTool(s);
+  let want = Math.atan2(ty - s.y, tx - s.x);
+  if (e && e.kind === "blade"){
+    const o = Math.atan2(e.at[1], e.at[0]), a = want - o, b = want + o;
+    const da = Math.abs(wrapAng(a - s.angle)), db = Math.abs(wrapAng(b - s.angle));
+    want = da < db ? a : b;
+  }
+  s.angle = turnToward(s.angle, want, dt);
+}
+// 道の先で、空気のまま見通せるいちばん遠いセル (16 マス先まで)
+function subLookAhead(s, pi){
+  const P = s.path, lim = Math.min(s.pathN - 1, pi + 16);
+  let end = pi;
+  while (end < lim && !navSolid(P[end + 1])) end++;
+  for (let k = end; k > pi; k--) if (navClear(s.x, s.y, cellCX(P[k]), cellCY(P[k]))) return k;
+  return pi;
+}
+/* 道をたどる。0 = 進んでいる / 1 = 掘っている / 2 = 着いた (目当てのブロックが無くなった) / 3 = 道を引き直す */
+function subFollow(s, dt, now){
+  const P = s.path, n = s.pathN;
+  if (s.target && !navSolid(P[n - 1])) return 2;   // 目当てのブロックはもう無い
+  // 着いたセルを進める: 空気のまま続く先 (狙っている所まで) のうち、いちばん先の近くまで来たセルの次へ
+  // (見通して近道したときは、途中のセルの中心を通らないので、狙った所に着いたら一気に進める)
+  let pi = s.pi;
+  const lim = Math.min(n - 1, Math.max(pi, s.aimK));
+  for (let q = pi; q <= lim && !navSolid(P[q]); q++){
+    const j = P[q], d = Math.hypot(s.x - cellCX(j), s.y - cellCY(j));
+    const lastAir = q + 1 >= n, beforeSolid = !lastAir && navSolid(P[q + 1]);
+    if (d < (beforeSolid ? 6 : lastAir ? 8 : 14)) pi = q + 1;
+  }
+  if (pi !== s.pi){ s.pi = pi; s.aimT = 0; }
+  if (pi >= n) return 2;
+  const j = P[pi];
+  if (navSolid(j)){
+    if (!subTool(s)) return 3;
+    s.stow = false;   // ふさがっている: 武器を出して掘る
+    if (s.digCell !== j){ s.digCell = j; s.digT = 0; s.digMax = Math.max(6, subDigSec(s, j) * 2.5 + 3); }
+    s.digT += dt;
+    if (s.digT > s.digMax){ navAvoid(j, now); return 3; }   // 掘りきれない: しばらく避ける
+    const tx = cellCX(j), ty = cellCY(j);
+    subFaceTool(s, tx, ty, dt);
+    subMoveToward(s, tx, ty, SUB_DIG_SPEED, dt, false);
+    return 1;
+  }
+  s.digCell = -1;
+  s.aimT -= dt;
+  if (s.aimT <= 0){ s.aimT = 0.12; s.aimK = subLookAhead(s, pi); }
+  const k = Math.max(pi, Math.min(s.aimK, n - 1)), ax = cellCX(P[k]), ay = cellCY(P[k]);
+  const far = Math.hypot(ax - s.x, ay - s.y) > SUB_BOOST_MIN && s.S.hp > subHomeNeed(s) + 6;
+  subMoveToward(s, ax, ay, SUB_SPEED * (far ? BOOST_MUL : 1), dt, true);
+  s.boosting = far;
+  return 0;
+}
+// 道さがしの結果 (kind の種類) を、たどる道にする
+function subAdopt(s, kind){
+  s.pathN = nav.outN; s.path.set(nav.out.subarray(0, nav.outN)); s.pi = 1; s.aimT = 0; s.digCell = -1;
+  s.air = nav.air; s.target = kind === NAV_MINE && !nav.air;
+}
+// いまの道具でブロック j を掘る秒 (道さがしの表を使わずに)
+function subDigSec(s, j){
+  const e = subTool(s);
+  return e ? Math.ceil(HP[j] / blockDmg(weaponDmg(e), ORIG[j])) / weaponStat(e, "hz") : Infinity;
+}
+
+/* ---------- 回収 (散らばった落とし物を拾う) ---------- */
+const subIgnore = { i: new Int32Array(16).fill(-1), t: new Float64Array(16), h: 0 };
+const subIgnored = (i, now) => { for (let k = 0; k < 16; k++) if (subIgnore.i[k] === i && now < subIgnore.t[k]) return true; return false; };
+function subIgnoreDrop(i, now){ const k = subIgnore.h; subIgnore.h = (k + 1) % 16; subIgnore.i[k] = i; subIgnore.t[k] = now + 20000; }
+function subSweepStart(s){ s.mode = SUB_M.SWEEP; s.sweepT = 0; s.dropI = -1; s.dropT = 0; s.scanT = 0; s.sweepCnt = 0; }
+// 拾いに行く落とし物 (近い順に、見通せるもの)。出たばかりで待っているものの数は s.young に
+function subFindDrop(s, now){
+  const D_ = drops, R = SUB_SWEEP_R, R2 = R * R, x = s.x, y = s.y;
+  let best = -1, bd = R2;
+  s.young = 0;
+  if (!D_.n) return -1;
+  const cx0 = dropChunkC(x - R), cx1 = dropChunkC(x + R), cy0 = dropChunkC(y - R), cy1 = dropChunkC(y + R);
+  for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++){
+    for (let j = D_.head[cy * DROP_GRID + cx]; j >= 0; j = D_.nx[j]){
+      const dx = D_.x[j] - x, dy = D_.y[j] - y, d2 = dx * dx + dy * dy;
+      if (d2 >= R2 || D_.m[j] === DROP_FRAG || state.skip[MATS[D_.m[j]].key]) continue;   // フラグメントは拾わない (自機だけ)
+      if (now - D_.born[j] < DROP_WAIT_MS){ s.young++; continue; }
+      if (d2 < bd && !subIgnored(j, now) && navClear(x, y, D_.x[j], D_.y[j])){ bd = d2; best = j; }
+    }
+  }
+  // 飛んでいるもの: 出たばかりなら待つ / しばらく跳ねているものは拾いに行く
+  for (let k = 0; k < D_.actN; k++){
+    const j = D_.act[k];
+    if (D_.st[j] !== 1) continue;
+    const dx = D_.x[j] - x, dy = D_.y[j] - y, d2 = dx * dx + dy * dy;
+    if (d2 >= R2 || D_.m[j] === DROP_FRAG || state.skip[MATS[D_.m[j]].key]) continue;   // フラグメントは拾わない (自機だけ)
+    if (now - D_.born[j] < DROP_WAIT_FLY_MS){ s.young++; continue; }
+    if (d2 < bd && !subIgnored(j, now) && navClear(x, y, D_.x[j], D_.y[j])){ bd = d2; best = j; }
+  }
+  return best;
+}
+function subSweep(s, dt, now){
+  s.sweepT += dt;
+  let done = s.n >= subCap() || s.sweepT > SUB_SWEEP_MAX;
+  if (!done){
+    const D_ = drops;
+    if (s.dropI >= 0 && (D_.st[s.dropI] === 0 || D_.st[s.dropI] === 3)) s.dropI = -1;   // 拾った・吸い寄せ中
+    s.scanT -= dt;
+    if (s.dropI < 0 || s.scanT <= 0){ s.scanT = 0.25; const j = subFindDrop(s, now); if (j !== s.dropI){ s.dropI = j; s.dropT = 0; } }
+    if (s.dropI >= 0){
+      s.dropT += dt;
+      if (s.dropT > 3){ subIgnoreDrop(s.dropI, now); s.dropI = -1; }
+      else subMoveToward(s, D_.x[s.dropI], D_.y[s.dropI], SUB_SPEED, dt, true);
+    } else if (s.young > 0 && s.sweepT < SUB_SWEEP_WAIT) s.holding = true;   // 出たばかりの落とし物を待つ
+    else done = true;
+  }
+  if (done){
+    s.sweepCnt = 0; s.pathN = 0;
+    s.mode = s.wantHome ? SUB_M.HOME : SUB_M.GO;
+  }
+}
+// まわりに拾いに行く価値のある落とし物があるか (吸引範囲の外で、見通せる)
+function subSweepWorth(s, now){ return subFindDrop(s, now) >= 0 || s.young > 0; }
+
+/* ---------- 浮遊 (ボットとボムだけ): 掘れるブロックがまわりに残っているか ---------- */
+function subHelpNear(s){
+  const r = 5, cgx = w2g(s.x), cgy = w2g(s.y), d = subHelpDmg(s);
+  let n = 0;
+  for (let gy = cgy - r; gy <= cgy + r; gy++) for (let gx = cgx - r; gx <= cgx + r; gx++){
+    if (!blockAlive(gx, gy)) continue;
+    const i = gy * D + gx;
+    if (LIGHT[i] === 1 && MAT_AR[ORIG[i]] < d && !state.skip[MATS[ORIG[i]].key]) n++;
+  }
+  return n;
+}
+
+/* ---------- 救難 (耐久切れ) と、詰まったときの引き戻し ----------
+   keep = 積み荷を落とさない (詰まって引き戻すとき) */
+function subRescueStart(s, now, keep){
+  const S = s.S;
+  if (!keep){
+    const pct = DROP_PCT;
+    for (const k in S.cargo){
+      const n = S.cargo[k], d = Math.min(n, Math.ceil(n * pct / 100));
+      if (d <= 0) continue;
+      spawnDrop(s.x, s.y, MAT_ID[k], now, d);   // その場に落ちる (だれでも拾える)
+      if (n - d > 0) S.cargo[k] = n - d; else delete S.cargo[k];
+      s.n -= d;
+    }
+    s.rescues++;
+  } else s.warps++;
+  navDrop(s);
+  s.pathN = 0;
+  s.mode = SUB_M.RESCUE; s.rescueT = RESCUE_SEC; s.rescueAt = now;
+  sfxAt("ui/warn", s.x, s.y, 0.7);
+}
+// 入港した (壁の内側に入った)
+function subDock(s, now){
+  s.dockAt = now; s.debt = 0; s.work = 0;
+  subBank(s, now);
+  if (s.mode === SUB_M.HOME || s.mode === SUB_M.RESCUE){
+    navDrop(s);
+    s.mode = SUB_M.DOCK; s.think = 0.5 + s.k * 0.4; s.pathN = 0; s.wantHome = false; s.direct = 0; s.homeE = -1; s.stuckN = 0;
+  }
+}
+
+/* ---------- 毎フレーム ---------- */
+function updateSubs(dt, now){
+  if (dt <= 0) return;
+  if (nav.job) navRun(NAV_SLICE);   // 道さがしは全部のサブ機で 1 フレームに NAV_SLICE ノード
+  navAvoidExpire(now);
+  for (let k = 0; k < SUB_MAX; k++){
+    const s = subs[k];
+    if (s.S) updateSub(s, dt, now);
+    else { s.out = false; s.docked = true; }
+  }
+  navSchedule();
+}
+function updateSub(s, dt, now){
+  const S = s.S, M = SUB_M;
+  // 帰りの見積もり (ほかの道さがしをしていない間に、ときどき)
+  if (navTake(s, NAV_HOMEBG) === 1){ s.homeE = nav.outE; s.homeX = s.x; s.homeY = s.y; }
+  s.moving = s.boosting = s.holding = false;
+  const ox = s.x, oy = s.y;
+  s.stow = s.mode === M.HOME && !s.direct;   // 帰り道: 武器をしまう (掘るときは subFollow が出す)
+  switch (s.mode){
+    case M.DOCK: subModeDock(s, dt); break;
+    case M.GO: subModeGo(s, dt, now); break;
+    case M.SWEEP: if (!subCheckReturn(s)) subSweep(s, dt, now); break;
+    case M.HOVER: subModeHover(s, dt); break;
+    case M.HOME: subModeHome(s, dt, now); break;
+    case M.RESCUE:
+      s.rescueT -= dt;
+      if (s.rescueT <= 0){ s.x = s.padX; s.y = s.padY; s.angle = Math.PI / 2; s.mode = M.HOME; }   // 次の行で入港する
+      break;
+  }
+  // 入港 / 出撃
+  const inside = insideBase(s.x, s.y);
+  if (inside !== s.docked){ s.docked = inside; if (inside) subDock(s, now); }
+  s.out = !s.docked && s.mode !== M.RESCUE;
+  // 武器 (自機と同じ処理。耐久はサブ機の分を使う)
+  drillStep(s.ship, dt, now);
+  bladeStep(s.ship, dt, now, false);
+  subHitSound(s, dt);
+  subEnergy(s, dt, now);
+  subStuck(s, dt, now);
+  s.vx = (s.x - ox) / dt; s.vy = (s.y - oy) / dt;
+  S.x = s.x; S.y = s.y; S.angle = s.angle;
+}
+
+// 入港中: 発着台へ寄せて修復。満タンになったら行き先を考える
+function subModeDock(s, dt){
+  subMoveToward(s, s.padX, s.padY, SUB_SPEED * 0.6, dt, false);
+  s.angle = turnToward(s.angle, Math.PI / 2, dt);
+  if (s.S.hp < subMaxHp()) return;
+  if (s.wait === NAV_MINE){
+    if (navPending(s, NAV_MINE)) return;
+    s.wait = 0;
+    if (navTake(s, NAV_MINE) === 1){ subAdopt(s, NAV_MINE); s.mode = SUB_M.GO; s.homeE = -1; s.homeT = 1; s.stuckN = 0; s.sweepCnt = 0; }
+    else s.think = SUB_IDLE_RETRY;
+    return;
+  }
+  s.think -= dt;
+  if (s.think > 0) return;
+  if (!subCanMine(s)){ s.think = 1; return; }   // 武器が無い: 待つ
+  navAsk(s, NAV_MINE, NAV_WIDE, subSearchReach(s));
+}
+// 掘る所をさがせる遠さ (コストの秒)。帰りの分を残した耐久で行って掘れるところまで
+function subSearchReach(s){ return Math.max(4, (s.S.hp - subHomeNeed(s)) / (ENERGY_TIME + ENERGY_WORK)); }
+
+// 出撃中: 道をたどって掘る。着いたら次の行き先を考える
+function subModeGo(s, dt, now){
+  if (subCheckReturn(s)) return;
+  if (s.wait === NAV_MINE){
+    if (navPending(s, NAV_MINE)){ s.holding = true; return; }
+    s.wait = 0;
+    const r = navTake(s, NAV_MINE);
+    if (r === 1) subAdopt(s, NAV_MINE);
+    else if (r === 0){ subGoHome(s, true); return; }   // 近くに掘れる所が無い: 拾って帰る
+    else return;                                       // (結果を受け取りそこねた: 次のフレームで頼み直す)
+  }
+  if (!s.pathN){
+    if (s.sweepCnt >= SUB_SWEEP_EVERY && subSweepWorth(s, now)){ subSweepStart(s); return; }
+    if (navPending(s, NAV_HOMEBG)) navDrop(s);   // 掘る所さがしを先に
+    navAsk(s, NAV_MINE, NAV_LOCAL, subSearchReach(s)); s.holding = true;
+    return;
+  }
+  const st = subFollow(s, dt, now);
+  if (st === 2){
+    s.pathN = 0;
+    if (s.air){ s.mode = SUB_M.HOVER; s.hoverT = 0; s.hoverX = s.x; s.hoverY = s.y; return; }
+    s.sweepCnt++; s.mined++;
+  } else if (st === 3) s.pathN = 0;
+  subHomeEstimate(s, dt);
+}
+// 帰りの見積もりを、ときどき頼む (結果は updateSub のはじめで受け取る)
+function subHomeEstimate(s, dt){
+  s.homeT -= dt;
+  if (s.homeT <= 0 && !s.req && !navPending(s, NAV_HOMEBG)){ s.homeT = SUB_HOME_EVERY; navAsk(s, NAV_HOMEBG); }
+}
+// 浮遊: ボットとボムが掘るのを待つ
+function subModeHover(s, dt){
+  if (subCheckReturn(s)) return;
+  s.hoverT += dt;
+  subMoveToward(s, s.hoverX, s.hoverY, SUB_SPEED * 0.3, dt, false);
+  s.holding = true;
+  s.scanT -= dt;
+  if (s.scanT <= 0){
+    s.scanT = 1;
+    // 次の所へ。その前に、ボットが落とした素材を拾いに行く (浮かんでいる間に下へ落ちていくので)
+    if (s.hoverT > SUB_HOVER_MAX || !subHelpNear(s)){ s.mode = SUB_M.GO; s.pathN = 0; s.sweepCnt = SUB_SWEEP_EVERY; }
+  }
+  subHomeEstimate(s, dt);
+}
+// 帰還: 発着台への道を引いてたどる (引けなければ、まっすぐ向かって掘り進む)
+function subModeHome(s, dt, now){
+  if (s.docked){ subDock(s, now); return; }   // (引き戻されて、もう壁の内側にいる)
+  if (s.wait === NAV_HOMEJ){
+    if (navPending(s, NAV_HOMEJ)){ s.holding = true; return; }
+    s.wait = 0;
+    const r = navTake(s, NAV_HOMEJ);
+    if (r === 1){ subAdopt(s, NAV_HOMEJ); s.homeE = nav.outE; s.homeX = s.x; s.homeY = s.y; }
+    else if (r === 0) s.direct = 1;
+    else return;   // (受け取りそこねた: 頼み直す)
+  }
+  if (s.direct){
+    // まっすぐ: 門の下 → 発着台。前にブロックがあれば道具で掘る (詰まったら subStuck が引き戻す)
+    const gateY = BASE_Y + BASE_BOT + 30;
+    if (s.direct === 1 && Math.hypot(s.x - BASE_X, s.y - gateY) < 30) s.direct = 2;
+    const tx = s.direct === 1 ? BASE_X : s.padX, ty = s.direct === 1 ? gateY : s.padY;
+    if (subTool(s)) subFaceTool(s, tx, ty, dt);
+    subMoveToward(s, tx, ty, SUB_SPEED, dt, !subTool(s));
+    return;
+  }
+  if (!s.pathN){
+    navDrop(s);
+    navAsk(s, NAV_HOMEJ); s.holding = true;
+    return;
+  }
+  const st = subFollow(s, dt, now);
+  if (st === 2 || st === 3) s.pathN = 0;   // 着いたのに入港していない・掘れない: 引き直す
+}
+
+// 耐久: 基地の外で 時間・掘る・高速移動 で減る (自機と同じ)。入港中は修復
+function subEnergy(s, dt, now){
+  const S = s.S, max = subMaxHp();
+  if (s.docked){
+    s.debt = 0; s.work = 0;
+    if (S.hp < max){ s.fill += repairRate() * dt; if (s.fill >= 1){ const k = Math.floor(s.fill); s.fill -= k; S.hp = Math.min(max, S.hp + k); } }
+    else s.fill = 0;
+    return;
+  }
+  if (s.mode === SUB_M.RESCUE) return;
+  const work = s.work > 0 ? ENERGY_WORK : 0;
+  if (work) s.work -= dt;
+  s.debt += (ENERGY_TIME + work + (s.boosting ? ENERGY_BOOST : 0)) * dt;
+  if (s.debt >= 1){ const k = Math.floor(s.debt); s.debt -= k; S.hp = S.hp > k ? S.hp - k : 0; }
+  if (S.hp <= 0) subRescueStart(s, now, false);
+}
+// 詰まり: SUB_STUCK_T 秒ごとに進んだかを見る。止まっているつもりが無いのに進まなければ道を引き直し、何度も続いたら引き戻す
+function subStuck(s, dt, now){
+  const M = SUB_M;
+  s.stuckT += dt;
+  if (s.stuckT < SUB_STUCK_T) return;
+  const moved = Math.hypot(s.x - s.stuckX, s.y - s.stuckY);
+  const busy = s.ship.drill.on || s.ship.blade.on || s.holding || s.wait || s.mode === M.DOCK || s.mode === M.RESCUE || s.mode === M.HOVER;
+  if (busy || moved >= 12) s.stuckN = 0;
+  else if (moved < 4){
+    s.stuckN++;
+    s.pathN = 0;
+    if (s.mode === M.SWEEP && s.dropI >= 0){ subIgnoreDrop(s.dropI, now); s.dropI = -1; }
+    if (s.stuckN >= SUB_STUCK_N){ s.stuckN = 0; subRescueStart(s, now, true); }
+  }
+  s.stuckT = 0; s.stuckX = s.x; s.stuckY = s.y;
+}
+// 削る音 (近くにいるときだけ・小さく・間引いて。自機の削る音のループは鳴らさない)
+function subHitSound(s, dt){
+  s.sndT -= dt;
+  const c = s.ship, w = c.drill.hitN > 0 ? c.drill : c.blade.hitN > 0 ? c.blade : null;
+  if (!w || s.sndT > 0 || !snd.ctx) return;
+  s.sndT = 0.22;
+  if (sndAtt(w.contactX, w.contactY) > 0.12) sfxAt(SND_HIT[w.contactMat], w.contactX, w.contactY, 0.45);
+}
+
+// 様子 (HUD・右パネル): "dock" 修復 / "idle" 待機 / "go" 採掘 / "sweep" 回収 / "home" 帰還 / "sos" 救難
+function subStatus(s){
+  const M = SUB_M;
+  switch (s.mode){
+    case M.DOCK: return s.S.hp < subMaxHp() ? "dock" : "idle";
+    case M.SWEEP: return "sweep";
+    case M.HOME: return "home";
+    case M.RESCUE: return "sos";
+    default: return "go";
+  }
+}

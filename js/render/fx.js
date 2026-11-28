@@ -1,14 +1,13 @@
 "use strict";
 /* =========================================================
-   render/fx.js - 採掘の演出 (火花・破片・素材の吸い込み・レベルアップの輪)。ドリル・ブレード・ボット共通
+   render/fx.js - 採掘の演出 (火花・破片・レベルアップの輪)。ドリル・ブレード・ボット共通
    すべて「生まれた時刻」から位置と濃さを計算するので、毎フレームの更新処理は要らない。
    ========================================================= */
 
 const sparks = [];    // {x, y, vx, vy, t, life, c}
 const debris = [];    // {x, y, vx, vy, t, life, c, s, rot}
-const pickups = [];   // {x, y, t, life, c, side}
 const rings = [];     // {x, y, t, life, r, c}
-const FX_MAX = { sparks: 140, debris: 160, pickups: 40, rings: 12 };
+const FX_MAX = { sparks: 140, debris: 160, rings: 12 };
 const capPush = (arr, max, o) => { arr.push(o); if (arr.length > max) arr.splice(0, arr.length - max); };
 
 // 火花の光 (前計算のスプライト)
@@ -39,10 +38,9 @@ function spawnSparks(x, y, m, now, dir){
     capPush(sparks, FX_MAX.sparks, { x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: now, life: 180 + Math.random() * 220, c: k ? col : null });
   }
 }
-// ブロックが壊れた: 破片が散り、素材のかけらが自機へ吸い込まれる
+// ブロックが壊れた: 破片が散る (素材そのものは game/drops.js が飛び散らせる)
 function spawnBreakFx(x, y, m, now){
   const col = MATS[m].color;
-  capPush(pickups, FX_MAX.pickups, { x, y, t: now, life: 380, c: col, side: Math.random() < 0.5 ? -1 : 1 });
   if (state.fxLow) return;
   for (let k = 0; k < 5; k++){
     const a = Math.random() * Math.PI * 2, sp = 40 + Math.random() * 110;
@@ -77,19 +75,6 @@ function drawFx(now){
     ctx.globalAlpha = 1 - age * age;
     ctx.fillStyle = p.c;
     ctx.save(); ctx.translate(sx, sy); ctx.rotate(p.rot + s * 9); ctx.fillRect(-size / 2, -size / 2, size, size); ctx.restore();
-  }
-  // 素材のかけら: 弧を描いて自機へ
-  for (let i = pickups.length - 1; i >= 0; i--){
-    const p = pickups[i], age = (now - p.t) / p.life;
-    if (age >= 1){ pickups.splice(i, 1); continue; }
-    const e = age * age * (3 - 2 * age);
-    const dx = player.x - p.x, dy = player.y - p.y, len = Math.hypot(dx, dy) || 1;
-    const arc = Math.sin(age * Math.PI) * Math.min(40, len * 0.4) * p.side;
-    const wx = p.x + dx * e - dy / len * arc, wy = p.y + dy * e + dx / len * arc;
-    const sx = toScreenX(wx), sy = toScreenY(wy), size = Math.max(3, 7 * Math.min(1.2, z)) * (1 - age * 0.5);
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = p.c; ctx.fillRect(sx - size / 2, sy - size / 2, size, size);
-    ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 1; ctx.strokeRect(sx - size / 2, sy - size / 2, size, size);
   }
   // 火花 (加算合成で光らせる)
   ctx.globalCompositeOperation = "lighter";

@@ -1,7 +1,7 @@
 "use strict";
 /* =========================================================
    tools/gallery.js - アセット図鑑の中身
-   素材 (アイコン + ブロックのテクスチャの明るさ4段と奥の壁) / 自機と装備 (メインウェポン・サブウェポン・ボット) / 宇宙基地 / UI アイコン / 全アセットの一覧 (大きさ)
+   素材 (アイコン + ブロックのテクスチャの明るさ4段と奥の壁) / 自機と装備 (メインウェポン・サブウェポン・ボット・ボム) / 宇宙基地 / UI アイコン / 全アセットの一覧 (大きさ)
    ========================================================= */
 
 (() => {
@@ -33,16 +33,37 @@
     html += `<div class="card">${svgInline(e.art, "", { anim: true })}<div class="lbl">${esc(e.name)} <code>${e.art}</code> ・ ${SLOTS[e.slot].name} ・ 威力 ${e.dmg.join(" → ")} (強化 ${e.dmg.length} 段) × ${e.hz}回/秒${cost}</div></div>`;
     if (e.icon) html += `<div class="card">${svgInline(e.icon, "")}<div class="lbl">一覧のアイコン <code>${e.icon}</code></div></div>`;
   }
-  for (const n of ["ship/flame", "ship/ghost", "ship/shadow", "equip/drill_heat"]) html += `<div class="card">${svgInline(n, "")}<div class="lbl"><code>${n}</code></div></div>`;
+  for (const n of ["ship/flame", "ship/ghost", "ship/shadow", "ship/pod", "equip/drill_heat", "equip/bomb_rack", "equip/mud_ball", "fx/mud_burst"]) html += `<div class="card">${svgInline(n, "")}<div class="lbl"><code>${n}</code></div></div>`;
   html += `<div class="card">${svgInline("equip/blade_leaf_one", "", { lo: true })}<div class="lbl"><code>equip/blade_leaf_one</code> 下の翼用 (lo)</div></div>`;
   html += `</div>`;
 
-  // ---- 宇宙基地 (キャンバスで描くものを、DOM で重ねて見せる) ----
-  html += `<h2 id="sec-base">宇宙基地 <small>base/* ・ ワールドの大きさ (ブロック 1 辺 = 24) ・ リングはゲームの中でゆっくり回る</small></h2><div class="big">`;
-  html += `<div class="card">${svgCompose([-150, -80, 300, 160], [
-    { name: "base/panel", transform: "translate(30 0)" }, { name: "base/panel", transform: "translate(-30 0) scale(-1 1)" },
-    { name: "base/ring" }, { name: "base/hub" }, { name: "ship/body", transform: "rotate(90) scale(.75)" }], "")}<div class="lbl">宇宙基地 + 入港した自機</div></div>`;
-  for (const n of ["base/ring", "base/hub", "base/panel"]) html += `<div class="card">${svgInline(n, "")}<div class="lbl"><code>${n}</code></div></div>`;
+  // ---- 宇宙基地 (キャンバスで描くものを、DOM で重ねて見せる。並べ方は render/base.js の drawBase と同じ) ----
+  html += `<h2 id="sec-base">宇宙基地 <small>base/* ・ ワールドの大きさ (ブロック 1 辺 = 24) ・ 外壁に囲まれた要塞。左右の翼が倉庫 ・ リングはゲームの中でゆっくり回る</small></h2><div class="big">`;
+  {
+    const W = BASE_HALF_W, th = BASE_WALL, parts = [];
+    for (const y of [-130, 40]) parts.push({ name: "base/panel", transform: `translate(${W - 6} ${y}) scale(1.3)` }, { name: "base/panel", transform: `translate(${-W + 6} ${y}) scale(-1.3 1.3)` });
+    for (let ty = 0; ty < 4; ty++) for (let tx = 0; tx < 6; tx++) parts.push({ name: "base/floor", transform: `translate(${-W + th + tx * 118} ${BASE_TOP + th + ty * 92})` });
+    parts.push({ name: "base/runway", transform: "translate(0 106)" });
+    for (let j = 0; j < WH_COLS * WH_ROWS * 2; j++){
+      const [x, y] = baseBayXY(j), m = MAT_LIST[j];
+      parts.push({ name: "base/bay", transform: `translate(${x} ${y})` });
+      if (!m) continue;
+      const n = (j * 7) % 16;   // 見本: 区画ごとにちがう数の素材のアイコン (山の並びは render/base.js の WH_PILE_X / WH_PILE_Y)
+      for (let k = 0; k < n; k++) parts.push({ name: "mat/" + m.key, transform: `translate(${x + WH_PILE_X[k] - 8} ${y + WH_PILE_Y[k] - 8}) scale(${(WH_ICON / 48).toFixed(4)})` });
+      parts.push({ name: "mat/" + m.key, transform: `translate(${x + 3.5} ${y + 3.5}) scale(.25)` });
+    }
+    parts.push({ name: "base/bridge", transform: "translate(0 -182)" }, { name: "base/crystal", transform: "translate(0 -180)" }, { name: "base/ring" }, { name: "base/hub" });
+    for (let k = 0; k < 8; k++) parts.push({ name: "base/wall", transform: `translate(${-W + k * 95} ${BASE_TOP})` });
+    for (let k = 0; k < 3; k++) parts.push({ name: "base/wall", transform: `translate(${-W + k * 95} ${BASE_BOT}) scale(1 -1)` }, { name: "base/wall", transform: `translate(${BASE_GATE + k * 95} ${BASE_BOT}) scale(1 -1)` });
+    const side = (BASE_BOT - BASE_TOP - th * 2) / 4;
+    for (let k = 0; k < 4; k++) parts.push({ name: "base/wall", transform: `translate(${-W} ${BASE_BOT - th - k * side}) rotate(-90) scale(${side / 95} 1)` }, { name: "base/wall", transform: `translate(${W} ${BASE_TOP + th + k * side}) rotate(90) scale(${side / 95} 1)` });
+    for (const [x, y] of [[-W, BASE_TOP], [W, BASE_TOP], [-W, BASE_BOT], [W, BASE_BOT]]) parts.push({ name: "base/tower", transform: `translate(${x} ${y})` });
+    parts.push({ name: "base/gatepost", transform: `translate(${-BASE_GATE} ${BASE_BOT - th / 2})` }, { name: "base/gatepost", transform: `translate(${BASE_GATE} ${BASE_BOT - th / 2})` });
+    parts.push({ name: "ship/body", transform: "rotate(90) scale(.75)" });
+    html += `<div class="card" style="width:100%">${svgCompose([-560, -300, 1120, 520], parts, "", "width:100%;height:auto;max-width:1120px")}<div class="lbl">宇宙基地の全体 + 入港した自機 (倉庫の素材の山の数は見本)</div></div>`;
+  }
+  for (const n of ["base/floor", "base/wall", "base/tower", "base/gatepost", "base/bridge", "base/crystal", "base/crystal_broken", "base/runway", "base/bay", "base/ring", "base/hub", "base/panel"]) html += `<div class="card">${svgInline(n, "")}<div class="lbl"><code>${n}</code></div></div>`;
+  html += `<div class="card">${svgCompose([-48, -48, 96, 76], [{ name: "base/crystal" }, { name: "base/crystal_crack", args: { k: 6 } }])}<div class="lbl"><code>base/crystal_crack</code> ひびの段 6 (いちばん削れた)</div></div>`;
   html += `</div>`;
 
   // ---- UI アイコン ----
@@ -77,7 +98,6 @@
     };
     box.appendChild(cv(sh.lv[0], 128));
     sh.lv.forEach((c, i) => { const w = document.createElement("div"); w.className = "lv"; w.append(cv(c, 40, 0, 0, TILE)); w.insertAdjacentHTML("beforeend", `<small>明${i}</small>`); box.appendChild(w); });
-    const w = document.createElement("div"); w.className = "lv"; w.append(cv(sh.back, 40, 0, 0, TILE)); w.insertAdjacentHTML("beforeend", "<small>奥</small>"); box.appendChild(w);
     document.getElementById("bake-" + m.key).textContent = `テクスチャを焼く時間 ${ms.toFixed(1)}ms`;
     document.getElementById("stat").textContent = `アセット ${Object.keys(SVG_ASSETS).length} 個 ・ テクスチャ ${texStats.mats}/${MAT_LIST.length} 素材 (${fmtMB(texStats.bytes)}、${texStats.bakeMs.toFixed(0)}ms)`;
     requestAnimationFrame(next);

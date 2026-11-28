@@ -6,7 +6,7 @@
              + 素材ごとの擦れる音 (素材が変わったらクロスフェード) + 1回当たるごとの削る音 (壊れかけほど少し高い)
    - ブレード: 削る音 + 刃の「シャッ」、大きく振るたびに「ヒュッ」 / ボット: 雷 + 削る音 (離れるほど小さく、左右に振る)
    - ブロックの破壊: 1フレームに壊れた分をまとめて鳴らす (同じ素材は1回に、数が多いほど大きく)。
-     素材のかけらが自機に届く時刻に「チン」(続けて取ると、ト長調の5音を上がって下がる)
+     飛び散った素材を拾うと「チン」(続けて取ると、ト長調の5音を上がって下がる: sndPickup)
    - 場所の響き (0.25秒ごと): 地中ほど残響が深い / 海の中はこもって少し低い / 宇宙は乾いて細い
    - BGM: 掘っている間は少し下げて削る音を聞かせ、設定・装備を開いている間はこもらせる
    毎フレームは「値が変わったときだけ」AudioParam を動かす。新しいノードを作るのは音が鳴る出来事のときだけ
@@ -17,12 +17,12 @@ const SND_HIT = MATS.map(m => m ? "hit/" + m.key : "");
 const SND_BRK = MATS.map(m => m ? "brk/" + m.key : "");
 const SND_GRIND = MATS.map(m => m ? "grind/" + m.key : "");
 const SND_HARD = new Float32Array(MATS.map(m => m ? clamp((m.hp - 15) / 300, 0, 1) : 0));
-const SND_ATTACH = { nose: "eq/nose", wing: "eq/wing", bot: "eq/bot" };   // 装備を付けた音 (スロットごと)
-const SND_HOVER_RATE = { nose: 1, wing: dspSemi(2), bot: dspSemi(5) };     // 受け口の上の音程 (D4 / E4 / G4)
+const SND_ATTACH = { nose: "eq/nose", wing: "eq/wing", bot: "eq/bot", bomb: "eq/bomb" };   // 装備を付けた音 (スロットの種類ごと。slotType で引く)
+const SND_HOVER_RATE = { nose: 1, wing: dspSemi(2), bot: dspSemi(5), bomb: dspSemi(7) };   // 受け口の上の音程 (D4 / E4 / G4 / A4。種類ごと)
 const SND_BRK_MAX = 4;
 const gsnd = {
   motor: null, engine: null, grind: null, grindMat: 0, want: 0, wantT: 0,
-  boost: false, swing: 0, botOn: false, envT: 0, water: false, digT: 9,
+  boost: false, swing: 0, envT: 0, water: false, digT: 9,
   brkN: 0, brkM: new Uint8Array(SND_BRK_MAX), brkC: new Uint16Array(SND_BRK_MAX), brkX: new Float32Array(SND_BRK_MAX), brkY: new Float32Array(SND_BRK_MAX),
   combo: 0, comboT: -1e9, zoomStep: -1, zoomT: 0,
 };
@@ -31,7 +31,8 @@ const sndWarmed = new Uint8Array(MATS.length);   // 素材の音を焼く順番�
 /* ---------- 世界の中の位置 → 左右と大きさ ---------- */
 const sndPan = x => clamp((x - player.x) * zoom / Math.max(240, CW * 0.5), -1, 1) * 0.75;
 function sndAtt(x, y){ const d = Math.hypot(x - player.x, y - player.y) / 300; return 1 / (1 + d * d); }
-function sfxAt(name, x, y, gain, rate, delay){ if (snd.ctx) sfx(name, (gain ?? 1) * sndAtt(x, y), rate, sndPan(x), delay); }
+// 遠すぎて聞こえない音は鳴らさない (遠くで掘っているサブ機の音で、声とノードを使わないように)
+function sfxAt(name, x, y, gain, rate, delay){ if (!snd.ctx) return; const g = (gain ?? 1) * sndAtt(x, y); if (g >= 0.02) sfx(name, g, rate, sndPan(x), delay); }
 
 /* ---------- 出来事 (game/ の各ファイルから呼ぶ) ---------- */
 // 武器が当たった (削る音)。kind: 0 ドリル / 1 ブレード / 2 ボット。i = 接点のセル (壊れかけほど少し高く鳴る)
@@ -63,24 +64,26 @@ function sndBreak(m, x, y){
 function sndBreakFlush(now){
   const B = gsnd;
   if (!B.brkN) return;
-  let rare = 0, total = 0;
   for (let k = 0; k < B.brkN; k++){
     const n = B.brkC[k], m = B.brkM[k];
     sfxAt(SND_BRK[m], B.brkX[k] / n, B.brkY[k] / n, Math.min(1.7, 1 + 0.32 * Math.log2(n)));
-    rare = Math.max(rare, MATS[m].xp >= 6 ? 3 : 1);
-    total += n;
   }
   B.brkN = 0;
-  // かけらが届くころに「チン」。0.9秒以内に続けて取ると、5音を上がって下がる (G5 → E7 → G5 …)
+}
+// 飛び散った素材を拾った (game/drops.js。1フレームの分をまとめて): 「チン」。0.9秒以内に続けて取ると、5音を上がって下がる (G5 → E7 → G5 …)
+function sndPickup(total, rare, now){
+  if (!snd.ctx) return;
+  const B = gsnd;
+  if (now >= B.comboT && now - B.comboT < 70) return;   // 吸い込みが続くときは鳴らしすぎない
   B.combo = now - B.comboT < 900 ? B.combo + 1 : 0;
   B.comboT = now;
   const s = B.combo % 18, step = s < 10 ? s : 18 - s;
-  sfx(rare >= 3 ? "pickup_rare" : "pickup", Math.min(1.4, 1 + 0.12 * (total - 1)), dspSemi(pentaSemi(step)), 0, 0.33);
+  sfx(rare ? "pickup_rare" : "pickup", Math.min(1.4, 1 + 0.12 * (total - 1)), dspSemi(pentaSemi(step)), 0, 0);
 }
 function sndLevelUp(){ sfx("levelup"); sndDuck(0.5, 0.8); sndMusicDuck(2.2); }
 function sndDiscover(){ sfx("discover"); sndDuck(0.6, 0.6); sndMusicDuck(1.8); }
 function sndClear(){ sfx("clear"); sndDuck(0.4, 1.5); sndMusicDuck(3.4); }
-function sndAttach(slot, delay){ sfx(SND_ATTACH[slot] || "eq/nose", 1, 1, 0, delay); }
+function sndAttach(slot, delay){ sfx(SND_ATTACH[slotType(slot)] || "eq/nose", 1, 1, 0, delay); }
 // ズーム: 段 (1段 ≒ ×1.25) が変わるたびに、目盛りの「ティッ」を5音の上で鳴らす (ダイヤルを回す手ざわり)
 function sndZoom(z){
   if (!snd.ctx) return;
@@ -132,9 +135,12 @@ function updateSound(dt, now){
   // --- 切っている間、刃が1回転するごとに風切り音 (回転の角度が半周を越えたとき) ---
   if (run && blade.amp > 0.45 && gsnd.swing < Math.PI && blade.spin >= Math.PI) sfx("blade/swing", blade.amp);
   gsnd.swing = blade.spin;
-  // --- ボットが現れた ---
-  if (run && bot.active && !gsnd.botOn) sfxAt("bot/puff", bot.x, bot.y);
-  gsnd.botOn = bot.active;
+  // --- ボットが現れた (1体ずつ) ---
+  for (let k = 0; k < bots.length; k++){
+    const b = bots[k];
+    if (run && b.active && !b.sndOn) sfxAt("bot/puff", b.x, b.y);
+    b.sndOn = b.active;
+  }
 
   sndBreakFlush(now);
 
@@ -172,5 +178,5 @@ function sndWarmNear(){
 // タイトル画面の空いている時間に、すぐ使う音を焼いておく (画面の音 → 出撃 → 持続音 → 出来事 → 出撃地点の素材)
 for (const n of Object.keys(SFX)) if (/^(ui|eq)\//.test(n)) sndWarm(n);
 ["start", "loop/motor", "loop/engine", "pickup", "pickup_rare", "boost/on", "boost/off", "levelup", "discover", "craft",
- "zap", "bot/puff", "blade/slice", "blade/swing", "edge"].forEach(sndWarm);
+ "zap", "bot/puff", "bot/thunder", "blade/slice", "blade/swing", "edge"].forEach(sndWarm);
 ["grass", "flower", "soil", "leaves", "wood", "cloud"].forEach(k => { const m = MAT_ID[k]; sndWarmed[m] = 1; sndWarm(SND_GRIND[m]); sndWarm(SND_HIT[m]); sndWarm(SND_BRK[m]); });

@@ -17,11 +17,27 @@ function defaultState(){
     lv: 1, xp: 0,
     hp: NaN,               // 耐久 (エネルギー)。NaN = 満タンで始める (上限は data/ship.js の shipMaxHp)
     hullLv: 1,             // 船体の強化の段 (data/ship.js の HULL)
+    cargoLv: 1,            // 積載量の強化の段 (data/ship.js の CARGO)
+    fac: { dock: 1 },      // 宇宙基地の施設の段 (data/station.js の FACILITIES)
+    crystalHp: NaN,        // 司令塔の大水晶の残りの HP (整数。NaN = 無傷。0 = 壊した。game/crystal.js)
+    frag: 0,               // フラグメント (大水晶を削ると手に入る通貨。整数。data/station.js)
+    fragCharge: 0,         // 大水晶の共鳴 (積み荷を持ち帰ると溜まり、フラグメントが出るたびに減る。整数)
+    // 持っているサブ機 (フラグメントで買う。最大 4 機。自分で掘って帰ってくる: game/sub.js)。
+    //   1 機 = { x, y, angle, hp, equip, cargo }。位置が NaN なら発着台から
+    subs: [],
+    // --- 積み荷: 掘った素材はまずここに入り、宇宙基地に入港すると倉庫 (mats) へ移る (game/cargo.js) ---
+    cargo: {},             // キー → 個数 (合計は積載量まで)
+    cargoXp: 0,            // 積み荷の経験値 (入港したときの集計で入る)
+    skip: {},              // 拾わない素材: キー → true (積み荷の画面で切り替える。ui/cargo-modal.js)
+    // 耐久切れで落とした積み荷の残骸 (NaN = 無い)。触れると拾える
+    wreckX: NaN, wreckY: NaN, wreckXp: 0, wreckMats: {},
+    // 壊したブロックから飛び散って、まだ拾っていない素材 (game/drops.js が詰めたバイナリの base64。保存のときに書く)
+    drops: "",
     // --- 装備: スロット → 装備のキー (data/equipment.js。空きは "") / 持っている装備 / 強化の段 ---
-    equip: { nose: "drill_starter", wing: "", bot: "" },
+    equip: { nose: "drill_starter", wing: "", bomb: "", bot: "", bot2: "", bot3: "" },   // ボットの受け口は 3 つ
     owned: { drill_starter: true },
     wlv: { drill_starter: 1 },
-    // --- 素材: キー → 個数 (一度でも手に入れたものは found に残る) ---
+    // --- 素材 (倉庫): キー → 個数 (一度でも手に入れたものは found に残る) ---
     mats: {},
     found: {},
     // --- 記録 ---
@@ -29,7 +45,7 @@ function defaultState(){
     dist: 0,         // 移動したワールド距離
     maxDepth: 0,     // 最も深く潜った深さ (ブロック)
     // --- 画面 / 設定 ---
-    tab: "main",           // 右パネルで開いているタブ (ui/panel.js の PANEL_TABS)
+    tab: "main",           // 右パネルで開いているタブ (ui/panel.js の PANEL_TABS: main / sub / bot / bomb / hull / base)
     zoom: 1.1,
     fxLow: false,
     powerSave: TOUCH_UI,   // スマホは最初から省電力
@@ -54,6 +70,8 @@ function loadState(){
     else if (typeof d === "number"){ if (typeof v === "number" && (isFinite(v) || isNaN(d))) s[k] = v; }
     else if (typeof v === typeof d) s[k] = v;
   }
+  // 前の形 (サブ機が 1 機だけの state.sub) のセーブ: 1 機目にする
+  if (!Array.isArray(raw.subs) && isPlainObj(raw.sub) && raw.sub.own === true) s.subs = [raw.sub];
   return s;
 }
 
@@ -63,6 +81,7 @@ const state = loadState();
 let saveBlocked = false;   // セーブ削除中は、ページを離れる時の自動保存で書き戻さない
 function saveState(){
   if (saveBlocked) return;
+  if (typeof dropsSave === "function") dropsSave();
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { /* 容量不足・プライベートモード: 保存しないで続ける */ }
   if (typeof savePlanet === "function") savePlanet();
 }
@@ -75,5 +94,6 @@ function resetSave(){
   location.reload();
 }
 
-// 次のレベルまでに必要な経験値
-const xpNeed = lv => Math.round(15 * Math.pow(1.3, lv - 1));
+// 次のレベルまでに必要な経験値 (10 の位で丸める)。レベルはなかなか上がらない (ユーザーの指示)
+//   Lv 1→2 は 600 (最初の数分)、そのあとは 1.25 倍ずつ。むだなく動いて星核に着くころ Lv 17 ほど (check.js の「10. バランス」)
+const xpNeed = lv => Math.round(600 * Math.pow(1.25, lv - 1) / 10) * 10;

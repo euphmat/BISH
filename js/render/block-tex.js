@@ -6,7 +6,7 @@
    BISH では素材ごとに 128x128 の「つながる1枚絵 (シート)」を作り、各ブロックはその中の
    32x32 を位置 (セル座標 mod 4) で切り出して貼る。隣り合う同じ素材は模様が途切れずにつながる。
    - ノイズは 128 で周期的 (シートの端どうしもつながる)
-   - 明るさ 4段 (空気からの距離) と「奥の壁」(掘った跡・洞窟) の版を前もって焼く
+   - 明るさ 4段 (空気からの距離) の版を前もって焼く (掘った跡には何も描かないので、奥の壁の版は無い)
    - 水は 4コマ (波が流れる)
    - 素材のシートは初めて画面に出たときに作る (起動を軽くする)
    ========================================================= */
@@ -235,15 +235,14 @@ function bakeSheet(fn, f){
   g.putImageData(img, 0, 0);
   return c;
 }
-// 元の絵を k 倍の明るさにした版 (tint があれば少し色を寄せる)
-function dimmed(src, k, tint){
+// 元の絵を k 倍の明るさにした版
+function dimmed(src, k){
   const c = newCanvas(SHEET), g = c.getContext("2d");
   g.drawImage(src, 0, 0);
   g.fillStyle = `rgba(0,0,0,${(1 - k).toFixed(3)})`; g.fillRect(0, 0, SHEET, SHEET);
-  if (tint){ g.fillStyle = tint; g.fillRect(0, 0, SHEET, SHEET); }
   return c;
 }
-// texSheet(m) → { lv: [明るさ 0〜3 の版], back: 奥の壁 }。水は { frames: [ {lv, back} × 4 ] }
+// texSheet(m) → { lv: [明るさ 0〜3 の版] }。水は { frames: [ {lv} × 4 ] }
 const texCache = [];
 const texStats = { mats: 0, sheets: 0, bytes: 0, bakeMs: 0 };   // 開発者表示用 (焼いた枚数・メモリ・時間)
 function texSheet(m){
@@ -251,10 +250,10 @@ function texSheet(m){
   if (t) return t;
   const t0 = performance.now();
   const fn = TEX_PIXEL[MATS[m].key];
-  const make = f => { const base = bakeSheet(fn, f); return { lv: LIGHT_K.map((k, i) => i ? dimmed(base, k) : base), back: dimmed(base, 0.26, "rgba(10,20,40,.18)") }; };
+  const make = f => { const base = bakeSheet(fn, f); return { lv: LIGHT_K.map((k, i) => i ? dimmed(base, k) : base) }; };
   t = MATS[m].key === "water" ? { frames: Array.from({ length: WATER_FRAMES }, (_, f) => make(f)) } : make(0);
   texCache[m] = t;
-  const n = (t.frames ? t.frames.length : 1) * (LIGHT_K.length + 1);
+  const n = (t.frames ? t.frames.length : 1) * LIGHT_K.length;
   texStats.mats++; texStats.sheets += n; texStats.bytes += n * SHEET * SHEET * 4; texStats.bakeMs += performance.now() - t0;
   return t;
 }

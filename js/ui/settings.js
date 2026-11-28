@@ -7,6 +7,7 @@ let settingsOpen = false;
 
 function setSettings(open){
   if (open && equipOpen) setEquipModal(false);   // 設定と装備モーダルは同時に開かない
+  if (open && cargoOpen) setCargoModal(false);   // 積み荷の画面も
   if (open !== settingsOpen) sfx(open ? "ui/open" : "ui/close");
   settingsOpen = open;
   $("settingsOverlay").classList.toggle("open", open);

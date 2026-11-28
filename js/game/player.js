@@ -3,20 +3,26 @@
    game/player.js - 自機の移動
 
    - 前作と同じく慣性なし: 入力した方向へ一定速度で進み、離すと止まる
+   - 進む向きは入力の方向そのまま (すぐ曲がる。旋回の途中で別の向きへ流れない = ユーザーの指示: 無駄な旋回で操作しにくかった)
+     機首の向き (見た目とドリルの向き) だけを入力の方へなめらかに回す。キーを離しても回りきる (player.turnTo)
    - 高速移動 (ブースト): 手動で動かしている間だけ ×BOOST_MUL。耐久を使う (尽きたらできない。減り方は data/ship.js)
    - ブロックは通り抜けられない (掘った穴は通れる)。宙域は半径 WORLD_R の円
-   - 新しいゲームは宇宙基地の発着台から始まる (game/base.js の baseSpawn)
+   - 新しいゲームは宇宙基地の発着台から始まる (game/base.js の baseSpawn)。
+     惑星が新品になった (生成を変えてセーブの惑星が読めない) ときも基地から (前の場所はブロックに埋まっているかもしれない)
    ========================================================= */
 
 const WORLD_R = 9000;      // 宙域の半径 (ワールド単位)。惑星の半径は約 4,300
 const PLAYER_R = 10;       // 自機の当たり半径
 const BASE_SPEED = 270;    // 通常の移動速度 (ワールド単位 / 秒)
 const BOOST_MUL = 10;      // 高速移動の倍率
+// 機首はなめらかに回す (キーボードもスティックも)。進む向きは待たない
+const TURN_K = 16;         // 残りの角度に比例して回る速さ (1/秒)。180° でも 0.2 秒ほどでほぼ向く
+const TURN_MIN = 7;        // 最後まで回りきるための最低の回る速さ (ラジアン / 秒)
 
 const player = (() => {
-  const sp = baseSpawn(), has = isFinite(state.px) && isFinite(state.py);
+  const sp = baseSpawn(), has = isFinite(state.px) && isFinite(state.py) && !planetFresh;
   return { x: has ? state.px : sp.x, y: has ? state.py : sp.y, vx: 0, vy: 0,
-           angle: isFinite(state.angle) ? state.angle : sp.angle, moving: false, boosting: false };
+           angle: isFinite(state.angle) ? state.angle : sp.angle, turnTo: NaN, moving: false, boosting: false };
 })();
 clampToWorld(player);
 resolveCollision(player, PLAYER_R);   // 万一ブロックに埋まっていたら外へ
@@ -31,20 +37,25 @@ function clampToWorld(p){
 const boostGhosts = [];   // {x, y, a, t}
 const boostParts = [];    // {x, y, vx, vy, t, life}
 let boostGhostT = 0, boostPartT = 0;
-let edgeNoteT = 0;        // 宙域の縁の通知の間隔
+let edgeNoteT = 0;        // 宙域の縁の警告音の間隔
 
 function updatePlayer(dt, now){
-  const inp = readMoveInput();
+  const inp = rescue.on ? null : readMoveInput(now);   // 救難で引き戻されている間は操作できない (game/cargo.js)
   player.moving = !!inp;
   const wantBoost = player.moving && (boostKey || boostTouchOn);
   player.boosting = wantBoost && state.hp > 0;   // 高速移動は耐久を使う (尽きたらふつうの速さ)
   if (wantBoost && !player.boosting) noteEmpty();
   if (inp){
     const sp = BASE_SPEED * inp.mag * (player.boosting ? BOOST_MUL : 1);
-    player.vx = inp.x * sp; player.vy = inp.y * sp;
-    player.angle = Math.atan2(inp.y, inp.x);   // 壁に当たっていても入力の方を向く (= ドリルを押し当てる)
+    player.turnTo = Math.atan2(inp.y, inp.x);   // 壁に当たっていても入力の方を向く (= ドリルを押し当てる)
+    player.vx = inp.x * sp; player.vy = inp.y * sp;   // 進むのは入力の方向へ、すぐ
   } else {
     player.vx = player.vy = 0;
+  }
+  // 機首: 向きたい方へなめらかに回す (止まっても回りきる)
+  if (player.turnTo === player.turnTo){
+    player.angle = turnToward(player.angle, player.turnTo, dt);
+    if (player.angle === player.turnTo && !inp) player.turnTo = NaN;
   }
   const ox = player.x, oy = player.y;
   moveWithCollision(player, player.vx * dt, player.vy * dt, PLAYER_R);
@@ -55,10 +66,19 @@ function updatePlayer(dt, now){
   edgeNoteT -= dt;
   if (hitEdge && player.moving && edgeNoteT <= 0){
     edgeNoteT = 6;
-    toast("宙域の果て — これより先へは進めない", "warn", "edge");
     sfx("edge");
   }
   spawnBoostFx(dt, now);
+}
+
+/* 向き a を want へ回す (近い回り方で)。残りが大きいほど速く、最後は TURN_MIN で回りきる */
+function turnToward(a, want, dt){
+  let d = want - a;
+  d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2;   // -π〜π
+  const ad = Math.abs(d);
+  const step = Math.max(ad * (1 - Math.exp(-TURN_K * dt)), TURN_MIN * dt);
+  if (step >= ad) return want;
+  return a + Math.sign(d) * step;
 }
 
 function spawnBoostFx(dt, now){

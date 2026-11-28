@@ -42,13 +42,34 @@ function clearInput(){
 }
 window.addEventListener("blur", clearInput);
 
-/* いまの移動入力。{x, y} は単位ベクトル、mag は速さの割合 (0〜1)。入力が無ければ null。
+/* 斜めからキーを離すとき、2つのキーは同じ瞬間には離れない。片方が先に離れたら少しのあいだ斜めのままにする
+   (そうしないと、止まったときに上下左右のどれかを向いてしまう) */
+const KEY_RELEASE_GRACE_MS = 90;
+const keyHold = { x: 0, y: 0, until: 0, n: 0 };
+const moveInp = { x: 0, y: 0, mag: 0, key: false };   // 使い回す (毎フレーム作らない)
+
+/* いまの移動入力。{x, y} は単位ベクトル、mag は速さの割合 (0〜1)、key はキーボードからか。入力が無ければ null。
    キーボードが優先 (スティックと同時に触ったとき、キーの方が意図がはっきりしている) */
-function readMoveInput(){
-  let ax = 0, ay = 0;
-  for (const k in KEY_DIR){ if (keys[k]){ ax += KEY_DIR[k][0]; ay += KEY_DIR[k][1]; } }
+function readMoveInput(now){
+  let ax = 0, ay = 0, n = 0;
+  for (const k in KEY_DIR){ if (keys[k]){ ax += KEY_DIR[k][0]; ay += KEY_DIR[k][1]; n++; } }
   ax = clamp(ax, -1, 1); ay = clamp(ay, -1, 1);
-  if (ax || ay){ const l = Math.hypot(ax, ay); return { x: ax / l, y: ay / l, mag: 1 }; }
-  if (touchAxis.on && touchAxis.mag > 0) return { x: touchAxis.x, y: touchAxis.y, mag: touchAxis.mag };
+  if (ax || ay){
+    // 斜め → その片方だけ、になった直後は斜めのまま
+    if (n < keyHold.n && ax * ay === 0 && keyHold.x * keyHold.y !== 0 && (ax === keyHold.x || ay === keyHold.y)){
+      if (!keyHold.until) keyHold.until = now + KEY_RELEASE_GRACE_MS;
+      if (now < keyHold.until){ ax = keyHold.x; ay = keyHold.y; }
+    } else {
+      keyHold.x = ax; keyHold.y = ay; keyHold.n = n; keyHold.until = 0;
+    }
+    const l = Math.hypot(ax, ay);
+    moveInp.x = ax / l; moveInp.y = ay / l; moveInp.mag = 1; moveInp.key = true;
+    return moveInp;
+  }
+  keyHold.n = 0; keyHold.until = 0;
+  if (touchAxis.on && touchAxis.mag > 0){
+    moveInp.x = touchAxis.x; moveInp.y = touchAxis.y; moveInp.mag = touchAxis.mag; moveInp.key = false;
+    return moveInp;
+  }
   return null;
 }

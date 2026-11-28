@@ -83,11 +83,14 @@ function popDecode(key){
 /* ---------- 出す (game/drill.js の damageBlock から。1回当てるごとに1つ) ----------
    i = ブロックのセル / v = 与ダメージ / kind = 武器の種類 (EQUIP_KINDS のキー) / kill = その一撃で壊した */
 function spawnDmgPop(i, v, kind, kill, now){
+  spawnDmgPopAt(g2w(i % D) + BS * (0.5 + (Math.random() - 0.5) * 0.6), g2w((i / D) | 0) + BS * (0.4 + (Math.random() - 0.5) * 0.4), v, kind, kill, now);
+}
+// ワールド座標 (x, y) から出す (ブロックでないもの: 宇宙基地の大水晶。game/crystal.js)
+function spawnDmgPopAt(x, y, v, kind, kill, now){
   const P = dmgPop, k = P.head;
   P.head = (k + 1) & POP_MASK;
   if (P.len < POP_CAP) P.len++;
-  P.x[k] = g2w(i % D) + BS * (0.5 + (Math.random() - 0.5) * 0.6);
-  P.y[k] = g2w((i / D) | 0) + BS * (0.4 + (Math.random() - 0.5) * 0.4);
+  P.x[k] = x; P.y[k] = y;
   P.dx[k] = Math.random() * 2 - 1;
   P.t[k] = now; P.v[k] = v; P.big[k] = kill ? 1 : 0;
   P.key[k] = popKeyOf(popGlyphs(v), POP_STYLE[kind] | 0);

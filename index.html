@@ -19,29 +19,70 @@
   <div id="main">
     <canvas id="game"></canvas>
 
-    <!-- 左上: 機体名 / Lv / 経験値 / 耐久 -->
+    <!-- 左上: 見出し (機体の名前・持っているフラグメント) / Lv と経験値 (積み荷の分は斜線) / 耐久 (帰りに要る分の線) / 積み荷。
+         3 つのゲージは同じ形 (左にアイコン、上に名前と数字、下にバー)。危ないと赤く光り、落とす数を出す (ui/hud.js) -->
     <div id="hudTL" class="plate">
-      <div class="lv-hex">
-        <svg viewBox="0 0 52 58" aria-hidden="true">
-          <defs>
-            <linearGradient id="lvRim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7df9ff"/><stop offset="1" stop-color="#2a6f86"/></linearGradient>
-            <linearGradient id="lvFace" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f2232"/><stop offset="1" stop-color="#03080e"/></linearGradient>
-          </defs>
-          <polygon points="26,2 49,15 49,43 26,56 3,43 3,15" fill="url(#lvFace)" stroke="url(#lvRim)" stroke-width="2"/>
-          <polygon points="26,7.5 44.5,18 44.5,40 26,50.5 7.5,40 7.5,18" fill="none" stroke="rgba(125,249,255,.22)"/>
-          <path d="M3 15 L10 19 M49 15 L42 19 M26 56 V50" stroke="#7df9ff" stroke-width="1" opacity=".5"/>
-        </svg>
-        <span class="lv-k">LV</span><b id="lvNum">1</b>
+      <div class="hud-head">
+        <span class="hud-name">BISH-01</span>
+        <span class="hud-frag" id="hudFrag" title="フラグメント"><span class="hf-ico" id="fragIco"></span><b id="fragNum">0</b></span>
       </div>
-      <div class="hud-bars">
-        <div class="hud-name">BISH-01 <em>採掘艇</em></div>
-        <div class="hbar xp"><span class="hb-k">EXP</span><div class="hb-track"><i id="xpFill"></i></div><span class="hb-v" id="xpText"></span></div>
-        <div class="hbar hp" id="hpBar"><span class="hb-k">HULL</span><div class="hb-track"><i id="hpFill"></i></div><span class="hb-v" id="hpText"></span></div>
+      <div class="gauge xp" id="xpBar">
+        <span class="g-ico lv" title="レベル">
+          <svg viewBox="0 0 52 58" aria-hidden="true">
+            <defs>
+              <linearGradient id="lvRim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7df9ff"/><stop offset="1" stop-color="#2a6f86"/></linearGradient>
+              <linearGradient id="lvFace" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f2232"/><stop offset="1" stop-color="#03080e"/></linearGradient>
+            </defs>
+            <polygon points="26,2 49,15 49,43 26,56 3,43 3,15" fill="url(#lvFace)" stroke="url(#lvRim)" stroke-width="3"/>
+          </svg>
+          <b id="lvNum">1</b>
+        </span>
+        <div class="g-main">
+          <div class="g-head"><span class="g-k">EXP</span><b class="g-p" id="xpPendText"></b><b class="g-v" id="xpText">0</b><small class="g-max" id="xpMax"></small></div>
+          <div class="g-track"><i id="xpFill"></i><i id="xpPend" class="pend"></i></div>
+        </div>
+      </div>
+      <div class="gauge hp" id="hpBar">
+        <span class="g-ico" id="hpIco"></span>
+        <div class="g-main">
+          <div class="g-head"><span class="g-k">耐久</span><b class="g-v" id="hpText">0</b><small class="g-max" id="hpMax"></small></div>
+          <div class="g-track"><i id="hpFill"></i><span class="g-line" id="hpLine"></span></div>
+        </div>
+      </div>
+      <div class="gauge cargo" id="cargoBar" role="button" tabindex="-1" title="積み荷 (C)">
+        <span class="g-ico" id="cargoIco"></span>
+        <div class="g-main">
+          <div class="g-head"><span class="g-k">積み荷</span><b class="g-v" id="cargoText">0</b><small class="g-max" id="cargoMax"></small><span class="g-mats" id="cargoMats"></span></div>
+          <div class="g-track"><i id="cargoFill"></i></div>
+        </div>
+      </div>
+      <div class="hud-risk" id="hudRisk" role="button" title="積み荷 (C)" hidden><span class="hr-ico" id="riskIco"></span><span class="hr-t" id="riskText"></span></div>
+      <!-- サブ機 (持っている分だけ。4 機まで): 番号・様子・耐久・積み荷。押すとそのサブ機の装備 (game/sub.js) -->
+      <div class="sub-rows" id="subRows" hidden>
+        <div class="sub-row" id="subRow0" data-sub="0" role="button" tabindex="-1" title="サブ機 1" hidden>
+          <span class="sr-ico" id="subIco0"></span><em class="sr-n">1</em><b class="sr-st" id="subRowSt0"></b>
+          <span class="sr-bars"><span class="sr-bar hp"><i id="subRowHp0"></i></span><span class="sr-bar cg"><i id="subRowCg0"></i></span></span>
+        </div>
+        <div class="sub-row" id="subRow1" data-sub="1" role="button" tabindex="-1" title="サブ機 2" hidden>
+          <span class="sr-ico" id="subIco1"></span><em class="sr-n">2</em><b class="sr-st" id="subRowSt1"></b>
+          <span class="sr-bars"><span class="sr-bar hp"><i id="subRowHp1"></i></span><span class="sr-bar cg"><i id="subRowCg1"></i></span></span>
+        </div>
+        <div class="sub-row" id="subRow2" data-sub="2" role="button" tabindex="-1" title="サブ機 3" hidden>
+          <span class="sr-ico" id="subIco2"></span><em class="sr-n">3</em><b class="sr-st" id="subRowSt2"></b>
+          <span class="sr-bars"><span class="sr-bar hp"><i id="subRowHp2"></i></span><span class="sr-bar cg"><i id="subRowCg2"></i></span></span>
+        </div>
+        <div class="sub-row" id="subRow3" data-sub="3" role="button" tabindex="-1" title="サブ機 4" hidden>
+          <span class="sr-ico" id="subIco3"></span><em class="sr-n">4</em><b class="sr-st" id="subRowSt3"></b>
+          <span class="sr-bars"><span class="sr-bar hp"><i id="subRowHp3"></i></span><span class="sr-bar cg"><i id="subRowCg3"></i></span></span>
+        </div>
       </div>
     </div>
+    <!-- 危ないときの画面の縁の光 / 帰還の集計 / 救難 (ui/hud.js・ui/bank.js) -->
+    <div id="riskEdge" aria-hidden="true"></div>
+    <div id="bank" hidden aria-live="polite"></div>
+    <div id="sos" hidden role="alert"></div>
 
     <div id="mapFrame" class="plate"><canvas id="minimap"></canvas><span class="mf-label">MAP</span></div>
-    <div id="noteLog" aria-live="polite"></div>
     <div id="devHud" hidden></div>
 
     <div id="startOverlay" class="overlay">
@@ -118,7 +159,7 @@
         <h4 class="sec-h"><span>機体</span><em>SHIP</em></h4>
         <button id="shipCard" class="ship-card" aria-label="装備を変更する"></button>
       </section>
-      <!-- 強化: メインウェポン | サブウェポン | ボット | 船体 | 素材 (ui/panel.js の PANEL_TABS) -->
+      <!-- 強化: メイン | サブ | ボット | ボム | 船体 (ui/panel.js の PANEL_TABS) -->
       <section class="sec">
         <div id="panelTabs" class="ptabs" role="tablist" aria-label="強化"></div>
         <div id="tabBody" role="tabpanel"></div>
@@ -131,17 +172,35 @@
     <div class="eqm plate" role="dialog" aria-modal="true" aria-labelledby="eqmTitle">
       <header class="eqm-head">
         <h3 id="eqmTitle">装備</h3>
-        <span class="eqm-hint"><span class="b-long">ドラッグで付け替え</span><span class="b-short">ドラッグかタップで付け替え</span></span>
+        <div class="eqm-who" id="eqmWho" role="tablist" aria-label="付ける機体" hidden></div>
+        <span class="eqm-hint">ドラッグかタップで付け替え</span>
         <button id="eqmClose" class="icon-btn" aria-label="閉じる">×</button>
       </header>
       <div class="eqm-bay">
         <div class="eqm-grid"></div>
-        <div class="eqm-ship-box"><div id="eqmShip"></div><div id="eqmSockets"></div></div>
+        <div class="eqm-ship-box"><div id="eqmBotBay" class="eqm-botbay"></div><div id="eqmShip"></div><div id="eqmSockets"></div></div>
       </div>
       <div class="eqm-stat" id="eqmStat"></div>
       <div class="eqm-inv-wrap">
         <div class="eqm-inv-h">予備</div>
         <div class="eqm-inv" id="eqmInv"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 積み荷の画面 (ui/cargo-modal.js。開いている間はゲームが止まる) ================= -->
+  <div id="cargoOverlay" hidden>
+    <div class="cgm plate" role="dialog" aria-modal="true" aria-labelledby="cgmTitle">
+      <header class="cgm-head">
+        <span class="cgm-ico" id="cgmIco"></span>
+        <h3 id="cgmTitle">積み荷</h3>
+        <div class="cgm-cap"><b id="cgmN">0</b><small id="cgmCap"></small><span class="cgm-bar" id="cgmBar"><i id="cgmFill"></i></span></div>
+        <button id="cgmClose" class="icon-btn" aria-label="閉じる">×</button>
+      </header>
+      <div class="cgm-grid" id="cgmGrid"></div>
+      <div class="cgm-hatch" id="cgmHatch">
+        <span class="cgm-hico" id="cgmHatchIco"></span><b>捨てる</b>
+        <button id="cgmUndo" class="cgm-undo" hidden></button>
       </div>
     </div>
   </div>
@@ -209,6 +268,7 @@
 <script src="js/data/planet.js"></script>
 <script src="js/data/equipment.js"></script>
 <script src="js/data/ship.js"></script>
+<script src="js/data/station.js"></script>
 <script src="js/sound/synth.js"></script>
 <script src="js/sound/sfx.js"></script>
 <script src="js/sound/mat-sfx.js"></script>
@@ -217,25 +277,35 @@
 <script src="js/game/view.js"></script>
 <script src="js/game/physics.js"></script>
 <script src="js/game/base.js"></script>
+<script src="js/game/cargo.js"></script>
 <script src="js/game/player.js"></script>
 <script src="js/game/drill.js"></script>
+<script src="js/game/crystal.js"></script>
 <script src="js/game/blade.js"></script>
 <script src="js/game/bot.js"></script>
+<script src="js/game/bomb.js"></script>
+<script src="js/game/sub.js"></script>
+<script src="js/game/drops.js"></script>
+<script src="js/game/water.js"></script>
 <script src="js/game/sound.js"></script>
 <script src="js/render/art.js"></script>
 <script src="js/render/block-tex.js"></script>
 <script src="js/render/blocks.js"></script>
 <script src="js/render/fx.js"></script>
 <script src="js/render/dmg-pop.js"></script>
+<script src="js/render/drops.js"></script>
+<script src="js/render/base.js"></script>
+<script src="js/render/sub.js"></script>
 <script src="js/render/draw.js"></script>
-<script src="js/ui/notify.js"></script>
 <script src="js/ui/hud.js"></script>
 <script src="js/ui/panel.js"></script>
+<script src="js/ui/bank.js"></script>
 <script src="js/ui/title.js"></script>
 <script src="js/ui/minimap.js"></script>
 <script src="js/ui/settings.js"></script>
 <script src="js/ui/devhud.js"></script>
 <script src="js/ui/equip-modal.js"></script>
+<script src="js/ui/cargo-modal.js"></script>
 <script src="js/ui/ui-sound.js"></script>
 <script src="js/ui/mobile.js"></script>
 <script src="js/game/loop.js"></script>

@@ -56,6 +56,5 @@ window.addEventListener("keydown", e => {
   state.mute = !state.mute;
   sndVolumes();
   if (!state.mute) sfx("ui/on");
-  toast(state.mute ? "音を消した (M で戻す)" : "音を戻した", "info", "mute");
   saveState();
 });

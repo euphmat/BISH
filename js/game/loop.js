@@ -4,8 +4,8 @@
    ========================================================= */
 
 let started = false;
-// タイトル画面・設定・装備モーダルを開いている間はゲームを止める
-const isPaused = () => !started || settingsOpen || equipOpen;
+// タイトル画面・設定・装備モーダル・積み荷の画面を開いている間はゲームを止める
+const isPaused = () => !started || settingsOpen || equipOpen || cargoOpen;
 
 // オーバーレイが出ている間はスマホの操作系を隠す (css/mobile.css の body.ui-open)
 function syncUiOpen(){ document.body.classList.toggle("ui-open", isPaused()); }
@@ -16,7 +16,6 @@ function startGame(){
   $("startOverlay").classList.add("hide");
   syncUiOpen();
   sfx("start");
-  toast(state.playTime > 0 ? "前回の場所から再開" : `宇宙基地から ${PLANET_NAME} へ — 降りてドリルを押し当てて掘ろう`, "good");
 }
 
 /* 発熱対策: 省電力モードでは 30fps に間引く。止まっている間は画面がほぼ変わらないので 4fps まで落とす */
@@ -36,9 +35,14 @@ function frame(now){
     state.playTime += dt;
     updatePlayer(dt, now);
     updateBase(dt, now);    // 宇宙基地 (入港・修復・耐久の知らせ)
+    updateCargo(dt, now);   // 積み荷 (帰還の集計・救難・残骸)
     updateDrill(dt, now);   // メインウェポン
     updateBlade(dt, now);   // サブウェポン
+    updateSubs(dt, now);    // サブ機 (最大 4 機。自分で掘って帰ってくる: game/sub.js)
     updateBot(dt, now);     // ボット
+    updateBomb(dt, now);    // ボム
+    updateWater(dt);        // 水の流れ (惑星の中心へ)
+    updateDrops(dt, now);   // 飛び散った素材 (落ちる・吸い寄せて拾う)
     saveT -= dt;
     if (saveT <= 0){ saveT = SAVE_EVERY; saveState(); }
   } else {
@@ -50,6 +54,7 @@ function frame(now){
   const t2 = performance.now();
   draw(now);
   drawMinimap();
+  updateBankUI(now);   // 帰還の集計の数字 (出ている間だけ: ui/bank.js)
   perfAdd("updateMs", t1 - t0); perfAdd("soundMs", t2 - t1); perfAdd("drawMs", performance.now() - t2);
   updateDevHud(now);
   hudT -= dt;

@@ -3,25 +3,31 @@
    game/drill.js - ドリル (メインウェポン。機首の近接装備) と、ブロックへのダメージ・壊した時の獲得
 
    - ダメージはすべて 1 以上の整数。1秒に hz 回、max(1, 威力 − 装甲) ずつ HP を減らす (blockDmg。小数は使わない)
-   - enHits 回当てるごとに機体の耐久 (エネルギー) が 1 減る。尽きたら掘れない (空回り) → 宇宙基地で修復 (game/base.js)
-   - 威力が装甲に届かない硬いブロックを掘ると「強化しよう」と知らせる
+   - 削っている間は機体の耐久 (エネルギー) が決まった速さで減る (markWork → ENERGY_WORK。武器の数・強さによらない: data/ship.js)
+     尽きたら掘れない (空回り) → 宇宙基地で修復 (game/base.js)
    - 機首の先 (reach) にある半径 radius の円に触れているブロックを削る
+   - 覚醒すると攻撃速度 (1秒に当てる回数) が上がる (data/equipment.js の awake。weaponStat(e, "hz"))
    - 止まっていても、先端が触れているブロックは削り続ける (壊れて届かなくなったら止まる)
    - 当てるたびに与ダメージの数字が出る (render/dmg-pop.js。とどめの一撃は大きく)
-   - 壊したブロックの素材はその場で手に入る。経験値でレベルが上がると耐久の上限が増える (武器の威力は上がらない)
+   - 壊したブロックの素材は飛び散り、拾うと積み荷に入る (game/drops.js。積載量まで。宇宙基地で倉庫へ移り、経験値もそこで入る: game/cargo.js)
+     経験値でレベルが上がると耐久の上限が増える (武器の威力は上がらない)
    サブウェポン (game/blade.js) とボット (game/bot.js) も、ここの hitCount / cutCircle / damageBlock を使う
+   武器は「船」(自機 SHIP_MAIN / サブ機 subs[k].ship: game/sub.js) を受け取って動く (drillStep)。updateDrill は自機の分 (耐久切れの知らせ・削る音)
+   cutCircle は宇宙基地の大水晶にも当たる (game/crystal.js)
    音 (削る・壊す・レベルアップ・発見) は game/sound.js の sndHit / sndBreak などを呼ぶだけ
    ========================================================= */
 
-// 描画とHUDが見るドリルの状態
-const drill = {
+// 描画とHUDが見るドリルの状態 (船ごとに1つ。自機は drill、サブ機は game/sub.js が drillMake で作る)
+const drillMake = () => ({
   on: false,          // いまブロックを削っているか
   contactX: 0, contactY: 0, contactMat: 0, contactI: -1,   // 削っている点 (火花を出す場所・削る音) とそのセル
   spin: 0,            // ビットの回転位相 (描画用)
   heat: 0,            // 先端の赤熱 (0〜1)
   sparkT: 0,
   hitT: 0,            // 次に当てるまでの溜め (hitCount)
-};
+  hitN: 0,            // このフレームに当てた回数 (音)
+});
+const drill = drillMake();
 
 /* 1秒に hz 回当てる。このフレームに当てる回数を返す。
    何にも触れていない間は1回分だけ溜めておく (触れた瞬間に当たる): 当てたあと hitSpend で溜めを使う */
@@ -62,38 +68,40 @@ function cutCircle(tx, ty, rad, n, dmg, now, o, nx, ny, e){
       if (n > 0) damageBlock(i, n * blockDmg(dmg, ORIG[i]), now, e);
     }
   }
+  // 宇宙基地の司令塔の大水晶 (ブロックではないが、同じように当たる: game/crystal.js)
+  if (crystalTouch(tx, ty, rad)){ hit = true; crystalHit(tx, ty, n, dmg, now, o, e); }
   return hit;
 }
 
-let hardT = 0;   // 「硬すぎる」の知らせの間隔
-function updateDrill(dt, now){
-  const e = equippedIn("nose");
-  drill.on = false;
-  hardT -= dt;
+/* 船 c (自機 SHIP_MAIN / サブ機 subs[k].ship: game/sub.js) のドリル。先端がブロックに触れていたら true (削れたかは c.drill.on)
+   c.body = 位置と向き (x, y, angle, moving) / c.eq() = 装備 / c.live() = 耐久が残っているか / c.work() = 「掘っている」にする */
+function drillStep(c, dt, now){
+  const e = equipOf(c.eq(), "nose"), w = c.drill, b = c.body;
+  w.on = false; w.hitN = 0;
+  let touch = false;
   if (e && e.kind === "drill"){
-    const dmg = weaponDmg(e), n = energyHits(hitCount(drill, e.hz, dt));
-    const tx = player.x + Math.cos(player.angle) * e.reach, ty = player.y + Math.sin(player.angle) * e.reach;
-    const touch = cutCircle(tx, ty, e.radius, n, dmg, now, drill, player.x, player.y, e);
-    drill.on = touch && state.hp > 0;   // 耐久が尽きたら空回り
-    if (touch && n > 0){
-      spendHits(e, n);
-      if (MAT_AR[drill.contactMat] >= dmg && hardT <= 0){   // 威力が装甲に届かない
-        hardT = 45;
-        toast(`${MATS[drill.contactMat].name}は硬すぎる — 宇宙基地でドリルを強化しよう`, "warn", "hard");
-      }
-    }
-    if (touch && !drill.on) noteEmpty();
-    if (drill.on && n > 0) sndHit(0, drill.contactMat, drill.contactX, drill.contactY, drill.contactI);   // 削る音 (game/sound.js)
-    hitSpend(drill, e.hz, n, drill.on);
+    const live = c.live(), dmg = weaponDmg(e), hz = weaponStat(e, "hz"), n0 = hitCount(w, hz, dt), n = live ? n0 : 0;
+    const tx = b.x + Math.cos(b.angle) * e.reach, ty = b.y + Math.sin(b.angle) * e.reach;
+    touch = cutCircle(tx, ty, e.radius, n, dmg, now, w, b.x, b.y, e);
+    w.on = touch && live;   // 耐久が尽きたら空回り
+    if (w.on){ c.work(); w.hitN = n; }
+    hitSpend(w, hz, n, w.on);
   }
   // 回転: 削っている間は速く、移動中は中くらい、止まっていてもゆっくり回る
-  const spinSpeed = drill.on ? 30 : player.moving ? 12 : 4;
-  drill.spin = (drill.spin + spinSpeed * dt) % 1000;
-  drill.heat = clamp(drill.heat + (drill.on ? 0.7 : -0.9) * dt, 0, 1);
-  if (drill.on){
-    drill.sparkT -= dt;
-    if (drill.sparkT <= 0){ drill.sparkT = 0.035; spawnSparks(drill.contactX, drill.contactY, drill.contactMat, now, player.angle + Math.PI); }
+  const spinSpeed = w.on ? 30 : b.moving ? 12 : 4;
+  w.spin = (w.spin + spinSpeed * dt) % 1000;
+  w.heat = clamp(w.heat + (w.on ? 0.7 : -0.9) * dt, 0, 1);
+  if (w.on){
+    w.sparkT -= dt;
+    if (w.sparkT <= 0){ w.sparkT = 0.035; spawnSparks(w.contactX, w.contactY, w.contactMat, now, b.angle + Math.PI); }
   }
+  return touch;
+}
+// 自機のドリル (耐久切れの知らせと、削る音)
+function updateDrill(dt, now){
+  const touch = drillStep(SHIP_MAIN, dt, now);
+  if (touch && !drill.on) noteEmpty();
+  if (drill.on && drill.hitN > 0) sndHit(0, drill.contactMat, drill.contactX, drill.contactY, drill.contactI);   // 削る音 (game/sound.js)
 }
 
 function breakBlock(i, now){
@@ -101,21 +109,20 @@ function breakBlock(i, now){
   if (!destroyCell(i)) return;
   const mat = MATS[m], gx = i % D, gy = (i / D) | 0;
   const cx = g2w(gx) + BS / 2, cy = g2w(gy) + BS / 2;
-  // 素材の獲得
-  state.mats[mat.key] = (state.mats[mat.key] || 0) + 1;
+  // 素材はその場に飛び散る。自機が近づくと拾って積み荷へ (満杯・拾わない素材は残る。game/drops.js)。経験値も積み荷と一緒に、宇宙基地で入る
+  spawnDrop(cx, cy, m, now);
+  dropsWake(gx, gy);   // このブロックに乗っていた素材は、また落ちる
   if (!state.found[mat.key]){
     state.found[mat.key] = true;
-    toast(`新素材「${mat.name}」を発見`, "good");
     sndDiscover();
     panelDirty = true;
   }
   spawnBreakFx(cx, cy, m, now);
   sndBreak(m, cx, cy);   // 壊す音 (このフレームの分をまとめて鳴らす: game/sound.js)
-  addXp(mat.xp, now);
-  if (planetBroken >= PLANET_TOTAL){ toast(`${PLANET_NAME} を掘り尽くした！`, "good"); sndClear(); }
+  if (planetBroken >= PLANET_TOTAL) sndClear();
 }
 
-// 経験値。レベルが上がると耐久の上限が増え、増えた分だけ耐久も回復する (武器の威力は上がらない)
+// 経験値 (宇宙基地での帰還の集計から: game/cargo.js)。レベルが上がると耐久の上限が増え、増えた分だけ耐久も回復する (武器の威力は上がらない)
 function addXp(n, now){
   state.xp += n;
   let up = 0;
@@ -126,7 +133,6 @@ function addXp(n, now){
   }
   if (up){
     state.hp = Math.min(shipMaxHp(), state.hp + HULL_PER_LV * up);
-    toast(`レベルアップ！ Lv ${state.lv} — 耐久 ${fmt(shipMaxHp())}`, "good", "lvup");
     spawnLevelFx(now);
     sndLevelUp();
     panelDirty = true;

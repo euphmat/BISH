@@ -189,6 +189,18 @@ sfxDef("eq/bot", { bus: "ui", gain: 0.3, jit: 0 }, rnd => {
   dspNoise(o, rnd, { t: 0.13 + 3 * MUS_32, len: 0.05, type: "hp", f: [6500], d: 0.008, amp: 0.15 });
   return o;
 });
+// ボムを付けた: 台が「ガコン」と固定され、玉を2つ「コトッ、コトッ」と載せる
+sfxDef("eq/bomb", { bus: "ui", gain: 0.32, jit: 0 }, rnd => {
+  const o = dspNew(1.0);
+  sfxClick(o, rnd, 0, 0.8, 2600);
+  sfxClank(o, rnd, 0.004, NOTE(-12), 0.18, 0.9);
+  dspTone(o, rnd, { len: 0.25, f: [140, 70], glide: 0.03, a: 0.001, d: 0.07, amp: 0.7 });
+  [0.2, 0.2 + MUS_32].forEach((t, i) => {
+    dspTone(o, rnd, { t, len: 0.15, f: [NOTE(i ? 7 : 4), NOTE(i ? -5 : -8)], glide: 0.03, a: 0.001, d: 0.04, amp: 0.5 });
+    dspNoise(o, rnd, { t, len: 0.08, type: "lp", f: [900], q: 0.8, a: 0.001, d: 0.02, amp: 0.35, brown: 0.5 });
+  });
+  return o;
+});
 // 制作: 3回打って組み上げ、G のコードで「できた」
 sfxDef("craft", { bus: "ui", gain: 0.36, jit: 0, pri: 3 }, rnd => {
   const o = dspNew(2.0);
@@ -209,6 +221,19 @@ sfxDef("upgrade", { bus: "ui", gain: 0.34, jit: 0, pri: 3 }, rnd => {
   const t = MUS_32 * 6;
   [14, 19, 24].forEach((n, i) => sfxBell(o, rnd, t + i * MUS_32, n, 0.3, 0.45, 1.3));
   dspGrains(o, rnd, { t, len: 0.5, n: 10, notes: [36, 52], g: 0.05, amp: 0.1, kind: "tone", fall: 0.5 });
+  return o;
+});
+// 覚醒 (強化で段が 10 の倍数に届いた): 強化の音より大きく、和音が駆け上がって光が満ちる
+sfxDef("awaken", { bus: "ui", gain: 0.42, jit: 0, pri: 3 }, rnd => {
+  const o = dspNew(2.8);
+  [NOTE(-5), NOTE(0), NOTE(7)].forEach((f, i) => sfxClank(o, rnd, i * MUS_32 * 1.5, f, 0.16, 0.6));
+  sfxWhoosh(o, rnd, MUS_32 * 3, 0.7, 300, 8000, 0.3, 0.9);
+  dspTone(o, rnd, { t: MUS_32 * 3, len: 0.8, f: [NOTE(-24), NOTE(12)], glide: 0.6, wave: "saw", a: 0.4, d: 0.1, amp: 0.08 });
+  const t = MUS_32 * 8;
+  [12, 16, 19, 24, 28, 31].forEach((n, i) => sfxBell(o, rnd, t + i * MUS_32 * 0.6, n, 0.4, 0.45, 1.5));
+  [0, 7, 12, 16].forEach(n => dspTone(o, rnd, { t, len: 2, f: [NOTE(n)], wave: "tri", a: 0.05, hold: 0.2, d: 0.55, amp: 0.14, vib: [5.5, 0.004] }));
+  dspTone(o, rnd, { t, len: 0.8, f: [NOTE(-24) * 1.5, NOTE(-24)], glide: 0.03, a: 0.003, d: 0.25, amp: 0.45 });
+  dspGrains(o, rnd, { t, len: 1.6, n: 40, notes: [31, 57], g: 0.06, amp: 0.16, kind: "tone", fall: 0.35 });
   return o;
 });
 // 宇宙基地に入港: 発着台に固定する「ガシャン」→ 修復が始まる低いうなり
@@ -307,6 +332,15 @@ sfxDef("zap", { bus: "sfx", gain: 0.22, vars: 4, jit: 0.05, pri: 1 }, rnd => {
   dspNoise(o, rnd, { t: 0.015, len: 0.45, type: "lp", f: [420, 110], q: 0.7, a: 0.01, d: 0.11, amp: 0.55, brown: 0.6, rough: [30, 0.6] });
   return o;
 });
+// 覚醒したボットの大きな雷: 裂ける「バリッ」+ 重い「ドン」+ 長い「ゴロゴロ」
+sfxDef("bot/thunder", { bus: "sfx", gain: 0.3, vars: 3, jit: 0.04, pri: 2 }, rnd => {
+  const o = dspNew(1.3);
+  dspGrains(o, rnd, { len: 0.12, n: 70, f: [2500, 12000], g: 0.0022, amp: 0.8, kind: "noise", fall: 0.35, q: 0.9 });
+  dspNoise(o, rnd, { len: 0.08, type: "hp", f: [5000], a: 0.0003, d: 0.02, amp: 0.6 });
+  dspTone(o, rnd, { len: 0.35, f: [110, 38], glide: 0.06, a: 0.002, d: 0.12, amp: 0.9 });
+  dspNoise(o, rnd, { t: 0.02, len: 1.2, type: "lp", f: [600, 90], q: 0.7, a: 0.02, d: 0.35, amp: 0.8, brown: 0.7, rough: [18, 0.7] });
+  return o;
+});
 // ボットが現れた: 雲が「ポフッ」
 sfxDef("bot/puff", { bus: "sfx", gain: 0.2, jit: 0.02, pri: 1 }, rnd => {
   const o = dspNew(0.4);
@@ -327,6 +361,23 @@ sfxDef("blade/swing", { bus: "sfx", gain: 0.08, vars: 3, jit: 0.06, pri: 0 }, rn
   const o = dspNew(0.3);
   dspNoise(o, rnd, { len: 0.14, type: "bp", f: [700, 2300], q: 1.6, a: 0.07, d: 0.03, amp: 0.6 });
   dspNoise(o, rnd, { t: 0.08, len: 0.18, type: "bp", f: [2300, 800], q: 1.6, a: 0.01, d: 0.04, amp: 0.4 });
+  return o;
+});
+// ボムを投げた: 台から「ポンッ」と押し出す (低い破裂 + 短い風切り)
+sfxDef("bomb/throw", { bus: "sfx", gain: 0.14, vars: 3, jit: 0.05, pri: 0 }, rnd => {
+  const o = dspNew(0.3);
+  dspTone(o, rnd, { len: 0.1, f: [NOTE(-5), NOTE(-17)], glide: 0.03, a: 0.001, d: 0.03, amp: 0.7 });
+  dspNoise(o, rnd, { len: 0.06, type: "bp", f: [1400], q: 1.2, a: 0.001, d: 0.015, amp: 0.4 });
+  dspNoise(o, rnd, { t: 0.03, len: 0.18, type: "bp", f: [900, 2400], q: 1.4, a: 0.04, d: 0.05, amp: 0.25 });
+  return o;
+});
+// ボムの爆発: 泥がはじける「ボフッ」(低い胴鳴り + こもった破裂 + 泥のしぶき「ベシャ」)
+sfxDef("bomb/boom", { bus: "sfx", gain: 0.3, vars: 4, jit: 0.05, pri: 1 }, rnd => {
+  const o = dspNew(0.8);
+  dspTone(o, rnd, { len: 0.45, f: [130, 38], glide: 0.12, a: 0.002, d: 0.16, amp: 0.95 });
+  dspNoise(o, rnd, { len: 0.5, type: "lp", f: [1400, 160], q: 0.7, a: 0.002, d: 0.14, amp: 0.8, brown: 0.6, rough: [24, 0.5] });
+  dspNoise(o, rnd, { t: 0.02, len: 0.2, type: "bp", f: [700, 420], q: 1.1, a: 0.004, d: 0.05, amp: 0.5 });
+  dspGrains(o, rnd, { t: 0.04, len: 0.3, n: 14, f: [500, 2200], g: 0.012, amp: 0.3, kind: "noise", fall: 0.4, q: 1.2 });
   return o;
 });
 // 星を掘り尽くした

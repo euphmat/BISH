@@ -6,7 +6,7 @@
    - ブロックは素材のシート (render/block-tex.js) から位置で切り出して貼る → 同じ素材はつながって見える
    - 明るさ: 空気から遠いブロックほど暗い版を使う → 掘った穴や洞窟の縁が明るく浮かぶ
    - 空気に面した辺: 上・左に光、下・右に影。角が2辺とも空気なら丸く削る (葉・雲・崖がやわらかく見える)
-   - 掘った跡・洞窟は「奥の壁」(暗い版) を描き、手前の壁が落とす影を付ける
+   - 掘った跡には何も描かない (奥の壁は廃止 = 宇宙が見える。ユーザーの指示)
    - 光る素材 (水晶・キノコ・星核) は加算合成でにじませる
    引いているとき: 1セル1px の縮小画像 (data/planet.js) を1回で描く
    ========================================================= */
@@ -45,7 +45,7 @@ function drawPlanet(now){
   const gy0 = Math.max(1, w2g(player.y - CH / 2 / zoom)), gy1 = Math.min(D - 2, w2g(player.y + CH / 2 / zoom));
   if (gx0 > gx1 || gy0 > gy1) return;
   const wf = Math.floor(now / 300) % WATER_FRAMES;
-  const edge = Math.max(1, Math.round(bpx * 0.09)), pit = Math.max(2, Math.round(bpx * 0.32));
+  const edge = Math.max(1, Math.round(bpx * 0.09));
   const rad = bpx >= ROUND_PX ? bpx * 0.34 : 0;
   const glows = planetGlows;
   glows.length = 0;
@@ -54,20 +54,10 @@ function drawPlanet(now){
   for (let gy = gy0; gy <= gy1; gy++){
     const y0 = Math.floor(toScreenY(g2w(gy))), h = Math.floor(toScreenY(g2w(gy + 1))) - y0, sy = (gy & 3) * TILE;
     for (let gx = gx0; gx <= gx1; gx++){
-      const i = gy * D + gx, m = ORIG[i], bk = BACK[i];
-      if (!m && !bk) continue;
+      const i = gy * D + gx, m = ORIG[i];
+      if (!m || DEAD[i]) continue;   // 空気 (掘った跡も): 何も描かない
       const x0 = Math.floor(toScreenX(g2w(gx))), w = Math.floor(toScreenX(g2w(gx + 1))) - x0, sx = (gx & 3) * TILE;
       const up = cellAlive(i - D), dn = cellAlive(i + D), lf = cellAlive(i - 1), rt = cellAlive(i + 1);
-
-      // --- 空気 (掘った跡 / 洞窟の空洞): 奥の壁 + 手前の壁の影 ---
-      if (!m || DEAD[i]){
-        if (!bk) continue;   // 空の木・雲・海を掘った跡は、そのまま宇宙が見える
-        ctx.drawImage(sheetOf(bk, wf).back, sx, sy, TILE, TILE, x0, y0, w, h);
-        ctx.fillStyle = "rgba(0,0,0,.42)";
-        if (up) ctx.fillRect(x0, y0, w, pit);
-        if (lf) ctx.fillRect(x0, y0, pit, h);
-        continue;
-      }
 
       // --- ブロック ---
       const sh = sheetOf(m, wf), img = sh.lv[lightLevel(i)];
@@ -76,7 +66,6 @@ function drawPlanet(now){
       nBlocks++;
       if (clip){
         nClips++;
-        if (bk) ctx.drawImage(sheetOf(bk, wf).back, sx, sy, TILE, TILE, x0, y0, w, h);   // 削った角から奥の壁が見える
         ctx.save(); ctx.beginPath();
         ctx.roundRect(x0, y0, w, h, [tl ? rad : 0, tr ? rad : 0, br ? rad : 0, bl ? rad : 0]);
         ctx.clip();
