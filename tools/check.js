@@ -36,7 +36,8 @@
    8. 音: 全部の効果音を焼いて、割れ・無音・NaN・ループのつなぎ目・焼く時間とメモリを確かめる。
           仮の Web Audio で鳴らし (掘る・壊す・装備・BGM)、効果音と BGM の大きさのバランスを LUFS で測る
    9. アセット図鑑が組み立てられるか
-  10. バランス: 制作と強化に使う素材が星にある量に収まるか・星核にたどり着くまでの時間の見積もり・サブ機が買える頃
+  10. バランス: 制作と強化に使う素材が星にある量に収まるか・星核にたどり着くまでの時間の見積もり・サブ機が買える頃・
+      少しずつ強くなるか (1 時間に上がる段・ドリルが遅れないか・自機のレベルの上がり方)
    ========================================================= */
 
 const fs = require("fs"), path = require("path"), vm = require("vm");
@@ -71,6 +72,11 @@ const BUDGET = {
   subShare: [0.03, 0.3],     // 1 機目のサブ機が買える頃 (星核までの見積もりの割合。値段はユーザーの指示で 1,000)
   subGain: 1.1,              // サブ機なしだと、星核までの見積もりがこの倍より長い (サブ機が前提: ユーザーの指示)
   coreHours: [12, 24],         // 星核にたどり着くまでの見積もり (むだなく動いたとき)。地層を上から全部掘る硬さにした (ユーザーの指示) ので 12〜24 時間 (実際のプレイで 30 時間ほど)
+  // 少しずつ強くなる (ユーザーの声「クラウドボットが強化しやすすぎ・ドリルが強化しづらい・レベルアップが連続しすぎてインフレ」)。どれも見積もりの上で見る
+  lvPerHour: 25,             // どの武器も、1 時間に上がる段はこれまで (前は 1 時間に 50 段以上上がっていた)
+  drillBehind: 10,           // 地表を掘る間、ドリル (はじめから持っている主役の武器) がほかの武器より遅れる段はこれまで (覚醒の 1 つ分)
+  mePerHour: 3,              // 自機のレベルが 1 時間に上がる数はこれまで (前は 1 時間に 6)
+  meSurface: 0.5,            // 地表を掘りつくすころの自機のレベルは、星核に着くころのこの割合まで (前は 13 / 17 で、地表の間にほとんど上がりきっていた)
 };
 
 /* ===== 1. 構文と読み込み順 ===== */
@@ -2667,7 +2673,7 @@ function estimateCore(G, maxSubs){
   }
   const lv = {};
   for (const k of wk) lv[k] = E[k].cost ? 0 : 1;
-  const S = { hull: 1, cargo: 1, coat: 1, dock: 1, lv: 1, xp: 0, frag: 0, subs: 0, t: 0, items: 0 }, inv = new Float64Array(NM), subAt = [], phase = [];
+  const S = { hull: 1, cargo: 1, coat: 1, dock: 1, lv: 1, xp: 0, xpAll: 0, frag: 0, subs: 0, t: 0, items: 0 }, inv = new Float64Array(NM), subAt = [], phase = [];
   const maxHp = () => G.HULL_BASE + G.HULL_PER_LV * (S.lv - 1) + G.HULL[S.hull - 1].hp;
   // 地層 k の平均のブロックを壊すのに当てる回数 (地圧は 0 になったあと)
   const hitsOf = (k, dmg, pierce) => { let h = 0; for (let x = 1; x < NM; x++) if (cnt[k][x]) h += cnt[k][x] * Math.ceil(hps[k][x] / cnt[k][x] / (pierce ? dmg : G.blockDmg(dmg, x))); return h / tot[k]; };
@@ -2734,30 +2740,36 @@ function estimateCore(G, maxSubs){
       best.fn();
     }
   }
+  // 1 歩 = 自機の積載量ぶん (1 回の出撃。地層の 1% より多くはしない)。出撃のたびに買う (少しずつ強くなるかを見るため)
+  const trace = [];
+  const mark = k => trace.push({ t: S.t / 3600, k, me: S.lv, xp: S.xpAll, hull: S.hull, cargo: S.cargo, coat: S.coat, dock: S.dock, subs: S.subs, lv: Object.assign({}, lv) });
   for (let k = 0; k < NL - 1; k++){
-    const t0 = S.t, r0 = rates(k), n = tot[k] / 100;
-    for (let q = 0; q < Math.round(EST_CLEAR * 100); q++){
+    const t0 = S.t, r0 = rates(k), goal = tot[k] * EST_CLEAR;
+    for (let done = 0; done < goal - 1e-6;){
       const r = rates(k);
-      if (!(r.main + r.sub > 0)) return { hours: Infinity, phase };
+      if (!(r.main + r.sub > 0)) return { hours: Infinity, phase, trace };
+      const n = Math.min(goal - done, tot[k] / 100, G.CARGO[S.cargo - 1].cap), f = n / tot[k];
       S.t += n / (r.main + r.sub);
-      for (let x = 1; x < NM; x++){ const got = cnt[k][x] / 100; inv[x] += got; S.xp += got * G.MATS[x].xp * r.main / (r.main + r.sub); }   // (サブ機が持ち帰った分の経験値は入らない)
-      S.items += n; S.frag += n / G.FRAG_COST;
+      for (let x = 1; x < NM; x++){ const got = cnt[k][x] * f; inv[x] += got; const xp = got * G.MATS[x].xp * r.main / (r.main + r.sub); S.xp += xp; S.xpAll += xp; }   // (サブ機が持ち帰った分の経験値は入らない)
+      S.items += n; S.frag += n / G.FRAG_COST; done += n;
       while (S.xp >= G.xpNeed(S.lv)){ S.xp -= G.xpNeed(S.lv); S.lv++; }
       buyAll();
+      mark(k);
     }
     phase.push({ h: (S.t - t0) / 3600, first: 1 / r0.raw, last: 1 / rates(k).raw, lv: Object.assign({}, lv), hull: S.hull, cargo: S.cargo, dock: S.dock, me: S.lv, subs: S.subs, hp: maxHp() });
   }
   const k = NL - 1, line = rates(k), t = (G.SEA - G.LAYERS[k].d) * 2 / (line.main + 1e-9);
   S.t += t;
+  mark(k);
   phase.push({ h: t / 3600, first: 1 / line.raw, last: 1 / line.raw, lv: Object.assign({}, lv), hull: S.hull, cargo: S.cargo, dock: S.dock, me: S.lv, subs: S.subs, hp: maxHp() });
-  return { hours: S.t / 3600, phase, items: S.items, subAt, frag: S.frag };
+  return { hours: S.t / 3600, phase, items: S.items, subAt, frag: S.frag, trace };
 }
 head("10. バランス (星核までの道のり)");
 {
   hardPlanet(G);
   // 10-1. 制作と強化に使う素材の合計が、星にある量に収まるか (星は増えないので、超えると先へ進めなくなる)
   const supply = {}, need = {};
-  for (let i = 0; i < G.NCELL; i++) if (G.ORIG[i]){ const k = G.MATS[G.ORIG[i]].key; supply[k] = (supply[k] || 0) + 1; }
+  for (let i = 0; i < G.NCELL; i++) if (G.GEN[i]){ const k = G.MATS[G.GEN[i]].key; supply[k] = (supply[k] || 0) + 1; }   // (生まれたときの星。いまの ORIG は掘った所に水が流れ込んで変わっている)
   const add = c => { for (const m in c || {}) need[m] = (need[m] || 0) + c[m]; };
   for (const e of Object.values(G.EQUIPS)){ add(e.cost); (e.up || []).forEach(add); }
   delete need[G.FRAG_KEY];   // (覚醒の段のフラグメントは素材ではない: 下の「フラグメント」の行)
@@ -2782,6 +2794,23 @@ head("10. バランス (星核までの道のり)");
   check(solo.hours > est.hours * BUDGET.subGain, `サブ機が前提の硬さ: サブ機なしだと 約 ${solo.hours.toFixed(1)} 時間 (${(solo.hours / est.hours * 100 - 100).toFixed(0)}% 長い。目安 ${Math.round(BUDGET.subGain * 100 - 100)}% 以上)`);
   const [lo, hi] = BUDGET.coreHours;
   check(est.hours >= lo && est.hours <= hi, `星核にたどり着くまで 約 ${est.hours.toFixed(1)} 時間 (むだなく動いたとき。目安 ${lo}〜${hi} 時間。実際のプレイはこの 1.5〜2 倍・計算 ${ms.toFixed(0)}ms)`);
+  // 10-3. 少しずつ強くなるか (見積もりの出撃ごとの記録 est.trace で見る)
+  {
+    const tr = est.trace, keys = Object.keys(G.EQUIPS).filter(k => G.EQUIPS[k].dmg), nm = k => G.EQUIPS[k].name;
+    let most = [0, "", 0], me = [0, 0], behind = [0, "", 0];
+    for (let i = 0, j = 0; i < tr.length; i++){
+      while (tr[i].t - tr[j].t > 1) j++;   // tr[j] 〜 tr[i] = 1 時間
+      for (const k of keys){ const d = tr[i].lv[k] - tr[j].lv[k]; if (d > most[0]) most = [d, k, tr[j].t]; }
+      if (tr[i].me - tr[j].me > me[0]) me = [tr[i].me - tr[j].me, tr[j].t];
+      if (tr[i].k === 0) for (const k of keys){ const d = tr[i].lv[k] - tr[i].lv.drill_starter; if (d > behind[0]) behind = [d, k, tr[i].t]; }
+    }
+    const at = h => tr.find(r => r.t >= h) || tr[tr.length - 1], end0 = tr.filter(r => r.k === 0).pop(), last = tr[tr.length - 1];
+    console.log(`    経過: ${[1, 2, 3, 5].map(h => { const r = at(h); return `${h}h ドリル ${r.lv.drill_starter}・${nm("bot_cloud")} ${r.lv.bot_cloud}・自機 Lv${r.me}`; }).join(" / ")}`);
+    check(most[0] <= BUDGET.lvPerHour, `武器は少しずつ強くなる: 1 時間に上がる段は いちばん多くて ${most[0]} 段 (${nm(most[1])}・${most[2].toFixed(1)}h から。目安 ${BUDGET.lvPerHour} 段まで)`);
+    check(behind[0] <= BUDGET.drillBehind, `地表を掘る間、ドリルはほかの武器より ${BUDGET.drillBehind} 段以上は遅れない (いちばん遅れて ${behind[0]} 段: ${behind[1] ? nm(behind[1]) : "-"}・${behind[2].toFixed(1)}h)`);
+    check(me[0] <= BUDGET.mePerHour && end0.me <= last.me * BUDGET.meSurface,
+      `自機のレベルは少しずつ上がる: 1 時間に いちばん多くて ${me[0]} (目安 ${BUDGET.mePerHour} まで)・地表を掘りつくすころ Lv${end0.me} → 星核のころ Lv${last.me} (地表の間は ${BUDGET.meSurface * 100}% まで)`);
+  }
 }
 
 const late = consoleLog.filter(([l]) => l !== "log").slice(bootWarns.length);

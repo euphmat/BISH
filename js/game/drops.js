@@ -360,7 +360,7 @@ function updateDrops(dt, now){
     if (d2 < get2){
       const n = D_.cnt[i], t = dropColAdd(c, m, n);   // 積めた数 (game/cargo.js・game/sub.js。フラグメントは state.frag へ)
       if (t > 0 && c >= DROP_SHIPS){ flowerGot(c, m, t, now); if (!C.own[c]) panelDirty = true; }   // フラワーボット: 持ち主の船へ飛ばして見せる (音は届いたとき: game/bot.js)
-      else if (t > 0 && !c){ if (m === DROP_FRAG) frag += t; else { got += t; if (MATS[m].xp >= 6) rare = 1; } }
+      else if (t > 0 && !c){ if (m === DROP_FRAG) frag += t; else { got += t; if (MATS[m].rare) rare = 1; } }
       if (t >= n){ dropActRemove(i); dropFree(i); }
       else { D_.cnt[i] = n - t; D_.items -= t; D_.st[i] = 1; D_.dirty = true; if (!t){ C.on[c] = 0; C.on[C.own[c]] = 0; } }   // 積みきれなかった分は、その場に落ちる
       continue;

@@ -492,7 +492,7 @@ function subWant(){
     const k = MATS[m].key;
     let have = (state.mats[k] || 0) + (state.cargo[k] || 0);
     for (const S of state.subs) have += S.cargo[k] || 0;
-    V[m] = state.skip[k] ? 0 : ((need[k] || 0) > have ? 6 : SUB_USED[m] ? 2 : 0.5) * (1 + MATS[m].xp / 10);
+    V[m] = state.skip[k] ? 0 : ((need[k] || 0) > have ? 6 : SUB_USED[m] ? 2 : 0.5) * (1 + MATS[m].xp / 25);   // (めずらしさ = 経験値。硬い素材ほど多い)
   }
 }
 

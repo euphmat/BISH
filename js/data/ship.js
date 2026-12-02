@@ -53,7 +53,7 @@ function hullUpgrade(){
    cap = 積める個数 / cost = その段へ上げるのに使う素材 (Lv 1 は最初から)。木材だけ (ユーザーの指示)
    序盤のやわらかい層ではすぐ満杯になり、後半はドリルが強くなって1回の出撃で掘る数が増えるので、大きく伸ばす */
 const CARGO_CAP = [60, 65, 80, 100, 105, 125, 150, 160, 185, 220, 230, 260, 300, 315, 350, 400, 420, 470, 550, 580, 645, 750, 785, 870, 1000, 1040, 1145, 1300];
-const CARGO_COST = rampCost(CARGO_CAP.length - 1, { wood: [18, 336] });
+const CARGO_COST = rampCost(CARGO_CAP.length - 1, { wood: [44, 218] });   // なだらかに (少しずつ大きくなるように。前は 18 → 336 で、はじめの段が安すぎた)
 const CARGO = CARGO_CAP.map((cap, i) => i ? { cap, cost: CARGO_COST[i - 1] } : { cap });
 const cargoLv = () => clamp(Math.floor(state.cargoLv) || 1, 1, CARGO.length);
 const cargoCap = lv => CARGO[(lv || cargoLv()) - 1].cap;
@@ -70,7 +70,7 @@ function cargoUpgrade(){
    泥を焼き固めた装甲板で機体をおおい、深い所の「早く減る」分をやわらげる: 深さで増える倍率 (energyMulR の + の分) が COAT_PCT % 小さくなる
    (最大でも 30% = 中心で ×12.1 → ×8.8。地表での減り方は変わらない)。サブ機にも効く。段が上がるほど機体の装甲板が増える (coatStage → svg/ship.js の ship/coat) */
 const COAT_PCT = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30];
-const COAT_COST = rampCost(COAT_PCT.length - 1, { mud: [8, 45] });
+const COAT_COST = rampCost(COAT_PCT.length - 1, { mud: [12, 36] });
 const COAT = COAT_PCT.map((pct, i) => i ? { pct, cost: COAT_COST[i - 1] } : { pct });
 const coatLv = () => clamp(Math.floor(state.coatLv) || 1, 1, COAT.length);
 const coatPct = lv => COAT[(lv || coatLv()) - 1].pct;

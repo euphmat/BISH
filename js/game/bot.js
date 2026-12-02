@@ -243,7 +243,7 @@ function flowerFlyStep(now){
   for (let h = 0; h < FLOWER_FLY_MAX; h++){
     if (!F.on[h] || now - F.at[h] < F.dur[h]) continue;
     F.on[h] = 0; F.live--;
-    if (!F.own[h] && F.n[h]){ got += F.n[h]; if (MATS[F.m[h]].xp >= 6) rare = 1; }
+    if (!F.own[h] && F.n[h]){ got += F.n[h]; if (MATS[F.m[h]].rare) rare = 1; }
   }
   if (got) sndPickup(got, rare, now);
 }

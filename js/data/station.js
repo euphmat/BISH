@@ -13,7 +13,7 @@ const FACILITIES = {
   dock: {
     name: "修復ドック", icon: "dock", stat: "耐久の回復", pre: "+", unit: "/秒",
     val: [REPAIR_RATE, 6, 7, 8, 9, 10, 12, 13, 15, 18, 19, 22, 27, 29, 33, 40],
-    up: rampCost(15, { grass: [12, 222] }),   // 草だけ (ユーザーの指示)
+    up: rampCost(15, { grass: [35, 139] }),   // 草だけ (ユーザーの指示)。なだらかに (少しずつ速くなるように)
   },
 };
 const FAC_KEYS = Object.keys(FACILITIES);

@@ -19,7 +19,7 @@
 const BS = 24;               // ブロック1辺 (ワールド単位)
 const PLANET_NAME = "はじまりの星";
 const PLANET_SEED = 7;
-const PLANET_VER = 9;        // 生成の中身・保存の形を変えたら上げる (古い破壊ビットマップを読まない)
+const PLANET_VER = 10;       // 生成の中身・保存の形を変えたら上げる (古い破壊ビットマップを読まない)
 const SEA = 178;             // 海面の半径 (ブロック数)。地方ごとの地形はこれを基準に上下する
 const GC = 234;              // 格子の中心 (惑星の中心のセル)
 const D = GC * 2 + 1;        // 格子の幅
@@ -55,9 +55,9 @@ function blockAlive(gx, gy){
 const SURFACE_D = 7.5;       // 地表の厚さ (草原の草の厚さと同じ。草の下からが地中)
 const LAYERS = [
   { name: "地表",   d: -Infinity, hp: 1 },
-  { name: "浅い層", d: SURFACE_D, hp: 250 },
-  { name: "深い層", d: 26,        hp: 280 },
-  { name: "地底",   d: 60,        hp: 350 },   // 岩盤と星核もここ
+  { name: "浅い層", d: SURFACE_D, hp: 180 },   // (少しずつ強くなるように武器の強化をなだらかにしたので、250 / 280 / 350 から下げた)
+  { name: "深い層", d: 26,        hp: 200 },
+  { name: "地底",   d: 60,        hp: 250 },   // 岩盤と星核もここ
 ];
 const PRESS_MAX = 2000;      // 上の地層が手つかずのときの地圧
 const layers = {
@@ -113,6 +113,7 @@ const CAVE_SHROOM = 0.42;       // 浅い洞窟の石の壁に生えるキノコ
 const FRUIT_RING = 0.9;         // 大樹の森と林の木を縁どる果実の多さ (フルーツボムの強化に使う)
 const ICE_SPIRE = 0.62;         // 雪の山脈に立つ氷の柱の多さ (フロストレイの強化に使う)
 const OCEAN_SAND = 0.36;      // 海の下の石の層の中の砂の溜まり (ノイズがこれより上。小さいほど多い)
+const PEBBLE = 0.6;             // 草原と林の草の中の砂利の溜まり (ノイズがこれより上。小さいほど多い。ドリルの強化に使う)
 const angIdx = th => ((Math.floor((th + Math.PI) / (Math.PI * 2) * ANG_N) % ANG_N) + ANG_N) % ANG_N;
 const ANG_H = new Float32Array(ANG_N), ANG_B = new Uint8Array(ANG_N), ANG_SEAW = new Float32Array(ANG_N);
 (function buildAngles(){
@@ -184,7 +185,9 @@ function solidMaterial(gx, gy, r, d, a){
   if (ANG_SEAW[a] > 0.18 && h < SEA + 3.5 && d < 3) return M.sand;
   switch (b){
     case "meadow": case "grove":
-      if (d < SURFACE_D) return M.grass;   // 草は厚く (修復ドックの強化に使う)
+      // 草は厚く (修復ドックの強化に使う)。草の中には砂利の溜まり (ドリルの強化に使う。ユーザーの声「ドリルが強化しづらい」:
+      //   地表の砂利が雪山と海の底にしか無く、少なすぎた。宇宙基地のまわりの地面にもあって、はじめから集められる)
+      if (d < SURFACE_D) return d >= 1.5 && vnoise(gx / 3.5, gy / 3.5, S + 14) > PEBBLE ? M.gravel : M.grass;
       if (d < 10) return M.soil;
       break;
     case "forest":
