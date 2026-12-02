@@ -377,14 +377,15 @@ EQUIPS の `slot` はスロットの **種類** (nose / wing / bomb / bot)。SLO
 - 開発者表示 (F3 / 設定 / `?dev`) の目安 (PC): **update < 2ms ・ draw < 8ms ・ ブロック < 4,000 ・ 焼いた画像の合計 < 64MB**
 - check.js の予算 (BUDGET) を超えたら、まず作りを見直す。予算を上げるのはユーザーに相談してから
 
-## 公開 (GitHub Pages。ユーザーの指示: push するたびに毎回デプロイ)
+## ブランチと公開 (GitHub Pages。ユーザーの指示: ブランチは master 1 つ・master を常に公開)
 
-- `.github/workflows/pages.yml`: **どのブランチに push しても** その中身を https://euphmat.github.io/BISH/ に出す (最後に push したものが出る)。手で出すときは Actions の「Pages」→ Run workflow
+- **ブランチは `master` だけ** (ユーザーの指示)。作業ブランチ・PR は作らず、`master` に直接コミットして push する。ほかのブランチができたら `master` に入れて消す
+- `.github/workflows/pages.yml`: **`master` に push するたびに** その中身を https://euphmat.github.io/BISH/ に出す (check.js が見る)。手で出すときは Actions の「Pages」→ Run workflow
 - ビルドは無い。遊ぶのに要るもの (index.html・favicon.svg・css・js・audio と図鑑 tools/gallery.*) だけを `_site` に集めて出す。
   **遊ぶのに要る場所を増やしたら「集める」にも足す** (check.js が index.html・音楽と見比べる)
 - 出すときに CSS と JS の読み込みへ版 (`?v=コミット`) を付ける (Pages は 10 分キャッシュさせるので、新しい index.html と古い CSS が混ざってアップデート情報が素のまま出たことがある)。
   手元の index.html には版を書かない (ワークフローが付ける)
-- GitHub の設定: Pages の Source は「GitHub Actions」、環境 `github-pages` はどのブランチからも出せる (ブランチの決まりなし)
+- GitHub の設定: Pages の Source は「GitHub Actions」、GitHub の既定のブランチは `master`
 
 ## セーブ
 

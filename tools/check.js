@@ -444,19 +444,19 @@ softPlanet(G);
     `アップデート情報: ${N.length} 回分・${N.reduce((s, n) => s + n.items.length, 0)} 項目 (いちばん新しいのは ${N[0].v})・設定ボタンの左・読んでいなければ点・開くとゲームが止まる・ほかの画面とは同時に開かない`);
 }
 
-/* GitHub Pages (ユーザーの指示: push するたびに毎回デプロイ。.github/workflows/pages.yml):
-   どのブランチの push でも出す・index.html が読むもの・音楽・図鑑を「集める」に全部入れている */
+/* GitHub Pages (ユーザーの指示: ブランチは master 1 つだけ・master に push するたびに毎回デプロイ。.github/workflows/pages.yml):
+   master の push で出す・index.html が読むもの・音楽・図鑑を「集める」に全部入れている */
 {
   const wf = fs.readFileSync(path.join(ROOT, ".github/workflows/pages.yml"), "utf8"), html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   const have = new Set(((wf.match(/cp -R ([^\n]+) _site\//) || [])[1] || "").trim().split(/\s+/)), need = new Set(["index.html", G.MUSIC_SRC.split("/")[0]]);
   for (const m of html.matchAll(/(?:src|href)="([^"#:]+)"/g)) need.add(m[1].split("/")[0]);
-  const miss = [...need].filter(n => !have.has(n)), gal = /cp tools\/gallery\.html tools\/gallery\.js _site\/tools\//.test(wf), every = /branches: \["\*\*"\]/.test(wf);
+  const miss = [...need].filter(n => !have.has(n)), gal = /cp tools\/gallery\.html tools\/gallery\.js _site\/tools\//.test(wf), every = /branches: \["master"\]/.test(wf);
   // 古い CSS / JS が残らないように、出すときに読み込みへ版 ?v= を付ける (同じ式で、index.html の CSS / JS の読み込みが全部置きかわるか)
   const refRe = /((?:src|href)="[^"?#:]+\.(?:css|js))"/g, nRef = (html.match(refRe) || []).length;
   const ver = /sed -i -E 's@\(\(src\|href\)="\[\^"\?#:\]\+\\\.\(css\|js\)\)"@\\1\?v='"\$v"'"@g'/.test(wf) && (html.replace(refRe, '$1?v=x"').match(/\?v=x"/g) || []).length === nRef && nRef > 0;
-  check(!miss.length && gal && every && ver, `GitHub Pages: ` + (miss.length ? `出していない ${miss.join(", ")} (.github/workflows/pages.yml の「集める」に足す)` : !gal ? "図鑑 (tools/gallery.*) を出していない" : !every ? "どのブランチの push でも出す設定になっていない" :
+  check(!miss.length && gal && every && ver, `GitHub Pages: ` + (miss.length ? `出していない ${miss.join(", ")} (.github/workflows/pages.yml の「集める」に足す)` : !gal ? "図鑑 (tools/gallery.*) を出していない" : !every ? "master の push で出す設定になっていない" :
     !ver ? "CSS と JS の読み込みに版 ?v= を付けていない (古いファイルが残ってこわれる)" :
-    `どのブランチの push でも出す・遊ぶのに要るもの (${[...need].join("・")}) と図鑑を全部出している・CSS と JS の読み込み ${nRef} 個に版を付けて古いものを残さない`));
+    `master の push で出す・遊ぶのに要るもの (${[...need].join("・")}) と図鑑を全部出している・CSS と JS の読み込み ${nRef} 個に版を付けて古いものを残さない`));
 }
 
 /* ===== 4. SVG アセット ===== */

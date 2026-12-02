@@ -1,12 +1,12 @@
-# GitHub Pages へのデプロイ (ユーザーの指示: push するたびに毎回)
-# どのブランチに push しても、そのブランチの中身を https://euphmat.github.io/BISH/ に出す (最後に push したものが出る)。
+# GitHub Pages へのデプロイ (ユーザーの指示: ブランチは master 1 つだけ。master に push するたびに毎回)
+# master に push すると、その中身を https://euphmat.github.io/BISH/ に出す。
 # ビルドは無い (素の HTML / CSS / JS)。遊ぶのに要るファイルだけを _site に集めて出す。
 # 遊ぶのに要る場所 (フォルダ・ファイル) を増やしたら、下の「集める」にも足す (check.js が index.html と見比べる)
 name: Pages
 
 on:
   push:
-    branches: ["**"]
+    branches: ["master"]
   workflow_dispatch:
 
 permissions:
