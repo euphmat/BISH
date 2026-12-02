@@ -130,6 +130,11 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 4h11L21.5 9.5 12 20.5 2.5 9.5z"/><path d="M2.5 9.5h19M9 4 7.5 9.5 12 20.5l4.5-11L15 4"/></svg>
         <span>強化</span>
       </button>
+      <button id="mMenuNews" class="mmbtn" aria-label="アップデート情報を開く">
+        <i class="nw-dot" id="mNewsDot" hidden></i>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h8.5L18.5 7.5V20.5H6z"/><path d="M14.5 3.5v4h4"/><path d="M9 11.5h6.5M9 14.5h6.5M9 17.5h4"/></svg>
+        <span>更新情報</span>
+      </button>
       <button id="mMenuGear" class="mmbtn" aria-label="設定を開く">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33 1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82 1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         <span>設定</span>
@@ -154,6 +159,10 @@
           <div class="ph-k">PLANET</div>
           <div class="ph-name" id="planetName"></div>
         </div>
+        <button id="newsBtn" class="icon-btn" title="アップデート情報" aria-label="アップデート情報">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h8.5L18.5 7.5V20.5H6z"/><path d="M14.5 3.5v4h4"/><path d="M9 11.5h6.5M9 14.5h6.5M9 17.5h4"/></svg>
+          <i class="nw-dot" id="newsDot" hidden></i>
+        </button>
         <button id="gearBtn" class="icon-btn" title="設定" aria-label="設定">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33 1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82 1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
@@ -214,6 +223,17 @@
         <span class="cgm-hico" id="cgmHatchIco"></span><b>捨てる</b>
         <button id="cgmUndo" class="cgm-undo" hidden></button>
       </div>
+    </div>
+  </div>
+
+  <!-- ================= アップデート情報 (ui/news.js。中身は data/news.js) ================= -->
+  <div id="newsOverlay">
+    <div class="news-card plate" role="dialog" aria-modal="true" aria-labelledby="newsTitle">
+      <div class="settings-head">
+        <h3 id="newsTitle">アップデート情報</h3>
+        <button id="newsClose" class="icon-btn" aria-label="閉じる">×</button>
+      </div>
+      <div class="news-list" id="newsList"></div>
     </div>
   </div>
 
@@ -282,6 +302,7 @@
 <script src="js/data/equipment.js"></script>
 <script src="js/data/ship.js"></script>
 <script src="js/data/station.js"></script>
+<script src="js/data/news.js"></script>
 <script src="js/sound/synth.js"></script>
 <script src="js/sound/sfx.js"></script>
 <script src="js/sound/mat-sfx.js"></script>
@@ -328,6 +349,7 @@
 <script src="js/ui/title.js"></script>
 <script src="js/ui/minimap.js"></script>
 <script src="js/ui/settings.js"></script>
+<script src="js/ui/news.js"></script>
 <script src="js/ui/devhud.js"></script>
 <script src="js/ui/equip-modal.js"></script>
 <script src="js/ui/cargo-modal.js"></script>

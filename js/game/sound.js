@@ -125,7 +125,7 @@ function sndZoom(z){
 /* ---------- 毎フレーム ---------- */
 function updateSound(dt, now){
   if (!snd.ctx) return;
-  const run = started && !isPaused(), menu = settingsOpen || equipOpen;
+  const run = started && !isPaused(), menu = settingsOpen || equipOpen || newsOpen;
 
   // --- ドリルのモーター ---
   const de = equippedIn("nose"), hasDrill = !!(de && de.kind === "drill");

@@ -195,6 +195,8 @@
   .udock { max-height:60dvh; padding:10px 12px 12px; overscroll-behavior:contain; }
   .uw { height:38px; }
   .mmbtn .pt-dot { top:6px; right:7px; }
+  .mmbtn .nw-dot { top:6px; right:7px; }
+  .news-card { width:auto; max-width:none; margin:0 14px; padding:16px 16px calc(8px + env(safe-area-inset-bottom)); max-height:88dvh; border-radius:14px; }
 
   /* ---- オーバーレイ (START / 設定) ---- */
   .overlay { padding:calc(20px + env(safe-area-inset-top)) 18px calc(20px + env(safe-area-inset-bottom)); overflow-y:auto; gap:12px; }
@@ -220,8 +222,8 @@
   #stickKnob { width:46px; height:46px; margin:-23px 0 0 -23px; }
   #mBtns { right:calc(134px + env(safe-area-inset-right)); bottom:calc(10px + env(safe-area-inset-bottom)); }
   .mbtn { width:50px; height:44px; }
-  #mMenu { flex-direction:row; bottom:calc(10px + env(safe-area-inset-bottom)); left:calc(10px + env(safe-area-inset-left)); }
-  .mmbtn { width:52px; height:48px; border-radius:12px; }
+  #mMenu { flex-direction:row; gap:6px; bottom:calc(10px + env(safe-area-inset-bottom)); left:calc(10px + env(safe-area-inset-left)); }
+  .mmbtn { width:50px; height:48px; border-radius:12px; }   /* 4 つ並べても、真ん中の帰還の集計のカードに届かない */
   .mmbtn svg { width:20px; height:20px; }
   #mapFrame { width:76px; height:76px; bottom:calc(128px + env(safe-area-inset-bottom)); }
   #titleArt { width:min(300px, 60%); }

@@ -23,6 +23,7 @@ function setCargoModal(open){
   if (open){
     if (settingsOpen) setSettings(false);
     if (equipOpen) setEquipModal(false);
+    if (newsOpen) setNews(false);
     if (typeof setSheet === "function") setSheet(false);   // スマホ: 右パネル (下から出るシート) は閉じる
   }
   cargoOpen = open;

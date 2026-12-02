@@ -219,7 +219,8 @@ function boot(){
     ck, ckVerify, CK, CK_PMAX, CK_MEM, CK_BUDGET_CELLS, ckE, drawPlanet, planetVer: () => planetVer, frameGap, rafMs: () => rafMs, FPS_CAP, whWing, mmBg, drawMinimap, DPR: () => DPR,
     trackFrameRate, setDprCap, dprCap: () => dprCap, dprTop: () => dprTop, applyPowerSave,
     fragChargeAdd, crystalHit, CSH_MAX, crystalFxStat: () => ({ n: csh.n, shard: cfx.shard || [], glint: cfx.glint || {} }), spareEquips, onSub, isEquipped, waterTouchesPlayer, SUB_R, DROP_GET_R, renderEquipModal, drawSub, updatePanel,
-    stickAxis, stickSnap, touchAxis, readMoveInput, STICK_DEAD, STICK_SNAP };})()`,
+    stickAxis, stickSnap, touchAxis, readMoveInput, STICK_DEAD, STICK_SNAP,
+    NEWS, NEWS_TAGS, setNews, setSettings, get newsOpen(){ return newsOpen; }, get settingsOpen(){ return settingsOpen; } };})()`,
     context, { filename: "bish-bundle.js" });
   let t = 0;
   // ms = 画面のリフレッシュの間隔 (省くと 60Hz)
@@ -401,6 +402,40 @@ softPlanet(G);
   if (!(zi("#mBtns") > zi("#stickZone"))) bad.push("» / ズームのボタンがスティックの場所より下にある (css/mobile.css の z-index)");
   check(!bad.length, bad.length ? `スマホのスティック: ${bad.join(" | ")}` :
     `スマホのスティック: 触れた所が中心 (触れただけ・端に触れても動かない)・速さ 遊びの外 ${mStart.toFixed(2)} → 半分 ${mHalf.toFixed(2)} → 9 割で 1・指のふるえで向きが揺れない・8 方向に ${G.STICK_SNAP}° 吸い付く`);
+}
+
+/* アップデート情報 (ユーザーの指示: 設定ボタンの左に。どんな変更をしたか分かりやすく書いていく。data/news.js・ui/news.js) */
+{
+  const bad = [], N = G.NEWS, html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  N.forEach((n, i) => {
+    if (!/^\d{4}-\d{2}-\d{2}(-\d+)?$/.test(n.v)) bad.push(`v「${n.v}」は YYYY-MM-DD (同じ日の 2 つ目は -2)`);
+    if (i && !(n.v < N[i - 1].v)) bad.push(`${n.v} が ${N[i - 1].v} より上にない (新しいものが上・同じ v は 1 つ)`);
+    if (!n.title) bad.push(`${n.v}: 見出しが無い`);
+    if (!Array.isArray(n.items) || !n.items.length) bad.push(`${n.v}: 項目が無い`);
+    for (const it of n.items || []){
+      if (!G.NEWS_TAGS[it[0]]) bad.push(`${n.v}: 種類「${it[0]}」(new / up / bal / fix)`);
+      if (typeof it[1] !== "string" || !it[1] || /[<>`]/.test(it[1])) bad.push(`${n.v}: 文に HTML やコードの印「${String(it[1]).slice(0, 20)}」`);
+    }
+  });
+  if (!(html.indexOf('id="newsBtn"') > 0 && html.indexOf('id="newsBtn"') < html.indexOf('id="gearBtn"') && html.indexOf('id="mMenuNews"') < html.indexOf('id="mMenuGear"')))
+    bad.push("ボタンが設定ボタンの左 (前) にない");
+  // まだ読んでいなければ点 → 開くと読んだことになり点が消える・いちばん新しいものだけ NEW・ゲームが止まる・ほかの画面とは同時に開かない
+  G.state.newsSeen = "";
+  B.fire("settingsClose", "click", {}); B.fire("newsClose", "click", {});
+  const dot0 = !B.els.newsDot.hidden && !B.els.mNewsDot.hidden;
+  B.fire("newsBtn", "click", {});
+  const h = B.els.newsList._h || "", nNew = (h.match(/nw-new/g) || []).length;
+  if (!dot0 || !G.newsOpen || G.state.newsSeen !== N[0].v || !B.els.newsDot.hidden || !B.els.mNewsDot.hidden) bad.push(`点 ${dot0} → 開いて ${G.newsOpen}・読んだ ${G.state.newsSeen}・点 ${!B.els.newsDot.hidden}`);
+  if (nNew !== 1 || (h.match(/<li>/g) || []).length !== N.reduce((s, n) => s + n.items.length, 0)) bad.push(`はじめて開いて NEW ${nNew} 個・項目 ${(h.match(/<li>/g) || []).length}`);
+  if (!/newsOpen/.test(G.isPaused.toString())) bad.push("開いている間ゲームが止まらない (isPaused)");
+  G.setSettings(true);
+  if (G.newsOpen || !G.settingsOpen) bad.push("設定を開いてもアップデート情報が閉じない");
+  B.fire("mMenuNews", "click", {});
+  if (!G.newsOpen || G.settingsOpen) bad.push("アップデート情報を開いても設定が閉じない");
+  B.fire("window", "keydown", { key: "Escape", code: "Escape", target: {}, preventDefault(){} });
+  if (G.newsOpen) bad.push("Esc で閉じない");
+  check(!bad.length, bad.length ? `アップデート情報: ${bad.join(" | ")}` :
+    `アップデート情報: ${N.length} 回分・${N.reduce((s, n) => s + n.items.length, 0)} 項目 (いちばん新しいのは ${N[0].v})・設定ボタンの左・読んでいなければ点・開くとゲームが止まる・ほかの画面とは同時に開かない`);
 }
 
 /* ===== 4. SVG アセット ===== */

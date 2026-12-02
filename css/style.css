@@ -696,6 +696,29 @@ body.rescuing #riskEdge { opacity:1; background:radial-gradient(ellipse at cente
 .vol:focus-visible { outline:2px solid var(--cyan); outline-offset:4px; border-radius:4px; }
 .vol-v { font-size:13px; text-align:right; color:var(--cyan); font-variant-numeric:tabular-nums; }
 
+/* ---------- アップデート情報 (ui/news.js。中身は data/news.js) ---------- */
+#newsOverlay { position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.72); z-index:60; }
+#newsOverlay.open { display:flex; }
+.news-card { width:480px; max-width:90%; max-height:86%; display:flex; flex-direction:column; padding:18px 22px 10px; }
+.news-list { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; margin:0 -10px; padding:0 10px; }
+.nw { padding:12px 0 14px; border-top:1px solid rgba(255,255,255,.08); }
+.nw-head { display:flex; align-items:center; gap:8px; margin-bottom:9px; }
+.nw-new { flex:none; font-size:9.5px; font-weight:800; letter-spacing:.08em; color:#04222b; background:var(--cyan); padding:1px 5px; border-radius:3px; }
+.nw-date { flex:none; font-size:11px; color:var(--dim); letter-spacing:.06em; font-variant-numeric:tabular-nums; }
+.nw-title { font-size:14px; font-weight:700; letter-spacing:.04em; }
+.nw-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
+.nw-list li { display:grid; grid-template-columns:36px 1fr; gap:9px; align-items:start; }
+.nw-tag { font-size:10px; line-height:16px; text-align:center; border:1px solid currentColor; border-radius:3px; margin-top:2px; }
+.nw-tag.new { color:var(--cyan); }
+.nw-tag.up  { color:var(--hp); }
+.nw-tag.bal { color:var(--warn); }
+.nw-tag.fix { color:#ff8a7a; }
+.nw-t { font-size:12.5px; line-height:1.7; color:var(--text); }
+/* まだ読んでいないお知らせの点 (設定ボタンの左のボタン) */
+#newsBtn { position:relative; }
+.nw-dot { position:absolute; top:-2px; right:-2px; width:9px; height:9px; border-radius:50%; background:var(--cyan); box-shadow:0 0 8px var(--cyan); pointer-events:none; }
+.nw-dot[hidden] { display:none; }
+
 /* ===== サブ機・フラグメント (game/sub.js・game/crystal.js) ===== */
 /* HUD のサブ機の行 (4 機まで。2 列に並べる。1 機だけなら 1 列): 番号・様子・耐久 (緑)・積み荷 (金) */
 .sub-rows { display:grid; grid-template-columns:1fr 1fr; gap:3px; }

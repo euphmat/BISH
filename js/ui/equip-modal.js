@@ -38,6 +38,7 @@ function setEquipModal(open, who){
   if (!eqmSub()) eqmWho = "main";
   if (open && settingsOpen) setSettings(false);
   if (open && cargoOpen) setCargoModal(false);   // 積み荷の画面とは同時に開かない
+  if (open && newsOpen) setNews(false);          // アップデート情報とも
   if (open && typeof setSheet === "function") setSheet(false);   // スマホ: 右パネル (下から出るシート) は閉じる
   equipOpen = open;
   sfx(open ? "eq/open" : "eq/close");
