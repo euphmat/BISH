@@ -34,6 +34,19 @@ jobs:
           cp -R index.html favicon.svg css js audio _site/
           cp tools/gallery.html tools/gallery.js _site/tools/
 
+      # Pages はファイルを 10 分キャッシュさせる。新しい index.html と古い CSS / JS が混ざると見た目や動きがこわれる
+      # (アップデート情報が素のまま出たことがある)。読み込みにコミットの版 ?v= を付けて、公開するたびに必ず新しく読ませる
+      - name: CSS と JS の読み込みに版を付ける
+        run: |
+          v="${GITHUB_SHA::8}"
+          for f in _site/index.html _site/tools/gallery.html; do
+            n=$(grep -oE '(src|href)="[^"?#:]+\.(css|js)"' "$f" | wc -l)
+            sed -i -E 's@((src|href)="[^"?#:]+\.(css|js))"@\1?v='"$v"'"@g' "$f"
+            m=$(grep -o "?v=$v" "$f" | wc -l)
+            echo "$f: $m / $n"
+            test "$n" -gt 0 && test "$m" -eq "$n"
+          done
+
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v4
