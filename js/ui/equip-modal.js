@@ -9,7 +9,9 @@
    - 予備の装備をタップ → その種類の空いている受け口に付く
    - 空きの受け口をタップ → 付けられる予備が1つならそれが付く。いくつもあれば、それらが光り、次にタップしたものがその受け口に付く
    - ドラッグ中は、付けたらどう見えるかを機体にそのまま映す
-   予備の欄には、まだ作っていない装備も鍵つきで薄く並べる (制作の素材だけ。制作は右パネルのタブ・宇宙基地で)
+   予備の欄は小さなタイルの格子 (スマホでも 1 画面に収まるように)。まだ作っていない装備も薄く並べる (制作の素材だけ)。
+     押すと強化の画面でその装備が開く (panelGo。制作は宇宙基地で)
+   機体の枠は画面の高さから大きさを決める (css の .eqm-ship-box)。縮めて切れることはない
    サブ機を持っていれば、見出しの切り替え (自機 | サブ1 | … | サブ4) で、サブ機の装備も同じように付け替えられる (game/sub.js)。
      装備は1つずつ: ほかの機体に付いている装備は予備に出ない (外すと予備に入る)
    装備は「機体の上」か「予備」のどちらか1か所にだけ出す (同じ絵を何度も並べない)。
@@ -22,7 +24,7 @@ let eqmPreview = null;   // ドラッグ中に機体へ映す装備の組み合�
 let eqmGhost = null;
 let eqmPick = null;      // 空きの受け口をタップして選んでいる (次にタップした予備をここへ付ける)
 let eqmWho = "main";     // 付け替えている機体 ("main" = 自機 / "0"〜"3" = サブ機 k)
-const eqmEl = { root: $("equipOverlay"), ship: $("eqmShip"), sockets: $("eqmSockets"), inv: $("eqmInv"), stat: $("eqmStat"), bay: $("eqmBotBay"), who: $("eqmWho") };
+const eqmEl = { root: $("equipOverlay"), invWrap: $("eqmInvWrap"), ship: $("eqmShip"), sockets: $("eqmSockets"), inv: $("eqmInv"), stat: $("eqmStat"), bay: $("eqmBotBay"), who: $("eqmWho") };
 // 付け替えているサブ機 (自機なら null) / 付け替えている機体の装備
 const eqmSub = () => { const s = eqmWho === "main" ? null : subs[+eqmWho]; return s && s.S ? s : null; };
 const eqmEq = () => { const s = eqmSub(); return s ? s.S.equip : state.equip; };
@@ -82,14 +84,14 @@ function renderEquipModal(justSlot){
   const locked = Object.keys(EQUIPS).filter(k => !state.owned[k] && EQUIPS[k].cost);
   eqmEl.inv.innerHTML = spares.length || locked.length ? spares.map(k => {
     const e = EQUIPS[k], dragging = d && d.key === k;
-    return `<button class="inv-item k-${e.slot}${dragging ? " lifted" : ""}${fits.includes(k) ? " fit" : ""}" data-key="${k}" title="${SLOTS[e.slot].name}へドラッグ (タップでも付く)">
-      ${svgUse(e.icon || e.art, "inv-svg")}<b>${e.name}<em>Lv${weaponLv(e)}</em></b><small>${SLOTS[e.slot].name}</small></button>`;
+    return `<button class="inv-item k-${e.slot}${dragging ? " lifted" : ""}${fits.includes(k) ? " fit" : ""}" data-key="${k}">
+      ${svgUse(e.icon || e.art, "inv-svg")}<b>${e.name}</b><em>Lv${weaponLv(e)}</em></button>`;
   }).join("") + locked.map(k => {
     const e = EQUIPS[k];
-    return `<div class="inv-item locked k-${e.slot}" title="宇宙基地で制作 (右パネルの${SLOTS[e.slot].name}のタブ)">
-      ${svgUse(e.icon || e.art, "inv-svg")}<b>${e.name}</b><span class="inv-cost">${Object.keys(e.cost).map(m => `${matIcon(m, "inv-mat")}${fmt(e.cost[m])}`).join("")}</span></div>`;
+    return `<button class="inv-item locked k-${e.slot}" data-lock="${k}">
+      ${svgUse(e.icon || e.art, "inv-svg")}<b>${e.name}</b><span class="inv-cost">${Object.keys(e.cost).map(m => `${matIcon(m, "inv-mat")}${fmt(e.cost[m])}`).join("")}</span></button>`;
   }).join("") : `<div class="inv-empty">外した装備はここに入る</div>`;
-  eqmEl.root.querySelector(".eqm-inv-wrap").classList.toggle("over", !!(d && d.over === "inv"));
+  eqmEl.invWrap.classList.toggle("over", !!(d && d.over === "inv"));
   const p = digPower(equip), now = digPower(cur);
   eqmEl.stat.innerHTML = p
     ? `掘る力 <b>${fmt(p)}</b><small>/秒</small>${eqmPreview && p !== now ? `<em class="${p > now ? "up" : "down"}">${p > now ? "▲" : "▼"} ${fmt(Math.abs(p - now))}</em>` : ""}`
@@ -130,7 +132,7 @@ eqmEl.root.addEventListener("pointerdown", e => {
     if (empty) eqmDrag = { key: "", from: "empty", slot: empty.dataset.slot, id: e.pointerId, x0: e.clientX, y0: e.clientY, moving: false, over: null };
     return;
   }
-  if (item && !item.dataset.key) return;   // まだ作っていない装備 (鍵つき)
+  if (item && !item.dataset.key) return;   // まだ作っていない装備 (押すと強化の画面へ: 下の click)
   const key = item ? item.dataset.key : eqmEq()[sock.dataset.slot];
   if (!key) return;
   eqmDrag = { key, from: item ? "inv" : sock.dataset.slot, id: e.pointerId, x0: e.clientX, y0: e.clientY, moving: false, over: item ? null : sock.dataset.slot };
@@ -195,6 +197,12 @@ window.addEventListener("pointercancel", e => eqmPointerUp(e, true));
 
 /* ---------- 開く / 閉じる ---------- */
 $("eqmClose").addEventListener("click", () => setEquipModal(false));
+// スマホ: 見出しの「強化」で強化の画面へ / まだ作っていない装備を押すと、強化の画面でその装備を開く
+$("eqmUp").addEventListener("click", () => panelGo());
+eqmEl.inv.addEventListener("click", e => {
+  const b = e.target.closest("[data-lock]");
+  if (b) panelGo(b.dataset.lock);
+});
 // 機体の切り替え (自機 | サブ1〜4)
 eqmEl.who.addEventListener("click", e => {
   const b = e.target.closest("[data-who]");

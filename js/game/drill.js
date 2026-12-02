@@ -2,7 +2,7 @@
 /* =========================================================
    game/drill.js - ドリル (メインウェポン。機首の近接装備) と、ブロックへのダメージ・壊した時の獲得
 
-   - ダメージはすべて 1 以上の整数。1秒に hz 回、max(1, 威力 − 装甲) ずつ HP を減らす (blockDmg。小数は使わない)
+   - ダメージはすべて 1 以上の整数。1秒に hz 回、max(1, 威力 − 装甲) ずつ HP を減らす (blockDmg。小数は使わない)。地中では地圧も引く (data/planet.js の cellDmg)
    - 削っている間は機体の耐久 (エネルギー) が決まった速さで減る (markWork → ENERGY_WORK。武器の数・強さによらない: data/ship.js)
      尽きたら掘れない (空回り) → 宇宙基地で修復 (game/base.js)
    - 機首の先 (reach) にある半径 radius の円に触れているブロックを削る
@@ -44,13 +44,13 @@ function hitSpend(o, hz, n, touched){
 function damageBlock(i, dmg, now, e){
   HP[i] -= dmg;
   const kill = HP[i] <= 0;
-  spawnDmgPop(i, dmg, e ? e.kind : "", kill, now);
-  if (kill) breakBlock(i, now);
+  spawnDmgPop(i, dmg, e ? e.popKind || e.kind : "", kill, now);
+  if (kill){ hitKill(i, dmg, now, e); breakBlock(i, now); }   // 手ごたえ (ヒットストップ: game/hitstop.js)
 }
 
 /* 円 (tx, ty, rad) に触れているブロック全部に、威力 dmg を n 回当てる (装甲はブロックごとに引く。n = 0 なら触れているかを見るだけ)。
    触れていたら true。o.contactX / contactY / contactMat / contactI に、(nx, ny) にいちばん近い接点を書く (火花の位置・削る音)
-   e = 当てた装備 (damageBlock へ) */
+   e = 当てた装備 (damageBlock へ)。e.pierce なら装甲を引かない (毒。地圧は引く: data/planet.js の cellDmg) */
 function cutCircle(tx, ty, rad, n, dmg, now, o, nx, ny, e){
   const r2 = rad * rad;
   const gx0 = w2g(tx - rad), gx1 = w2g(tx + rad), gy0 = w2g(ty - rad), gy1 = w2g(ty + rad);
@@ -65,7 +65,7 @@ function cutCircle(tx, ty, rad, n, dmg, now, o, nx, ny, e){
       hit = true;
       const pd = (cx - nx) * (cx - nx) + (cy - ny) * (cy - ny);
       if (pd < best){ best = pd; o.contactX = cx; o.contactY = cy; o.contactMat = ORIG[i]; o.contactI = i; }
-      if (n > 0) damageBlock(i, n * blockDmg(dmg, ORIG[i]), now, e);
+      if (n > 0) damageBlock(i, n * cellDmg(dmg, i, !!e && e.pierce), now, e);
     }
   }
   // 宇宙基地の司令塔の大水晶 (ブロックではないが、同じように当たる: game/crystal.js)
@@ -115,6 +115,7 @@ function breakBlock(i, now){
   if (!state.found[mat.key]){
     state.found[mat.key] = true;
     sndDiscover();
+    hitPunch(cx, cy, 0.6);   // はじめての素材は手ごたえも大きく
     panelDirty = true;
   }
   spawnBreakFx(cx, cy, m, now);

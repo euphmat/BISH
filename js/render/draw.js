@@ -2,7 +2,7 @@
 /* =========================================================
    render/draw.js - 1フレームの描画
    奥から: 星 (視差) → 宙域の格子 → 惑星 → 宇宙基地 (render/base.js) → 残骸 → 飛び散った素材 → 宙域の縁 → 高速移動の演出 → サブ機 → ボット・ボム → 自機と装備 → 採掘の演出
-           → スピードライン → 与ダメージの数字 → 救難の演出 → 画面の端の矢印 (宇宙基地: そろそろ帰る頃・満杯 / 残骸)
+           → スピードライン → 与ダメージの数字 → 自機のまわりの計器 (render/ship-gauge.js) → 救難の演出 → 画面の端の印 (宇宙基地: そろそろ帰る頃・満載 / 残骸)
    ========================================================= */
 
 // ---------- 星 (3層の視差) ----------
@@ -34,10 +34,12 @@ function drawStars(){
 function drawGrid(){
   let step = 250;
   while (step * zoom < 48) step *= 5;
-  const left = player.x - CW / 2 / zoom, right = player.x + CW / 2 / zoom;
-  const top = player.y - CH / 2 / zoom, bottom = player.y + CH / 2 / zoom;
+  const left = player.x + camX - CW / 2 / zoom, right = player.x + camX + CW / 2 / zoom;
+  const top = player.y + camY - CH / 2 / zoom, bottom = player.y + camY + CH / 2 / zoom;
+  // 宙域の縁の外には描かない。画面がまるごと内側なら切り抜かない (画面いっぱいの円の切り抜きは重い)
+  const clip = Math.hypot(player.x + camX, player.y + camY) + Math.hypot(CW, CH) / 2 / zoom > WORLD_R;
   ctx.save();
-  ctx.beginPath(); ctx.arc(toScreenX(0), toScreenY(0), WORLD_R * zoom, 0, Math.PI * 2); ctx.clip();
+  if (clip){ ctx.beginPath(); ctx.arc(toScreenX(0), toScreenY(0), WORLD_R * zoom, 0, Math.PI * 2); ctx.clip(); }
   ctx.lineWidth = 1;
   for (let pass = 0; pass < 2; pass++){
     const major = pass === 1;
@@ -104,26 +106,38 @@ function drawRescue(){
   ctx.globalAlpha = 1; ctx.lineWidth = 1;
 }
 
-// 画面の外にあるもの (wx, wy) の方向を、画面の端の矢印で出す。wreck = 残骸 (矢印の後ろに丸い灯)
-function drawEdgeArrow(wx, wy, color, now, wreck){
+/* 画面の外にあるもの (wx, wy) の方向を、画面の端の印で出す: 丸い札 (アイコン art) と、外を指す矢じり。
+   左上の HUD の下には隠れない (HUD の外の端まで寄せる)。fast = 強い知らせ (速く脈打ち、輪が広がる) */
+function drawEdgeArrow(wx, wy, color, now, art, fast){
   const bx = toScreenX(wx), by = toScreenY(wy), m = 44;
   if (bx > m && by > m && bx < CW - m && by < CH - m) return;
   const cx = CW / 2, cy = CH / 2, dx = bx - cx, dy = by - cy;
-  const k = Math.min((CW / 2 - m) / Math.max(Math.abs(dx), 1e-6), (CH / 2 - m) / Math.max(Math.abs(dy), 1e-6));
-  ctx.save();
-  ctx.translate(cx + dx * k, cy + dy * k); ctx.rotate(Math.atan2(dy, dx));
-  ctx.globalAlpha = 0.65 + 0.35 * Math.sin(now / (wreck ? 260 : 150));
-  ctx.fillStyle = color;
-  ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-9, -11); ctx.lineTo(-3, 0); ctx.lineTo(-9, 11); ctx.closePath(); ctx.fill();
-  if (wreck){ ctx.beginPath(); ctx.arc(-17, 0, 5, 0, Math.PI * 2); ctx.fill(); }
-  ctx.restore();
+  let k = Math.min((CW / 2 - m) / Math.max(Math.abs(dx), 1e-6), (CH / 2 - m) / Math.max(Math.abs(dy), 1e-6));
+  const hx = 286, hy = 204 + Math.ceil(subCount() / 2) * 28;   // HUD の右と下の端
+  if (dx < 0 && dy < 0 && cx + dx * k < hx && cy + dy * k < hy) k = Math.max(0, (hx - cx) / dx, (hy - cy) / dy);
+  const x = cx + dx * k, y = cy + dy * k, a = Math.atan2(dy, dx), beat = 0.5 + 0.5 * Math.sin(now / (fast ? 110 : 260));
+  ctx.lineWidth = 2; ctx.strokeStyle = color;
+  if (fast){
+    const p = now % 900 / 900;
+    ctx.globalAlpha = 0.7 * (1 - p); ctx.beginPath(); ctx.arc(x, y, 17 + p * 16, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.globalAlpha = 0.88; ctx.fillStyle = "#06101a";
+  ctx.beginPath(); ctx.arc(x, y, 16, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.globalAlpha = 1;
+  uaXf(x, y, 0); uaImg(art, -10, -10, 20 / 24);
+  const o = 21 + beat * 4;
+  uaXf(x, y, a); ctx.globalAlpha = 0.7 + 0.3 * beat; ctx.fillStyle = color;
+  ctx.beginPath(); ctx.moveTo(o + 10, 0); ctx.lineTo(o, -8); ctx.lineTo(o + 3, 0); ctx.lineTo(o, 8); ctx.closePath(); ctx.fill();
+  uaEnd(); ctx.globalAlpha = 1; ctx.lineWidth = 1;
 }
-// 宇宙基地 (そろそろ帰る頃・満杯のとき) と残骸 (あるとき) の方向
+// 宇宙基地 (そろそろ帰る頃・満載のとき) と残骸 (あるとき) の方向
+let edgeBaseArt = null, edgeWreckArt = null;
 function drawEdgeArrows(now){
   if (rescue.on) return;
   const risk = riskLevel();
-  if (!base.docked && (risk >= 1 || cargoFull())) drawEdgeArrow(BASE_X, BASE_Y, risk >= 2 ? "#ff6a5a" : "#ffc83d", now, false);
-  if (hasWreck()) drawEdgeArrow(state.wreckX, state.wreckY, "#ff8a7a", now, true);
+  if (!base.docked && (risk >= 1 || cargoFull()))
+    drawEdgeArrow(BASE_X, BASE_Y, risk >= 2 ? "#ff6a5a" : risk ? "#ffc83d" : "#ffd60a", now, edgeBaseArt || (edgeBaseArt = svgBake("ui/base", 3)), risk >= 2);
+  if (hasWreck()) drawEdgeArrow(state.wreckX, state.wreckY, "#ff8a7a", now, edgeWreckArt || (edgeWreckArt = svgBake("ui/cargo", 3)), false);
 }
 
 /* ---------- 自機 ----------
@@ -160,7 +174,7 @@ function drawPlayerShip(now){
   shipPrevA = player.angle;
   if (da > Math.PI) da -= Math.PI * 2; else if (da < -Math.PI) da += Math.PI * 2;
   shipBank += (clamp(da * 5, -1, 1) - shipBank) * 0.15;
-  const sx = CW / 2, sy = CH / 2, S = shipPx(), sq = 1 - 0.3 * Math.abs(shipBank);
+  const sx = toScreenX(player.x), sy = toScreenY(player.y), S = shipPx(), sq = 1 - 0.3 * Math.abs(shipBank);
   if (!state.fxLow){ ctx.globalAlpha = 0.4; uaXf(sx + 4 * S, sy + 6 * S, player.angle, 1, sq); uaImg(ART.shadow, 0, 0, S); ctx.globalAlpha = 1; }
   uaXf(sx, sy, player.angle, 1, sq);
   const fl = 1 + 0.12 * Math.sin(now / 29) + 0.07 * Math.sin(now / 11.3);
@@ -168,6 +182,7 @@ function drawPlayerShip(now){
   uaImg(ART.flame, -18.2 * S, -7.9 * S, S * len, S * wid);
   uaImg(ART.flame, -18.2 * S, 7.9 * S, S * len, S * wid);
   uaImg(ART.ship, 0, 0, S);
+  drawCoat(S);   // 耐圧コートの装甲板 (render/art-nature.js)
   for (let k = 0; k < SLOT_KEYS.length; k++){
     const slot = SLOT_KEYS[k], a = EQUIP_ART[state.equip[slot]];
     if (a && a.draw) a.draw(SLOTS[slot], S, now, SHIP_MAIN);
@@ -185,8 +200,12 @@ function drawEquipWorld(now){
       if (b.active && a && a.drawBot) a.drawBot(now, b);
     }
   }
-  drawBombs(now);     // 飛んでいるボムと爆発 (render/art.js)
+  drawBombs(now);     // 飛んでいるボムと爆発・毒の雲 (render/art.js)
+  drawShots(now);     // 飛び道具の弾としぶき (render/art.js)
+  drawThrows(now);    // ブーメランと雪玉 (render/art-nature.js)
+  drawRays(now);      // フロストレイの光線 (render/art-nature.js)
   drawThunder(now);   // 覚醒したボットの大きな雷 (render/art.js)
+  drawFlowerFly(now); // フラワーボットが吸い込んで、持ち主の船へ送る素材 (render/art.js)
 }
 
 // ---------- 画面端のスピードライン (高速移動中) ----------
@@ -208,6 +227,7 @@ function drawSpeedLines(now){
 
 function draw(now){
   uaEnd();
+  hitCam(now);   // 画面の揺れ (game/hitstop.js)
   ctx.fillStyle = "#000"; ctx.fillRect(0, 0, CW, CH);
   drawStars();
   drawGrid();
@@ -220,9 +240,12 @@ function draw(now){
   drawSub(now);       // サブ機 (render/sub.js)
   drawEquipWorld(now);
   drawPlayerShip(now);
+  drawHitFx(now);     // 砕けたブロックの光 (game/hitstop.js)
   drawFx(now);
+  drawCrystalGlint(now);   // 大水晶を削る接点の光 (render/crystal-fx.js)
   if (player.boosting && !state.fxLow) drawSpeedLines(now);
   drawDmgPops(now);   // 与ダメージの数字 (render/dmg-pop.js)
+  drawShipGauge(now); // 自機のまわりの計器 (耐久・積み荷。要るときだけ: render/ship-gauge.js)
   drawRescue();
   drawEdgeArrows(now);
 }

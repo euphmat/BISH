@@ -25,7 +25,8 @@ const POP_GLYPHS = "0123456789.KMBTQai";
 const POP_UNIT = [[], [11], [12], [13], [14], [15, 16], [15, 17]];   // fmt の単位 "", K, M, B, T, Qa, Qi (字の番号)
 const POP_FONT = '800 32px "Avenir Next","Arial Black","Segoe UI","Hiragino Sans",system-ui,sans-serif';
 const POP_GF = 32, POP_PAD = 5, POP_GH = 48, POP_BASE = 34;   // 焼く字の大きさ・横の余白・1段の高さ・字の下端 (焼いた px)
-const POP_SLOTS = 128, POP_SW = 176, POP_COLS = 8;              // 札の枚数・1枚の幅 (焼いた px)・並べる列
+const POP_STYLES = 16;         // 色の段の上限 (札のキーの下 4 ビット)
+const POP_SLOTS = 192, POP_SW = 176, POP_COLS = 8;              // 札の枚数 (よく出る数 × 色が収まるように)・1枚の幅 (焼いた px)・並べる列
 
 // 出ている数字 (リング。古い順に head - len 〜 head - 1)
 const dmgPop = {
@@ -66,15 +67,15 @@ function popGlyphs(v){
   for (let k = 0; k < U.length; k++) POP_G[n++] = U[k];
   return n;
 }
-// 字の並び (POP_G の n 字) と色の段 → 札のキー (1字を 19 進の1桁に。下 3 ビットが色)
+// 字の並び (POP_G の n 字) と色の段 → 札のキー (1字を 19 進の1桁に。下 4 ビットが色)
 function popKeyOf(n, style){
   let k = 0;
   for (let j = 0; j < n; j++) k = k * 19 + POP_G[j] + 1;
-  return k * 8 + style;
+  return k * POP_STYLES + style;
 }
-// 札のキー → POP_G に字の並びを戻し、字の数を返す (色の段は key % 8)
+// 札のキー → POP_G に字の並びを戻し、字の数を返す (色の段は key % POP_STYLES)
 function popDecode(key){
-  let k = Math.floor(key / 8), n = 0;
+  let k = Math.floor(key / POP_STYLES), n = 0;
   while (k > 0){ POP_G[n++] = k % 19 - 1; k = Math.floor(k / 19); }
   for (let a = 0, b = n - 1; a < b; a++, b--){ const t = POP_G[a]; POP_G[a] = POP_G[b]; POP_G[b] = t; }
   return n;
@@ -160,7 +161,7 @@ function popSlot(key){
     popSlotKey[s] = key; popSlotOf.set(key, s);
     const n = popDecode(key), x = (s % POP_COLS) * POP_SW, y = ((s / POP_COLS) | 0) * POP_GH;
     popStripG.clearRect(x, y, POP_SW, POP_GH);
-    popPutGlyphs(popStripG, n, key % 8, x, y, 1);
+    popPutGlyphs(popStripG, n, key % POP_STYLES, x, y, 1);
     popSlotW[s] = Math.min(POP_SW, popWidth(n));
   }
   popSlotUse[s] = popFrame;
@@ -197,7 +198,7 @@ function drawDmgPops(now){
         x - w * s / 2, y - POP_GH * s / 2, w * s, POP_GH * s);
     } else {
       const n = popDecode(key);
-      popPutGlyphs(ctx, n, key % 8, x - popWidth(n) * s / 2, y - POP_GH * s / 2, s);
+      popPutGlyphs(ctx, n, key % POP_STYLES, x - popWidth(n) * s / 2, y - POP_GH * s / 2, s);
     }
     drawn++;
   }

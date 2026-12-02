@@ -10,7 +10,7 @@
    - 基地の外で耐久が尽きると「救難」(startRescue): 積み荷の DROP_PCT% (端数は落とす側)
      をその場に落とし、RESCUE_SEC 秒後に宇宙基地へ引き戻される。
      落とした積み荷は「残骸」になって残り、触れると積載量の分だけ拾える。残骸は1つだけ: また落とすと前の残骸は消える
-   - 危なさ (riskLevel): 耐久と、基地へ帰るのに要る耐久の見積もり (returnCost) から 0〜2。HUD・画面の縁・矢印が見る
+   - 危なさ (riskLevel): 耐久と、基地へ帰るのに要る耐久の見積もり (returnCost) から 0〜2。HUD・画面の縁・矢印・節目の知らせ (game/trip.js) が見る
    毎フレームの処理では配列もオブジェクトも作らない (積み荷の個数は cargo.n に数えておく)
    ========================================================= */
 
@@ -187,8 +187,8 @@ function wreckTouch(){
 }
 
 /* ---------- 危なさ ---------- */
-// 基地へ帰るのに要る耐久の見積もり (まっすぐ・ふつうの速さで × 1.5 = 洞窟の曲がりの分 + 2)
-const returnCost = () => base.docked ? 0 : Math.ceil(baseDist() / BASE_SPEED * ENERGY_TIME * 1.5) + 2;
+// 基地へ帰るのに要る耐久の見積もり (まっすぐ・ふつうの速さで × 1.5 = 洞窟の曲がりの分 + 2。深いほど早く減る分も)
+const returnCost = () => base.docked ? 0 : Math.ceil(baseDist() / BASE_SPEED * ENERGY_TIME * 1.5 * energyMulPath(player.x, player.y, BASE_X, BASE_Y)) + 2;
 // 0 = 平気 / 1 = そろそろ帰る (耐久 25% か、帰りの 2 倍を切った) / 2 = 危ない (10% か、帰りの 1.25 倍を切った)
 function riskLevel(){
   if (base.docked || rescue.on) return 0;

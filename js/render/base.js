@@ -3,7 +3,7 @@
    render/base.js - 宇宙基地を描く (ワールドの大きさ。絵は svg/base.js を焼いたもの)
 
    奥から: 太陽電池パネル → 甲板 → 誘導路 → 倉庫 (区画・素材の山・素材の札) → 司令塔と大水晶 → 居住リング (回る) と発着台
-           → 外壁 → 四隅の塔と門柱 → 灯 (点滅)・門の光の帯 → 入港の光 → 大水晶の光・残りの HP → 倉庫へ吸い込まれる素材
+           → 外壁 → 四隅の塔と門柱 → 灯 (点滅)・門の光の帯 → 入港の光 → 大水晶の光・かけら (render/crystal-fx.js)・表示板 (render/crystal-panel.js) → 倉庫へ吸い込まれる素材
    倉庫: 素材ごとに1区画 (素材の順。まだ見つけていない素材の区画は空)。倉庫の個数が WH_TIERS を超えるごとに、
          その素材のアイコン (mat/<キー>。積み荷の画面と同じ絵) が1つ増えて山になる (下の段 5 → 4 → 3 → 2 → 1 = 15 個まで)。
          増えたアイコンはぽんと置かれ、区画が素材の色に光る
@@ -176,88 +176,70 @@ function drawBase(now){
   drawWhFly(now, sx, sy, S);   // 倉庫へ吸い込まれる素材 (いちばん上に)
 }
 
-/* 司令塔の大水晶 (game/crystal.js)。当たった直後は小さく揺れて光る。削った割合でひびが増える。壊れたら根元だけ */
-const CRYSTAL_FLASH_MS = 140, CRYSTAL_NUM_MS = 4000;
+/* 司令塔の大水晶 (game/crystal.js)。削れると接点の反対へ押し込まれて光り、一片が割れると弾む (render/crystal-fx.js)。勢いがつくほど明るい。削った割合でひびが増える。壊れたら根元だけ */
+const CRYSTAL_FLASH_MS = 140;
 // 絵 (uaXf / uaImg の並びの途中で呼ぶ)。glow = 1 なら光の重ね塗り (加算) で、もう1回描く
 function drawCrystalArt(now, sx, sy, S, A, glow){
   const cx = sx + (CRYSTAL_X - BASE_X) * S, cy = sy + CRYSTAL_DY * S;
   if (state.crystalHp <= 0){ if (!glow){ uaXf(cx, cy, 0); uaImg(A.crystalBroken, 0, 0, S); } return; }
-  const t = now - crystal.hitAt, j = t < CRYSTAL_FLASH_MS ? (1 - t / CRYSTAL_FLASH_MS) * 1.2 * S : 0;
-  uaXf(cx + (Math.random() - 0.5) * j, cy + (Math.random() - 0.5) * j * 0.5, 0);
+  const p = crystalPunch(now) * S;
+  uaXf(cx + cfx.nx * p, cy + cfx.ny * p, 0, crystalPop(now));
   uaImg(A.crystal, 0, 0, S);
   const k = crystalStage();
   if (k > 0 && !glow) uaImg(A.crack[k] || (A.crack[k] = svgBake("base/crystal_crack", 3, { k }, k)), 0, 0, S);
 }
-// 光・残りの HP のゲージ (司令塔の下の縁の帯)・残りの HP の数と共鳴 (武器が触れている間だけ。大水晶の上に)
+// 削れた直後の光と、表示板 (削れる数・残りの HP: render/crystal-panel.js)
 function drawCrystalUi(now, sx, sy, S, A){
-  const t = now - crystal.hitAt;
-  if (state.crystalHp > 0 && t < CRYSTAL_FLASH_MS){
-    ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 0.45 * (1 - t / CRYSTAL_FLASH_MS);
+  const t = now - crystal.hitAt, b = now - cfx.bigAt;
+  let a = t >= 0 && t < CRYSTAL_FLASH_MS ? 0.4 * (1 - t / CRYSTAL_FLASH_MS) : 0;
+  if (t >= 0 && t < CRYSTAL_REST_MS) a += 0.22 * crystal.flow * (1 - t / CRYSTAL_REST_MS);   // 勢い: 削っている間ずっと内から光り、止めると冷める
+  if (b >= 0 && b < 320) a += 0.3 * (1 - b / 320);
+  if (state.crystalHp > 0 && a > 0){
+    ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = Math.min(0.8, a);
     drawCrystalArt(now, sx, sy, S, A, 1); uaEnd();
     ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
   }
-  // ゲージ: 残りの割合 (はじめはほとんど減らない。数とひびで削れたのを見せる)
-  const p = state.crystalHp / CRYSTAL_HP, gy = sy - 148 * S, gw = 92 * S, gx = sx - gw / 2, gh = Math.max(1.5, 3 * S);
-  ctx.fillStyle = "#07050f"; ctx.globalAlpha = 0.8; ctx.fillRect(gx, gy - gh / 2, gw, gh);
-  ctx.fillStyle = "#b99aff"; ctx.globalAlpha = 0.95; ctx.fillRect(gx, gy - gh / 2, gw * p, gh);
-  ctx.globalAlpha = 1;
-  // 残りの HP の数と共鳴は、武器が大水晶に触れている間だけ (削れなくても) 出す
-  const tt = now - crystal.touchAt;
-  if (state.crystalHp <= 0 || tt >= CRYSTAL_NUM_MS) return;
-  const fade = tt > CRYSTAL_NUM_MS - 600 ? (CRYSTAL_NUM_MS - tt) / 600 : 1;
-  // 残りの HP の数 (1 ずつ減るのが見えるよう、略さずに全部の桁)。字は与ダメージの数字の焼いた字の表を使う (毎フレーム fillText しない)
-  if (!popGlyphCv) popBake();
-  // 置き場所は大水晶の上 (下から削ると自機が重なるので)
-  const s = 0.34 * Math.max(S, 0.5), ih = Math.max(11, 15 * S), ny = sy + (CRYSTAL_DY - CRYSTAL_RY - 5) * S - (POP_GH * s + 3 * S + ih);
-  const n = popDigits(state.crystalHp, 0), w = popWidth(n) * s;
-  ctx.globalAlpha = fade;
-  popPutGlyphs(ctx, n, POP_STYLE.bot | 0, sx - w / 2, ny, s);
-  // 共鳴: [フラグメント] ゲージ (共鳴 / 上限) 出せる数。共鳴が足りず削れないときは、ゲージの縁が赤く光る (game/crystal.js)
-  const ry = ny + POP_GH * s + 3 * S, bh = Math.max(3, 4.5 * S), by = ry + (ih - bh) / 2;
-  const ready = fragReady(), dn = now - crystal.denyAt, deny = dn < 400 && ready <= 0, fl = now - crystal.fragAt;
-  const n2 = popDigits(ready, 0), s2 = s * 0.8, w2 = popWidth(n2) * s2, bw = gw - ih - 4 * S;
-  const bx = sx - (ih + 4 * S + bw + w2) / 2;
-  uaXf(bx, ry, 0); uaImg(A.frag || (A.frag = svgBake("ui/frag", 3)), 0, 0, ih / 24); uaEnd();
-  const x0 = bx + ih + 4 * S;
-  ctx.globalAlpha = fade * 0.85; ctx.fillStyle = "#07050f"; ctx.fillRect(x0, by, bw, bh);
-  ctx.globalAlpha = fade * (ready > 0 ? 0.95 : 0.5); ctx.fillStyle = fl < 160 ? "#ffffff" : "#b99aff";
-  ctx.fillRect(x0, by, bw * Math.min(1, state.fragCharge / FRAG_CHARGE_MAX), bh);
-  if (deny || ready <= 0){
-    ctx.globalAlpha = fade * (deny ? 0.6 + 0.4 * Math.sin(now / 50) : 0.55); ctx.strokeStyle = "#ff5a4d"; ctx.lineWidth = Math.max(1, 1.2 * S);
-    ctx.strokeRect(x0 - 0.5, by - 0.5, bw + 1, bh + 1); ctx.lineWidth = 1;
-  }
-  ctx.globalAlpha = fade * (ready > 0 ? 1 : 0.6);
-  popPutGlyphs(ctx, n2, POP_STYLE.bot | 0, x0 + bw, ry + ih / 2 - POP_GH * s2 / 2, s2);
-  ctx.globalAlpha = 1;
+  drawCrystalShards(now);   // かけら・割れる波 (表示板の下。削れる数を隠さない)
+  drawCrystalPanel(now, sx, sy, S, A);
 }
 
 /* 倉庫: 区画 → 素材の山 (下の段から積む) → 素材の札。山が増えた区画は、少しずつずらして置き、素材の色に光らせる。
-   吸い込み (whSuck) のあとは、アイコンが届き終わる頃に山が増える */
+   吸い込み (whSuck) のあとは、アイコンが届き終わる頃に山が増える。
+   山が動いていない翼 (左右それぞれ) は、区画・山・札をまとめて 1 枚の画像に焼いておき、それを貼るだけにする
+   (何百ものアイコンを毎フレーム描かない)。ズーム・解像度・山の数が変わったら焼き直す。寄りすぎて画像が大きすぎるときは焼かずに描く */
+const WH_PER = WH_COLS * WH_ROWS;       // 1 つの翼の区画の数
+const WH_WING_PAD = 10;                 // 翼の画像の余白 (山のアイコンが区画から少しはみ出す分)
+const WH_WING_W = WH_COLS * WH_BAY_W + (WH_COLS - 1) * WH_GAP + WH_WING_PAD * 2;
+const WH_WING_H = WH_ROWS * WH_BAY_H + (WH_ROWS - 1) * WH_GAP + WH_WING_PAD * 2;
+const WH_WING_MAXPX = 2048;
+const whFound = new Uint8Array(WH_N);   // 区画の素材を見つけたか (変わったら焼き直す)
+const whWing = [0, 1].map(() => ({ cv: null, g: null, S: 0, dpr: 0, ver: -1, cur: 0 }));   // 焼いた画像 / cur = 中身の版 (山の数が変わると増える)
 function drawWarehouse(now, sx, sy, S, A){
   let seq = 0;
-  const sz = WH_ICON / 48 * S;
+  // 山の数を見る (増えたら置く演出を始める)
   for (let j = 0; j < WH_N; j++){
-    const bx = sx + WH_BX[j] * S, by = sy + WH_BY[j] * S;
-    uaXf(bx, by, 0); uaImg(A.bay, 0, 0, S);
-    const m = MAT_LIST[j];
-    if (!m || !state.found[m.key]) continue;
-    const c = whCount(state.mats[m.key] || 0);
-    if (whShown[j] < 0){ whShown[j] = c; whFrom[j] = c; }                       // 初めて描く: 置く演出はしない
-    else if (c > whShown[j]){ whFrom[j] = whShown[j]; whShown[j] = c; whAt[j] = Math.max(now + (seq++) * WH_STAGGER_MS, whArrive[j] - 150); }
-    else if (c < whShown[j]){ whShown[j] = c; whFrom[j] = c; }                   // 使って減った
-    const icon = whIcon[m.id] || (whIcon[m.id] = svgBake("mat/" + m.key, 1.3));
-    const t = now - whAt[j];
-    for (let k = 0; k < c; k++){
-      let s = 1;
-      if (k >= whFrom[j]){
-        const tk = t - (k - whFrom[j]) * WH_POP_EACH_MS;
-        if (tk < 0) break;
-        if (tk < WH_POP_MS) s = popScale(tk / WH_POP_MS);
-      }
-      uaXf(bx + (WH_PILE_X[k] + whJit(j, k, 1) * 2.4) * S, by + (WH_PILE_Y[k] + whJit(j, k, 2) * 1.2) * S, whJit(j, k, 3) * 0.45);
-      const q = sz * s; uaImg(icon, -24 * q, -24 * q, q);   // アイコンの真ん中を山の位置に
+    const m = MAT_LIST[j], f = m && state.found[m.key] ? 1 : 0, W = whWing[j < WH_PER ? 0 : 1];
+    if (f !== whFound[j]){ whFound[j] = f; W.cur++; }
+    if (!f) continue;
+    const c = whCount(state.mats[m.key] || 0), c0 = whShown[j];
+    if (c0 < 0){ whShown[j] = c; whFrom[j] = c; }                               // 初めて描く: 置く演出はしない
+    else if (c > c0){ whFrom[j] = c0; whShown[j] = c; whAt[j] = Math.max(now + (seq++) * WH_STAGGER_MS, whArrive[j] - 150); }
+    else if (c < c0){ whShown[j] = c; whFrom[j] = c; }                           // 使って減った
+    if (whShown[j] !== c0) W.cur++;
+  }
+  for (let w = 0; w < 2; w++){
+    const x0 = WH_BX[w * WH_PER] - WH_WING_PAD, y0 = WH_BY[w * WH_PER] - WH_WING_PAD;   // 翼の画像の左上 (基地の座標)
+    const pw = Math.ceil(WH_WING_W * S * DPR), ph = Math.ceil(WH_WING_H * S * DPR), C = whWing[w];
+    if (whWingBusy(w, now) || pw > WH_WING_MAXPX || ph > WH_WING_MAXPX){ whDrawWing(ctx, w, sx, sy, S, A, now); continue; }
+    if (C.ver !== C.cur || C.S !== S || C.dpr !== DPR){
+      if (!C.cv){ C.cv = document.createElement("canvas"); C.g = C.cv.getContext("2d"); }
+      if (C.cv.width !== pw || C.cv.height !== ph){ C.cv.width = pw; C.cv.height = ph; }
+      else { C.g.setTransform(1, 0, 0, 1, 0, 0); C.g.clearRect(0, 0, pw, ph); }
+      const ok = whDrawWing(C.g, w, -x0 * S, -y0 * S, S, A, now);
+      C.S = S; C.dpr = DPR; C.ver = ok ? C.cur : -1;   // 絵がまだ読み込み中なら、次のフレームで焼き直す
     }
-    uaXf(bx + 3.5 * S, by + 3.5 * S, 0); uaImg(icon, 0, 0, S * 0.25);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(C.cv, Math.round((sx + x0 * S) * DPR), Math.round((sy + y0 * S) * DPR));
   }
   uaEnd();
   // 山が増えたばかりの区画 / 吸い込んだ素材が届いた区画を、素材の色で光らせる
@@ -273,4 +255,35 @@ function drawWarehouse(now, sx, sy, S, A){
     ctx.fillRect(sx + WH_BX[j] * S, sy + WH_BY[j] * S, WH_BAY_W * S, WH_BAY_H * S);
   }
   ctx.globalAlpha = 1;
+}
+// 翼 w の山が置かれている途中か (その間は焼かずに毎フレーム描く)
+function whWingBusy(w, now){
+  for (let j = w * WH_PER; j < (w + 1) * WH_PER; j++)
+    if (whFrom[j] < whShown[j] && now < whAt[j] + (whShown[j] - whFrom[j]) * WH_POP_EACH_MS + WH_POP_MS) return true;
+  return false;
+}
+// 翼 w の区画・山・札を g に描く ((sx, sy) = 基地の中心の位置)。絵が全部描けたら true
+function whDrawWing(g, w, sx, sy, S, A, now){
+  const sz = WH_ICON / 48 * S;
+  let ok = true;
+  for (let j = w * WH_PER; j < (w + 1) * WH_PER; j++){
+    const bx = sx + WH_BX[j] * S, by = sy + WH_BY[j] * S;
+    uaXfTo(g, bx, by, 0); ok = uaImgTo(g, A.bay, 0, 0, S) && ok;
+    const m = MAT_LIST[j];
+    if (!m || !whFound[j]) continue;
+    const c = whShown[j], icon = whIcon[m.id] || (whIcon[m.id] = svgBake("mat/" + m.key, 1.3));
+    const t = now - whAt[j];
+    for (let k = 0; k < c; k++){
+      let s = 1;
+      if (k >= whFrom[j]){
+        const tk = t - (k - whFrom[j]) * WH_POP_EACH_MS;
+        if (tk < 0) break;
+        if (tk < WH_POP_MS) s = popScale(tk / WH_POP_MS);
+      }
+      uaXfTo(g, bx + (WH_PILE_X[k] + whJit(j, k, 1) * 2.4) * S, by + (WH_PILE_Y[k] + whJit(j, k, 2) * 1.2) * S, whJit(j, k, 3) * 0.45);
+      const q = sz * s; ok = uaImgTo(g, icon, -24 * q, -24 * q, q) && ok;   // アイコンの真ん中を山の位置に
+    }
+    uaXfTo(g, bx + 3.5 * S, by + 3.5 * S, 0); ok = uaImgTo(g, icon, 0, 0, S * 0.25) && ok;
+  }
+  return ok;
 }

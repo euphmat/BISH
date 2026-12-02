@@ -66,16 +66,18 @@ function drawFx(now){
     ctx.beginPath(); ctx.arc(toScreenX(player.x), toScreenY(player.y), Math.max(4, R.r * e * Math.max(z, 0.5)), 0, Math.PI * 2); ctx.stroke();
   }
   ctx.lineWidth = 1;
-  // 破片 (回りながら落ちていく四角)
+  // 破片 (回りながら落ちていく四角)。変換は 1 回で置く (save / translate / rotate / restore を毎回しない)
   for (let i = debris.length - 1; i >= 0; i--){
     const p = debris[i], ms = now - p.t, age = ms / p.life;
     if (age >= 1){ debris.splice(i, 1); continue; }
     const s = ms / 1000, drag = 1 - age * 0.5;
     const sx = toScreenX(p.x + p.vx * s * drag), sy = toScreenY(p.y + p.vy * s * drag), size = Math.max(1.5, p.s * z);
+    const a = p.rot + s * 9, c = Math.cos(a) * DPR, sn = Math.sin(a) * DPR;
     ctx.globalAlpha = 1 - age * age;
     ctx.fillStyle = p.c;
-    ctx.save(); ctx.translate(sx, sy); ctx.rotate(p.rot + s * 9); ctx.fillRect(-size / 2, -size / 2, size, size); ctx.restore();
+    ctx.setTransform(c, sn, -sn, c, sx * DPR, sy * DPR); ctx.fillRect(-size / 2, -size / 2, size, size);
   }
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   // 火花 (加算合成で光らせる)
   ctx.globalCompositeOperation = "lighter";
   for (let i = sparks.length - 1; i >= 0; i--){

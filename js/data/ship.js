@@ -8,6 +8,8 @@
              装備をいくつ付けても・強化しても速さは同じ (ユーザーの指示: 装備するほど・強くするほど減りが速いのはストレス)。
              だから強くするほど、同じ耐久でたくさん掘れる。ボットの攻撃は数えない (耐久を使わない)
      - 高速移動: その間さらに ENERGY_BOOST ずつ (1 秒で 3)
+   **深いほど早く減る** (ユーザーの指示): 3 つの合計に energyMul (惑星の中心に近いほど大きい倍率。海面の高さまでは 1、DEEP_PER ブロック深いごとに +1、
+     中心で約 12) を掛ける。だから最初は惑星の表面のまわりしか動けず、船体を強化するほど深くへ行ける。サブ機も同じ (game/sub.js)
    端数は energy.debt にためて、1 たまるごとに耐久を 1 減らす。
    基地の外で 0 になると「救難」: 積み荷の一部を落として宇宙基地へ引き戻される (game/cargo.js)。
    宇宙基地に入港すると、ゆっくり回復する (1秒に repairRate() ずつ = 修復ドックの段。data/station.js)。
@@ -16,7 +18,7 @@
    耐久の上限 = 基本値 + 自機のレベルの分 + 船体の強化の分 (shipMaxHp)。すべて整数
      自機のレベルが上がっても武器の威力は上がらない。そのかわり耐久の上限が上がり、長く掘っていられる
    積載量 (CARGO) = 積み荷の上限。掘った素材はまず積み荷に入り、宇宙基地に入港すると倉庫へ移る。満杯になると拾えない
-   船体と積載量の強化は宇宙基地でだけできる (右パネルの「船体」のタブ)。使うのは硬い素材だけ (砂利・石・石炭・鉱石・苔石・化石・水晶・岩盤)
+   船体と積載量の強化は宇宙基地でだけできる (右パネルの「機体」の枠)。船体 = 土・粘土 / 積載量 = 木材 / 耐圧コート = 泥 (ユーザーの指示: 1 つの強化に 1〜2 の素材)
    ========================================================= */
 
 const HULL_BASE = 100;      // 自機 Lv 1・船体 Lv 1 の耐久 (掘り続けて 40 秒ほど)
@@ -25,39 +27,13 @@ const ENERGY_TIME = 0.5;    // 基地の外で、何もしなくても 1 秒に�
 const ENERGY_WORK = 2;      // 武器がブロックに当てている間、さらに 1 秒に減る耐久 (武器の数・強さによらない)
 const WORK_HOLD = 0.25;     // 当ててからこの秒の間は「掘っている」とみなす (ボムの爆発のような、とぎれとぎれの当たり)
 const ENERGY_BOOST = 3;     // 高速移動の間、さらに 1 秒に減る耐久
+const DEEP_PER = 16;        // 海面の高さからこのブロック数だけ深いごとに、耐久の減る速さが +1 倍 (地表 1 → 中心 約 12)
 const REPAIR_RATE = 5;      // 宇宙基地で 1 秒に回復する耐久 (修復ドック Lv 1。耐久 100 なら空から満タンまで 20 秒。data/station.js)
 
-// 船体の段: hp = 耐久の上乗せ / cost = その段へ上げるのに使う素材 (Lv 1 は最初から)。硬い素材だけ
-const HULL = [
-  { hp: 0 },
-  { hp: 5, cost: { gravel: 42 } },
-  { hp: 20, cost: { gravel: 42 } },
-  { hp: 40, cost: { gravel: 42 } },
-  { hp: 45, cost: { gravel: 105, stone: 11 } },
-  { hp: 60, cost: { gravel: 105, stone: 11 } },
-  { hp: 80, cost: { gravel: 105, stone: 11 } },
-  { hp: 85, cost: { stone: 70, coal: 7 } },
-  { hp: 105, cost: { stone: 70, coal: 7 } },
-  { hp: 130, cost: { stone: 70, coal: 7 } },
-  { hp: 140, cost: { coal: 30, copper: 5 } },
-  { hp: 160, cost: { coal: 30, copper: 5 } },
-  { hp: 190, cost: { coal: 30, copper: 5 } },
-  { hp: 200, cost: { copper: 11, stone: 350 } },
-  { hp: 225, cost: { copper: 11, stone: 350 } },
-  { hp: 260, cost: { copper: 11, stone: 350 } },
-  { hp: 270, cost: { iron: 5, moss: 110 } },
-  { hp: 300, cost: { iron: 5, moss: 110 } },
-  { hp: 340, cost: { iron: 5, moss: 110 } },
-  { hp: 350, cost: { iron: 7, fossil: 11 } },
-  { hp: 385, cost: { iron: 7, fossil: 11 } },
-  { hp: 430, cost: { iron: 7, fossil: 11 } },
-  { hp: 445, cost: { crystal: 7, iron: 5, stone: 880 } },
-  { hp: 480, cost: { crystal: 7, iron: 5, stone: 880 } },
-  { hp: 530, cost: { crystal: 7, iron: 5, stone: 880 } },
-  { hp: 545, cost: { bedrock: 50, fossil: 18 } },
-  { hp: 590, cost: { bedrock: 50, fossil: 18 } },
-  { hp: 650, cost: { bedrock: 50, fossil: 18 } },
-];
+// 船体の段: hp = 耐久の上乗せ / cost = その段へ上げるのに使う素材 (Lv 1 は最初から)。土と粘土だけ (ユーザーの指示)
+const HULL_HP = [0, 5, 20, 40, 45, 60, 80, 85, 105, 130, 140, 160, 190, 200, 225, 260, 270, 300, 340, 350, 385, 430, 445, 480, 530, 545, 590, 650];
+const HULL_COST = rampCost(HULL_HP.length - 1, { soil: [40, 1600], clay: [28, 1120] });
+const HULL = HULL_HP.map((hp, i) => i ? { hp, cost: HULL_COST[i - 1] } : { hp });
 
 const hullLv = () => clamp(Math.floor(state.hullLv) || 1, 1, HULL.length);
 // 耐久の上限 (lv = 自機のレベル、hl = 船体の段。省くといまの値)
@@ -74,38 +50,11 @@ function hullUpgrade(){
 }
 
 /* ---------- 積載量 (積み荷の上限。個数) ----------
-   cap = 積める個数 / cost = その段へ上げるのに使う素材 (Lv 1 は最初から)。船体と同じく硬い素材だけ
+   cap = 積める個数 / cost = その段へ上げるのに使う素材 (Lv 1 は最初から)。木材だけ (ユーザーの指示)
    序盤のやわらかい層ではすぐ満杯になり、後半はドリルが強くなって1回の出撃で掘る数が増えるので、大きく伸ばす */
-const CARGO = [
-  { cap: 60 },
-  { cap: 65, cost: { gravel: 33 } },
-  { cap: 80, cost: { gravel: 33 } },
-  { cap: 100, cost: { gravel: 33 } },
-  { cap: 105, cost: { gravel: 90, stone: 7 } },
-  { cap: 125, cost: { gravel: 90, stone: 7 } },
-  { cap: 150, cost: { gravel: 90, stone: 7 } },
-  { cap: 160, cost: { stone: 55, coal: 5 } },
-  { cap: 185, cost: { stone: 55, coal: 5 } },
-  { cap: 220, cost: { stone: 55, coal: 5 } },
-  { cap: 230, cost: { stone: 140, coal: 14 } },
-  { cap: 260, cost: { stone: 140, coal: 14 } },
-  { cap: 300, cost: { stone: 140, coal: 14 } },
-  { cap: 315, cost: { coal: 30, moss: 35 } },
-  { cap: 350, cost: { coal: 30, moss: 35 } },
-  { cap: 400, cost: { coal: 30, moss: 35 } },
-  { cap: 420, cost: { stone: 420, moss: 70 } },
-  { cap: 470, cost: { stone: 420, moss: 70 } },
-  { cap: 550, cost: { stone: 420, moss: 70 } },
-  { cap: 580, cost: { stone: 700, fossil: 5 } },
-  { cap: 645, cost: { stone: 700, fossil: 5 } },
-  { cap: 750, cost: { stone: 700, fossil: 5 } },
-  { cap: 785, cost: { crystal: 5, moss: 110, stone: 880 } },
-  { cap: 870, cost: { crystal: 5, moss: 110, stone: 880 } },
-  { cap: 1000, cost: { crystal: 5, moss: 110, stone: 880 } },
-  { cap: 1040, cost: { crystal: 9, coal: 70 } },
-  { cap: 1145, cost: { crystal: 9, coal: 70 } },
-  { cap: 1300, cost: { crystal: 9, coal: 70 } },
-];
+const CARGO_CAP = [60, 65, 80, 100, 105, 125, 150, 160, 185, 220, 230, 260, 300, 315, 350, 400, 420, 470, 550, 580, 645, 750, 785, 870, 1000, 1040, 1145, 1300];
+const CARGO_COST = rampCost(CARGO_CAP.length - 1, { wood: [18, 336] });
+const CARGO = CARGO_CAP.map((cap, i) => i ? { cap, cost: CARGO_COST[i - 1] } : { cap });
 const cargoLv = () => clamp(Math.floor(state.cargoLv) || 1, 1, CARGO.length);
 const cargoCap = lv => CARGO[(lv || cargoLv()) - 1].cap;
 const cargoUpCost = () => cargoLv() < CARGO.length ? CARGO[cargoLv()].cost : null;
@@ -117,10 +66,46 @@ function cargoUpgrade(){
   return true;
 }
 
+/* ---------- 耐圧コート (ユーザーの指示で足した強化。泥だけ) ----------
+   泥を焼き固めた装甲板で機体をおおい、深い所の「早く減る」分をやわらげる: 深さで増える倍率 (energyMulR の + の分) が COAT_PCT % 小さくなる
+   (最大でも 30% = 中心で ×12.1 → ×8.8。地表での減り方は変わらない)。サブ機にも効く。段が上がるほど機体の装甲板が増える (coatStage → svg/ship.js の ship/coat) */
+const COAT_PCT = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30];
+const COAT_COST = rampCost(COAT_PCT.length - 1, { mud: [8, 45] });
+const COAT = COAT_PCT.map((pct, i) => i ? { pct, cost: COAT_COST[i - 1] } : { pct });
+const coatLv = () => clamp(Math.floor(state.coatLv) || 1, 1, COAT.length);
+const coatPct = lv => COAT[(lv || coatLv()) - 1].pct;
+const coatCost = () => coatLv() < COAT.length ? COAT[coatLv()].cost : null;
+const canCoatUp = () => { const c = coatCost(); return !!c && hasMats(c); };
+// 機体に見える装甲板の段 (0 = 無い 〜 3)
+const coatStage = () => { const l = coatLv(); return l < 2 ? 0 : l < 6 ? 1 : l < 11 ? 2 : 3; };
+function coatUpgrade(){
+  if (!atBase() || !canCoatUp()) return false;
+  payMats(coatCost());
+  state.coatLv = coatLv() + 1;
+  coatApply();
+  navMulBuild();   // サブ機の道さがしの表 (game/sub.js) も作り直す
+  return true;
+}
+// 深さの倍率の + の分に掛ける値 (毎回計算しないように覚えておく)
+let coatK = 1;
+function coatApply(){ coatK = (100 - coatPct()) / 100; }
+coatApply();
+
+// 場所 (x, y) の耐久の減る速さの倍率 (地表より上は 1。深いほど大きい)。毎フレーム呼んでよい
+const energyMulR = r => r < SEA ? 1 + (SEA - r) / DEEP_PER * coatK : 1;   // r = 中心からの距離 (ブロック)
+const energyMul = (x, y) => energyMulR(Math.hypot(x, y) / BS);
+// (x0, y0) → (x1, y1) へまっすぐ進むときの倍率の平均 (帰りに要る耐久の見積もり)
+function energyMulPath(x0, y0, x1, y1){
+  let t = 0;
+  for (let k = 0; k <= 8; k++) t += energyMul(x0 + (x1 - x0) * k / 8, y0 + (y1 - y0) * k / 8);
+  return t / 9;
+}
+
 /* ---------- 耐久を使う / もどす ----------
    debt: まだ引いていない減りの端数 / fill: まだ足していない回復の端数 (どちらも 0〜1)
-   work: 「掘っている」の残りの秒 (武器が当てると WORK_HOLD に戻る。game/base.js が ENERGY_WORK を引きながら減らす) */
-const energy = { debt: 0, fill: 0, work: 0 };
+   work: 「掘っている」の残りの秒 (武器が当てると WORK_HOLD に戻る。game/base.js が ENERGY_WORK を引きながら減らす)
+   rate: いま 1 秒に減っている耐久 (基地では 0) / load: 減りの強さ 0 = 減っていない 1 = 時間だけ 2 = 掘っている 3 = 高速移動 (HUD の矢じりの数) */
+const energy = { debt: 0, fill: 0, work: 0, rate: 0, load: 0 };
 // v (端数あり) だけ減らす。耐久は 1 ずつ整数で減る
 function drainEnergy(v){
   energy.debt += v;

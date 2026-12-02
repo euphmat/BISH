@@ -6,9 +6,9 @@
    - 自機が基地の壁の内側 (insideBase) に入ると「入港」: 耐久 (エネルギー) がゆっくり回復する
      (1 秒に repairRate() ずつ = 修復ドックの段。上限が大きいほど時間がかかる。満タンになったら知らせる。data/station.js)
      入港した瞬間に「帰還の集計」: 積み荷が倉庫へ移り、経験値が入る (game/cargo.js・ui/bank.js)
-   - 基地の外では、時間・掘っている間・高速移動で耐久が減る (ENERGY_TIME / ENERGY_WORK / ENERGY_BOOST。data/ship.js)。尽きたら救難 (game/cargo.js)
+   - 基地の外では、時間・掘っている間・高速移動で耐久が減る (ENERGY_TIME / ENERGY_WORK / ENERGY_BOOST。深いほど早い: energyMul。data/ship.js)。尽きたら救難 (game/cargo.js)
    - 入港している間だけ、右パネルで装備の制作・強化と船体・積載量・施設の強化ができる (atBase)
-   - そろそろ帰る頃 (riskLevel) になったら知らせる。基地の方向の矢印は render/draw.js の drawEdgeArrows
+   - そろそろ帰る頃 (riskLevel) の知らせは game/trip.js。基地の方向の矢印は render/draw.js の drawEdgeArrows
    - 外壁に囲まれた広い要塞で、左右の翼は倉庫 (倉庫の素材がアイコンの山で積み上がる)。外壁・四隅の塔・門柱・司令塔の大水晶には当たり判定がある (出入りは下の門から。resolveBaseWalls)。描画は render/base.js
    - 司令塔の大水晶はとてつもなく硬く、武器で少しずつ削れる (HP はずっと覚えておく。game/crystal.js)
    ========================================================= */
@@ -19,7 +19,7 @@ const CRYSTAL_X = BASE_X, CRYSTAL_Y = BASE_Y + CRYSTAL_DY;   // 司令塔の大�
 state.crystalHp = state.crystalHp >= 0 ? Math.min(CRYSTAL_HP, Math.floor(state.crystalHp)) : CRYSTAL_HP;
 // 外壁の内側 (壁の上も含む) にいるか。入ると入港 (基地の大きさは svg/base.js の BASE_HALF_W / BASE_TOP / BASE_BOT)
 const insideBase = (x, y) => Math.abs(x - BASE_X) < BASE_HALF_W && y - BASE_Y > BASE_TOP && y - BASE_Y < BASE_BOT;
-const ENERGY_LOW = 0.25;
+const ENERGY_LOW = 0.25;   // 耐久がこの割合を切ったら「そろそろ帰る頃」(game/cargo.js の riskLevel)
 
 /* ---------- 外壁の当たり判定 (game/physics.js の resolveCollision から、移動の1歩ごとに呼ぶ) ----------
    外壁は長方形 5 つ (上・左・右・門の左右)、四隅の塔と門柱は円。基地からの相対座標。毎フレーム配列を作らないよう表を使い回す */
@@ -77,7 +77,6 @@ function resolveBaseWalls(ent, rad){
   }
   return moved;
 }
-                        // 耐久がこの割合を切ったら知らせる
 
 const base = {
   docked: false,   // いま入港しているか
@@ -85,7 +84,6 @@ const base = {
   spin: 0,         // リングの回転 (rad)
   dockAt: -1e9,    // 入港した時刻 (発着台の光の演出)
   charging: false, // 入港して回復している途中か (満タンで知らせる)
-  low: false,      // 「残りわずか」を知らせたか (半分までもどったら戻す)
   emptyT: 0,       // 「尽きた」の知らせの間隔
 };
 const atBase = () => base.docked;
@@ -107,25 +105,21 @@ function updateBase(dt, now){
   }
   const max = shipMaxHp();
   if (base.docked){
-    base.low = false;
     if (state.hp < max){ base.charging = true; fillEnergy(repairRate() * dt); }
     if (base.charging && state.hp >= max){
       base.charging = false;
       sfx("charged");
     }
-    energy.work = 0;
+    energy.work = energy.rate = energy.load = 0;
     return;
   }
   // 掘っている間 (武器が当ててから WORK_HOLD 秒) は ENERGY_WORK を足す。武器の数・強さによらず同じ速さ (data/ship.js)
   const work = energy.work > 0 ? ENERGY_WORK : 0;
   if (work) energy.work -= dt;
-  drainEnergy((ENERGY_TIME + work + (player.boosting ? ENERGY_BOOST : 0)) * dt);
-  // そろそろ帰る頃: 耐久 25% か、帰りに要る分の 2 倍を切った (game/cargo.js の riskLevel)
-  if (state.hp > 0 && !base.low && riskLevel() >= 1){
-    base.low = true;
-    sfx("ui/warn");
-  }
-  if (state.hp >= max * 0.5) base.low = false;
+  // 深いほど早く減る (energyMul)
+  energy.rate = (ENERGY_TIME + work + (player.boosting ? ENERGY_BOOST : 0)) * energyMul(player.x, player.y);
+  energy.load = player.boosting ? 3 : work ? 2 : 1;
+  drainEnergy(energy.rate * dt);
 }
 
 // 入港: ここから修復が始まる (減りの端数は捨てる)。積み荷を倉庫へ移して集計を出す

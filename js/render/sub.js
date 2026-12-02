@@ -33,10 +33,11 @@ function drawOneSub(s, now){
   if (!state.fxLow){ ctx.globalAlpha = 0.4; uaXf(sx + 4 * S, sy + 6 * S, s.angle); uaImg(ART.shadow, 0, 0, S); ctx.globalAlpha = 1; }
   uaXf(sx, sy, s.angle);
   const fl = 1 + 0.12 * Math.sin(now / 31 + 1.3 + s.k) + 0.07 * Math.sin(now / 12.1 + s.k);
-  const len = (s.boosting ? 1.9 : s.moving ? 1 : 0.4) * fl, wid = s.boosting ? 0.85 : 0.6;
+  const len = (s.moving ? 1 : 0.4) * fl, wid = 0.6;
   uaImg(A.flame, -18.2 * S, -7.9 * S, S * len, S * wid);
   uaImg(A.flame, -18.2 * S, 7.9 * S, S * len, S * wid);
   uaImg(A.body, 0, 0, S);
+  drawCoat(S);
   const eq = s.S.equip;
   for (let k = 0; k < SLOT_KEYS.length; k++){
     const slot = SLOT_KEYS[k], a = EQUIP_ART[eq[slot]];

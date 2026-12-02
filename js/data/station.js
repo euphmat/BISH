@@ -1,13 +1,11 @@
 "use strict";
 /* =========================================================
-   data/station.js - 宇宙基地の施設 (基地の強化。右パネルの「基地」のタブ。船体のタブとは分ける)
+   data/station.js - 宇宙基地の施設 (基地の強化。右パネルの「基地」の枠。機体の枠とは分ける)
 
    施設ごとに段 (Lv) があり、段ごとの値 val と、次の段へ上げる素材 up を持つ (up[n - 1] = Lv n → n + 1)。
      dock   修復ドック   1 秒に回復する耐久。修復は「1秒に決まった量」なので、耐久の上限が大きいほど満タンまで時間がかかる。
                          強化すると 1 秒の回復が増え、帰ってからの待ち時間が短くなる
-   強化は宇宙基地に入港している間だけ。使うのは、武器と船体には使わない地表と水辺の素材
-   (木材・砂・土・水・氷・珊瑚・雪・キノコ・腐葉土・草・花) = 6つの地方を回る理由になる
-   費用は軽め: 掘るブロックが増えると経験値も増え、自機のレベルが上がりすぎる (CLAUDE.md「バランス」・check.js の「10. バランス」の「自機」)
+   強化は宇宙基地に入港している間だけ。修復ドックは草だけで強化する (ユーザーの指示: 1 つの強化に 1 つの素材。data/equipment.js の rampCost)
    値はすべて整数
    ========================================================= */
 
@@ -15,13 +13,7 @@ const FACILITIES = {
   dock: {
     name: "修復ドック", icon: "dock", stat: "耐久の回復", pre: "+", unit: "/秒",
     val: [REPAIR_RATE, 6, 7, 8, 9, 10, 12, 13, 15, 18, 19, 22, 27, 29, 33, 40],
-    up: [
-      { wood: 5, soil: 11 }, { wood: 5, soil: 11 }, { wood: 5, soil: 11 },
-      { wood: 14, sand: 9, flower: 2 }, { wood: 14, sand: 9, flower: 2 }, { wood: 14, sand: 9, flower: 2 },
-      { wood: 30, sand: 25, water: 30, coral: 4 }, { wood: 30, sand: 25, water: 30, coral: 4 }, { wood: 30, sand: 25, water: 30, coral: 4 },
-      { sand: 55, snow: 14, mushroom: 11, humus: 14 }, { sand: 55, snow: 14, mushroom: 11, humus: 14 }, { sand: 55, snow: 14, mushroom: 11, humus: 14 },
-      { wood: 65, ice: 4, coral: 11, grass: 11 }, { wood: 65, ice: 4, coral: 11, grass: 11 }, { wood: 65, ice: 4, coral: 11, grass: 11 },
-    ],
+    up: rampCost(15, { grass: [12, 222] }),   // 草だけ (ユーザーの指示)
   },
 };
 const FAC_KEYS = Object.keys(FACILITIES);
@@ -65,7 +57,7 @@ const crystalDmg = d => Math.max(1, d - CRYSTAL_AR);
      - 共鳴が FRAG_COST に足りなければ、削れても何も出ない (待っているだけでは増えない = 掘って帰るのが先)
      - 共鳴は FRAG_CHARGE_MAX まで (溜め込んでおいて一気に、ができない。帰るたびに修復を待つ間に削るのがちょうどよい)
    使い道: サブ機 (SUB_COSTS) と、武器の覚醒 (覚醒する段の強化はフラグメントだけで払う: data/equipment.js の AWAKE_FRAG)。数はすべて整数 */
-const FRAG_COST = 3;            // フラグメント 1 つに使う共鳴 (= 持ち帰った素材 3 個で 1 つ)
-const FRAG_CHARGE_MAX = 2400;   // 溜められる共鳴の上限 (フラグメント 800 個分。積載量の最大 1300 の 2 回分ほど)
+const FRAG_COST = 1;            // フラグメント 1 つに使う共鳴 (= 持ち帰った素材 1 個で 1 つ。地中はサブ機が前提の硬さなので、買えるように)
+const FRAG_CHARGE_MAX = 2400;   // 溜められる共鳴の上限 (フラグメント 2,400 個分。積載量の最大 1300 の 2 回分ほど)
 // サブ機の値段 (フラグメント。1 機目から順に。4 機まで。ユーザーの指示。宇宙基地で買う: game/sub.js の subBuy)
 const SUB_COSTS = [1000, 10000, 30000, 60000];

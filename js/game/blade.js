@@ -6,7 +6,7 @@
    - ダメージは整数 (max(1, 威力 − 装甲))。ドリルと同じ hitCount / cutCircle を使う (game/drill.js)
    - 切っている間は「掘っている」になる (markWork。耐久の減る速さはドリルと合わせて ENERGY_WORK のまま: data/ship.js)。尽きたら切れない
    - 装着中は刃が常に回り、切っている間は速く回る。描画は render/art.js の EQUIP_ART.blade_leaf
-   - 覚醒すると刃が大きくなる (当たりの円の半径 = weaponStat(e, "radius")。絵も blade.size 倍で描く)
+   - はじめは遅く、覚醒すると刃が大きく (当たりの円の半径 = weaponStat(e, "radius")。絵も blade.size 倍で描く)、速く (weaponStat(e, "hz")) なる。刃の回る速さも合わせる
    - 船 (自機 / サブ機: game/sub.js) ごとに刃の状態を持つ (bladeStep。自機は blade)
    ========================================================= */
 
@@ -27,7 +27,7 @@ function bladeStep(c, dt, now, sound){
   const e = equipOf(c.eq(), "wing"), w = c.blade, b = c.body;
   w.on = false; w.hitN = 0;
   if (e && e.kind === "blade"){
-    const live = c.live(), dmg = weaponDmg(e), n0 = hitCount(w, e.hz, dt), n = live ? n0 : 0, rad = weaponStat(e, "radius");
+    const live = c.live(), dmg = weaponDmg(e), hz = weaponStat(e, "hz"), n0 = hitCount(w, hz, dt), n = live ? n0 : 0, rad = weaponStat(e, "radius");
     w.size = rad / e.radius;
     const ca = Math.cos(b.angle), sa = Math.sin(b.angle), f = e.at[0];
     const spark = w.sparkT <= 0 && !state.fxLow;
@@ -41,11 +41,11 @@ function bladeStep(c, dt, now, sound){
       if (spark) spawnSparks(w.contactX, w.contactY, w.contactMat, now, Math.atan2(b.y - w.contactY, b.x - w.contactX));
     }
     if (w.on){ c.work(); w.hitN = n; }
-    hitSpend(w, e.hz, n, w.on);
+    hitSpend(w, hz, n, w.on);
     if (spark && w.on) w.sparkT = 0.07;
   }
   w.sparkT -= dt;
   w.amp = clamp(w.amp + (w.on ? 5 : -2.5) * dt, 0, 1);
-  if (e && e.kind === "blade") w.spin = (w.spin + dt * (13 + 13 * w.amp)) % (Math.PI * 2);   // ふだん 約2回転/秒、切っている間は倍
+  if (e && e.kind === "blade") w.spin = (w.spin + dt * (5 + 1.2 * weaponStat(e, "hz")) * (1 + w.amp)) % (Math.PI * 2);   // 攻撃速度に合わせて速く、切っている間は倍
 }
 function updateBlade(dt, now){ bladeStep(SHIP_MAIN, dt, now, true); }

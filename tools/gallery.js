@@ -30,11 +30,17 @@
   html += `<div class="card">${shipComposite({ animate: true, equip: full })}<div class="lbl">全スロットに装備</div></div>`;
   for (const [k, e] of Object.entries(EQUIPS)){
     const cost = e.cost ? " ・ 制作: " + Object.entries(e.cost).map(([m, n]) => `${esc(MATS[MAT_ID[m]].name)} ${n}`).join(" + ") : "";
-    html += `<div class="card">${svgInline(e.art, "", { anim: true })}<div class="lbl">${esc(e.name)} <code>${e.art}</code> ・ ${SLOTS[e.slot].name} ・ 威力 ${e.dmg.join(" → ")} (強化 ${e.dmg.length} 段) × ${e.hz}回/秒${cost}</div></div>`;
+    html += `<div class="card">${svgInline(e.art, "", { anim: true })}<div class="lbl">${esc(e.name)} <code>${e.art}</code> ・ ${SLOTS[e.slot].name} ・ ${e.dmg ? `威力 ${e.dmg.join(" → ")} (強化 ${e.dmg.length} 段) × ${e.hz}回/秒` : `回収範囲 ${e.grab[0]} → ${e.grab[e.grab.length - 1]} (強化 ${e.grab.length} 段)`}${cost}</div></div>`;
     if (e.icon) html += `<div class="card">${svgInline(e.icon, "")}<div class="lbl">一覧のアイコン <code>${e.icon}</code></div></div>`;
   }
-  for (const n of ["ship/flame", "ship/ghost", "ship/shadow", "ship/pod", "equip/drill_heat", "equip/bomb_rack", "equip/mud_ball", "fx/mud_burst"]) html += `<div class="card">${svgInline(n, "")}<div class="lbl"><code>${n}</code></div></div>`;
+  for (const n of ["ship/flame", "ship/ghost", "ship/shadow", "ship/pod", "equip/drill_heat", "equip/bomb_rack", "equip/soil_ball", "fx/soil_burst",
+                   "fx/water_drop", "fx/water_splash", "fx/water_flash", "fx/sand_grain", "fx/sand_puff", "fx/sand_flash", "equip/mushroom_ball", "fx/spore_burst", "fx/spore_cloud",
+                   "equip/bot_flower_petals", "equip/bot_flower_leaves", "equip/bot_flower_core", "fx/flower_glow",
+                   "fx/ice_flash", "fx/ice_flake", "fx/ice_hit", "fx/frost", "equip/coral_rang", "equip/boom_mount", "fx/snow_ball", "fx/snow_flash", "fx/snow_burst",
+                   "equip/worm_head", "equip/worm_seg", "equip/worm_saddle", "equip/worm_tail", "equip/fruit_ball", "equip/fruit_seed", "fx/fruit_burst", "fx/seed_burst"]) html += `<div class="card">${svgInline(n, "")}<div class="lbl"><code>${n}</code></div></div>`;
+  for (const k of [1, 2, 3]) html += `<div class="card">${svgCompose(SHIP_VB, [{ name: "ship/body" }, { name: "ship/coat", args: { k } }])}<div class="lbl"><code>ship/coat</code> 耐圧コート 段 ${k}</div></div>`;
   html += `<div class="card">${svgInline("equip/blade_leaf_one", "", { lo: true })}<div class="lbl"><code>equip/blade_leaf_one</code> 下の翼用 (lo)</div></div>`;
+  html += `<div class="card">${svgInline("equip/gun_sand_one", "", { lo: true })}<div class="lbl"><code>equip/gun_sand_one</code> 下の翼用 (lo)</div></div>`;
   html += `</div>`;
 
   // ---- 宇宙基地 (キャンバスで描くものを、DOM で重ねて見せる。並べ方は render/base.js の drawBase と同じ) ----
@@ -62,7 +68,7 @@
     parts.push({ name: "ship/body", transform: "rotate(90) scale(.75)" });
     html += `<div class="card" style="width:100%">${svgCompose([-560, -300, 1120, 520], parts, "", "width:100%;height:auto;max-width:1120px")}<div class="lbl">宇宙基地の全体 + 入港した自機 (倉庫の素材の山の数は見本)</div></div>`;
   }
-  for (const n of ["base/floor", "base/wall", "base/tower", "base/gatepost", "base/bridge", "base/crystal", "base/crystal_broken", "base/runway", "base/bay", "base/ring", "base/hub", "base/panel"]) html += `<div class="card">${svgInline(n, "")}<div class="lbl"><code>${n}</code></div></div>`;
+  for (const n of ["base/floor", "base/wall", "base/tower", "base/gatepost", "base/bridge", "base/crystal", "base/crystal_broken", "base/shard", "base/glint", "base/runway", "base/bay", "base/ring", "base/hub", "base/panel"]) html += `<div class="card">${svgInline(n, "")}<div class="lbl"><code>${n}</code></div></div>`;
   html += `<div class="card">${svgCompose([-48, -48, 96, 76], [{ name: "base/crystal" }, { name: "base/crystal_crack", args: { k: 6 } }])}<div class="lbl"><code>base/crystal_crack</code> ひびの段 6 (いちばん削れた)</div></div>`;
   html += `</div>`;
 

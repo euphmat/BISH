@@ -102,6 +102,7 @@ const SHIP_VIEW = [-22, -24, 78, 48];   // 機体 + 全スロットの装備 + �
 function shipComposite(opts){
   opts = opts || {};
   const equip = opts.equip || state.equip, parts = [{ name: opts.body || "ship/body" }];
+  if (typeof coatStage === "function" && coatStage()) parts.push({ name: "ship/coat", args: { k: coatStage() } });   // 耐圧コートの装甲板 (図鑑など、data/ship.js が無いときは出さない)
   for (const slot of SLOT_KEYS){
     const e = EQUIPS[equip[slot]], s = SLOTS[slot];
     if (e && s && svgHas(e.art)) parts.push({ name: e.art, args: { anim: !!opts.animate }, transform: `translate(${s.x} ${s.y})${s.scale ? ` scale(${s.scale})` : ""}` });

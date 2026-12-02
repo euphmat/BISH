@@ -294,6 +294,42 @@ sfxDef("pickup", { bus: "sfx", gain: 0.11, jit: 0, pri: 1 }, rnd => {
   sfxClick(o, rnd, 0, 0.12, 7000);
   return o;
 });
+// 大水晶を削る「キン」: やわらかいガラス。頭に小さな「カッ」で手ごたえを出し、余韻は短く (長く続いても耳に刺さらないよう、高い雑音は入れない)
+sfxDef("crystal/tap", { bus: "sfx", gain: 0.24, vars: 3, jit: 0.006, pri: 1 }, rnd => {
+  const o = dspNew(0.4);
+  dspTone(o, rnd, { len: 0.38, f: [NOTE(0)], a: 0.002, d: 0.06, amp: 0.6 });
+  dspTone(o, rnd, { len: 0.3, f: [NOTE(12)], a: 0.0015, d: 0.045, amp: 0.4 });
+  dspTone(o, rnd, { len: 0.12, f: [NOTE(19)], a: 0.0015, d: 0.018, amp: 0.16 });
+  dspTone(o, rnd, { len: 0.08, f: [300, 150], glide: 0.012, a: 0.001, d: 0.018, amp: 0.45 });
+  dspNoise(o, rnd, { len: 0.03, type: "bp", f: [2000 + rnd() * 400], q: 0.9, a: 0.0006, d: 0.005, amp: 0.4 });
+  return o;
+});
+// 大水晶の一片が割れる「シャリン」: 低い「トン」+ 開いた和音 (G D G。5音の上で音程を変えても BGM と濁らない) + こぼれ落ちるかけら
+sfxDef("crystal/chip", { bus: "sfx", gain: 0.32, vars: 3, jit: 0, pri: 2 }, rnd => {
+  const o = dspNew(1.0);
+  dspTone(o, rnd, { len: 0.22, f: [190, 82], glide: 0.02, a: 0.002, d: 0.05, amp: 0.75 });
+  dspNoise(o, rnd, { len: 0.09, type: "bp", f: [2600, 1300], q: 0.8, a: 0.001, d: 0.018, amp: 0.4 });
+  [0, 7, 12].forEach((n, i) => sfxBell(o, rnd, i * 0.022, n, 0.16, 0.34, 0.7));
+  dspGrains(o, rnd, { t: 0.03, len: 0.4, n: 14, notes: [24, 38], g: 0.035, amp: 0.2, kind: "tone", fall: 0.6 });
+  return o;
+});
+// 共鳴を削りきった: 5音を駆け上がり、開いた和音がふわっと残る
+sfxDef("crystal/end", { bus: "sfx", gain: 0.38, jit: 0, pri: 3 }, rnd => {
+  const o = dspNew(1.9);
+  dspTone(o, rnd, { len: 0.4, f: [170, NOTE(-29)], glide: 0.03, a: 0.002, d: 0.1, amp: 0.7 });
+  dspNoise(o, rnd, { len: 0.14, type: "bp", f: [2600, 1000], q: 0.8, a: 0.001, d: 0.03, amp: 0.4 });
+  [0, 2, 4, 5, 7].forEach((k, i) => sfxBell(o, rnd, i * MUS_32, pentaSemi(k), 0.2, 0.32, 0.8));
+  [0, 7, 12, 16].forEach(n => dspTone(o, rnd, { t: MUS_32 * 4, len: 1.4, f: [NOTE(n)], a: 0.03, d: 0.35, amp: 0.13, vib: [5, 0.003] }));
+  dspGrains(o, rnd, { t: 0.05, len: 0.9, n: 22, notes: [24, 40], g: 0.04, amp: 0.15, kind: "tone", fall: 0.4 });
+  return o;
+});
+// 大水晶を削れない (共鳴が無い): 鈍い「コッ」
+sfxDef("crystal/deny", { bus: "sfx", gain: 0.09, vars: 2, jit: 0.02, pri: 1 }, rnd => {
+  const o = dspNew(0.16);
+  dspTone(o, rnd, { len: 0.14, f: [NOTE(-12), NOTE(-17)], glide: 0.03, a: 0.002, d: 0.025, amp: 0.6 });
+  dspNoise(o, rnd, { len: 0.05, type: "lp", f: [700], q: 0.7, a: 0.001, d: 0.01, amp: 0.5 });
+  return o;
+});
 // めずらしい素材のかけら: 「チン」+ きらきら
 sfxDef("pickup_rare", { bus: "sfx", gain: 0.15, jit: 0, pri: 2 }, rnd => {
   const o = dspNew(0.7);
@@ -378,6 +414,87 @@ sfxDef("bomb/boom", { bus: "sfx", gain: 0.3, vars: 4, jit: 0.05, pri: 1 }, rnd =
   dspNoise(o, rnd, { len: 0.5, type: "lp", f: [1400, 160], q: 0.7, a: 0.002, d: 0.14, amp: 0.8, brown: 0.6, rough: [24, 0.5] });
   dspNoise(o, rnd, { t: 0.02, len: 0.2, type: "bp", f: [700, 420], q: 1.1, a: 0.004, d: 0.05, amp: 0.5 });
   dspGrains(o, rnd, { t: 0.04, len: 0.3, n: 14, f: [500, 2200], g: 0.012, amp: 0.3, kind: "noise", fall: 0.4, q: 1.2 });
+  return o;
+});
+// 水鉄砲を撃った (ユーザーの指示で足した武器): 水が押し出される「ピュッ」(上がる短い音 + 水の泡 + 細いしぶき)
+sfxDef("gun/water", { bus: "sfx", gain: 0.12, vars: 3, jit: 0.06, pri: 0 }, rnd => {
+  const o = dspNew(0.22);
+  dspTone(o, rnd, { len: 0.07, f: [NOTE(7), NOTE(19)], glide: 0.04, wave: "tri", a: 0.002, d: 0.025, amp: 0.45 });
+  dspBubbles(o, rnd, { len: 0.16, n: 4, f: [900, 2600], d: 0.012, rise: 6, amp: 0.35 });
+  dspNoise(o, rnd, { len: 0.12, type: "bp", f: [2600, 4200], q: 1.6, a: 0.004, d: 0.03, amp: 0.35 });
+  return o;
+});
+// サンドガンを撃った: 砂の弾が飛び出す「ザッ」(短い破裂 + 砂粒のざらつき)
+sfxDef("gun/sand", { bus: "sfx", gain: 0.085, vars: 3, jit: 0.06, pri: 0 }, rnd => {
+  const o = dspNew(0.2);
+  dspTone(o, rnd, { len: 0.05, f: [NOTE(-5), NOTE(-12)], glide: 0.02, a: 0.001, d: 0.015, amp: 0.5 });
+  dspNoise(o, rnd, { len: 0.09, type: "bp", f: [1800, 3200], q: 1.1, a: 0.001, d: 0.022, amp: 0.55 });
+  dspGrains(o, rnd, { t: 0.01, len: 0.12, n: 16, f: [2500, 8000], g: 0.003, amp: 0.3, kind: "noise", fall: 0.3 });
+  return o;
+});
+// マッシュルームボムの爆発: 胞子がはじける「ボフン」+ 毒の煙が広がる「シュワー」
+sfxDef("bomb/spore", { bus: "sfx", gain: 0.28, vars: 3, jit: 0.05, pri: 1 }, rnd => {
+  const o = dspNew(0.9);
+  dspTone(o, rnd, { len: 0.35, f: [150, 52], glide: 0.1, a: 0.002, d: 0.12, amp: 0.8 });
+  dspNoise(o, rnd, { len: 0.35, type: "lp", f: [1100, 220], q: 0.7, a: 0.003, d: 0.1, amp: 0.7, brown: 0.6 });
+  dspNoise(o, rnd, { t: 0.05, len: 0.75, type: "bp", f: [2400, 5200], q: 0.9, a: 0.12, d: 0.22, amp: 0.35 });
+  dspBubbles(o, rnd, { t: 0.06, len: 0.5, n: 6, f: [500, 1600], d: 0.02, rise: 4, amp: 0.25 });
+  return o;
+});
+// フロストレイ: 冷気の「キィン」(高いガラスのベル + 凍る「パキパキ」+ 細い風)
+sfxDef("gun/ice", { bus: "sfx", gain: 0.085, vars: 3, jit: 0.05, pri: 0 }, rnd => {
+  const o = dspNew(0.26);
+  dspModes(o, rnd, { amp: 0.3, modes: [[NOTE(31), 0.06, 1], [NOTE(31) * 2.32, 0.035, 0.5], [NOTE(31) * 3.9, 0.02, 0.3]], jitter: 0.006 });
+  dspGrains(o, rnd, { t: 0.01, len: 0.14, n: 12, f: [4000, 10000], g: 0.003, amp: 0.35, kind: "noise", fall: 0.35 });
+  dspNoise(o, rnd, { len: 0.18, type: "bp", f: [5200, 2600], q: 2.2, a: 0.006, d: 0.05, amp: 0.4 });
+  return o;
+});
+// コーラルブーメランを投げた: 回りながら飛び出す「フォン」(2 回うねる風切り + 木琴のような芯)
+sfxDef("gun/coral", { bus: "sfx", gain: 0.11, vars: 3, jit: 0.05, pri: 0 }, rnd => {
+  const o = dspNew(0.36);
+  dspModes(o, rnd, { amp: 0.3, modes: [[NOTE(7), 0.05, 1], [NOTE(7) * 2.76, 0.025, 0.4]], jitter: 0.006 });
+  dspNoise(o, rnd, { len: 0.13, type: "bp", f: [600, 1700], q: 1.8, a: 0.05, d: 0.03, amp: 0.55 });
+  dspNoise(o, rnd, { t: 0.13, len: 0.13, type: "bp", f: [700, 1500], q: 1.8, a: 0.05, d: 0.03, amp: 0.4 });
+  return o;
+});
+// スノーボールを撃った: 雪玉が押し出される「ポスッ」
+sfxDef("gun/snow", { bus: "sfx", gain: 0.12, vars: 3, jit: 0.05, pri: 0 }, rnd => {
+  const o = dspNew(0.24);
+  dspTone(o, rnd, { len: 0.08, f: [NOTE(0), NOTE(-10)], glide: 0.03, a: 0.002, d: 0.025, amp: 0.6 });
+  dspNoise(o, rnd, { len: 0.16, type: "lp", f: [2200, 500], q: 0.7, a: 0.003, d: 0.04, amp: 0.6 });
+  dspGrains(o, rnd, { t: 0.02, len: 0.12, n: 10, f: [1500, 4500], g: 0.005, amp: 0.25, kind: "noise", fall: 0.3 });
+  return o;
+});
+// 雪玉が砕けた: 「ボスッ、シャラ…」(こもった破裂 + 雪のかけら)
+sfxDef("snow/burst", { bus: "sfx", gain: 0.2, vars: 3, jit: 0.05, pri: 1 }, rnd => {
+  const o = dspNew(0.6);
+  dspTone(o, rnd, { len: 0.22, f: [120, 48], glide: 0.06, a: 0.002, d: 0.07, amp: 0.7 });
+  dspNoise(o, rnd, { len: 0.3, type: "lp", f: [1800, 260], q: 0.7, a: 0.002, d: 0.08, amp: 0.7, brown: 0.3 });
+  dspGrains(o, rnd, { t: 0.03, len: 0.45, n: 22, f: [2500, 8000], g: 0.006, amp: 0.3, kind: "noise", fall: 0.45 });
+  return o;
+});
+// フルーツボムの爆発: 熟した実がはじける「パシャッ」+ 甘い上がる音
+sfxDef("bomb/fruit", { bus: "sfx", gain: 0.27, vars: 3, jit: 0.05, pri: 1 }, rnd => {
+  const o = dspNew(0.6);
+  dspTone(o, rnd, { len: 0.28, f: [170, 60], glide: 0.07, a: 0.002, d: 0.09, amp: 0.8 });
+  dspNoise(o, rnd, { len: 0.22, type: "bp", f: [2400, 700], q: 0.8, a: 0.001, d: 0.06, amp: 0.7 });
+  dspBubbles(o, rnd, { t: 0.03, len: 0.35, n: 8, f: [600, 2400], d: 0.016, rise: 6, amp: 0.35 });
+  dspModes(o, rnd, { t: 0.02, amp: 0.16, modes: [[NOTE(14), 0.1, 1], [NOTE(19), 0.1, 0.8]], jitter: 0.004 });
+  return o;
+});
+// 種がはじけた: 小さな「パチッ」
+sfxDef("bomb/seed", { bus: "sfx", gain: 0.13, vars: 4, jit: 0.08, pri: 0 }, rnd => {
+  const o = dspNew(0.18);
+  dspTone(o, rnd, { len: 0.08, f: [420, 140], glide: 0.02, a: 0.001, d: 0.025, amp: 0.6 });
+  dspNoise(o, rnd, { len: 0.07, type: "bp", f: [2800, 1500], q: 1, a: 0.0006, d: 0.014, amp: 0.7 });
+  return o;
+});
+// ワームボットがかじった: 「モグッ」(歯車の噛む音 + 土のこぼれ)
+sfxDef("bot/munch", { bus: "sfx", gain: 0.13, vars: 4, jit: 0.07, pri: 0 }, rnd => {
+  const o = dspNew(0.2);
+  dspTone(o, rnd, { len: 0.07, f: [260, 150], glide: 0.02, wave: "tri", a: 0.002, d: 0.022, amp: 0.6 });
+  dspNoise(o, rnd, { len: 0.05, type: "bp", f: [1100, 700], q: 1.6, a: 0.001, d: 0.014, amp: 0.6 });
+  dspGrains(o, rnd, { t: 0.02, len: 0.13, n: 10, f: [900, 3200], g: 0.005, amp: 0.35, kind: "noise", fall: 0.3 });
   return o;
 });
 // 星を掘り尽くした

@@ -8,9 +8,11 @@
 
 const perf = {
   fps: 60, frameMs: 16.7,   // 実際のフレーム間隔
+  frames: 0,                // 動かしたフレームの数 (間引いたフレームは数えない: game/loop.js)
   updateMs: 0, drawMs: 0,   // 1フレームの処理時間 (移動・掘削 / 描画)
   soundMs: 0,               // 音の処理時間 (持続音・破壊の音のまとめ。焼く時間は含まない: 空いている時間に焼く)
-  blocks: 0, clips: 0, glows: 0,   // このフレームに描いたブロック数 / 角を丸めた数 / 光
+  blocks: 0, clips: 0, glows: 0,   // このフレームに描いたブロック数 (作り置きの画像に焼いた分も) / 角を丸めた数 / 光
+  chunks: 0,                // このフレームに貼った惑星の区画の画像 (render/chunks.js)
   pops: 0,                  // このフレームに描いた与ダメージの数字 (render/dmg-pop.js)
   drops: 0,                 // このフレームに描いた飛び散った素材 (render/drops.js)
 };

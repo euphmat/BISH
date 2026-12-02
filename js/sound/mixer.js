@@ -28,7 +28,7 @@ const SND_MIX = {
   duckMenu: 0.8,          // 設定・装備を開いている間 (-2dB。あわせてこもらせる)
   menuLP: 900,            // そのときの音楽のローパス (Hz)
   waterLP: 1800,          // 海の中の音楽のローパス
-  motorIdle: 0.045, motorMove: 0.08, motorCut: 0.17,        // ドリルのモーター
+  motorIdle: 0.045, motorMove: 0.08, motorCut: 0.17, motorCrystal: 0.09,   // (motorCrystal = 大水晶を削っている間) ドリルのモーター
   engineIdle: 0.03, engineMove: 0.1, engineBoost: 0.28,     // 自機のエンジン
   grind: 1,               // ドリルの擦れる音 (素材ごとの gain に掛ける)
 };

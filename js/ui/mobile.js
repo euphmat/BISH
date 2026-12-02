@@ -100,6 +100,7 @@ if (TOUCH_UI) document.body.classList.add("touch");
 })();
 
 /* ---------- 3. 右パネル = ボトムシート ---------- */
+const SHEET_MQ = matchMedia("(max-width: 860px)");   // 右パネルがボトムシートになる幅 (css/mobile.css と同じ)
 const sheetOpen = () => document.body.classList.contains("sheet-open");
 function setSheet(open){
   if (open === sheetOpen()) return;
@@ -114,6 +115,8 @@ function setSheet(open){
   $("mMenuEquip").addEventListener("click", () => { setSheet(false); setEquipModal(true); });
   $("mMenuGear").addEventListener("click", () => setSettings(true));
   $("sheetBack").addEventListener("click", () => setSheet(false));
+  $("sheetClose").addEventListener("click", () => setSheet(false));
+  $("sheetEquip").addEventListener("click", () => { setSheet(false); setEquipModal(true); });
 
   // つまみを下にスワイプ (またはタップ) で閉じる
   let id = null, y0 = 0, dy = 0;
@@ -139,7 +142,7 @@ function setSheet(open){
   handle.addEventListener("pointercancel", done);
 
   // PC 幅に戻ったらシートの状態を解除
-  const q = matchMedia("(max-width: 860px)");
+  const q = SHEET_MQ;
   const onChange = () => { if (!q.matches) setSheet(false); };
   if (q.addEventListener) q.addEventListener("change", onChange); else q.addListener(onChange);
 })();

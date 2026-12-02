@@ -65,8 +65,8 @@ function drawDrops(now){
   }
   if (!D_.n) return;
   const size = Math.max(9, DROP_SIZE * zoom), pad = size / zoom;
-  V.x0 = player.x - CW / 2 / zoom - pad; V.x1 = player.x + CW / 2 / zoom + pad;
-  V.y0 = player.y - CH / 2 / zoom - pad; V.y1 = player.y + CH / 2 / zoom + pad;
+  V.x0 = player.x + camX - CW / 2 / zoom - pad; V.x1 = player.x + camX + CW / 2 / zoom + pad;
+  V.y0 = player.y + camY - CH / 2 / zoom - pad; V.y1 = player.y + camY + CH / 2 / zoom + pad;
   V.size = size; V.now = now;
   V.n = 0; dropEachVisible(true);
   if (!V.n) return;

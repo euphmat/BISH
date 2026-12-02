@@ -5,41 +5,104 @@
    - 1秒に hz 回、エンジンの間のスロットから後ろへボムを投げる (EQUIPS の throwV。少し横にばらける)。宇宙基地の中と、耐久が尽きている間はまかない
      1回に投げる数は count。覚醒するごとに 1 つ増える (weaponStat(e, "count"))。増えた分は横に広げてまく
    - ボムは惑星の中心へ向かう重力で落ち (飛び散る素材と同じ DROP_GRAV)、ブロックに当たるとそこで止まる
-   - 投げてから fuse 秒 (ブロックに当たったら BOMB_STUCK_FUSE 秒) で爆発し、半径 radius に触れたブロック全部に威力を1回当てる
+   - **空中では爆発しない** (ユーザーの指示: 最後まで落ちる)。ブロックに当たって止まってから BOMB_STUCK_FUSE 秒で爆発し、
+     半径 radius に触れたブロック全部に威力を1回当てる。装備の range (届く距離。ユーザーの指示: 無制限だと強すぎる) だけ飛んだボムは、小さくなって爆発せずに消える (BOMB_FLY_MAX 秒たったものも)
      ダメージは整数 (max(1, 威力 − 装甲))。ドリルと同じ cutCircle を使う (game/drill.js)
    - ブロックに当てた爆発は、しばらく「掘っている」にする (markWork。耐久の減る速さはドリルと合わせて ENERGY_WORK のまま。
      いくつまいても・強化しても速さは変わらない: data/ship.js)。何にも当たらなかった爆発は耐久を使わない
    - 自機とサブ機 (game/sub.js) のどちらも投げる。投げる間隔 (cd・reload) は船ごと (自機は bomb、サブ機は c.bombW)。
-     飛んでいるボムは同じ並びに入れ、投げた船 (own)・威力・半径を覚えておく (付け替えても、投げたものはそのまま爆発する)
-   ボムは型付き配列に入れて使い回す (BOMB_MAX 個まで。毎フレーム配列やオブジェクトを作らない)
-   描画は render/art.js の EQUIP_ART.bomb_mud (背中の台と、飛んでいるボム・爆発の泥しぶき)
+     飛んでいるボムは同じ並びに入れ、投げた船 (own)・ボムの種類 (typ)・威力・半径・毒を覚えておく (付け替えても、投げたものはそのまま爆発する)
+   - 毒のあるボム (マッシュルームボム。EQUIPS の poison: ユーザーの指示) は、爆発した所に毒の胞子の雲 (spores) を残す。
+     雲は poisonSec 秒のあいだ、1 秒に poisonHz 回、半径に触れたブロック全部に 毒の威力 = max(1, 威力 × 毒 % ÷ 100) を1回当てる (cutCircle。毒は装甲を無視する)。
+     当たったら投げた船を「掘っている」にする (耐久の減る速さは変わらない)。投げた船の耐久が尽きていたら当てない。
+     覚醒すると 毒 (poison) と範囲 (radius。爆発も雲も) が上がる (weaponStat)。毒の数字は黄緑 (EQUIP_KINDS.poison)
+   - フルーツボム (EQUIPS の seeds: ユーザーの指示で足したボム) は、はじけると種を seeds 個、空の側へ扇に飛び散らせる (bombSeeds)。
+     種も同じ並びのボム (seed = 1) で、落ちてブロックに当たるとすぐはじけ、半径 seedR に 威力 × seedPct % を 1 回。覚醒で種が増える
+   ボムと雲は型付き配列に入れて使い回す (BOMB_MAX 個・SPORE_MAX 個まで。毎フレーム配列やオブジェクトを作らない)
+   描画は render/art.js の EQUIP_ART.<ボム> (背中の台と、飛んでいるボム・爆発のしぶき) と drawBombs (雲も)
    ========================================================= */
 
-const BOMB_MAX = 32;          // 同時に飛んでいるボムの数 (覚醒 10 で 1 回に 11 個投げる)
+const BOMB_MAX = 192;         // 同時に飛んでいるボムと種の数 (土爆弾の覚醒 10 で 1 回に 11 個・フルーツボムは 1 個から種 13 個)
+const SEED_FUSE = 0.05;       // フルーツボムの種がブロックに当たってからはじけるまでの秒
 const BOMB_R = 2.6;           // ボムの半径 (ブロックに当たる判定。ワールド単位 = 絵の BOMB_BALL_R × SHIP_SCALE)
 const BOMB_STUCK_FUSE = 0.18; // ブロックに当たってから爆発するまでの秒
-const BOOM_MAX = 24;          // 爆発の泥しぶき (描画用のリング)
-const BOOM_MS = 420;          // 泥しぶきが消えるまで
+const BOMB_FLY_MAX = 20;      // これより長く飛んでいるボムは爆発せずに消える (空中では爆発しない)
+const BOOM_MAX = 48;          // 爆発の土しぶき (描画用のリング)
+const BOOM_MS = 420;          // 土しぶきが消えるまで
 const bomb = {
   cd: 0,                      // 自機が次に投げるまでの秒 (サブ機は c.bombW)
   reload: 1,                  // 自機の背中の台のボムが戻った割合 (0〜1。描画用)
   x: new Float32Array(BOMB_MAX), y: new Float32Array(BOMB_MAX),
   vx: new Float32Array(BOMB_MAX), vy: new Float32Array(BOMB_MAX),
   t: new Float32Array(BOMB_MAX),       // 投げてからの秒
-  fuse: new Float32Array(BOMB_MAX),    // この秒で爆発する
+  fuse: new Float32Array(BOMB_MAX),    // この秒で爆発する (飛んでいる間は Infinity。止まったら決まる)
+  left: new Float32Array(BOMB_MAX),    // まだ飛べる距離 (装備の range)
   rot: new Float32Array(BOMB_MAX),     // 回りながら飛ぶ (描画用)
   st: new Uint8Array(BOMB_MAX),        // 0 = 空き / 1 = 飛んでいる / 2 = ブロックに当たって止まった
-  own: new Uint8Array(BOMB_MAX),       // 投げた船 (SHIPS の番号: 0 = 自機 / 1 = サブ機)
+  own: new Uint8Array(BOMB_MAX),       // 投げた船 (SHIPS の番号: 0 = 自機 / 1〜 = サブ機)
+  seed: new Uint8Array(BOMB_MAX),      // 1 = フルーツボムから飛び散った種
+  typ: new Uint8Array(BOMB_MAX),       // ボムの種類 (BOMB_KEYS の番号。絵と毒)
   dmg: new Int32Array(BOMB_MAX), rad: new Float32Array(BOMB_MAX),   // 投げたときの威力と爆発の半径
+  poi: new Int32Array(BOMB_MAX),       // 投げたときの毒の威力 (毒の無いボムは 0)
   n: 0,                                // 飛んでいる数
   boomX: new Float32Array(BOOM_MAX), boomY: new Float32Array(BOOM_MAX), boomR: new Float32Array(BOOM_MAX), boomAt: new Float64Array(BOOM_MAX).fill(-1e9), boomHead: 0,
+  boomT: new Uint8Array(BOOM_MAX), boomS: new Uint8Array(BOOM_MAX),   // 爆発したボムの種類・種か (しぶきの絵)
   contactX: 0, contactY: 0, contactMat: 0, contactI: -1,   // cutCircle が書く接点 (使わない)
-  total: 0,                            // 爆発した数 (点検用)
+  total: 0, seeds: 0,                  // 爆発した数・飛び散った種の数 (点検用)
 };
 const BOMB_POP = { kind: "bomb" };   // 与ダメージの数字の色 (投げたあとで外しても、ボムの色で出す)
+const FRUIT_POP = { kind: "fruit" };   // フルーツボムの種の数字の色
+const POISON_POP = { kind: "poison", pierce: true };   // 毒の数字の色と、装甲を無視する印 (cutCircle)
 const bombSolidAt = (x, y) => blockAlive(w2g(x), w2g(y));
+// ボムの装備 (種類の番号 = この並びの番号)
+const BOMB_KEYS = Object.keys(EQUIPS).filter(k => EQUIPS[k].slot === "bomb");
+for (let k = 0; k < BOMB_KEYS.length; k++) EQUIPS[BOMB_KEYS[k]].bombI = k;
 
-function bombsClear(){ bomb.st.fill(0); bomb.n = 0; }
+/* 毒の胞子の雲 (マッシュルームボム)。型付き配列のリング: あふれたら古い雲を上書き */
+const SPORE_MAX = 64;
+const spores = {
+  x: new Float32Array(SPORE_MAX), y: new Float32Array(SPORE_MAX), r: new Float32Array(SPORE_MAX),
+  dmg: new Int32Array(SPORE_MAX),      // 1 回の毒の威力
+  own: new Uint8Array(SPORE_MAX),      // 投げた船
+  left: new Float32Array(SPORE_MAX),   // 消えるまでの秒 (0 以下 = 空き)
+  life: new Float32Array(SPORE_MAX),   // 出たときの秒 (描画の濃さ)
+  tick: new Float32Array(SPORE_MAX),   // 次に毒を当てるまでの秒
+  hz: new Float32Array(SPORE_MAX),     // 1 秒に当てる回数
+  n: 0, head: 0,
+  contactX: 0, contactY: 0, contactMat: 0, contactI: -1,   // cutCircle が書く接点 (使わない)
+  ticks: 0, hits: 0,                   // 毒を当てた回数・当たった回数 (点検用)
+};
+// 毒の 1 回の威力 (整数。1 以上)
+const poisonDmg = (e, lv) => Math.max(1, Math.floor(weaponDmg(e, lv) * weaponStat(e, "poison", lv) / 100));
+
+function bombsClear(){ bomb.st.fill(0); bomb.n = 0; spores.left.fill(0); spores.n = 0; }
+
+function sporeAdd(x, y, r, dmg, own, e){
+  const P = spores, i = P.head;
+  P.head = (i + 1) % SPORE_MAX;
+  if (P.left[i] > 0) P.n--;
+  P.x[i] = x; P.y[i] = y; P.r[i] = r; P.dmg[i] = dmg; P.own[i] = own;
+  P.left[i] = P.life[i] = e.poisonSec; P.hz[i] = e.poisonHz; P.tick[i] = 1 / e.poisonHz;   // 最初の毒は爆発の少しあと
+  P.n++;
+}
+// 雲の毒を当てる。雲が消えたら空ける
+function updateSpores(dt, now){
+  const P = spores;
+  if (!P.n) return;
+  for (let i = 0; i < SPORE_MAX; i++){
+    if (P.left[i] <= 0) continue;
+    P.left[i] -= dt; P.tick[i] -= dt;
+    if (P.tick[i] <= 0){
+      P.tick[i] += 1 / P.hz[i];
+      const c = SHIPS[P.own[i]], n = c.live() ? 1 : 0;
+      P.ticks++;
+      hitOwn = P.own[i];
+      if (cutCircle(P.x[i], P.y[i], P.r[i], n, P.dmg[i], now, P, P.x[i], P.y[i], POISON_POP) && n > 0){ c.work(); P.hits++; }
+      hitOwn = 0;
+    }
+    if (P.left[i] <= 0) P.n--;
+  }
+}
 
 // 船 c のエンジンの間のスロットから1つ投げる。k / of = 1 回に投げる中の何個目か (横に広げる)
 function bombThrow(c, e, k, of){
@@ -52,24 +115,48 @@ function bombThrow(c, e, k, of){
   bomb.x[i] = b.x + ca * fx - sa * fy; bomb.y[i] = b.y + sa * fx + ca * fy;
   bomb.vx[i] = -ca * v - sa * side * 45 + b.vx * 0.3;
   bomb.vy[i] = -sa * v + ca * side * 45 + b.vy * 0.3;
-  bomb.t[i] = 0; bomb.fuse[i] = e.fuse; bomb.rot[i] = Math.random() * 6; bomb.st[i] = 1;
-  bomb.own[i] = c.id; bomb.dmg[i] = weaponDmg(e); bomb.rad[i] = e.radius;
+  bomb.t[i] = 0; bomb.fuse[i] = Infinity; bomb.left[i] = e.range; bomb.rot[i] = Math.random() * 6; bomb.st[i] = 1;
+  bomb.seed[i] = 0; bomb.own[i] = c.id; bomb.typ[i] = e.bombI; bomb.dmg[i] = weaponDmg(e); bomb.rad[i] = weaponStat(e, "radius");
+  bomb.poi[i] = e.poison ? poisonDmg(e) : 0;
   bomb.n++;
   c.bombW.reload = 0;
   if (!k) sfxAt("bomb/throw", bomb.x[i], bomb.y[i], c.id ? 0.6 : 1);
 }
 
-// 爆発: 半径に触れたブロック全部に威力を1回。当たったら、投げた船を「掘っている」にする
+// フルーツボムがはじけた: 種を n 個、空の側へ広がるように飛び散らせる (種も同じ並びのボム。威力は seedPct %)
+function bombSeeds(x, y, own, typ, dmg, n){
+  const e = EQUIPS[BOMB_KEYS[typ]], up = Math.atan2(y, x), d = Math.max(1, Math.floor(dmg * e.seedPct / 100));
+  let i = 0;
+  for (let k = 0; k < n; k++){
+    while (i < BOMB_MAX && bomb.st[i]) i++;
+    if (i === BOMB_MAX) return;
+    const a = up + (n > 1 ? (k / (n - 1) - 0.5) * 2.7 : 0) + (Math.random() - 0.5) * 0.3, v = 120 + Math.random() * 70;   // 空の側の扇
+    bomb.x[i] = x + Math.cos(a) * 3; bomb.y[i] = y + Math.sin(a) * 3; bomb.vx[i] = Math.cos(a) * v; bomb.vy[i] = Math.sin(a) * v;
+    bomb.t[i] = 0; bomb.fuse[i] = Infinity; bomb.left[i] = e.seedRange; bomb.rot[i] = a; bomb.st[i] = 1; bomb.seed[i] = 1;
+    bomb.own[i] = own; bomb.typ[i] = typ; bomb.dmg[i] = d; bomb.rad[i] = e.seedR; bomb.poi[i] = 0;
+    bomb.n++; bomb.seeds++;
+  }
+}
+
+// 爆発: 半径に触れたブロック全部に威力を1回。当たったら、投げた船を「掘っている」にする。毒のボムは胞子の雲を残す
 function bombBoom(i, now){
   const x = bomb.x[i], y = bomb.y[i], c = SHIPS[bomb.own[i]];
   bomb.st[i] = 0; bomb.n--; bomb.total++;
   const n = c.live() ? 1 : 0;
-  const hit = cutCircle(x, y, bomb.rad[i], n, bomb.dmg[i], now, bomb, x, y, BOMB_POP);
-  if (hit && n > 0) c.work();
+  hitOwn = bomb.own[i];   // 投げた船 (ヒットストップは自機だけ: game/hitstop.js)
+  const hit = cutCircle(x, y, bomb.rad[i], n, bomb.dmg[i], now, bomb, x, y, bomb.seed[i] ? FRUIT_POP : BOMB_POP);
+  if (hit && n > 0){ c.work(); if (!bomb.seed[i]) hitPunch(x, y, 0.2); }   // 爆発はそれだけで少し手ごたえがある
+  hitOwn = 0;
   const k = bomb.boomHead; bomb.boomHead = (k + 1) % BOOM_MAX;
-  bomb.boomX[k] = x; bomb.boomY[k] = y; bomb.boomR[k] = bomb.rad[i]; bomb.boomAt[k] = now;
+  bomb.boomX[k] = x; bomb.boomY[k] = y; bomb.boomR[k] = bomb.rad[i]; bomb.boomAt[k] = now; bomb.boomT[k] = bomb.typ[i]; bomb.boomS[k] = bomb.seed[i];
   if (hit && !state.fxLow) for (let s = 0; s < 3; s++) spawnSparks(x, y, bomb.contactMat, now, Math.random() * Math.PI * 2);
-  sfxAt("bomb/boom", x, y, (hit ? 1 : 0.6) * (c.id ? 0.6 : 1));
+  const poi = bomb.poi[i];
+  if (poi) sporeAdd(x, y, bomb.rad[i], poi, bomb.own[i], EQUIPS[BOMB_KEYS[bomb.typ[i]]]);
+  if (bomb.seed[i]){ sfxAt("bomb/seed", x, y, (hit ? 1 : 0.6) * (c.id ? 0.6 : 1)); return; }
+  const e = EQUIPS[BOMB_KEYS[bomb.typ[i]]];
+  if (e.seeds) sfxAt("bomb/fruit", x, y, (hit ? 1 : 0.6) * (c.id ? 0.6 : 1));
+  else sfxAt(poi ? "bomb/spore" : "bomb/boom", x, y, (hit ? 1 : 0.6) * (c.id ? 0.6 : 1));
+  if (e.seeds) bombSeeds(x, y, bomb.own[i], bomb.typ[i], bomb.dmg[i], weaponStat(e, "seeds"));
 }
 
 // 船 c が投げる: 宇宙基地の中・耐久切れ (救難の間も) ではまかない
@@ -89,6 +176,7 @@ function bombThrowStep(c, dt){
 
 function updateBomb(dt, now){
   for (let s = 0; s < SHIPS.length; s++) if (SHIPS[s].active()) bombThrowStep(SHIPS[s], dt);
+  updateSpores(dt, now);
   if (!bomb.n) return;
   // 飛ぶ: 惑星の中心へ落ち、ブロックに当たったら止まる
   const kd = Math.exp(-0.6 * dt);
@@ -102,11 +190,11 @@ function updateBomb(dt, now){
       vx = (vx - x / len * DROP_GRAV * dt) * kd; vy = (vy - y / len * DROP_GRAV * dt) * kd;
       x += vx * dt; y += vy * dt;
       bomb.x[i] = x; bomb.y[i] = y; bomb.vx[i] = vx; bomb.vy[i] = vy;
-      bomb.rot[i] += dt * 7;
+      bomb.rot[i] += dt * 7; bomb.left[i] -= Math.hypot(vx, vy) * dt;
       if (bombSolidAt(x + (vx > 0 ? BOMB_R : -BOMB_R), y) || bombSolidAt(x, y + (vy > 0 ? BOMB_R : -BOMB_R)) || bombSolidAt(x, y)){
         bomb.st[i] = 2;
-        bomb.fuse[i] = Math.min(bomb.fuse[i], bomb.t[i] + BOMB_STUCK_FUSE);
-      } else if (x * x + y * y > WORLD_R * WORLD_R){ bomb.st[i] = 0; bomb.n--; continue; }
+        bomb.fuse[i] = bomb.t[i] + (bomb.seed[i] ? SEED_FUSE : BOMB_STUCK_FUSE);
+      } else if (x * x + y * y > WORLD_R * WORLD_R || bomb.left[i] <= 0 || bomb.t[i] > BOMB_FLY_MAX){ bomb.st[i] = 0; bomb.n--; continue; }
     }
     if (bomb.t[i] >= bomb.fuse[i]) bombBoom(i, now);
   }

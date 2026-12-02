@@ -98,6 +98,7 @@ function waterMove(i, j){
   ORIG[j] = WATER_ID; DEAD[j] = 0;
   MAXHP[j] = cellMaxHp(j, WATER_ID); HP[j] = Math.min(MAXHP[j], hp);
   planetDirty = true;
+  layerCount(i, -1); layerCount(j, 1);
   relightAround(i); relightFill(j);
   paintCell(i); paintCell(j);
   dropsWake(i % D, (i / D) | 0);    // 水の上に止まっていた素材は落ちる

@@ -22,6 +22,7 @@ function updateDevHud(now){
     `<b${ok(perf.frameMs, 20)}>${perf.fps.toFixed(0)} fps</b> <span>${perf.frameMs.toFixed(1)}ms</span><br>` +
     `update <b${ok(perf.updateMs, 2)}>${perf.updateMs.toFixed(2)}ms</b>  draw <b${ok(perf.drawMs, 8)}>${perf.drawMs.toFixed(2)}ms</b><br>` +
     `blocks <b${ok(perf.blocks, 4000)}>${fmt(perf.blocks)}</b>  round ${perf.clips}  glow ${perf.glows}  pop ${perf.pops}  drop ${perf.drops}  water ${water.len}<br>` +
+    `chunks ${perf.chunks} (${ck.entries} / ${fmtMB(ck.bytes)})  refresh ${(1000 / rafMs).toFixed(0)}Hz → ${(1000 / frameGap(false)).toFixed(0)}fps<br>` +
     `sprites ${svgStats.sprites} (${fmtMB(svgStats.bytes)})  sheets ${texStats.sheets}/${texStats.mats}mat (${fmtMB(texStats.bytes)})<br>` +
     `bake svg ${svgStats.bakeMs.toFixed(0)}ms tex ${texStats.bakeMs.toFixed(0)}ms snd ${sndStats.bakeMs.toFixed(0)}ms  DOM ${document.getElementsByTagName("*").length}<br>` +
     `sound <b${ok(perf.soundMs, 0.5)}>${perf.soundMs.toFixed(2)}ms</b>  voices ${sndVoices()}  ${sndStats.buffers} snd (${fmtMB(sndStats.bytes)})${snd.ctx ? "" : "  (音: 未起動)"}<br>` +

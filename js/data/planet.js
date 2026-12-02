@@ -19,7 +19,7 @@
 const BS = 24;               // ブロック1辺 (ワールド単位)
 const PLANET_NAME = "はじまりの星";
 const PLANET_SEED = 7;
-const PLANET_VER = 3;        // 生成の中身・保存の形を変えたら上げる (古い破壊ビットマップを読まない)
+const PLANET_VER = 9;        // 生成の中身・保存の形を変えたら上げる (古い破壊ビットマップを読まない)
 const SEA = 178;             // 海面の半径 (ブロック数)。地方ごとの地形はこれを基準に上下する
 const GC = 234;              // 格子の中心 (惑星の中心のセル)
 const D = GC * 2 + 1;        // 格子の幅
@@ -29,6 +29,8 @@ const ORIG = new Uint8Array(NCELL);      // いまの素材 (0 = 何もない宇
 const GEN = new Uint8Array(NCELL);       // 生まれたときの素材 (書き換えない。保存は GEN との差だけを持つ)
 const BACK = new Uint8Array(NCELL);      // 地形の素材 (地中のセル。生成で「地中か」を見るのに使う。描かない)。0 = 地中ではない
 const DEAD = new Uint8Array(NCELL);      // 1 = 破壊済み
+const FROZEN = new Uint16Array(NCELL);   // 凍っているブロック (0 = 凍っていない。game/frost.js の番号 + 1)
+const LAYER = new Uint8Array(NCELL);     // 地層の番号 (0 = 地表 〜 3 = 地底。下の LAYERS)
 const LIGHT = new Uint8Array(NCELL);     // 0 = 空気。ブロックは空気までの距離 1〜4 (1 = 空気に面している)
 const HP = new Float32Array(NCELL);      // 残り HP (いつも整数。ダメージも整数なので)
 const MAXHP = new Float32Array(NCELL);   // 最大 HP (1 以上の整数)
@@ -45,6 +47,50 @@ function blockAlive(gx, gy){
   return cellAlive(gy * D + gx);
 }
 
+/* ---------- 地層 (ユーザーの指示: 少しでも地中に入るとぐっと硬い・上を全部掘らないと次へ進めない・サブ機が前提) ----------
+   d: 地表からの深さ (ブロック) がこれ以上なら、その地層 / hp: その地層のブロックの HP の倍率 (地表は素材の hp のまま)
+   地圧: 1 つ上の地層に残っているブロックの割合 × PRESS_MAX を、武器の威力から引く (装甲と別。毒にも効く)。
+     武器の威力は 60〜240 なので、上の地層を惑星ぐるり一周ほとんど (88〜97%) 掘るまで、1 しか入らない。
+     全部掘りつくすと地圧は 0 になる (残るのは hp の硬さだけ) */
+const SURFACE_D = 7.5;       // 地表の厚さ (草原の草の厚さと同じ。草の下からが地中)
+const LAYERS = [
+  { name: "地表",   d: -Infinity, hp: 1 },
+  { name: "浅い層", d: SURFACE_D, hp: 250 },
+  { name: "深い層", d: 26,        hp: 280 },
+  { name: "地底",   d: 60,        hp: 350 },   // 岩盤と星核もここ
+];
+const PRESS_MAX = 2000;      // 上の地層が手つかずのときの地圧
+const layers = {
+  hard: true,                                  // false = 地層の硬さと地圧を切る (点検用)
+  left: new Int32Array(LAYERS.length),         // 残っているブロックの数 (水も。いまある場所の地層で数える)
+  total: new Int32Array(LAYERS.length),        // 生まれたときの数
+  press: new Int32Array(LAYERS.length),        // いまの地圧 (地表は 0)
+};
+const layerOf = d => { let k = LAYERS.length - 1; while (k > 0 && d < LAYERS[k].d) k--; return k; };
+function layerPress(k){ layers.press[k + 1] = layers.hard ? Math.ceil(PRESS_MAX * layers.left[k] / layers.total[k]) : 0; }
+// セル i にブロックが増えた (+1) / 無くなった (-1)
+function layerCount(i, n){
+  const k = LAYER[i];
+  layers.left[k] += n;
+  if (k + 1 < LAYERS.length) layerPress(k);
+}
+// 全部数え直す (読み込んだとき)
+function layerRecount(){
+  layers.left.fill(0);
+  for (let i = 0; i < NCELL; i++) if (cellAlive(i)) layers.left[LAYER[i]]++;
+  for (let k = 0; k + 1 < LAYERS.length; k++) layerPress(k);
+}
+// いま掘っている地層 (上から見て、まだ残っている最初の地層)
+function layerNow(){ let k = 0; while (k < LAYERS.length - 1 && layers.left[k] <= 0) k++; return k; }
+// いまの武器 (威力 dmg) を止める硬さ = 素材の装甲 + 地圧。毎フレーム呼んでよい
+const cellAr = i => MAT_AR[ORIG[i]] + layers.press[LAYER[i]];
+// 威力 dmg で セル i に入るダメージ (1 以上の整数)。pierce = 装甲を無視する (毒。地圧は無視できない)
+// 凍っているブロック (フロストレイ) には 1.5 倍 (整数に切り捨て。威力が装甲に届かない 1 は 1 のまま)
+const cellDmg = (dmg, i, pierce) => {
+  const d = dmg - (pierce ? layers.press[LAYER[i]] : cellAr(i));
+  return d > 1 ? (FROZEN[i] ? d + (d >> 1) : d) : 1;
+};
+
 /* ---------- 地方 (バイオーム) ----------
    c: 中心の方角 (rad。-π/2 が真上 = 出撃地点)、w: 広がり、h(θ): 海面からの地形の高さ (ブロック) */
 const angNoise = (th, f, s) => fbm(Math.cos(th) * f + 50, Math.sin(th) * f + 50, PLANET_SEED + s);
@@ -60,6 +106,13 @@ const BIO = {}; BIOMES.forEach((b, i) => { BIO[b.key] = i; });
 
 // 方角ごとの地形を前計算 (地形の高さ・地方・海の近さ)
 const ANG_N = 4096;
+const FLOWER_MEADOW = 0.12, FLOWER_GROVE = 0.28;   // 花畑が咲く所の多さ (ノイズがこれより上。小さいほど多い)
+const BIG_FLOWER_GAP = 3.2;    // 大輪の花 (草原と林) の間かく (ブロック。小さいほど多い)
+const BLOSSOM = 0.8;           // 草原と林の木の茂みの外側に咲く花の割合 (花の咲く木。葉は減らさない)
+const CAVE_SHROOM = 0.42;       // 浅い洞窟の石の壁に生えるキノコ (ハッシュがこれより上。小さいほど多い)
+const FRUIT_RING = 0.9;         // 大樹の森と林の木を縁どる果実の多さ (フルーツボムの強化に使う)
+const ICE_SPIRE = 0.62;         // 雪の山脈に立つ氷の柱の多さ (フロストレイの強化に使う)
+const OCEAN_SAND = 0.36;      // 海の下の石の層の中の砂の溜まり (ノイズがこれより上。小さいほど多い)
 const angIdx = th => ((Math.floor((th + Math.PI) / (Math.PI * 2) * ANG_N) % ANG_N) + ANG_N) % ANG_N;
 const ANG_H = new Float32Array(ANG_N), ANG_B = new Uint8Array(ANG_N), ANG_SEAW = new Float32Array(ANG_N);
 (function buildAngles(){
@@ -101,21 +154,22 @@ const nearBase = th => Math.abs(wrapAng(th + Math.PI / 2)) < BASE_CLEAR_ANG;
 const M = MAT_ID;
 function underground(gx, gy, d){
   const S = PLANET_SEED;
-  const stoneT = (d - 20) / 36 + (fbm(gx / 17, gy / 17, S + 61) - 0.5) * 0.9;   // 深いほど石が増える
+  const stoneT = (d - 22) / 36 + (fbm(gx / 17, gy / 17, S + 61) - 0.5) * 0.9;   // 深いほど石が増える
   if (stoneT > 0.5){
     if (d > 26 && Math.abs(fbm(gx / 10, gy / 10, S + 91) - 0.5) < 0.011) return M.coal;   // 石炭の筋
     const ore = hash2(gx >> 1, gy >> 1, S + 92);                                        // 鉱石は 2x2 の塊
     if (d > 45 && ore > 0.988) return M.iron;
     if (d > 16 && ore < 0.014) return M.copper;
     if (d > 40 && hash2(gx >> 1, gy >> 1, S + 93) > 0.9965) return M.fossil;
-    if (fbm(gx / 12, gy / 12, S + 51) > 0.7) return M.clay;
-    if (vnoise(gx / 5, gy / 5, S + 41) > 0.84) return M.gravel;
+    if (fbm(gx / 12, gy / 12, S + 51) > 0.66) return M.clay;
+    if (vnoise(gx / 5, gy / 5, S + 41) > 0.65) return M.gravel;   // 石の層の中の砂利の溜まり (ドリルの強化に使う)
+    if (fbm(gx / 14, gy / 14, S + 71) < 0.55) return M.soil;   // 石の層の中の土の溜まり (土は船体とボムの強化に使う)
     return M.stone;
   }
-  if (fbm(gx / 11, gy / 11, S + 51) > 0.63) return M.clay;
+  if (fbm(gx / 11, gy / 11, S + 51) > 0.59) return M.clay;
   const p = vnoise(gx / 6, gy / 6, S + 41);
-  if (p > 0.82) return M.gravel;
-  if (p < 0.08) return M.sand;
+  if (p > 0.66) return M.gravel;   // 砂利 (ドリルの強化に使う。浅い所に多めに)
+  if (p < 0.13) return M.sand;
   if (d > 8 && hash2(gx >> 1, gy >> 1, S + 94) > 0.997) return M.fossil;
   return M.soil;
 }
@@ -130,29 +184,31 @@ function solidMaterial(gx, gy, r, d, a){
   if (ANG_SEAW[a] > 0.18 && h < SEA + 3.5 && d < 3) return M.sand;
   switch (b){
     case "meadow": case "grove":
-      if (d < 1) return M.grass;
-      if (d < 5) return M.soil;
+      if (d < SURFACE_D) return M.grass;   // 草は厚く (修復ドックの強化に使う)
+      if (d < 10) return M.soil;
       break;
     case "forest":
-      if (d < 1) return vnoise(gx / 3, gy / 3, S + 8) > 0.62 ? M.humus : M.grass;
-      if (d < 4.5) return M.humus;
+      if (d < 3) return vnoise(gx / 3, gy / 3, S + 8) > 0.8 ? M.humus : M.grass;
+      if (d < 6.8) return M.humus;   // 腐葉土は厚く (ワームボットの強化に使う)
       break;
     case "snow": {
-      const cap = 2 + vnoise(gx / 4, gy / 4, S + 9) * 1.6;
-      if (d < cap + 1) return h - SEA < 15 && vnoise(gx / 9, gy / 9, S + 10) > 0.42 ? M.ice : M.snow;   // 谷には凍った湖
+      const cap = 4.6 + vnoise(gx / 4, gy / 4, S + 9) * 1.8;   // 雪は厚く (スノーボールの強化に使う)
+      if (d < cap + 1) return h - SEA < 18 && vnoise(gx / 9, gy / 9, S + 10) > 0.42 ? M.ice : M.snow;   // 谷には凍った湖 (フロストレイの強化に使う)
       if (r > SEA - 3) return vnoise(gx / 7, gy / 7, S + 11) > 0.86 ? M.gravel : M.stone;            // 山の体
       break;
     }
     case "swamp":
-      if (d < 2.5) return M.mud;
-      if (d < 5) return vnoise(gx / 4, gy / 4, S + 12) > 0.5 ? M.mud : M.humus;
+      if (d < 3.5) return M.mud;   // 泥は厚く (耐圧コートの強化に使う)
+      if (d < 6.2) return vnoise(gx / 4, gy / 4, S + 12) > 0.5 ? M.mud : M.humus;
       break;
     case "ocean":
       if (d < 2.5) return M.sand;
       if (d < 4) return vnoise(gx / 3, gy / 3, S + 13) > 0.55 ? M.gravel : M.sand;
       break;
   }
-  return underground(gx, gy, d);
+  const m = underground(gx, gy, d);
+  // 海の下の石の層には砂の溜まり (サンドガンの強化に使う。土・粘土・砂利は減らさない)
+  return b === "ocean" && m === M.stone && fbm(gx / 9, gy / 9, S + 75) > OCEAN_SAND ? M.sand : m;
 }
 // 洞窟: 曲がりくねったトンネル2系統 + ところどころの大空洞 (1 = トンネル / 2 = 大空洞。どちらも水で満たす)
 function caveAt(gx, gy, r, d){
@@ -177,6 +233,7 @@ function setIf(bx, by, m, test){ const i = cellAt(bx, by); if (i >= 0 && test(i)
       const dx = gx - GC + 0.5, dy = gy - GC + 0.5, r = Math.hypot(dx, dy);
       if (r > SEA + 36) continue;
       const a = angIdx(Math.atan2(dy, dx)), d = ANG_H[a] - r, i = gy * D + gx;
+      LAYER[i] = layerOf(d);
       if (d >= 0){
         const m = solidMaterial(gx, gy, r, d, a);
         BACK[i] = m;
@@ -195,7 +252,8 @@ function setIf(bx, by, m, test){ const i = cellAt(bx, by); if (i >= 0 && test(i)
       if (m !== M.stone && m !== M.soil && m !== M.clay && m !== M.gravel) continue;
       const hv = hash2(j, 3, S + 20), r = Math.hypot(j % D - GC, ((j / D) | 0) - GC);
       if (hv > 0.955) ORIG[j] = r < SEA - 70 ? M.crystal : M.mushroom;
-      else if (m === M.stone && hv < 0.6) ORIG[j] = M.moss;
+      else if (m === M.stone && hv < 0.4) ORIG[j] = M.moss;
+      else if (m === M.stone && hv > CAVE_SHROOM && r >= SEA - 70) ORIG[j] = M.mushroom;   // 浅い洞窟の石の壁にはキノコ (マッシュルームボムの強化に使う)
     }
   }
   // 3. 地表の飾り: 木・花・キノコ・珊瑚
@@ -206,7 +264,7 @@ function setIf(bx, by, m, test){ const i = cellAt(bx, by); if (i >= 0 && test(i)
     if (h < SEA + 0.5) return;
     const ux = Math.cos(th), uy = Math.sin(th), px = -uy, py = ux;
     const L = big ? 9 + rnd(a, 1) * 10 : 4 + rnd(a, 1) * 4;
-    const rc = big ? 4.6 + rnd(a, 2) * 3.4 : 2.6 + rnd(a, 2) * 1.6;
+    const rc = big ? 7.4 + rnd(a, 2) * 5 : 4.6 + rnd(a, 2) * 2.2;
     // 葉の茂み (でこぼこの円をいくつか重ねる)
     const blobs = big ? 3 : 1;
     for (let k = 0; k < blobs; k++){
@@ -215,7 +273,7 @@ function setIf(bx, by, m, test){ const i = cellAt(bx, by); if (i >= 0 && test(i)
       for (let y = Math.floor(cy - rr - 1); y <= cy + rr + 1; y++){
         for (let x = Math.floor(cx - rr - 1); x <= cx + rr + 1; x++){
           const dd = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
-          if (dd < rr * (0.78 + 0.38 * vnoise(x * 0.6, y * 0.6, S + 31))){
+          if (dd < rr * (0.9 + 0.38 * vnoise(x * 0.6, y * 0.6, S + 31))){
             const i = cellAt(x, y);
             if (i >= 0 && isEmpty(i)) ORIG[i] = big && hash2(x, y, S + 32) < 0.045 ? M.fruit : M.leaves;
           }
@@ -223,7 +281,7 @@ function setIf(bx, by, m, test){ const i = cellAt(bx, by); if (i >= 0 && test(i)
       }
     }
     // 幹 (根は地中の土に食い込む) と、大樹は左右に枝
-    const tw = big ? 1.1 : 0.55;
+    const tw = big ? 1.4 : 0.8;
     const isGround = i => [M.soil, M.grass, M.humus, M.sand, M.mud].includes(ORIG[i]);
     for (let t = -4; t <= L + rc * 0.2; t += 0.4){
       for (let k = -tw; k <= tw + 0.01; k += 0.5){
@@ -243,7 +301,7 @@ function setIf(bx, by, m, test){ const i = cellAt(bx, by); if (i >= 0 && test(i)
   }
   function mushroom(th, a){
     const h = ANG_H[a], ux = Math.cos(th), uy = Math.sin(th), px = -uy, py = ux;
-    const L = 2.5 + rnd(a, 11) * 3, rc = 2.4 + rnd(a, 12) * 1.8, base = Math.max(h, SEA);
+    const L = 3 + rnd(a, 11) * 4, rc = 3.2 + rnd(a, 12) * 2.6, base = Math.max(h, SEA);   // (大きめ: マッシュルームボムの強化に使う)
     for (let t = -1; t <= L; t += 0.4) for (const k of [-0.4, 0.4]) setIf(ux * (base + t) + px * k, uy * (base + t) + py * k, M.mushroom, i => ORIG[i] === 0 || ORIG[i] === M.water || ORIG[i] === M.mud);
     const cr = base + L, cx = ux * cr, cy = uy * cr;   // 傘: 外向きの半円
     for (let y = Math.floor(cy - rc - 1); y <= cy + rc + 1; y++) for (let x = Math.floor(cx - rc - 1); x <= cx + rc + 1; x++){
@@ -253,34 +311,80 @@ function setIf(bx, by, m, test){ const i = cellAt(bx, by); if (i >= 0 && test(i)
   }
   function coral(th, a){
     let r = ANG_H[a] + 0.5, lat = 0;
-    const ux = Math.cos(th), uy = Math.sin(th), px = -uy, py = ux, len = 2 + rnd(a, 21) * 5;
+    const ux = Math.cos(th), uy = Math.sin(th), px = -uy, py = ux, len = 4 + rnd(a, 21) * 9;   // (大きめ: コーラルブーメランの強化に使う)
     for (let s = 0; s < len && r < SEA - 1; s++, r += 1){
       lat += (hash2(a, s, S + 22) - 0.5) * 1.2;
       setIf(ux * r + px * lat, uy * r + py * lat, M.coral, i => ORIG[i] === M.water);
-      if (hash2(a, s, S + 23) > 0.7) setIf(ux * r + px * (lat + 1), uy * r + py * (lat + 1), M.coral, i => ORIG[i] === M.water);
+      if (hash2(a, s, S + 23) > 0.6) setIf(ux * r + px * (lat + 1), uy * r + py * (lat + 1), M.coral, i => ORIG[i] === M.water);
     }
   }
   const step = (spacing, a) => Math.max(1, Math.round(spacing / (ANG_H[a] * Math.PI * 2) * ANG_N));
   for (let a = 0; a < ANG_N;){
     const th = (a + 0.5) / ANG_N * Math.PI * 2 - Math.PI, b = BIOMES[ANG_B[a]].key, j = rnd(a, 40);
     if (nearBase(th)) a += step(6, a);   // 宇宙基地の下は広場 (木が基地に刺さらないように)
-    else if (b === "forest"){ tree(th, true, a); a += step(7 + j * 5, a); }
-    else if (b === "grove"){ tree(th, j < 0.35, a); a += step(8 + j * 6, a); }
-    else if (b === "meadow"){ if (j < 0.4) tree(th, false, a); a += step(16 + j * 14, a); }
-    else if (b === "swamp"){ if (j < 0.75) mushroom(th, a); a += step(7 + j * 6, a); }
-    else if (b === "ocean"){ if (ANG_H[a] < SEA - 3 && j < 0.55) coral(th, a); a += step(1.3 + j * 1.5, a); }
+    else if (b === "forest"){ tree(th, true, a); a += step(3 + j * 2.2, a); }
+    else if (b === "grove"){ tree(th, j < 0.35, a); a += step(3.8 + j * 2.6, a); }
+    else if (b === "meadow"){ if (j < 0.6) tree(th, false, a); a += step(6.5 + j * 6, a); }
+    else if (b === "swamp"){ mushroom(th, a); a += step(3.6 + j * 3, a); }
+    else if (b === "ocean"){ if (ANG_H[a] < SEA - 3 && j < 0.7) coral(th, a); a += step(1.3 + j * 1.5, a); }
     else a += step(6, a);
   }
-  // 花: 草原 (と林) の地面の上に、まとまって咲く
+  // 大輪の花: 草原と林の木のあいだに、葉の茎の上に咲く大きな花 (フラワーボットの制作と強化に使う)
+  function bigFlower(th, a){
+    const h = ANG_H[a], ux = Math.cos(th), uy = Math.sin(th);
+    const L = 2.5 + rnd(a, 61) * 5, rc = 2.3 + rnd(a, 62) * 1.7;
+    for (let t = 0.5; t <= L + 0.5; t += 0.4) setIf(ux * (h + t), uy * (h + t), M.leaves, isEmpty);   // 茎
+    const cr = h + L + rc * 0.85, cx = ux * cr, cy = uy * cr;
+    for (let y = Math.floor(cy - rc - 1); y <= cy + rc + 1; y++) for (let x = Math.floor(cx - rc - 1); x <= cx + rc + 1; x++){
+      if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) < rc * (0.85 + 0.3 * vnoise(x * 0.7, y * 0.7, S + 63))) setIf(x, y, M.flower, isEmpty);
+    }
+  }
+  for (let a = 0; a < ANG_N;){
+    const th = (a + 0.5) / ANG_N * Math.PI * 2 - Math.PI, b = BIOMES[ANG_B[a]].key, j = rnd(a, 60);
+    if ((b === "meadow" || b === "grove") && !nearBase(th) && ANG_H[a] >= SEA + 0.5){ bigFlower(th, a); a += step(BIG_FLOWER_GAP + j * 3, a); }
+    else a += step(2, a);
+  }
+  // 花: 草原 (と林) の地面の上に、まとまって咲く花畑 (2〜4 段の茂み。フラワーボットの制作と強化に使う)。宇宙基地の下は 1 段だけ
   for (let a = 0; a < ANG_N; a++){
     const th = (a + 0.5) / ANG_N * Math.PI * 2 - Math.PI, b = BIOMES[ANG_B[a]].key;
     if (b !== "meadow" && b !== "grove") continue;
-    if (angNoise(th, 40, 41) < (b === "meadow" ? 0.45 : 0.62) || rnd(a, 42) > 0.6) continue;
-    const rr = ANG_H[a] + 0.55;
-    setIf(Math.cos(th) * rr, Math.sin(th) * rr, M.flower, surfaceTest);
+    if (angNoise(th, 40, 41) < (b === "meadow" ? FLOWER_MEADOW : FLOWER_GROVE) || rnd(a, 42) > 0.92) continue;
+    const h = nearBase(th) ? 1 : 2 + Math.floor(angNoise(th, 90, 43) * 3 * 0.999);
+    for (let k = 0; k < h; k++){
+      const rr = ANG_H[a] + 0.55 + k;
+      setIf(Math.cos(th) * rr, Math.sin(th) * rr, M.flower, surfaceTest);
+    }
+  }
+  // 花の咲く木: 草原と林の木の茂み (葉) の外側の空いたセルに花が咲く (葉は減らさない。フラワーボットの制作と強化に使う)
+  {
+    const r0 = SEA - 20, r1 = SEA + 36;
+    for (let gy = GC - r1; gy <= GC + r1; gy++) for (let gx = GC - r1; gx <= GC + r1; gx++){
+      const i = gy * D + gx;
+      if (!isEmpty(i)) continue;
+      const dx = gx - GC + 0.5, dy = gy - GC + 0.5, r = Math.hypot(dx, dy);
+      if (r < r0 || r > r1) continue;
+      if (ORIG[i - 1] !== M.leaves && ORIG[i + 1] !== M.leaves && ORIG[i - D] !== M.leaves && ORIG[i + D] !== M.leaves) continue;
+      const b = BIOMES[ANG_B[angIdx(Math.atan2(dy, dx))]].key;
+      if ((b === "meadow" || b === "grove" || b === "forest") && hash2(gx, gy, S + 64) < BLOSSOM) ORIG[i] = M.flower;
+    }
+  }
+  // 氷の柱: 雪の山脈の地面から、先の細い柱が 2〜3 本ずつ束になって立つ (フロストレイの制作と強化に使う)
+  for (let a = 0; a < ANG_N;){
+    const th = (a + 0.5) / ANG_N * Math.PI * 2 - Math.PI, j = rnd(a, 70);
+    if (BIOMES[ANG_B[a]].key === "snow" && j < ICE_SPIRE){
+      for (let k = 0; k < 3; k++){
+        const t2 = th + (k - 1) * 1.6 / ANG_H[a], h2 = surfaceR(t2), L = (k === 1 ? 4 : 2) + rnd(a, 71 + k) * 4, lean = (k - 1) * 0.18;
+        const ux = Math.cos(t2), uy = Math.sin(t2), px = -uy, py = ux;
+        for (let t = -0.5; t <= L; t += 0.4){
+          const w = (k === 1 ? 1 : 0.6) * (1 - t / L);
+          for (let q = -w; q <= w + 0.01; q += 0.5) setIf(ux * (h2 + t) + px * (q + t * lean), uy * (h2 + t) + py * (q + t * lean), M.ice, i => isEmpty(i));
+        }
+      }
+    }
+    a += step(4 + j * 4, a);
   }
   // 4. 空に浮かぶ雲
-  for (let k = 0; k < 15; k++){
+  for (let k = 0; k < 150; k++){   // 雲 (ボットの強化に使う)
     const th = hash2(k, 1, S + 50) * Math.PI * 2 - Math.PI, cr = SEA + 38 + hash2(k, 2, S + 50) * 8;
     const ux = Math.cos(th), uy = Math.sin(th), px = -uy, py = ux, puffs = 3 + (hash2(k, 3, S + 50) * 3 | 0);
     for (let p = 0; p < puffs; p++){
@@ -291,23 +395,40 @@ function setIf(bx, by, m, test){ const i = cellAt(bx, by); if (i >= 0 && test(i)
       }
     }
   }
+  // 花のあとの実: 木の茂みを縁どる花 (と葉) のすぐ外の空いた所に、果実がみのる (葉も花も減らさない。フルーツボムの制作と強化に使う)
+  {
+    const r1 = SEA + 52, fr = [], tree = m => m === M.flower || m === M.leaves;
+    for (let gy = GC - r1; gy <= GC + r1; gy++) for (let gx = GC - r1; gx <= GC + r1; gx++){
+      const i = gy * D + gx;
+      if (!isEmpty(i) || hash2(gx, gy, S + 66) >= FRUIT_RING) continue;
+      const dx = gx - GC + 0.5, dy = gy - GC + 0.5, r = Math.hypot(dx, dy), a = angIdx(Math.atan2(dy, dx)), b = BIOMES[ANG_B[a]].key;
+      if (r > r1 || r < ANG_H[a] + 5 || (b !== "forest" && b !== "grove")) continue;   // (地面の花畑のまわりには付けない)
+      if (tree(ORIG[i - 1]) || tree(ORIG[i + 1]) || tree(ORIG[i - D]) || tree(ORIG[i + D])) fr.push(i);
+    }
+    for (const i of fr) ORIG[i] = M.fruit;
+  }
   // 5. 宇宙基地に重なる空の飾り (雲・葉など。地中ではないもの) を消す
   const bx0 = w2g(BASE_X - BASE_HALF_W - 40) - 1, bx1 = w2g(BASE_X + BASE_HALF_W + 40) + 1;
   const by0 = w2g(BASE_Y + BASE_TOP - 40) - 1, by1 = w2g(BASE_Y + BASE_LOW) + 1;
   for (let gy = by0; gy <= by1; gy++) for (let gx = bx0; gx <= bx1; gx++){ const i = gy * D + gx; if (!BACK[i]) ORIG[i] = 0; }
   // 6. HP と総数
+  GEN.set(ORIG);
   for (let i = 0; i < NCELL; i++){
     const m = ORIG[i];
     if (!m) continue;
     MAXHP[i] = HP[i] = cellMaxHp(i, m);
     PLANET_TOTAL++;
+    layers.total[LAYER[i]]++;
   }
-  GEN.set(ORIG);
 })();
 // 深さによる硬さの倍率 (地表 1 → 中心 4)
 function hpDepthMul(r){ return 1 + 3 * clamp(1 - r / SEA, 0, 1); }
 // セル i に素材 m があるときの最大 HP (1 以上の整数。水が流れ込んだときも使う)
-function cellMaxHp(i, m){ return Math.max(1, Math.round(MATS[m].hp * hpDepthMul(Math.hypot(i % D - GC, ((i / D) | 0) - GC)))); }
+// 地層の倍率が掛かる (よそから流れ込んだ水はやわらかいまま)
+function cellMaxHp(i, m){
+  const k = layers.hard && (m !== M.water || GEN[i] === m) ? LAYERS[LAYER[i]].hp : 1;
+  return Math.max(1, Math.round(MATS[m].hp * hpDepthMul(Math.hypot(i % D - GC, ((i / D) | 0) - GC)) * k));
+}
 
 // いる場所: depth > 0 なら地中 (ブロック数)、< 0 なら地表から離れた距離。inSea = 海の中
 function locationAt(x, y){
@@ -379,6 +500,15 @@ function relightFill(i){
   }
 }
 
+/* ---------- 見た目が変わったセルの記録 ----------
+   壊れた・水が流れた・明るさが変わったセル (paintCell を通るもの全部)。惑星の作り置きの画像 (render/chunks.js) が
+   毎フレーム読んで、そのセルとまわりだけを描き直す。ミニマップ (ui/minimap.js) は planetVer で描き直しを決める */
+let planetVer = 0;                          // 見た目が変わるたびに増える
+const CELL_LOG_MAX = 8192;
+const cellLog = new Int32Array(CELL_LOG_MAX);
+let cellLogN = 0, cellLogAll = true;        // 記録の数 / 記録しきれなかった・全部変わった (全部描き直す)
+function cellTouched(i){ planetVer++; if (cellLogN < CELL_LOG_MAX) cellLog[cellLogN++] = i; else cellLogAll = true; }
+
 /* ---------- 惑星の縮小画像 (1セル = 1px) ----------
    引いたズーム・ミニマップで使う。ブロックは明るさ込みの色、掘った跡は何も描かない (宇宙が見える) */
 const planetCv = document.createElement("canvas");
@@ -397,8 +527,10 @@ function paintPlanet(){
     px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2]; px[o + 3] = 255;
   }
   planetCtx.putImageData(img, 0, 0);
+  planetVer++; cellLogAll = true;   // 全部変わった (作り置きの画像は全部描き直す)
 }
 function paintCell(i){
+  cellTouched(i);
   const c = cellRgb(i), x = i % D, y = (i / D) | 0;
   if (c){ planetCtx.fillStyle = rgbStr(c); planetCtx.fillRect(x, y, 1, 1); }
   else planetCtx.clearRect(x, y, 1, 1);
@@ -409,6 +541,7 @@ function destroyCell(i){
   if (!cellAlive(i)) return false;
   DEAD[i] = 1; HP[i] = 0;
   planetBroken++; planetDirty = true;
+  layerCount(i, -1);
   paintCell(i);
   relightAround(i);
   waterWakeAround(i);
@@ -440,6 +573,7 @@ function resetPlanet(){
     HP[i] = MAXHP[i] = g ? cellMaxHp(i, g) : 0;
   }
   planetBroken = 0;
+  layerRecount();
 }
 function loadPlanet(){
   let raw = null;
@@ -464,6 +598,7 @@ function loadPlanet(){
       planetFresh = false;
     } catch (e) { resetPlanet(); /* 壊れたデータは無視して新品の惑星で始める */ }
   }
+  layerRecount();
   computeLight();
   paintPlanet();
 }

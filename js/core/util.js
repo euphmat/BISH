@@ -27,13 +27,6 @@ function fmt(n){
   while (n >= 1000 && u < FMT_UNITS.length - 1){ n /= 1000; u++; }
   return sign + (n < 100 ? n.toFixed(1) : Math.floor(n)) + FMT_UNITS[u];
 }
-// 秒 → "h:mm:ss" / "m:ss"
-function fmtTime(sec){
-  sec = Math.max(0, Math.floor(sec || 0));
-  const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = sec % 60;
-  const pad = v => String(v).padStart(2, "0");
-  return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
-}
 // 同じ文言なら DOM を触らない (毎フレーム呼んでも軽い)
 function setText(el, t){ if (el && el._t !== t){ el._t = t; el.textContent = t; } }
 

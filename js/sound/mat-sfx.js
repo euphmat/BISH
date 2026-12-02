@@ -94,7 +94,7 @@ const MAT_SFX = {
   fossil: { tick: 0.7, crunch: [2800, 1.4, "bp", 0.01], modes: [NOTE(14), [1, 2.1, 3.3], 0.025, 0.5],
     grains: [1500, 5000, 35, 0.005, 0.6, "tone"], sparkle: [24, 36, 4, 0.3],
     grind: { f: 2700, q: 1.4, am: 48, amD: 0.5, rough: 0.6, crackle: [1500, 5000, 80, 0.7, "tone"] } },
-  crystal: { jit: 0.01, bvol: 1.1, len: 1.4, tick: 0.8, tickF: 5000, crunch: [6000, 0.7, "hp", 0.01], modes: [NOTE(28), [1, 2.32, 4.25, 6.63], 0.35, 0.8],
+  crystal: { vol: 0.85, jit: 0.01, bvol: 1.1, len: 1.4, tick: 0.8, tickF: 5000, crunch: [6000, 0.7, "hp", 0.01], modes: [NOTE(28), [1, 2.32, 4.25, 6.63], 0.35, 0.8],
     grains: [0, 0, 40, 0.04, 0.5, "tone", [26, 50]], sparkle: [31, 48, 10, 0.4], fall: 0.7,
     // 割れたあとに残る G のコード (G6 B6 D7)
     extra: (o, rnd, B) => { if (B) [24, 28, 31].forEach((n, i) => sfxBell(o, rnd, 0.03 + i * MUS_32, n, 0.4, 0.22, 0.8)); },

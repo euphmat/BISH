@@ -10,6 +10,7 @@
      base/gatepost  門柱 (警告帯の輪。2本のあいだに光の帯: render/base.js)
      base/bridge    司令塔 (大水晶の台座・アンテナ・パラボラ)
      base/crystal   司令塔の大水晶 (とてつもなく硬い。武器で削れる: game/crystal.js)
+     base/shard・base/glint  大水晶を削ったときのかけら・接点の光 (render/crystal-fx.js)
      base/crystal_crack  大水晶のひび (引数 k = 段 1〜6。削るほど増える) / base/crystal_broken 壊れた大水晶の根元
      base/runway    門から発着台への誘導路
      base/bay       倉庫の区画 (素材ごとに1つ。左右の翼に 3 列 × 5 段)。中に素材のアイコン (mat/<キー>) が山に積まれる (render/base.js)
@@ -285,6 +286,20 @@ defSVG("base/crystal_crack", [-48, -48, 96, 76], (a) => {
   return `<path d="${d}" fill="none" stroke="#1f1047" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="${d}" fill="none" stroke="#fbf7ff" stroke-width=".6" stroke-linecap="round" stroke-linejoin="round" transform="translate(-.5 -.5)"/>`;
 }, { canvas: true });
+
+// 大水晶のかけら: 形 k (0〜2)。原点が中心。光は左上から (左の面が明るい)
+const SHARD_PATHS = [["M-4 1 L0 -6 L0 5 Z", "M0 -6 L3.5 0 L0 5 Z"], ["M-3 -3 L1 -4.5 L0 4 Z", "M1 -4.5 L4 1 L0 4 Z"], ["M-2 2 L-1 -7 L0.5 7 Z", "M-1 -7 L2 -1 L0.5 7 Z"]];
+defSVG("base/shard", [-8, -8, 16, 16], (a) => {
+  const [l, r] = SHARD_PATHS[(a && a.k) || 0];
+  return `<defs>${SV.lin("l", -4, -6, 2, 6, [[0, "#ffffff"], [1, "#c3a9ff"]])}${SV.rad("g", 0, 0, 8, [[0, "#b99aff", 0.55], [1, "#8f6cff", 0]])}</defs>
+  <circle r="8" fill="url(#$g)"/>
+  <path d="${l}" fill="url(#$l)"/><path d="${r}" fill="#8a68e6"/>`;
+}, { canvas: true });
+// 削れた接点の光: 十字の星 (加算で重ねる)
+defSVG("base/glint", [-32, -32, 64, 64], `<defs>${SV.rad("g", 0, 0, 22, [[0, "#ffffff"], [0.25, "#d9c8ff", 0.75], [1, "#8f6cff", 0]])}</defs>
+  <circle r="22" fill="url(#$g)" opacity=".8"/>
+  <path d="M0 -31 L2 -2 L31 0 L2 2 L0 31 L-2 2 L-31 0 L-2 -2 Z" fill="#f4eeff"/>
+  <path d="M0 -14 L2 -2 L14 0 L2 2 L0 14 L-2 2 L-14 0 L-2 -2 Z" fill="#ffffff" transform="rotate(45)"/>`, { canvas: true });
 
 // 壊れた大水晶: 台座に残った、折れた柱の根元と光
 defSVG("base/crystal_broken", [-48, -48, 96, 76], `<defs>

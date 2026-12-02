@@ -10,6 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/mobile.css">
 </head>
@@ -19,8 +20,8 @@
   <div id="main">
     <canvas id="game"></canvas>
 
-    <!-- 左上: 見出し (機体の名前・持っているフラグメント) / Lv と経験値 (積み荷の分は斜線) / 耐久 (帰りに要る分の線) / 積み荷。
-         3 つのゲージは同じ形 (左にアイコン、上に名前と数字、下にバー)。危ないと赤く光り、落とす数を出す (ui/hud.js) -->
+    <!-- 左上: 見出し (機体の名前・持っているフラグメント) / Lv と経験値 (積み荷の分は斜線) / 耐久 (帰りに要る分の帯) / 積み荷 (素材の色) / 帰還計。
+         3 つのゲージは同じ形 (左にアイコン、上に名前と数字、下にバー)。危ないと赤く光り、落とす分を赤い斜線で出す (ui/hud.js) -->
     <div id="hudTL" class="plate">
       <div class="hud-head">
         <span class="hud-name">BISH-01</span>
@@ -45,18 +46,19 @@
       <div class="gauge hp" id="hpBar">
         <span class="g-ico" id="hpIco"></span>
         <div class="g-main">
-          <div class="g-head"><span class="g-k">耐久</span><b class="g-v" id="hpText">0</b><small class="g-max" id="hpMax"></small></div>
-          <div class="g-track"><i id="hpFill"></i><span class="g-line" id="hpLine"></span></div>
+          <div class="g-head"><span class="g-k">耐久</span><span class="g-drain" id="hpDrain" aria-hidden="true"><i></i><i></i><i></i></span><b class="g-deep" id="hpMul"></b><b class="g-v" id="hpText">0</b><small class="g-max" id="hpMax"></small></div>
+          <div class="g-track"><i id="hpFill"></i><i class="g-ghost" id="hpGhost"></i><span class="g-need" id="hpNeed"></span></div>
         </div>
       </div>
       <div class="gauge cargo" id="cargoBar" role="button" tabindex="-1" title="積み荷 (C)">
         <span class="g-ico" id="cargoIco"></span>
         <div class="g-main">
-          <div class="g-head"><span class="g-k">積み荷</span><b class="g-v" id="cargoText">0</b><small class="g-max" id="cargoMax"></small><span class="g-mats" id="cargoMats"></span></div>
-          <div class="g-track"><i id="cargoFill"></i></div>
+          <div class="g-head"><span class="g-k">積み荷</span><b class="g-note" id="cargoNote"></b><b class="g-v" id="cargoText">0</b><small class="g-max" id="cargoMax"></small><span class="g-mats" id="cargoMats"></span></div>
+          <div class="g-track"><i id="cargoSeg0"></i><i id="cargoSeg1"></i><i id="cargoSeg2"></i><i id="cargoSeg3"></i><span class="g-lose" id="cargoLose"></span></div>
         </div>
       </div>
-      <div class="hud-risk" id="hudRisk" role="button" title="積み荷 (C)" hidden><span class="hr-ico" id="riskIco"></span><span class="hr-t" id="riskText"></span></div>
+      <!-- 帰還計: いまの様子 (ui/hud.js) -->
+      <div class="hud-trip" id="hudTrip" role="button" title="積み荷 (C)"><span class="ht-ico" id="tripIco"></span><span class="ht-k" id="tripText"></span></div>
       <!-- サブ機 (持っている分だけ。4 機まで): 番号・様子・耐久・積み荷。押すとそのサブ機の装備 (game/sub.js) -->
       <div class="sub-rows" id="subRows" hidden>
         <div class="sub-row" id="subRow0" data-sub="0" role="button" tabindex="-1" title="サブ機 1" hidden>
@@ -77,8 +79,9 @@
         </div>
       </div>
     </div>
-    <!-- 危ないときの画面の縁の光 / 帰還の集計 / 救難 (ui/hud.js・ui/bank.js) -->
+    <!-- 危ないときの画面の縁の光 / 節目の知らせ (そろそろ帰還・満載) / 帰還の集計 / 救難 (ui/hud.js・ui/bank.js) -->
     <div id="riskEdge" aria-hidden="true"></div>
+    <div id="callout" aria-live="polite"><div class="co-card" id="coCard"><span class="co-ico" id="coIco"></span><b class="co-t" id="coText"></b><span class="co-n" id="coNum"></span></div></div>
     <div id="bank" hidden aria-live="polite"></div>
     <div id="sos" hidden role="alert"></div>
 
@@ -122,7 +125,8 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h9l3-4.5h3l3 4.5-3 4.5h-3L12 12"/><path d="M15 7.5v9"/><circle cx="7" cy="12" r="1.2"/></svg>
         <span>装備</span>
       </button>
-      <button id="mMenuPanel" class="mmbtn" aria-label="強化と素材を開く">
+      <button id="mMenuPanel" class="mmbtn" aria-label="強化を開く">
+        <i class="pt-dot now" id="mPanelDot" hidden></i>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 4h11L21.5 9.5 12 20.5 2.5 9.5z"/><path d="M2.5 9.5h19M9 4 7.5 9.5 12 20.5l4.5-11L15 4"/></svg>
         <span>強化</span>
       </button>
@@ -136,7 +140,13 @@
   <!-- ================= SIDE (右パネル / スマホではボトムシート) ================= -->
   <div id="sheetBack"></div>
   <div id="side">
-    <button id="sheetHandle" aria-label="パネルを閉じる"><span></span></button>
+    <!-- スマホのシートの見出し: 強化 / つまみ / 装備の画面へ / 閉じる -->
+    <div id="sheetTop">
+      <b>強化</b>
+      <button id="sheetHandle" aria-label="下げて閉じる"><span></span></button>
+      <button id="sheetEquip" class="swap-btn"><span class="sw-ico" id="sheetEquipIco"></span>装備</button>
+      <button id="sheetClose" class="icon-btn" aria-label="閉じる">×</button>
+    </div>
     <header id="sideHead">
       <div class="ph-row">
         <span class="ph-ico" id="planetIco"></span>
@@ -150,20 +160,22 @@
       </div>
       <div class="ph-progress">
         <div class="ph-track"><i id="sideProgress"></i></div>
-        <div class="ph-label"><span>破壊 <b id="sidePct">0%</b></span></div>
+        <div class="ph-label"><span>破壊 <b id="sidePct">0%</b></span><span><em id="layerName">地表</em> <b id="layerPct">0%</b></span></div>
       </div>
     </header>
 
+    <!-- 強化 (ui/panel.js): 機体カード → 強化できるもの全部のタイル → 選んだものの詳細 (いつも下に固定) -->
     <div id="panels">
-      <section class="sec">
-        <h4 class="sec-h"><span>機体</span><em>SHIP</em></h4>
-        <button id="shipCard" class="ship-card" aria-label="装備を変更する"></button>
-      </section>
-      <!-- 強化: メイン | サブ | ボット | ボム | 船体 (ui/panel.js の PANEL_TABS) -->
-      <section class="sec">
-        <div id="panelTabs" class="ptabs" role="tablist" aria-label="強化"></div>
-        <div id="tabBody" role="tabpanel"></div>
-      </section>
+      <button id="shipCard" class="ship-card" aria-label="装備を変更する"></button>
+      <div id="panelTabs" class="ugrid" role="tablist" aria-label="強化"></div>
+    </div>
+    <div class="udock" role="tabpanel">
+      <div id="tabBody"></div>
+      <div class="ud-act">
+        <button id="udBuy" class="uc-btn big"><span id="udBuyText">強化</span></button>
+        <button id="udBulk" class="uc-btn bulk"><small>まとめて</small><b id="udBulkN"></b></button>
+        <span id="udMax" class="uc-tag max" hidden>最大</span>
+      </div>
     </div>
   </div>
 
@@ -173,7 +185,8 @@
       <header class="eqm-head">
         <h3 id="eqmTitle">装備</h3>
         <div class="eqm-who" id="eqmWho" role="tablist" aria-label="付ける機体" hidden></div>
-        <span class="eqm-hint">ドラッグかタップで付け替え</span>
+        <span class="eqm-sp"></span>
+        <button id="eqmUp" class="swap-btn"><span class="sw-ico" id="eqmUpIco"></span>強化</button>
         <button id="eqmClose" class="icon-btn" aria-label="閉じる">×</button>
       </header>
       <div class="eqm-bay">
@@ -181,8 +194,7 @@
         <div class="eqm-ship-box"><div id="eqmBotBay" class="eqm-botbay"></div><div id="eqmShip"></div><div id="eqmSockets"></div></div>
       </div>
       <div class="eqm-stat" id="eqmStat"></div>
-      <div class="eqm-inv-wrap">
-        <div class="eqm-inv-h">予備</div>
+      <div class="eqm-inv-wrap" id="eqmInvWrap">
         <div class="eqm-inv" id="eqmInv"></div>
       </div>
     </div>
@@ -225,7 +237,7 @@
       <div class="settings-row">
         <div>
           <div class="settings-label">演出を控えめにする</div>
-          <div class="settings-desc">火花・破片・高速移動の残像とスピードラインを減らします</div>
+          <div class="settings-desc">火花・破片・ヒットストップと画面の揺れ・高速移動の残像とスピードラインを減らします</div>
         </div>
         <label class="switch"><input type="checkbox" id="fxLowToggle"><span class="slider"></span></label>
       </div>
@@ -261,6 +273,7 @@
 <script src="js/svg/kit.js"></script>
 <script src="js/svg/ship.js"></script>
 <script src="js/svg/equip.js"></script>
+<script src="js/svg/equip-nature.js"></script>
 <script src="js/svg/materials.js"></script>
 <script src="js/svg/ui.js"></script>
 <script src="js/svg/base.js"></script>
@@ -278,26 +291,38 @@
 <script src="js/game/physics.js"></script>
 <script src="js/game/base.js"></script>
 <script src="js/game/cargo.js"></script>
+<script src="js/game/trip.js"></script>
 <script src="js/game/player.js"></script>
 <script src="js/game/drill.js"></script>
+<script src="js/game/hitstop.js"></script>
 <script src="js/game/crystal.js"></script>
 <script src="js/game/blade.js"></script>
 <script src="js/game/bot.js"></script>
 <script src="js/game/bomb.js"></script>
+<script src="js/game/gun.js"></script>
+<script src="js/game/frost.js"></script>
+<script src="js/game/throw.js"></script>
+<script src="js/game/worm.js"></script>
 <script src="js/game/sub.js"></script>
 <script src="js/game/drops.js"></script>
 <script src="js/game/water.js"></script>
 <script src="js/game/sound.js"></script>
 <script src="js/render/art.js"></script>
+<script src="js/render/art-nature.js"></script>
 <script src="js/render/block-tex.js"></script>
 <script src="js/render/blocks.js"></script>
+<script src="js/render/chunks.js"></script>
 <script src="js/render/fx.js"></script>
 <script src="js/render/dmg-pop.js"></script>
 <script src="js/render/drops.js"></script>
 <script src="js/render/base.js"></script>
+<script src="js/render/crystal-fx.js"></script>
+<script src="js/render/crystal-panel.js"></script>
 <script src="js/render/sub.js"></script>
+<script src="js/render/ship-gauge.js"></script>
 <script src="js/render/draw.js"></script>
 <script src="js/ui/hud.js"></script>
+<script src="js/ui/callout.js"></script>
 <script src="js/ui/panel.js"></script>
 <script src="js/ui/bank.js"></script>
 <script src="js/ui/title.js"></script>

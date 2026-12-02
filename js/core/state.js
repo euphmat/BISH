@@ -18,6 +18,7 @@ function defaultState(){
     hp: NaN,               // 耐久 (エネルギー)。NaN = 満タンで始める (上限は data/ship.js の shipMaxHp)
     hullLv: 1,             // 船体の強化の段 (data/ship.js の HULL)
     cargoLv: 1,            // 積載量の強化の段 (data/ship.js の CARGO)
+    coatLv: 1,             // 耐圧コートの段 (data/ship.js の COAT)
     fac: { dock: 1 },      // 宇宙基地の施設の段 (data/station.js の FACILITIES)
     crystalHp: NaN,        // 司令塔の大水晶の残りの HP (整数。NaN = 無傷。0 = 壊した。game/crystal.js)
     frag: 0,               // フラグメント (大水晶を削ると手に入る通貨。整数。data/station.js)
@@ -45,7 +46,7 @@ function defaultState(){
     dist: 0,         // 移動したワールド距離
     maxDepth: 0,     // 最も深く潜った深さ (ブロック)
     // --- 画面 / 設定 ---
-    tab: "main",           // 右パネルで開いているタブ (ui/panel.js の PANEL_TABS: main / sub / bot / bomb / hull / base)
+    tab: "",               // 右パネルの強化で選んでいるもの (ui/panel.js の PANEL_ITEMS のキー: 装備のキー / hull / cargo / subs / 施設のキー)
     zoom: 1.1,
     fxLow: false,
     powerSave: TOUCH_UI,   // スマホは最初から省電力
@@ -61,7 +62,8 @@ const isPlainObj = v => !!v && typeof v === "object" && !Array.isArray(v);
 function loadState(){
   const s = defaultState();
   let raw = null;
-  try { raw = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); } catch (e) { raw = null; }
+  // 名前を変えた装備は、前のセーブの名前を読みかえる (泥爆弾 bomb_mud → 土爆弾 bomb_soil)
+  try { raw = JSON.parse((localStorage.getItem(SAVE_KEY) || "null").replace(/"bomb_mud"/g, '"bomb_soil"')); } catch (e) { raw = null; }
   if (!isPlainObj(raw) || raw.v !== SAVE_VERSION) return s;
   saveLoaded = true;
   for (const k of Object.keys(s)){

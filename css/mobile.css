@@ -2,7 +2,7 @@
    BISH - mobile.css
    スマホ (〜860px) 用のレイアウトと操作系。
    ・右パネルは画面下から出るボトムシートになる
-   ・右下にバーチャルスティックと » / ズーム ±、左下にアイコンメニュー (パネル / 設定)
+   ・右下にバーチャルスティックと » / ズーム ±、左下にアイコンメニュー (装備 / 強化 / 設定)
    デスクトップの見た目は 860px 超では一切変わらない。
    ========================================================= */
 
@@ -25,7 +25,7 @@
   #main { position:absolute; inset:0; border-right:none; width:auto; height:auto; }
   #game { touch-action:none; cursor:default; }
 
-  /* ---- 上段 HUD: 見出し・Lv と経験値 / 耐久 / 積み荷を小さめに縦に積む (積み荷の素材のアイコンは省く) ---- */
+  /* ---- 上段 HUD: 見出し・Lv と経験値 / 耐久 / 積み荷 / 帰還計を小さめに縦に積む (積み荷の素材のアイコンは省く) ---- */
   #hudTL { top:calc(6px + env(safe-area-inset-top)); left:calc(6px + env(safe-area-inset-left)); width:180px; gap:4px; padding:5px 8px 6px 6px; }
   .hud-head { height:14px; }
   .hud-name { font-size:8.5px; letter-spacing:.12em; }
@@ -44,14 +44,22 @@
   .g-max { font-size:8px; }
   .g-mats { display:none; }
   .g-track { height:7px; }
-  .hud-risk { font-size:10px; padding:4px 7px; gap:5px; }
+  .hud-trip { height:20px; gap:4px; padding:0 7px 0 4px; }
+  .ht-svg { width:13px; height:13px; }
+  .ht-k { font-size:9px; letter-spacing:.04em; }
+  .g-note { font-size:8.5px; }
+  .gauge.cargo.risk .g-note { font-size:10px; }
+  #callout { top:calc(150px + env(safe-area-inset-top)); }
+  .co-card { padding:7px 30px; gap:8px; }
+  .co-t, .co-n { font-size:18px; }
+  .co-svg { width:25px; height:25px; }
   .sub-row { gap:5px; padding:2px 5px 2px 2px; }
   .sr-ico { width:16px; height:16px; }
   .sr-st { font-size:9.5px; }
-  .hr-svg { width:13px; height:13px; }
 
-  /* 帰還の集計 / 救難: HUD の下・小さめに */
-  .bk-card { top:calc(150px + env(safe-area-inset-top)); min-width:0; width:90%; padding:10px 12px 11px; gap:8px; }
+  /* 帰還の集計 / 救難: 小さめに。集計は自機のすぐ下、ミニマップの左 (大水晶の表示板とミニマップを隠さない) */
+  .bk-card { top:calc(50% + 34px); bottom:auto; left:calc(50% - 53px); min-width:0; width:max-content; max-width:calc(100% - 128px); padding:8px 10px 9px; gap:7px; }
+  .bk-top { gap:5px 12px; }
   .bk-total { font-size:24px; }
   .bk-hsvg { width:28px; height:28px; }
   .bk-chip b { font-size:13px; }
@@ -62,16 +70,20 @@
   .sos-main b { font-size:26px; }
   .sos-lost b { font-size:22px; }
 
-  /* ---- 装備モーダル: 下から出るシート。指で掴みやすい大きさに ---- */
+  /* ---- 装備モーダル: 下から出るシート。機体の枠・掘る力・予備の小さなタイルが 1 画面に収まる (縮めて切らない) ---- */
   #equipOverlay { align-items:flex-end; }
-  .eqm { width:100%; max-height:94dvh; overflow-y:auto; border-radius:16px 16px 0 0; padding:12px 12px calc(14px + env(safe-area-inset-bottom)); }
-  .eqm-bay { padding:7% 3% 5%; }
-  .eqm-head h3 { font-size:15px; }
-  .eqw { padding:2px 7px 2px 3px; font-size:10.5px; }
+  .eqm { width:100%; max-height:96dvh; border-radius:16px 16px 0 0; padding:10px 12px calc(12px + env(safe-area-inset-bottom)); gap:8px; }
+  .eqm-head { flex-wrap:wrap; gap:8px; }
+  .eqm-head h3 { font-size:16px; }
+  #eqmUp { display:inline-flex; }
+  .eqm-who { order:9; width:100%; }   /* 機体の切り替えは見出しの下に 1 列 */
+  .eqw { flex:1; min-width:0; height:34px; padding:0 2px; justify-content:center; font-size:11px; letter-spacing:0; gap:3px; }
   .eqw-svg { width:20px; height:20px; }
-  .eqm-who:not([hidden]) ~ .eqm-hint { display:none; }   /* 狭いので、切り替えがあるときは案内を隠す */
-  .inv-item { width:calc(50% - 4px); padding:10px 8px; }
-  .socket-tag { font-size:9px; }
+  .eqm-bay { padding:14px 8px 12px; }
+  .eqm-ship-box { width:min(100%, 40dvh * 78 / 48); }
+  .eqm-inv-wrap { padding:6px; }
+  .eqm-inv { grid-template-columns:repeat(auto-fill, minmax(76px, 1fr)); }
+  .socket-tag, .bb-tag { font-size:9px; padding:0 4px; }
 
   /* ---- 積み荷の画面: 下から出るシート ---- */
   #cargoOverlay { align-items:flex-end; }
@@ -99,8 +111,7 @@
   }
   #stickBase {
     position:absolute; inset:0; border-radius:50%;
-    border:1.5px solid rgba(255,255,255,.4); background:rgba(0,0,0,.34);
-    -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px);
+    border:1.5px solid rgba(255,255,255,.4); background:rgba(0,0,0,.4);
     transition:border-color .15s, background .15s;
   }
   #stickZone.on #stickBase { border-color:rgba(255,255,255,.85); background:rgba(0,0,0,.5); }
@@ -126,7 +137,6 @@
     width:56px; height:50px; border-radius:12px; background:rgba(0,0,0,.6); color:#fff;
     border:1.5px solid rgba(255,255,255,.6); font-size:21px; line-height:1; cursor:pointer;
     display:flex; align-items:center; justify-content:center; position:relative;
-    -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px);
   }
   .mbtn:active { background:#fff; color:#000; }
   #mBoost { color:#7df9ff; border-color:rgba(125,249,255,.75); font-weight:700; }
@@ -142,7 +152,6 @@
     width:58px; height:56px; border-radius:14px; background:rgba(0,0,0,.6); color:#fff;
     border:1.5px solid rgba(255,255,255,.45); cursor:pointer; position:relative;
     display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
-    -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px);
   }
   .mmbtn svg { width:23px; height:23px; flex:none; }
   .mmbtn span { font-size:8.5px; letter-spacing:.1em; line-height:1; opacity:.85; }
@@ -159,21 +168,33 @@
   body.sheet-open #sheetBack { opacity:1; pointer-events:auto; }
   #side {
     position:absolute; left:0; right:0; bottom:0; top:auto;
-    flex:none; width:auto; height:70dvh; max-height:70dvh; z-index:40;
+    flex:none; width:auto; height:auto; max-height:92dvh; z-index:40;
     border-top:1px solid #fff; border-radius:16px 16px 0 0; overflow:hidden;
     box-shadow:0 -12px 34px rgba(0,0,0,.75);
     transform:translateY(101%); transition:transform .26s cubic-bezier(.3,.9,.3,1);
     padding-bottom:env(safe-area-inset-bottom);
   }
   body.sheet-open #side { transform:translateY(0); }
-  #sheetHandle {
-    display:flex; align-items:center; justify-content:center; flex:none;
-    width:100%; height:26px; background:none; border:none; cursor:pointer; padding:0; touch-action:none;
-  }
-  #sheetHandle span { display:block; width:46px; height:4px; border-radius:2px; background:#666; }
+  /* 見出し: 強化 / つまみ / 装備の画面へ / 閉じる。惑星の名前と設定は出さない (破壊率の行だけ残す) */
+  #sheetTop { display:flex; align-items:center; gap:8px; flex:none; height:48px; padding:4px 10px 0 14px; }
+  #sheetTop > b { font-size:16px; letter-spacing:.3em; }
+  #sheetHandle { flex:1; align-self:stretch; display:flex; align-items:flex-start; justify-content:center; padding:5px 0 0; background:none; border:none; cursor:pointer; touch-action:none; }
+  #sheetHandle span { display:block; width:46px; height:4px; border-radius:2px; background:#5b6a76; }
   #sheetHandle:active span { background:#fff; }
-  #sideHead { padding:2px 12px 8px; }
-  #panels { overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+  .swap-btn { display:inline-flex; }
+  #sideHead { padding:0 14px 7px; background:none; }
+  #sideHead .ph-row { display:none; }
+  .ph-progress { margin-top:0; }
+  .ph-track { display:none; }
+  .ph-label { margin-top:0; }
+  /* タイルは残りの高さでスクロール、詳細と強化のボタンは親指の届く下に固定 */
+  #panels { flex:0 1 auto; padding:8px 12px 10px; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+  .ship-card { display:none; }   /* 装備は見出しのボタンから */
+  .ugrid { gap:6px; }
+  .ptab { height:60px; }
+  .udock { max-height:60dvh; padding:10px 12px 12px; overscroll-behavior:contain; }
+  .uw { height:38px; }
+  .mmbtn .pt-dot { top:6px; right:7px; }
 
   /* ---- オーバーレイ (START / 設定) ---- */
   .overlay { padding:calc(20px + env(safe-area-inset-top)) 18px calc(20px + env(safe-area-inset-bottom)); overflow-y:auto; gap:12px; }
@@ -185,7 +206,15 @@
 
 /* ---------- 横向きで背が低いとき: 操作系を詰める ---------- */
 @media (max-width: 860px) and (max-height: 480px){
-  #side { height:90dvh; max-height:90dvh; }
+  /* 強化のシート: 左にタイル、右に詳細 */
+  #side { height:96dvh; max-height:96dvh; display:grid; grid-template-columns:minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows:auto minmax(0, 1fr); }
+  #sheetTop { grid-area:1 / 1 / 2 / 3; height:42px; }
+  #sideHead { display:none; }
+  #panels { grid-area:2 / 1 / 3 / 2; padding-top:2px; }
+  .udock { grid-area:2 / 2 / 3 / 3; max-height:none; border-top:0; border-left:1px solid var(--line); box-shadow:none; padding:8px 12px; }
+  .ptab { height:54px; }
+  #callout { top:8px; }
+  .bk-card { top:auto; bottom:6px; left:calc(50% - 55px); max-width:max(260px, calc(100% - 490px)); gap:5px; }   /* 左下のメニューと右下のボタンの間 */
   #stickZone { width:108px; height:108px; bottom:calc(10px + env(safe-area-inset-bottom)); }
   #stickKnob { width:46px; height:46px; margin:-23px 0 0 -23px; }
   #mBtns { right:calc(134px + env(safe-area-inset-right)); bottom:calc(10px + env(safe-area-inset-bottom)); }
@@ -198,12 +227,23 @@
 }
 
 @media (max-width: 380px){
-  .pt-svg { width:34px; height:28px; }   /* タブ6つを1行に収める */
-  .ptab.t-base .pt-svg { width:24px; height:24px; }
-  .up-card { grid-template-columns:64px 1fr auto; column-gap:8px; }
-  .uc-art { width:64px; }
-  .mc-ico { width:26px; height:26px; }
-  .pt-name { font-size:9px; letter-spacing:0; }
+  .uc-art { width:74px; }
+  .uc-svg { width:66px; }
+  .uc-btn.bulk { flex-basis:78px; }
+  .uw { font-size:11px; gap:3px; }
+  .pt-cap { gap:2px; }
   #hudTL { width:164px; }
   #stickZone { width:118px; height:118px; }
+}
+
+/* ---------- 装備モーダル: 幅によらず、背が低い画面 ---------- */
+/* 背が低い画面 (スマホの横向きなど): 左に機体、右に予備。予備は縦にスクロール、横へ引くと機体へ運べる */
+@media (max-height:520px){
+  .eqm { display:grid; width:min(900px, 98%); grid-template-columns:minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows:auto auto 1fr; gap:8px; padding:8px 12px; }
+  .eqm-head { grid-area:1 / 1 / 2 / 3; }
+  .eqm-bay { grid-area:2 / 1 / 4 / 2; align-self:start; padding:3%; }
+  .eqm-ship-box { width:min(100%, (100dvh - 100px) * 78 / 48); }
+  .eqm-stat { grid-area:2 / 2 / 3 / 3; }
+  .eqm-inv-wrap { grid-area:3 / 2 / 4 / 3; align-self:start; }
+  .inv-item { touch-action:pan-y; }
 }

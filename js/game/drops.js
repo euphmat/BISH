@@ -6,6 +6,10 @@
      近くにも、ときどき (DROP_FAR) 遠くへも散らばる。惑星の中心へ向かう弱い重力で落ち、ブロックに当たると跳ねて止まる
    - 出てしばらく (DROP_WAIT_MS。まだ飛んでいるものは DROP_WAIT_FLY_MS) は吸い寄せない: まず散らばり、自分で集めに行く
    - 自機の「吸引範囲」(dropMagR) に入ると吸い寄せられ、触れると積み荷に入る (cargoAddN。経験値もここで積み荷に入る)
+   - フラワーボット (game/bot.js) も拾う者になる (dropCol の DROP_SHIPS 番から。船ごと・ボットの受け口ごとに 1 つ)。
+     自分で落とし物のそばへ飛んで行き、まわりの小さな範囲 (grabSuck) を自分へ吸い寄せる。拾った素材は持ち主の船の積み荷へ (own)。
+     行き先は dropNearestFor (持ち主の回収範囲の中で止まっている山のうち、ボットにいちばん近いもの。0.25 秒ごとにボットが探す)。
+     吸い込んだ素材は flowerGot (game/bot.js) が持ち主の船へ飛ばして見せる (届いたときに拾う音)
      吸い寄せられている途中で 吸引範囲 × DROP_MAG_KEEP より離れると、吸引が切れてその場に落ちる (高速移動で振り切るなど)
      積み荷が満杯・拾わない素材 (state.skip) は吸い寄せない = その場に残る。積みきれなかった分も落ちる。あとで戻ってくれば拾える
    - 拾うのは自機とサブ機 (game/sub.js。最大 4 機) (DROP_COLS)。吸い寄せられている山は、だれへ向かっているか (to) を持つ。
@@ -47,17 +51,32 @@ const DROP_GRID = Math.ceil(WORLD_R * 2 / DROP_CHUNK) + 2;   // 区画の数 (�
 // フラグメントの落とし物 (素材の番号の代わり。MATS には無い番号)
 const DROP_FRAG = 255;
 const dropIsFrag = m => m === DROP_FRAG;
-// 吸引範囲 (将来、強化で広げるならここ)
+// 船の吸引範囲 (将来、強化で広げるならここ)
 const dropMagR = () => DROP_MAG_R;
-// 拾う者 (0 = 自機 / k + 1 = サブ機 k) の位置と、いま拾えるか。updateDrops のはじめに書く (毎フレーム何も作らない)
-const DROP_COLS = 1 + SUB_COSTS.length;
-// on = 素材を拾えるか (積み荷に空きがある) / frag = フラグメントを拾えるか (自機だけ。積み荷とは別)
-const dropCol = { x: new Float32Array(DROP_COLS), y: new Float32Array(DROP_COLS), on: new Uint8Array(DROP_COLS), frag: new Uint8Array(DROP_COLS) };
+/* 拾う者: 0 = 自機 / k + 1 = サブ機 k / DROP_SHIPS + 船 × ボットの受け口の数 + 受け口 = その船のフラワーボット (dropFlowerCol)
+   位置・吸い寄せる範囲 r・持ち主の船 own (SHIPS の番号)・いま拾えるか。updateDrops のはじめに書く (毎フレーム何も作らない) */
+const DROP_SHIPS = 1 + SUB_COSTS.length;
+const DROP_COLS = DROP_SHIPS * (1 + BOT_SLOTS.length);
+const dropFlowerCol = (ship, k) => DROP_SHIPS + ship * BOT_SLOTS.length + k;
+// on = 素材を拾えるか (持ち主の積み荷に空きがある) / frag = フラグメントを拾えるか (自機だけ。積み荷とは別)
+const dropCol = { x: new Float32Array(DROP_COLS), y: new Float32Array(DROP_COLS), r: new Float32Array(DROP_COLS), own: new Uint8Array(DROP_COLS), on: new Uint8Array(DROP_COLS), frag: new Uint8Array(DROP_COLS) };
+for (let c = 0; c < DROP_COLS; c++) dropCol.own[c] = c < DROP_SHIPS ? c : ((c - DROP_SHIPS) / BOT_SLOTS.length) | 0;
 function dropColSet(){
-  dropCol.x[0] = player.x; dropCol.y[0] = player.y; dropCol.on[0] = !rescue.on && !cargoFull() ? 1 : 0; dropCol.frag[0] = !rescue.on ? 1 : 0;
+  const C = dropCol;
+  C.x[0] = player.x; C.y[0] = player.y; C.on[0] = !rescue.on && !cargoFull() ? 1 : 0; C.frag[0] = !rescue.on ? 1 : 0; C.r[0] = DROP_MAG_R;
   for (let k = 0; k < SUB_MAX; k++){
-    dropCol.on[k + 1] = subDropCol(subs[k], dropCol, k + 1) ? 1 : 0;   // game/sub.js (位置も書く)
-    dropCol.frag[k + 1] = 0;
+    C.on[k + 1] = subDropCol(subs[k], C, k + 1) ? 1 : 0;   // game/sub.js (位置も書く)
+    C.frag[k + 1] = 0; C.r[k + 1] = DROP_MAG_R;
+  }
+  // フラワーボット: 飛んでいて、持ち主が拾えるときだけ
+  for (let s = 0; s < DROP_SHIPS; s++){
+    const sh = SHIPS[s], L = sh.bots, eq = sh.active() ? sh.eq() : null;
+    for (let k = 0; k < L.length; k++){
+      const c = dropFlowerCol(s, k), b = L[k], e = eq ? equipOf(eq, b.slot) : null;
+      C.frag[c] = 0;
+      if (!e || !e.grab || !b.active){ C.on[c] = 0; continue; }
+      C.on[c] = C.on[s]; C.x[c] = b.x; C.y[c] = b.y; C.r[c] = grabSuck(e);
+    }
   }
 }
 // 拾う者 c が、いま素材 m (番号。DROP_FRAG も) を拾えるか
@@ -67,7 +86,26 @@ const dropSkipped = m => m !== DROP_FRAG && !!state.skip[MATS[m].key];
 // 拾う者 c に素材 m を n 個積む。積めた数を返す。フラグメントは積み荷ではなく、そのまま持ち物 (state.frag) へ
 function dropColAdd(c, m, n){
   if (m === DROP_FRAG){ state.frag += n; return n; }
-  return c ? subCargoAddN(subs[c - 1], MATS[m], n) : cargoAddN(MATS[m], n);
+  const o = dropCol.own[c];
+  return o ? subCargoAddN(subs[o - 1], MATS[m], n) : cargoAddN(MATS[m], n);
+}
+/* フラワーボット (拾う者 c) の行き先: 持ち主 (ox, oy) から R 以内で止まっている山のうち、ボット (bx, by) にいちばん近いもの (無ければ -1)
+   待ち時間が過ぎていて、拾えるもの。持ち主の吸引範囲のすぐそばのものは持ち主が拾うので選ばない。区画のリストを見るだけ (何も作らない) */
+function dropNearestFor(c, bx, by, ox, oy, R, now){
+  const D_ = drops;
+  if (!D_.n || !dropCol.on[c]) return -1;
+  const R2 = R * R, near2 = DROP_MAG_R * DROP_MAG_R * 0.64;   // (持ち主の吸引範囲の 8 割の内側だけ外す: その外は取りに行く)
+  const cx0 = dropChunkC(ox - R), cx1 = dropChunkC(ox + R), cy0 = dropChunkC(oy - R), cy1 = dropChunkC(oy + R);
+  let best = -1, bd = Infinity;
+  for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++){
+    for (let j = D_.head[cy * DROP_GRID + cx]; j >= 0; j = D_.nx[j]){
+      const x = D_.x[j], y = D_.y[j], ex = x - ox, ey = y - oy, e2 = ex * ex + ey * ey;
+      if (e2 > R2 || e2 < near2) continue;
+      const dx = x - bx, dy = y - by, d = dx * dx + dy * dy;
+      if (d < bd && now - D_.born[j] >= DROP_WAIT_MS && dropCanTake(c, D_.m[j])){ bd = d; best = j; }
+    }
+  }
+  return best;
 }
 
 // st: 0 = 空き / 1 = 飛んでいる / 2 = 止まっている / 3 = 自機へ吸い寄せられている
@@ -75,6 +113,7 @@ const drops = {
   n: 0,          // 使っている枠 (山) の数
   items: 0,      // 落ちている素材の数 (山の数の合計)
   magN: 0,       // いま自機へ吸い寄せられている山の数 (吸引範囲の輪を出す: render/drops.js)
+  pullN: new Uint16Array(DROP_COLS),   // 拾う者ごとの、いま吸い寄せられている山の数 (フラワーボットの花びら: game/bot.js)
   x: new Float32Array(DROP_MAX), y: new Float32Array(DROP_MAX),
   vx: new Float32Array(DROP_MAX), vy: new Float32Array(DROP_MAX),
   m: new Uint8Array(DROP_MAX), st: new Uint8Array(DROP_MAX),
@@ -97,7 +136,7 @@ const dropChunkC = v => clamp(Math.floor((v + WORLD_R) / DROP_CHUNK), 0, DROP_GR
 function dropsClear(){
   const D_ = drops;
   D_.st.fill(0); D_.cnt.fill(0); D_.ck.fill(-1); D_.head.fill(-1);
-  D_.n = D_.items = D_.magN = D_.actN = 0;
+  D_.n = D_.items = D_.magN = D_.actN = 0; D_.pullN.fill(0);
   for (let i = 0; i < DROP_MAX; i++) D_.free[i] = DROP_MAX - 1 - i;
   D_.freeN = DROP_MAX; D_.evict = 0; D_.dirty = true;
 }
@@ -277,15 +316,15 @@ function dropsFlood(gx, gy){
 
 function updateDrops(dt, now){
   const D_ = drops, C = dropCol;
-  D_.magN = 0;
+  D_.magN = 0; D_.pullN.fill(0);
   if (!D_.n) return;
   dropColSet();
-  const kd = Math.exp(-DROP_DRAG * dt), kp = Math.exp(-5 * dt), R = dropMagR(), R2 = R * R, keep2 = R2 * DROP_MAG_KEEP * DROP_MAG_KEEP, get2 = DROP_GET_R * DROP_GET_R;
+  const kd = Math.exp(-DROP_DRAG * dt), kp = Math.exp(-5 * dt), get2 = DROP_GET_R * DROP_GET_R, K2 = DROP_MAG_KEEP * DROP_MAG_KEEP;
 
   // 1. 拾う者のまわりの区画で止まっているもの: 吸引範囲に入っていたら吸い寄せ始める
   for (let c = 0; c < DROP_COLS; c++){
     if (!C.on[c] && !C.frag[c]) continue;
-    const px = C.x[c], py = C.y[c];
+    const px = C.x[c], py = C.y[c], R = C.r[c], R2 = R * R;
     const cx0 = dropChunkC(px - R), cx1 = dropChunkC(px + R), cy0 = dropChunkC(py - R), cy1 = dropChunkC(py + R);
     for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++){
       for (let j = D_.head[cy * DROP_GRID + cx]; j >= 0;){
@@ -308,32 +347,34 @@ function updateDrops(dt, now){
         for (let q = 0; q < DROP_COLS; q++){
           if (!dropCanTake(q, D_.m[i])) continue;
           const dx = C.x[q] - D_.x[i], dy = C.y[q] - D_.y[i];
-          if (dx * dx + dy * dy < R2){ c = q; break; }
+          if (dx * dx + dy * dy < C.r[q] * C.r[q]){ c = q; break; }
         }
       }
       if (c < 0){ dropFly(i, dt, kd); continue; }
       D_.st[i] = 3; D_.to[i] = c;
     }
-    const c = D_.to[i], dx = C.x[c] - D_.x[i], dy = C.y[c] - D_.y[i], d2 = dx * dx + dy * dy;
+    const c = D_.to[i], dx = C.x[c] - D_.x[i], dy = C.y[c] - D_.y[i], d2 = dx * dx + dy * dy, R = C.r[c];
     // 吸い寄せられている: 範囲の外へ離れた・満杯になった・拾わないにした → 吸引が切れて、その場に落ちる
     const m = D_.m[i];
-    if (!dropCanTake(c, m) || d2 > keep2){ D_.st[i] = 1; D_.vx[i] *= 0.3; D_.vy[i] *= 0.3; continue; }
+    if (!dropCanTake(c, m) || d2 > R * R * K2){ D_.st[i] = 1; D_.vx[i] *= 0.3; D_.vy[i] *= 0.3; continue; }
     if (d2 < get2){
       const n = D_.cnt[i], t = dropColAdd(c, m, n);   // 積めた数 (game/cargo.js・game/sub.js。フラグメントは state.frag へ)
-      if (t > 0 && !c){ if (m === DROP_FRAG) frag += t; else { got += t; if (MATS[m].xp >= 6) rare = 1; } }
+      if (t > 0 && c >= DROP_SHIPS){ flowerGot(c, m, t, now); if (!C.own[c]) panelDirty = true; }   // フラワーボット: 持ち主の船へ飛ばして見せる (音は届いたとき: game/bot.js)
+      else if (t > 0 && !c){ if (m === DROP_FRAG) frag += t; else { got += t; if (MATS[m].xp >= 6) rare = 1; } }
       if (t >= n){ dropActRemove(i); dropFree(i); }
-      else { D_.cnt[i] = n - t; D_.items -= t; D_.st[i] = 1; D_.dirty = true; if (!t) C.on[c] = 0; }   // 積みきれなかった分は、その場に落ちる
+      else { D_.cnt[i] = n - t; D_.items -= t; D_.st[i] = 1; D_.dirty = true; if (!t){ C.on[c] = 0; C.on[C.own[c]] = 0; } }   // 積みきれなかった分は、その場に落ちる
       continue;
     }
     // 拾う者へ向かって加速する (ブロックは通り抜ける)。ふつうの速さなら追いつき、高速移動なら振り切られる
     if (!c) D_.magN++;   // (自機の吸引範囲の輪: render/drops.js)
+    D_.pullN[c]++;
     const d = Math.sqrt(d2), pull = 2400 + (R - Math.min(d, R)) * 30;
     D_.vx[i] += dx / d * pull * dt; D_.vy[i] += dy / d * pull * dt;
     D_.vx[i] *= kp; D_.vy[i] *= kp;
     D_.x[i] += D_.vx[i] * dt; D_.y[i] += D_.vy[i] * dt;
   }
   if (got){ sndPickup(got, rare, now); panelDirty = true; }   // game/sound.js
-  if (frag){ sndPickup(frag, 1, now); panelDirty = true; }    // フラグメントは「めずらしい」音
+  if (frag){ sndFragPickup(now); panelDirty = true; }   // フラグメントは小さく (大水晶を削っている間ずっと続くので)
 }
 
 /* ---------- 保存 (core/state.js の saveState から) ----------
