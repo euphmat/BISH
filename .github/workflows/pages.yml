@@ -1,0 +1,44 @@
+# GitHub Pages へのデプロイ (ユーザーの指示: push するたびに毎回)
+# どのブランチに push しても、そのブランチの中身を https://euphmat.github.io/BISH/ に出す (最後に push したものが出る)。
+# ビルドは無い (素の HTML / CSS / JS)。遊ぶのに要るファイルだけを _site に集めて出す。
+# 遊ぶのに要る場所 (フォルダ・ファイル) を増やしたら、下の「集める」にも足す (check.js が index.html と見比べる)
+name: Pages
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 同時には 1 つだけ。続けて push したら、途中のものは飛ばして最新を出す (出している最中のものは止めない)
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: 遊ぶのに要るファイルを集める
+        run: |
+          mkdir -p _site/tools
+          cp -R index.html favicon.svg css js audio _site/
+          cp tools/gallery.html tools/gallery.js _site/tools/
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

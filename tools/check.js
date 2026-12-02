@@ -438,6 +438,17 @@ softPlanet(G);
     `アップデート情報: ${N.length} 回分・${N.reduce((s, n) => s + n.items.length, 0)} 項目 (いちばん新しいのは ${N[0].v})・設定ボタンの左・読んでいなければ点・開くとゲームが止まる・ほかの画面とは同時に開かない`);
 }
 
+/* GitHub Pages (ユーザーの指示: push するたびに毎回デプロイ。.github/workflows/pages.yml):
+   どのブランチの push でも出す・index.html が読むもの・音楽・図鑑を「集める」に全部入れている */
+{
+  const wf = fs.readFileSync(path.join(ROOT, ".github/workflows/pages.yml"), "utf8"), html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  const have = new Set(((wf.match(/cp -R ([^\n]+) _site\//) || [])[1] || "").trim().split(/\s+/)), need = new Set(["index.html", G.MUSIC_SRC.split("/")[0]]);
+  for (const m of html.matchAll(/(?:src|href)="([^"#:]+)"/g)) need.add(m[1].split("/")[0]);
+  const miss = [...need].filter(n => !have.has(n)), gal = /cp tools\/gallery\.html tools\/gallery\.js _site\/tools\//.test(wf), every = /branches: \["\*\*"\]/.test(wf);
+  check(!miss.length && gal && every, `GitHub Pages: ` + (miss.length ? `出していない ${miss.join(", ")} (.github/workflows/pages.yml の「集める」に足す)` : !gal ? "図鑑 (tools/gallery.*) を出していない" : !every ? "どのブランチの push でも出す設定になっていない" :
+    `どのブランチの push でも出す・遊ぶのに要るもの (${[...need].join("・")}) と図鑑を全部出している`));
+}
+
 /* ===== 4. SVG アセット ===== */
 head("4. SVG アセット");
 // 最低限の XML 整形チェック (タグの対応と属性の引用符)
