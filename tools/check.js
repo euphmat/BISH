@@ -218,7 +218,8 @@ function boot(){
     shots, guns, updateGun, updateShots, shotsClear, SHOT_MAX, spores, SPORE_MAX, poisonDmg, weaponShots, weaponHitHz, GUN_KEYS, BOMB_KEYS,
     ck, ckVerify, CK, CK_PMAX, CK_MEM, CK_BUDGET_CELLS, ckE, drawPlanet, planetVer: () => planetVer, frameGap, rafMs: () => rafMs, FPS_CAP, whWing, mmBg, drawMinimap, DPR: () => DPR,
     trackFrameRate, setDprCap, dprCap: () => dprCap, dprTop: () => dprTop, applyPowerSave,
-    fragChargeAdd, crystalHit, CSH_MAX, crystalFxStat: () => ({ n: csh.n, shard: cfx.shard || [], glint: cfx.glint || {} }), spareEquips, onSub, isEquipped, waterTouchesPlayer, SUB_R, DROP_GET_R, renderEquipModal, drawSub, updatePanel };})()`,
+    fragChargeAdd, crystalHit, CSH_MAX, crystalFxStat: () => ({ n: csh.n, shard: cfx.shard || [], glint: cfx.glint || {} }), spareEquips, onSub, isEquipped, waterTouchesPlayer, SUB_R, DROP_GET_R, renderEquipModal, drawSub, updatePanel,
+    stickAxis, stickSnap, touchAxis, readMoveInput, STICK_DEAD, STICK_SNAP };})()`,
     context, { filename: "bish-bundle.js" });
   let t = 0;
   // ms = 画面のリフレッシュの間隔 (省くと 60Hz)
@@ -345,6 +346,63 @@ function natHits(g, e, l){
 const natPower = (g, e, l) => natHits(g, e, l).reduce((r, [n, q]) => r + n * q, 0);
 
 softPlanet(G);
+/* スマホのスティック (ユーザーの声「感度が高すぎる」。game/input.js の stickAxis・ui/mobile.js):
+   触れた所が中心 (触れただけでは動かない)・少し倒すとゆっくり・指のふるえで向きが揺れない・8 方向に吸い付く */
+{
+  const R = 62, o = { x: 0, y: 0, mag: 0, ra: NaN }, bad = [];
+  const at = (dx, dy, keep) => { if (!keep) o.ra = NaN; return G.stickAxis(dx, dy, R, o); };
+  const deg = a => a * 180 / Math.PI, ang = () => deg(Math.atan2(o.y, o.x));
+  // 速さ: 遊びの中は 0・出た直後はゆっくり・倒すほど速い・振れ幅の 9 割で最大
+  let prev = 0;
+  for (let d = 0; d <= R + 30; d += 0.5){ const m = at(d, 0).mag; if (m < prev - 1e-9 || m > 1){ bad.push(`${d}px で速さ ${m}`); break; } prev = m; }
+  const mDead = at(G.STICK_DEAD - 0.5, 0).mag, mStart = at(G.STICK_DEAD + 3, 0).mag, mHalf = at((G.STICK_DEAD + R) / 2, 0).mag, mFull = at(R * 0.95, 0).mag;
+  if (mDead !== 0) bad.push("遊びの中で動く");
+  if (!(mStart > 0 && mStart < 0.15)) bad.push(`遊びを出た直後の速さ ${mStart.toFixed(2)}`);
+  if (!(mHalf < 0.5)) bad.push(`半分倒した速さ ${mHalf.toFixed(2)}`);
+  if (mFull !== 1) bad.push(`振れ幅の 95% の速さ ${mFull.toFixed(2)}`);
+  // 向き: 8 方向の近くはちょうどその方向・外側はつながっていて、どの向きにも向ける
+  let pa = deg(G.stickSnap(-Math.PI)), gap = 0;
+  for (let a = -180 + 0.1; a <= 180; a += 0.1){
+    const s = deg(G.stickSnap(a * Math.PI / 180));
+    if (s < pa - 1e-9){ bad.push(`向き ${a.toFixed(1)}° で戻る`); break; }
+    gap = Math.max(gap, s - pa); pa = s;
+  }
+  if (gap > 0.25) bad.push(`向きが ${gap.toFixed(2)}° 飛ぶ`);
+  if (at(40, 40 * Math.tan((G.STICK_SNAP - 1) * Math.PI / 180)).y !== 0 || Math.abs(ang() - 0) > 1e-9) bad.push("真横の近くで吸い付かない");
+  if (Math.abs((at(40, 41.5), ang()) - 45) > 1e-9) bad.push("斜めの近くで吸い付かない");
+  if (Math.abs((at(40, 40 * Math.tan(25 * Math.PI / 180)), ang()) - 25) > 6) bad.push(`25° に倒して ${ang().toFixed(1)}°`);
+  // 指のふるえ: 25° の向きで 1.5px 揺れても向きは変わらず、90° 曲げたらすぐ曲がる
+  const a25 = 25 * Math.PI / 180, px = 20 * Math.cos(a25), py = 20 * Math.sin(a25);
+  at(px, py); const x0 = o.x, y0 = o.y;
+  G.stickAxis(px - 1.5 * Math.sin(a25), py + 1.5 * Math.cos(a25), R, o);
+  if (o.x !== x0 || o.y !== y0) bad.push("指のふるえで向きが揺れる");
+  G.stickAxis(-py, px, R, o);
+  if (Math.abs(ang() - deg(G.stickSnap(a25 + Math.PI / 2))) > 1e-6) bad.push("曲げてもすぐ曲がらない");
+  // 触れた所が中心: どこに触れても動かない・ずらすと動く・振れ幅の外へ出ると中心がついてくる (切り返しが早い)・離すと止まる
+  const T = G.touchAxis, ev = (type, x, y) => B.fire("stickZone", type, { pointerId: 7, clientX: x, clientY: y, preventDefault(){} });
+  for (const [x, y] of [[300, 500], [700, 300], [1000, 700]]){
+    ev("pointerdown", x, y);
+    if (!T.on || T.mag !== 0 || G.readMoveInput(0) !== null) bad.push(`(${x}, ${y}) に触れただけで動く (速さ ${T.mag})`);
+    ev("pointermove", x + 30, y);
+    if (!(T.x === 1 && T.mag > 0 && T.mag < 0.6)) bad.push(`30px 右へずらして 向き ${T.x.toFixed(2)}・速さ ${T.mag.toFixed(2)}`);
+    ev("pointermove", x + 200, y); ev("pointermove", x + 200 - R - 30, y);
+    if (!(T.x === -1 && T.mag > 0)) bad.push(`右へ大きくずらしたあと、指 1 本分 (${R + 30}px) 戻して左へ向かない`);
+    ev("pointerup", x, y);
+    if (T.on || T.mag !== 0 || G.readMoveInput(0) !== null) bad.push("離しても止まらない");
+  }
+  // 端に触れても急に動かない (土台がはみ出さないよう中心を内側へずらすので、ずらした分は遊びになる)
+  ev("pointerdown", 1199, 799);
+  const edge0 = T.mag;
+  ev("pointermove", 1150, 750); const edge1 = T.mag;
+  ev("pointermove", 1000, 734);
+  if (edge0 !== 0 || edge1 !== 0 || !(T.x < -0.9 && T.mag > 0)) bad.push(`場所の右下の角に触れて 速さ ${edge0.toFixed(2)} → ${edge1.toFixed(2)}・内へずらして向き ${T.x.toFixed(2)}`);
+  ev("pointerup", 1000, 734);
+  const mob = fs.readFileSync(path.join(ROOT, "css/mobile.css"), "utf8"), zi = sel => +((mob.match(new RegExp(`${sel} \\{[^}]*z-index:(\\d+)`)) || [])[1]);
+  if (!(zi("#mBtns") > zi("#stickZone"))) bad.push("» / ズームのボタンがスティックの場所より下にある (css/mobile.css の z-index)");
+  check(!bad.length, bad.length ? `スマホのスティック: ${bad.join(" | ")}` :
+    `スマホのスティック: 触れた所が中心 (触れただけ・端に触れても動かない)・速さ 遊びの外 ${mStart.toFixed(2)} → 半分 ${mHalf.toFixed(2)} → 9 割で 1・指のふるえで向きが揺れない・8 方向に ${G.STICK_SNAP}° 吸い付く`);
+}
+
 /* ===== 4. SVG アセット ===== */
 head("4. SVG アセット");
 // 最低限の XML 整形チェック (タグの対応と属性の引用符)

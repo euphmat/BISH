@@ -9,34 +9,52 @@
 
 if (TOUCH_UI) document.body.classList.add("touch");
 
-/* ---------- 1. バーチャルスティック ---------- */
+/* ---------- 1. バーチャルスティック ----------
+   触れた所が中心になる (触れただけでは動かない。ユーザーの声「感度が高すぎる」: 中心が固定だと、ずれて触れた瞬間に急に動いた)。
+   右下の広い場所 (#stickZone) のどこに触れてもよい。ふだんの土台は右下に出しておく (触る場所の目印)。
+   指が振れ幅より外へ出ると、中心が指の方へついてくる (逆へ切り返しやすい)。速さと向きは game/input.js の stickAxis */
 (() => {
-  const zone = $("stickZone"), knob = $("stickKnob");
+  const zone = $("stickZone"), base = $("stickBase"), knob = $("stickKnob");
   if (!zone) return;
-  const MAXR = 44, DEAD = 7;
-  let id = null, cx = 0, cy = 0;
+  const MAXR_K = 0.47;   // 振れ幅 = 土台の幅 × これ (土台の縁の少し内側)
+  let id = null, cx = 0, cy = 0, rx = 0, ry = 0, maxr = 60, dead = 0;
+  let zl = 0, zt = 0, zr = 0, zb = 0;   // 中心を置ける範囲 (右と下は土台が場所からはみ出さない所まで)
 
   const reset = () => {
     id = null;
-    touchAxis.on = false; touchAxis.x = touchAxis.y = touchAxis.mag = 0;
-    knob.style.transform = "translate(0,0)";
+    touchAxis.on = false; touchAxis.x = touchAxis.y = touchAxis.mag = 0; touchAxis.ra = NaN;
     zone.classList.remove("on");
+    knob.style.transform = "translate(0,0)";
+    base.style.transform = "";
   };
   const aim = (px, py) => {
-    const dx = px - cx, dy = py - cy, d = Math.hypot(dx, dy);
-    if (d < DEAD){ touchAxis.x = touchAxis.y = touchAxis.mag = 0; knob.style.transform = "translate(0,0)"; return; }
-    const k = Math.min(1, (d - DEAD) / (MAXR - DEAD));
-    touchAxis.x = dx / d; touchAxis.y = dy / d; touchAxis.mag = 0.25 + k * 0.75;   // 弾きすぎても急発進しないよう下限を付ける
-    knob.style.transform = `translate(${touchAxis.x * MAXR * k}px, ${touchAxis.y * MAXR * k}px)`;
+    let dx = px - cx, dy = py - cy, d = Math.hypot(dx, dy);
+    if (d > maxr){   // 中心が指の方へついてくる
+      const f = (d - maxr) / d;
+      cx = clamp(cx + dx * f, zl, zr); cy = clamp(cy + dy * f, zt, zb);
+      dx = px - cx; dy = py - cy; d = Math.hypot(dx, dy);
+      base.style.transform = `translate(${cx - rx}px, ${cy - ry}px)`;
+    }
+    if (d < dead) dead = d;   // 端に触れて中心をずらした分の遊びは、指が中心へ寄るほど元に戻す
+    stickAxis(dx, dy, maxr, touchAxis, dead + STICK_DEAD);
+    const k = d > maxr ? maxr / d : 1;   // つまみは指の下 (振れ幅まで)
+    knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
   };
 
   zone.addEventListener("pointerdown", e => {
     if (id !== null) return;
     id = e.pointerId;
     try { zone.setPointerCapture(id); } catch (err) {}
-    const r = zone.getBoundingClientRect();
-    cx = r.left + r.width / 2; cy = r.top + r.height / 2;
-    touchAxis.on = true; zone.classList.add("on");
+    base.style.transform = "";
+    const w = base.offsetWidth > 0 ? base.offsetWidth : 132;
+    maxr = w * MAXR_K;
+    const b = base.getBoundingClientRect(), z = zone.getBoundingClientRect();
+    rx = b.left + b.width / 2; ry = b.top + b.height / 2;
+    zl = z.left; zt = z.top; zr = Math.max(zl, z.left + z.width - w / 2); zb = Math.max(zt, z.top + z.height - w / 2);
+    cx = clamp(e.clientX, zl, zr); cy = clamp(e.clientY, zt, zb);
+    dead = Math.hypot(e.clientX - cx, e.clientY - cy);   // ふつうは 0 (触れた所が中心)。端に触れたときだけ、ずらした分を遊びにして急に動かさない
+    touchAxis.ra = NaN; touchAxis.on = true; zone.classList.add("on");
+    base.style.transform = `translate(${cx - rx}px, ${cy - ry}px)`;
     aim(e.clientX, e.clientY);
     e.preventDefault();
   });

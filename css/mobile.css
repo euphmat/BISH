@@ -102,15 +102,15 @@
   }
   .mf-label { font-size:7.5px; }
 
-  /* ---- バーチャルスティック (右下) ---- */
+  /* ---- バーチャルスティック (右下): 広い場所のどこに触れても、そこが中心になる (ui/mobile.js)。土台はふだん右下に出しておく ---- */
   #stickZone {
     display:block; position:absolute; z-index:6;
-    right:calc(14px + env(safe-area-inset-right));
-    bottom:calc(18px + env(safe-area-inset-bottom));
-    width:132px; height:132px; touch-action:none;
+    right:env(safe-area-inset-right);
+    bottom:env(safe-area-inset-bottom);
+    width:min(56vw, 260px); height:154px; touch-action:none;   /* 上の » / ズームのボタン (160px) に届かない高さ */
   }
   #stickBase {
-    position:absolute; inset:0; border-radius:50%;
+    position:absolute; right:14px; bottom:18px; width:132px; height:132px; border-radius:50%; pointer-events:none;
     border:1.5px solid rgba(255,255,255,.4); background:rgba(0,0,0,.4);
     transition:border-color .15s, background .15s;
   }
@@ -129,7 +129,7 @@
 
   /* ---- » / ズームボタン: スティックの上に横並び ---- */
   #mBtns {
-    display:flex; flex-direction:row; gap:8px; position:absolute; z-index:6;
+    display:flex; flex-direction:row; gap:8px; position:absolute; z-index:7;   /* スティックの場所より上 (横向きでは重なる) */
     right:calc(14px + env(safe-area-inset-right));
     bottom:calc(160px + env(safe-area-inset-bottom));
   }
@@ -215,7 +215,8 @@
   .ptab { height:54px; }
   #callout { top:8px; }
   .bk-card { top:auto; bottom:6px; left:calc(50% - 55px); max-width:max(260px, calc(100% - 490px)); gap:5px; }   /* 左下のメニューと右下のボタンの間 */
-  #stickZone { width:108px; height:108px; bottom:calc(10px + env(safe-area-inset-bottom)); }
+  #stickZone { width:300px; height:124px; }   /* 左の » / ズームのボタンの上まで (ボタンが上に重なる)。ミニマップ (128px) に届かない高さ */
+  #stickBase { width:108px; height:108px; bottom:10px; }
   #stickKnob { width:46px; height:46px; margin:-23px 0 0 -23px; }
   #mBtns { right:calc(134px + env(safe-area-inset-right)); bottom:calc(10px + env(safe-area-inset-bottom)); }
   .mbtn { width:50px; height:44px; }
@@ -233,7 +234,7 @@
   .uw { font-size:11px; gap:3px; }
   .pt-cap { gap:2px; }
   #hudTL { width:164px; }
-  #stickZone { width:118px; height:118px; }
+  #stickBase { width:118px; height:118px; }
 }
 
 /* ---------- 装備モーダル: 幅によらず、背が低い画面 ---------- */
