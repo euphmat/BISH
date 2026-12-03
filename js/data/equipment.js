@@ -313,6 +313,68 @@ for (const k in EQUIPS){
   const e = EQUIPS[k];
   if (e.awake) for (let a = 1; a * AWAKE_EVERY <= weaponMaxLv(e); a++) e.up[a * AWAKE_EVERY - 2] = { [FRAG_KEY]: AWAKE_FRAG[a - 1] };
 }
+/* ---------- 覚醒の段 (ユーザーの指示: 覚醒 3 回目・6 回目・最大の覚醒で、見た目が大きく変わり、攻撃の追加効果が付く) ----------
+   awakeTier(e) = 0 (覚醒 0〜2) / 1 (覚醒 3〜5) / 2 (覚醒 6〜9) / 3 (最大の覚醒)。毎フレーム呼んでよい (何も作らない)
+   絵は段ごとに別のアセット "<art>_a1" / "_a2" / "_a3" (js/svg/awake-equip.js・awake-nature.js)。equipArt / equipIcon が段の名前を返す
+   追加効果は装備の awk[段 − 1] = { name: 効果の名前, …数字 }。段が上がっても、前の段の効果はそのまま残る (足していく)。効果は game/awake.js
+   mul = 武器の威力の何倍か (整数に丸めて 1 以上) / r = 半径 / cd = 何秒ごとか (ワールド単位・秒) */
+const AWAKE_TIERS = [3, 6, 10];
+function awakeTier(e, lv){
+  if (!e || !e.awk) return 0;
+  const a = weaponAwake(e, lv);
+  return a >= AWAKE_TIERS[2] ? 3 : a >= AWAKE_TIERS[1] ? 2 : a >= AWAKE_TIERS[0] ? 1 : 0;
+}
+const equipArt = (e, lv) => e.art + AWK_SUFFIX[awakeTier(e, lv)];
+const equipIcon = (e, lv) => (e.icon || e.art) + AWK_SUFFIX[awakeTier(e, lv)];
+const AWK = {
+  drill_starter: [{ name: "衝撃波", every: 6, r: 18, mul: 2 },                        // 6 回当てるごとに、削っている所から衝撃の輪
+    { name: "ツインドリル", bits: [[21, -4.5, 8], [21, 4.5, 8]] },                      // ドリルが 2 本 ([前, 横, 半径] ワールド単位。絵のビットの位置 (svg/awake-equip.js) と合わせる。まんなかは重なって何度も当たる)
+    { name: "トライドリル", bits: [[23.5, -10.2, 8.5], [23.5, 10.2, 8.5], [25, 0, 6]] }], // 3 本 (左右の金の腕の先と、まんなかの大きな 1 本。先は重なる)
+  gun_water: [{ name: "水しぶき", r: 12, mul: 0.5 },                                    // 当たった所のまわりにしぶき
+    { name: "アクアキャノン", cd: 1, r: 8, speed: 560, range: 360, pierce: 3, mul: 4 },   // 大きな水の弾 (ブロックを 3 つ貫く)
+    { name: "水素爆発", cd: 1.6, r: 36, mul: 6 }],                                       // 当たった所で水素が爆発する
+  ray_ice: [{ name: "冷気の爆ぜ", r: 16, mul: 1, freeze: 4 },                            // 光線の先で冷気がはじけ、まわりを凍らせる
+    { name: "分光", ang: 0.5, len: 90, pierce: 2 },                                      // 光線の先で 2 本に分かれる
+    { name: "絶対零度", cd: 2.5, r: 44, mul: 3, freeze: 5 }],                            // 光線の先で大きな冷気の爆発 (まわりを全部凍らせる)
+  blade_leaf: [{ name: "木の葉手裏剣", cd: 0.45, r: 4, speed: 380, range: 150, pierce: 2, mul: 1 },   // 切っている間、葉の手裏剣を前へ飛ばす
+    { name: "つむじ風", cd: 2.2, r: 38, mul: 1.5 },                                      // 機体のまわりに木の葉のつむじ風
+    { name: "大輪斬", cd: 1.8, r: 13, speed: 300, range: 230, pierce: 8, mul: 3 }],     // 大きな刃の輪を前へ飛ばす (8 つ貫く)
+  gun_sand: [{ name: "砂つぶて", n: 2, r: 3, speed: 200, range: 60, mul: 0.6 },          // 弾がはじけると、つぶてが飛び散る
+    { name: "砂嵐", cd: 2.5, r: 26, sec: 2, hz: 5, mul: 0.6, ahead: 50 },               // 前に砂嵐がしばらく吹く
+    { name: "砂丘崩し", cd: 3, n: 6, step: 22, r: 18, mul: 2.5 }],                       // 砂の大波が前へ進む
+  boom_coral: [{ name: "真珠", cd: 0.2, r: 9, mul: 1 },                                  // 飛びながら真珠を落とす (落ちた所ではじける)
+    { name: "分裂", ang: 1, k: 0.6 },                                                    // いちばん遠い所で小さなブーメランが 2 つに分かれる
+    { name: "渦潮", r: 30, sec: 2.2, hz: 4, mul: 1 }],                                   // いちばん遠い所に渦潮
+  gun_snow: [{ name: "つらら", n: 4, r: 8, mul: 1, freeze: 3 },                          // 砕けると、つららが飛び散る
+    { name: "雪崩", n: 2, k: 0.6, roll: 1.2 },                                           // 砕けると、小さな雪玉が 2 つ転がり出す
+    { name: "吹雪", cd: 3, r: 40, sec: 2.5, hz: 3, mul: 1, ahead: 60, freeze: 3 }],     // 前に吹雪 (触れたブロックを凍らせる)
+  bot_cloud: [{ name: "連鎖雷", reach: 48, mul: 1 },                                     // 雷がとなりのブロックへ飛び移る
+    { name: "にわか雨", cd: 3, r: 22, sec: 2, hz: 3, mul: 0.7 },                         // 狙ったブロックに雨雲
+    { name: "雷神の太鼓", cd: 4.5, n: 6, ring: 70, r: 14, mul: 3 }],                     // 持ち主のまわりに雷が輪になって落ちる
+  bot_flower: [{ name: "花の香り", suck: 1.5 },                                          // 吸い込む範囲 × 1.5
+    { name: "花吹雪", cd: 3, sec: 0.5, suck: 2.2 },                                      // ときどき花吹雪で、まわりの素材を一気に吸い込む (広げすぎると、一度に動く山が多くて重い)
+    { name: "花畑", mag: 1.6 }],                                                          // 持ち主の船の吸引範囲 × 1.6
+  bot_worm: [{ name: "酸の唾", cd: 0.8, r: 3, speed: 260, range: 100, burst: 10, mul: 1.5 },   // 頭から酸を吐く
+    { name: "地響き", cd: 2.5, r: 26, mul: 1.5 },                                        // もぐっている間、まわりを揺らす
+    { name: "竜の顎", r: 13, mul: 2 }],                                                   // かみつくと、頭のまわりを大きくかじる
+  bomb_soil: [{ name: "破片", n: 4, r: 8, mul: 0.6 },                                     // 爆発で岩の破片が飛び散る
+    { name: "余震", delay: 0.35, rk: 1.3, mul: 0.8 },                                    // 少しあとに、もう 1 度大きく揺れる
+    { name: "大地割り", n: 4, step: 20, r: 14, mul: 1.2 }],                               // 地面の奥へ割れ目が走る
+  bomb_mushroom: [{ name: "胞子増殖", n: 2, rk: 0.55 },                                   // 毒の雲が左右に増える
+    { name: "漂う毒霧", v: 12 },                                                          // 毒の雲が星の奥へ漂っていく
+    { name: "キノコの森", n: 5, rk: 0.5 }],                                               // キノコの胞子袋が飛び散り、落ちた所に毒の雲
+  bomb_fruit: [{ name: "果汁", rk: 1, sec: 2, hz: 2, mul: 0.5 },                         // はじけた所に果汁がしばらく残る
+    { name: "二度はじけ", n: 2, pct: 60 },                                                // 種がもう 1 度はじけて、小さな種を飛ばす
+    { name: "黄金の実", every: 3, rk: 1.6, mul: 3 }],                                     // 3 つに 1 つが黄金の実 (大きく強くはじける)
+};
+for (const k in AWK) EQUIPS[k].awk = AWK[k];
+// 段ごとの効果の数字 (いまの段までの効果だけ。無ければ null)
+const awkOf = (e, t) => e.awk && awakeTier(e) >= t ? e.awk[t - 1] : null;
+// 威力の mul 倍 (整数。1 以上)
+const awkDmg = (dmg, mul) => Math.max(1, Math.round(dmg * mul));
+// 覚醒の段の効果で、掘る速さがおよそ何倍になるか (見積もり用: tools/check.js の「10. バランス」)
+const AWK_GAIN = [1, 1.1, 1.25, 1.45];
+
 // 覚醒の段か (lv → lv + 1 の強化で覚醒する)
 const awakeStep = (e, lv) => !!e.awake && (lv + 1) % AWAKE_EVERY === 0;
 /* 覚醒は深く掘り進むほど先まで開く (ユーザーの声「連続して超強化はしづらく・星核にたどり着くころに、ようやく最大の覚醒ができるように」)。

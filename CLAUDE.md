@@ -46,10 +46,10 @@ BILLION SHOOTING の続編。機首のドリルで「はじまりの星」(約10
 
 ```
 js/core/    util (DOM・数値表示・ノイズ) / perf (重さの計測) / state (セーブ)
-js/svg/     kit (SVG の土台) / ship / equip / equip-nature (地表の素材の武器・耐圧コート) / materials (素材アイコン) / ui (UI アイコン) / base (宇宙基地の部品・大きさ・倉庫の区画)   ← 絵はすべてここ
+js/svg/     kit (SVG の土台) / ship / equip / equip-nature (地表の素材の武器・耐圧コート) / awake-equip・awake-nature (覚醒の段の装備の絵) / awake-fx (覚醒の追加効果の絵) / materials (素材アイコン) / ui (UI アイコン) / base (宇宙基地の部品・大きさ・倉庫の区画)   ← 絵はすべてここ
 js/data/    materials (素材26種・装甲) / planet (星の生成・明るさ・保存) / equipment (スロット・装備・制作・強化・覚醒のフラグメント) / ship (耐久・船体と積載量の強化) / station (宇宙基地の施設・大水晶・サブ機の値段) / news (アップデート情報の文)
-js/game/    input / view (キャンバス・ズーム) / physics (衝突) / base (宇宙基地・入港・修復) / cargo (積み荷・帰還の集計・救難・残骸・危なさ) / trip (帰還計・節目の知らせ) / player (移動) / drill (掘削・ダメージ・耐久・獲得・レベル) / hitstop (ヒットストップ・画面の揺れ・砕けた光) / crystal (司令塔の大水晶・フラグメント) / blade (サブウェポン) / bot (ボット) / bomb (ボム・毒の雲) / gun (飛び道具: 水鉄砲・サンドガンと弾) / frost (フロストレイ・凍ったブロック) / throw (ブーメラン・雪玉) / worm (ワームボット) / sub (サブ機の AI・道さがし・船の形 SHIPS) / drops (飛び散った素材・回収) / water (水の流れ) / loop
-js/render/  art (焼いた機体と装備を描く) / art-nature (地表の素材の武器・霜・耐圧コート) / block-tex (ブロックのテクスチャ) / blocks (惑星・1 つのブロックの描き方 blockCell) / chunks (惑星の区画の作り置き) / fx (火花・破片) / dmg-pop (与ダメージの数字) / drops (飛び散った素材) / base (宇宙基地・倉庫の素材の山・吸い込み) / crystal-fx (大水晶を削る手ごたえ) / crystal-panel (大水晶の表示板) / sub (サブ機) / ship-gauge (自機のまわりの計器) / draw
+js/game/    input / view (キャンバス・ズーム) / physics (衝突) / base (宇宙基地・入港・修復) / cargo (積み荷・帰還の集計・救難・残骸・危なさ) / trip (帰還計・節目の知らせ) / player (移動) / drill (掘削・ダメージ・耐久・獲得・レベル) / hitstop (ヒットストップ・画面の揺れ・砕けた光) / crystal (司令塔の大水晶・フラグメント) / blade (サブウェポン) / bot (ボット) / bomb (ボム・毒の雲) / gun (飛び道具: 水鉄砲・サンドガンと弾) / frost (フロストレイ・凍ったブロック) / throw (ブーメラン・雪玉) / worm (ワームボット) / awake (覚醒の段の攻撃の追加効果) / sub (サブ機の AI・道さがし・船の形 SHIPS) / drops (飛び散った素材・回収) / water (水の流れ) / loop
+js/render/  art (焼いた機体と装備を描く。覚醒の段の絵は tierArt) / art-nature (地表の素材の武器・霜・耐圧コート) / awake-fx (覚醒の追加効果) / block-tex (ブロックのテクスチャ) / blocks (惑星・1 つのブロックの描き方 blockCell) / chunks (惑星の区画の作り置き) / fx (火花・破片) / dmg-pop (与ダメージの数字) / drops (飛び散った素材) / base (宇宙基地・倉庫の素材の山・吸い込み) / crystal-fx (大水晶を削る手ごたえ) / crystal-panel (大水晶の表示板) / sub (サブ機) / ship-gauge (自機のまわりの計器) / draw
 js/ui/      hud (耐久・積み荷・帰還計・サブ機の行 × 4) / callout (節目の知らせ) / panel (機体カード・強化のタイルと詳細) / bank (帰還の集計・SOS) / title / minimap / settings / news (アップデート情報) / devhud (F3) / equip-modal (装備・E) / cargo-modal (積み荷・C) / mobile
 js/main.js  起動 (最後)
 tools/      check.js (点検) / gallery.html (アセット図鑑。ブラウザで開くだけ)
@@ -180,6 +180,14 @@ EQUIPS の `slot` はスロットの **種類** (nose / wing / bomb / bot)。SLO
 フラワーボット = 回収範囲 (`grabMul` +10%。覚醒 10 で 200%。Lv100 で 960 = 40 ブロック・吸い込む範囲も 2 倍)。
 右パネルの武器のカードに覚醒メーター (覚醒の数と、次の覚醒までの 10 マス)。次の強化で覚醒するときは効果を いま → 次 で出し、覚醒すると「awaken」の音とカードが光る。
 覚醒したら、その効果 (攻撃速度 11/秒 など) をカードにいつも出す (ユーザーの指示)。新しい装備にも `awake` を書く (check.js が見る)。
+**覚醒の段** (ユーザーの指示: 覚醒 3 回目・6 回目・最大の覚醒で、色や大きさではなく見た目が大きく変わり、攻撃の追加効果が付く): `awakeTier(e)` = 0 / 1 (覚醒 3〜5) / 2 (6〜9) / 3 (最大)。境目は `AWAKE_TIERS` (data/equipment.js)。武器の段は自機とサブ機で同じ。
+- **絵**: 段ごとに別のアセット `<名前>_a1` / `_a2` / `_a3` (`AWK_SUFFIX`)。`defAwake(名前, [段ごとの viewBox], (args, 段) => 本文)` で 3 つ登録する (svg/kit.js)。装備の絵は svg/awake-equip.js (もとの 4 つと水鉄砲・サンドガン・ボット・ボム) と svg/awake-nature.js (地表の素材の武器)。
+  DOM は `equipArt(e)` / `equipIcon(e)` が段の名前を返す (右パネル・装備モーダル・格納庫の合成)。キャンバスは render/ の `tierArt(入れ物, 段, 名前, 倍率, args, key)` で初めて出たときに焼く (段 0 はもとの絵)。
+  見た目の目安: 最大の覚醒でドリル = 3 本のドリル (`DRILL_TIPS` と当たりの円 `bits` をそろえる)・水鉄砲 = 水素キャノン・ブレード = 6 枚の葉と花・ワームボット = 竜 …。新しい武器にも 3 段の絵を描く (check.js の「4. 抜け」が `_a1〜_a3` を見る。render/ で `tierArt(…, t, "名前")` に書いた部品も)
+- **攻撃の追加効果** (game/awake.js): 装備の `awk` = 段ごとの `{ name, …数字 }` 3 つ (data/equipment.js の `AWK`。`mul` = 武器の威力の何倍か)。段が上がっても前の段の効果は残る (`awkOf(e, 段)`)。**効果は全部ちがうもの・名前も重ねない** (check.js が見る)。
+  武器の処理 (drill / blade / gun / frost / throw / bot / worm / bomb) が `awk〜` を呼ぶだけ。当てるのは `cutCircle` / `damageBlock` (装甲・地圧・凍ったブロックはそこで)、撃った船の耐久が尽きていたら当てない、当たったら `c.work()`。**ボットの効果は耐久を使わない** (work しない)。雷神の太鼓は大水晶を狙わない (共鳴をボットが勝手に使わない)。
+  飛ぶもの `awkShots`・残るもの `awkZones`・少しあとの爆発 `awkLater`・見た目 `awkFx` / `awkArcs` は型付き配列のリング。描画は render/awake-fx.js (`AWK_FX` と同じ番号の `AWK_FX_ART`。絵は svg/awake-fx.js の `fx/awk_*`)。`shotsClear` は覚醒のリングも消す (`awkClear`)。
+  出た数は `awk.fired` (装備 × 段)。check.js の「7. 重さ」が全部の武器を最大の段で動かし、13 × 3 の効果がどれも出るか・重さを見る。強化の画面の覚醒メーターに 3 段の効果の名前 (`ua-sk`)。星核までの見積もりは段ごとに掘る速さ × `AWK_GAIN`
 **覚醒する段の強化 (Lv 10n − 1 → 10n) は素材ではなくフラグメントだけで払う** (ユーザーの指示)。値段は `AWAKE_FRAG` (覚醒 1〜10 回目: 800 → 4,000。1 つの武器の覚醒しきりで 21,600。data/equipment.js。
 ユーザーの声「フラグメントの必要個数はかなり多く」で 500 → 950 から上げた。星核までに出るフラグメントは約 8 万なので、全部の武器は覚醒しきれない = よく使う武器を選んで覚醒する。
 あとの覚醒をこれより高くすると、フラグメントが少ししか出ない深い所で強化が止まる)。
@@ -194,6 +202,7 @@ EQUIPS の `slot` はスロットの **種類** (nose / wing / bomb / bot)。SLO
    新しい種類なら EQUIP_KINDS (名前と、与ダメージの数字の色 `pop`)・SLOTS (機体アートの座標・`shapes` = 装備モーダルの受け口の形・`c` = その中心・`tag` = 名前の札。同じ種類の受け口を増やすときは `type` を書く)・ui/panel.js の PANEL_GROUPS・
    core/state.js の `equip` の既定値 (空き "")・game/sound.js の SND_ATTACH / SND_HOVER_RATE と付けた音 `eq/<スロット>` (sound/sfx.js) にも足す
 2. `js/svg/equip.js`: `defSVG("equip/<キー>", vb, (args) => …)`。原点 = スロットの取り付け点。`args.anim` で DOM 用の動き、`args.off` などでキャンバス用のコマ
+   覚醒の段の絵 3 つも (`defAwake`。svg/awake-equip.js)。覚醒の段の攻撃の追加効果 3 つは `AWK` (data/equipment.js) と game/awake.js (上の「覚醒の段」)
 3. `js/render/art.js`: `EQUIP_ART.<キー> = { frames: [...svgBake], draw(slot, S, now, c) }` (機体に付くもの。`c` = 付けている船。回転などの状態は `c.drill` のように船から読む) か `drawBot(now, b)` (ボットのように飛ぶもの)
 4. 装備の効果 (game/ に新しいファイル)。**船 `c` を受け取って動くように書く** (自機とサブ機のどちらにも付くため: `c.body` の位置と向き・`equipOf(c.eq(), 受け口)`・`c.live()`・`c.docked()`・`c.work()`。下の「船」)。
    `loop.js` から呼ぶ (自機の分。サブ機の分は game/sub.js の updateSub か、SHIPS を回す)。check.js の「7. 重さ」の計測にも足す

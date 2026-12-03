@@ -104,8 +104,8 @@ function shipComposite(opts){
   const equip = opts.equip || state.equip, parts = [{ name: opts.body || "ship/body" }];
   if (typeof coatStage === "function" && coatStage()) parts.push({ name: "ship/coat", args: { k: coatStage() } });   // 耐圧コートの装甲板 (図鑑など、data/ship.js が無いときは出さない)
   for (const slot of SLOT_KEYS){
-    const e = EQUIPS[equip[slot]], s = SLOTS[slot];
-    if (e && s && svgHas(e.art)) parts.push({ name: e.art, args: { anim: !!opts.animate }, transform: `translate(${s.x} ${s.y})${s.scale ? ` scale(${s.scale})` : ""}` });
+    const e = EQUIPS[equip[slot]], s = SLOTS[slot], art = e && typeof equipArt === "function" ? equipArt(e) : e && e.art;   // 覚醒の段の絵 (data/equipment.js)
+    if (e && s && svgHas(art)) parts.push({ name: art, args: { anim: !!opts.animate }, transform: `translate(${s.x} ${s.y})${s.scale ? ` scale(${s.scale})` : ""}` });
   }
   return svgCompose(opts.view || SHIP_VIEW, parts, opts.cls);
 }

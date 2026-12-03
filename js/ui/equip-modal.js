@@ -86,7 +86,7 @@ function renderEquipModal(justSlot){
   eqmEl.inv.innerHTML = spares.length || locked.length ? spares.map(k => {
     const e = EQUIPS[k], dragging = d && d.key === k;
     return `<button class="inv-item k-${e.slot}${dragging ? " lifted" : ""}${fits.includes(k) ? " fit" : ""}" data-key="${k}">
-      ${svgUse(e.icon || e.art, "inv-svg")}<b>${e.name}</b><em>Lv${weaponLv(e)}</em></button>`;
+      ${svgUse(equipIcon(e), "inv-svg")}<b>${e.name}</b><em>Lv${weaponLv(e)}</em></button>`;
   }).join("") + locked.map(k => {
     const e = EQUIPS[k];
     return `<button class="inv-item locked k-${e.slot}" data-lock="${k}">
@@ -147,7 +147,7 @@ window.addEventListener("pointermove", e => {
     d.moving = true;
     eqmGhost = document.createElement("div");
     eqmGhost.className = "eqm-ghost";
-    eqmGhost.innerHTML = svgUse(EQUIPS[d.key].icon || EQUIPS[d.key].art, "inv-svg");
+    eqmGhost.innerHTML = svgUse(equipIcon(EQUIPS[d.key]), "inv-svg");
     document.body.appendChild(eqmGhost);
     eqmEl.root.classList.add("dragging");
     sfx("eq/lift");

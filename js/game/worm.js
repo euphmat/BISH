@@ -58,6 +58,7 @@ function wormStep(b, c, e, o, live, dp, dt, now){
   }
   // かみつく: 頭と節 n 個のそれぞれが、自分のいるブロックに
   const q = hitCount(b, e.hz, dt);
+  awkWorm(b, c, e, live, now);   // 覚醒: 酸の唾・地響き (game/awake.js)
   let bit = false;
   if (live){
     for (let k = 0; k <= n; k++){
@@ -74,5 +75,6 @@ function wormStep(b, c, e, o, live, dp, dt, now){
       if (!k && !c.id){ sfxAt("bot/munch", X[0], Y[0]); sndHit(2, m, X[0], Y[0], cellAlive(i) ? i : -1); }
     }
   }
+  if (bit && live) awkWormBite(b, c, e, q, now);   // 覚醒: 竜の顎
   hitSpend(b, e.hz, q, bit);
 }

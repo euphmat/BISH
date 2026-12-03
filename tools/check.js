@@ -11,6 +11,7 @@
    2. ファイルをまたいだトップレベルの名前の重複 (ブラウザではファイルごと読めなくなる)
    3. SVG アセット: 壊れた形・id の書き方 ($名前)・参照切れ・使ってはいけない要素・大きさの上限
    4. 抜け: 素材のアイコンとテクスチャ、装備の絵、コードで使っている SVG 名が全部あるか
+            覚醒の段 (覚醒 3・6・最大) の装備の絵 (_a1〜_a3)・攻撃の追加効果の絵がそろっているか
    5. 起動: 仮の DOM で全部を読み込み、警告やエラーが出ないか
    6. 遊び: 宇宙基地から出撃して掘り、すり抜けないこと・素材が増えること・保存と読み込み
             装甲 (硬いブロックには 1 しか入らない)
@@ -33,11 +34,12 @@
    7. 重さ: 1フレームの処理時間・描画命令の数・テクスチャを焼く時間が目安に収まるか
             与ダメージの数字を一度に数千出しても、描画命令と時間が目安に収まるか
             水の流れ (海の底に縦穴を掘って、海が流れ込む間の 1 回の時間)
+            覚醒の追加効果 (全部の武器を最大の段で: 3 段の効果がどれも出るか・重さ)
    8. 音: 全部の効果音を焼いて、割れ・無音・NaN・ループのつなぎ目・焼く時間とメモリを確かめる。
           仮の Web Audio で鳴らし (掘る・壊す・装備・BGM)、効果音と BGM の大きさのバランスを LUFS で測る
    9. アセット図鑑が組み立てられるか
   10. バランス: 制作と強化に使う素材が星にある量に収まるか・星核にたどり着くまでの時間の見積もり・サブ機が買える頃・
-      少しずつ強くなるか (1 時間に上がる段・ドリルが遅れないか・自機のレベルの上がり方)
+      少しずつ強くなるか (1 時間に上がる段・ドリルが遅れないか・自機のレベルの上がり方)。覚醒の段の追加効果の分 (AWK_GAIN) も見積もりに入れる
    ========================================================= */
 
 const fs = require("fs"), path = require("path"), vm = require("vm");
@@ -219,7 +221,7 @@ function boot(){
     drops, DROP_MAX, DROP_FRAG, DROP_MAG_R, DROP_MAG_KEEP, DROP_STACK_MAX, DROP_DRAW_CAP, dropMagR, dropArt, spawnDrop, updateDrops, drawDrops, dropsSave, dropsLoad, dropsClear, dropsWake, saveState, cargoFull, cargoAddN,
     LAYER, LAYERS, PRESS_MAX, SURFACE_D, layers, layerRecount, layerNow, cellAr, cellDmg, cellMaxHp, ANG_H, angIdx, GEN, BACK, DEAD, isAir, savePlanet, loadPlanet, water, updateWater, waterWakeAll, WATER_HZ, WATER_MOVES, destroyCell, BASE_LOW, BASE_CLEAR_ANG, surfaceR, get planetCv(){ return planetCv; },
     subs, SHIPS, SUB_M, SUB_MAX, SUB_COSTS, SUB_STAGE_MAX, subLimit, subBuy, canBuySub, subNextCost, subCount, updateSubs, subMaxHp, subCap, subStatus, subRescueStart, nav, NAV_WALL, SUB_PAD_Y, FRAG_COST, FRAG_CHARGE_MAX,
-    FRAG_KEY, AWAKE_FRAG, AWAKE_DIG, awakeDig, awakeLocked, digAt, layerDug, rampCost, costHave, SLOT_KEYS, grabRange, grabSuck, dropCol, dropFlowerCol, dropNearestFor, flowerFly,
+    FRAG_KEY, AWAKE_FRAG, AWAKE_DIG, awakeDig, awakeLocked, digAt, layerDug, rampCost, costHave, SLOT_KEYS, grabRange, grabSuck, dropCol, dropColSet, dropFlowerCol, dropNearestFor, flowerFly,
     hitstop, hitKill, hitPunch, hitstopStep, hitstopCommit, hitCam, drawHitFx, HITSTOP_SHARE, HITSTOP_TANK, HITSTOP_MAX, setHitOwn: n => { hitOwn = n; }, hitOwnNow: () => hitOwn, hitCamNow: () => [camX, camY],
     frost, FROZEN, FROST_MAX, frostClear, freezeCell, updateFrost, rang, RANG_MAX, snowB, SNOWB_MAX, throwsClear, updateThrows, gunRange, WORM_MAX, COAT, coatLv, coatPct, coatStage, coatUpgrade, coatApply, navMulBuild,
     shots, guns, updateGun, updateShots, shotsClear, SHOT_MAX, spores, SPORE_MAX, poisonDmg, weaponShots, weaponHitHz, GUN_KEYS, BOMB_KEYS,
@@ -227,6 +229,7 @@ function boot(){
     trackFrameRate, setDprCap, dprCap: () => dprCap, dprTop: () => dprTop, applyPowerSave,
     fragChargeAdd, crystalHit, CSH_MAX, crystalFxStat: () => ({ n: csh.n, shard: cfx.shard || [], glint: cfx.glint || {} }), spareEquips, onSub, isEquipped, waterTouchesPlayer, SUB_R, DROP_GET_R, renderEquipModal, drawSub, updatePanel,
     stickAxis, stickSnap, touchAxis, readMoveInput, STICK_DEAD, STICK_SNAP,
+    awk, awkClear, awkShots, awkZones, awkLater, AWK_SHOT_MAX, AWK_ZONE_MAX, AWK_LATER_MAX, AWK_FX, AWK_FX_ART, AWK_KEYS, AWK_GAIN, AWK_SUFFIX, AWAKE_TIERS, awakeTier, awkOf, equipArt, equipIcon,
     NEWS, NEWS_TAGS, setNews, setSettings, get newsOpen(){ return newsOpen; }, get settingsOpen(){ return settingsOpen; } };})()`,
     context, { filename: "bish-bundle.js" });
   let t = 0;
@@ -565,8 +568,33 @@ head("5. 抜け (素材・装備・コードで使っている名前)");
   }
   for (const k of G.SLOT_TYPES) if (!G.SFX["eq/" + k]) missing.push(`スロット「${G.SLOTS[k].name}」に付けた音 eq/${k} (js/sound/sfx.js)`);
   for (const k of Object.keys(G.SLOTS)) if (!G.SLOTS[k].shapes || !G.SLOTS[k].shapes.length || !G.SLOTS[k].c || G.SLOTS[k].c.length !== G.SLOTS[k].shapes.length) missing.push(`スロット ${k} の受け口の形 shapes と中心 c (data/equipment.js)`);
+  // 覚醒の段 (覚醒 3・6・最大) の絵と追加効果 (ユーザーの指示: 見た目が大きく変わり、攻撃の追加効果が付く)
+  //   DOM の絵 (art・icon) と、キャンバスで焼く部品 (render/ の tierArt と「名前 + AWK_SUFFIX」) の 3 段がそろっているか
+  let tierN = 0;
+  {
+    const effName = new Set(), need = new Set(), T = G.AWAKE_TIERS;
+    for (const s of scripts.filter(s => s.startsWith("js/render/"))){
+      const src = sources[s] || "";
+      for (const m of src.matchAll(/tierArt\([^,()]+,\s*t,\s*"([^"]+)"/g)) need.add(m[1]);
+      for (const line of src.split("\n")) if (/AWK_SUFFIX|const WORM_PARTS|ballName:/.test(line)) for (const m of line.matchAll(/"([a-z]+\/[A-Za-z0-9_]+)"/g)) need.add(m[1]);
+    }
+    for (const [k, e] of Object.entries(G.EQUIPS)){
+      if (!e.awake) continue;
+      if (!Array.isArray(e.awk) || e.awk.length !== 3 || !e.awk.every(a => a && a.name)){ missing.push(`装備「${e.name}」の覚醒の段の効果 awk (3 段: data/equipment.js の AWK)`); continue; }
+      for (const a of e.awk){ if (effName.has(a.name)) missing.push(`覚醒の効果の名前「${a.name}」が 2 つある (効果は全部ちがうもの)`); effName.add(a.name); }
+      need.add(e.art); if (e.icon) need.add(e.icon);
+      const lv = [1, T[0] * G.AWAKE_EVERY - 1, T[0] * G.AWAKE_EVERY, T[1] * G.AWAKE_EVERY, G.weaponMaxLv(e)], want = [0, 0, 1, 2, 3];
+      lv.forEach((l, i) => { if (G.awakeTier(e, l) !== want[i] || G.equipArt(e, l) !== e.art + G.AWK_SUFFIX[want[i]] || G.equipIcon(e, l) !== (e.icon || e.art) + G.AWK_SUFFIX[want[i]])
+        missing.push(`装備「${e.name}」の Lv${l} の覚醒の段 ${G.awakeTier(e, l)} (覚醒 ${T.join("・")} で段 1・2・3) と絵の名前 ${G.equipArt(e, l)}`); });
+    }
+    for (const n of need) for (let t = 1; t <= 3; t++){ tierN++; if (!G.SVG_ASSETS[n + G.AWK_SUFFIX[t]]) missing.push(`覚醒の段 ${t} の絵 ${n + G.AWK_SUFFIX[t]} (js/svg/awake-equip.js・awake-nature.js)`); }
+    // 攻撃の追加効果の絵: AWK_FX と同じ番号で AWK_FX_ART (render/awake-fx.js) に並ぶ
+    const fx = Object.keys(G.AWK_FX);
+    if (G.AWK_FX_ART.length !== fx.length || fx.some((f, i) => G.AWK_FX[f] !== i)) missing.push(`覚醒の効果の絵の表 AWK_FX_ART (${G.AWK_FX_ART.length} 個) と AWK_FX (${fx.length} 個) の番号`);
+    G.AWK_FX_ART.forEach((a, i) => { if (!G.SVG_ASSETS[a[0]] || !(a[1] > 0)) missing.push(`覚醒の効果「${fx[i]}」の絵 ${a[0]} (js/svg/awake-fx.js)`); });
+  }
   if (missing.length) missing.forEach(m => ng("無い: " + m));
-  else ok(`素材 ${G.MAT_LIST.length} 種・装備 ${Object.keys(G.EQUIPS).length} 種・コード中の SVG 名 ${used.size} 個・音の名前 ${usedSnd.size} 個がそろっている`);
+  else ok(`覚醒の段の絵 ${tierN} 枚 (覚醒 ${G.AWAKE_TIERS.join("・")} の 3 段)・攻撃の追加効果の絵 ${G.AWK_FX_ART.length} 種がそろっている`), ok(`素材 ${G.MAT_LIST.length} 種・装備 ${Object.keys(G.EQUIPS).length} 種・コード中の SVG 名 ${used.size} 個・音の名前 ${usedSnd.size} 個がそろっている`);
 }
 
 /* ===== 6. 遊び ===== */
@@ -2114,16 +2142,23 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     const px = p.x, py = p.y, wlvKeep = Object.assign({}, G.state.wlv), th0 = G.thunder.total;
     { let y = -6000; while (G.locationAt(-1500, y).depth < depthAt) y += 12; p.x = -1500; p.y = y; }
     for (const k in G.EQUIPS) G.state.wlv[k] = G.weaponMaxLv(G.EQUIPS[k]);
+    G.shotsClear(); G.awk.fired.fill(0);   // 覚醒の追加効果が出た数 (このあとの 4 つの計測で、全部の武器の 3 段を見る。上の「遊び」で進んだ時刻の大技の待ちも消す)
     key("s", true);
     const M = 300, t0 = performance.now();
+    let mostA = 0;
     for (let i = 0; i < M; i++){
       const now = 95000 + i * 16.7;
-      G.updatePlayer(1 / 60, now); G.updateCargo(1 / 60, now); G.updateDrill(1 / 60, now); G.updateBlade(1 / 60, now); G.updateBot(1 / 60, now); G.updateBomb(1 / 60, now); G.updateDrops(1 / 60, now);
+      G.updatePlayer(1 / 60, now); G.updateBase(1 / 60, now); G.updateCargo(1 / 60, now); G.updateDrill(1 / 60, now); G.updateBlade(1 / 60, now); G.updateGun(1 / 60, now); G.updateBot(1 / 60, now); G.updateBomb(1 / 60, now); G.updateDrops(1 / 60, now);
+      mostA = Math.max(mostA, G.awkShots.n + G.awkZones.n + G.awkLater.n);
     }
     key("s", false);
-    const ms = (performance.now() - t0) / M;
+    const ms = (performance.now() - t0) / M, now = 95000 + M * 16.7;
+    G.draw(now);   // 1回目は焼くので数えない
+    const c0 = B.calls.n, t2 = performance.now(); G.draw(now + 16); const dms = performance.now() - t2, dn = B.calls.n - c0;
     G.state.wlv = wlvKeep; p.x = px; p.y = py;
-    check(ms < BUDGET.updateMs && G.thunder.total > th0, `覚醒した武器 (全部 最大の段・大きな雷 ${G.thunder.total - th0} 本) ${ms.toFixed(3)}ms / フレーム (目安 ${BUDGET.updateMs}ms)`);
+    check(ms < BUDGET.updateMs && G.thunder.total > th0 && dn < BUDGET.drawCallsDetail && dms < 8,
+      `覚醒した武器 (全部 最大の段・大きな雷 ${G.thunder.total - th0} 本・覚醒の追加効果 同時に ${mostA}) ${ms.toFixed(3)}ms / フレーム (目安 ${BUDGET.updateMs}ms)・描画命令 ${dn.toLocaleString()} 回・JS ${dms.toFixed(2)}ms`);
+    G.shotsClear(); G.bombsClear();
   }
   // 足した武器 (水鉄砲・サンドガン・マッシュルームボム) を最大の段で: 扇に広がる弾 (覚醒 10 で 11 発 × 銃口) と毒の雲。描画も
   {
@@ -2169,6 +2204,28 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     }
     G.state.wlv = wlvKeep; Object.assign(G.state.equip, eqKeep); for (const k in G.state.owned) if (!(k in ownKeep)) delete G.state.owned[k];
     p.x = px; p.y = py; G.shotsClear(); G.bombsClear(); G.throwsClear(); G.frostClear();
+  }
+  // 近くで当てる両翼の武器 (サンドガン・スノーボール) を、機首のドリルと最大の段で (上の計測では水鉄砲・フロストレイが前を掘り抜いて届かない・雪玉が砕けるまで転がらない)
+  {
+    const px = p.x, py = p.y, wlvKeep = Object.assign({}, G.state.wlv), eqKeep = Object.assign({}, G.state.equip);
+    let t = 120000;
+    for (const [wing, x, M] of [["gun_sand", -1300, 300], ["gun_snow", -1150, 600]]){
+      { let y = -6000; while (G.locationAt(x, y).depth < depthAt) y += 12; p.x = x; p.y = y; }
+      for (const k of ["drill_starter", wing]){ G.equipItem(k); G.state.wlv[k] = G.weaponMaxLv(G.EQUIPS[k]); }
+      key("s", true);
+      for (let i = 0; i < M; i++, t += 16.7){ G.updatePlayer(1 / 60, t); G.updateBase(1 / 60, t); G.updateCargo(1 / 60, t); G.updateDrill(1 / 60, t); G.updateGun(1 / 60, t); G.updateBomb(1 / 60, t); G.updateDrops(1 / 60, t); }
+      key("s", false);
+      G.shotsClear(); G.throwsClear(); G.frostClear();
+    }
+    G.state.wlv = wlvKeep; Object.assign(G.state.equip, eqKeep); p.x = px; p.y = py;
+  }
+  // 覚醒の追加効果 (ユーザーの指示: 覚醒 3・6・最大で攻撃の追加効果): 上の 4 つの計測 (全部の武器を最大の段) で、どの武器も 3 段の効果がどれも出たか
+  {
+    const none = [], A = G.awk.fired;
+    let all = 0;
+    for (const k of G.AWK_KEYS){ const e = G.EQUIPS[k]; if (!e.awk) continue; for (let t = 1; t <= 3; t++){ const n = A[e.awkI * 3 + t - 1]; all += n; if (!n) none.push(`${e.name}「${e.awk[t - 1].name}」`); } }
+    check(!none.length && G.awkShots.n <= G.AWK_SHOT_MAX && G.awkZones.n <= G.AWK_ZONE_MAX,
+      none.length ? `覚醒の追加効果が出ない: ${none.join("・")}` : `覚醒の追加効果: ${Object.keys(G.EQUIPS).filter(k => G.EQUIPS[k].awk).length} 個の武器の 3 段がどれも出た (合わせて ${all.toLocaleString()} 回)`);
   }
   G.state.wreckX = p.x + 80; G.state.wreckY = p.y; G.state.wreckMats = { soil: 5 };   // 残骸も画面に入れて描く
   // 水の流れ: さんごの海の底から縦穴 (幅 3・深さ 40) を掘り、海が流れ込む間の 1 回の時間を計る
@@ -2388,7 +2445,7 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
         const t = performance.now(); G.updateBot(1 / 60, 860000 + f * 16.7); G.updateDrops(1 / 60, 860000 + f * 16.7);
         const d = performance.now() - t; spent += d; worst = Math.max(worst, d);
         if (G.bots[0].drop >= 0) busy++;
-        got += G.cargo.n; G.state.cargo = {}; G.cargoRecount();   // (満杯にならないように、毎フレーム空ける。計る時間には入れない)
+        got += G.cargo.n; G.state.cargo = {}; G.cargoRecount(); G.dropColSet();   // (満杯にならないように、毎フレーム空ける。計る時間には入れない。覚醒の吸い込みは 1 フレームで満杯にするので、拾えるかも直す)
       }
       const flMs = spent / 120, on = G.dropCol.on[col], hit = G.dropNearestFor(col, p.x + 200, p.y, p.x, p.y, R, 900000);
       { const t = performance.now(); for (let k = 0; k < 20; k++) G.dropNearestFor(col, p.x + 200, p.y, p.x, p.y, R, 900000); scan = (performance.now() - t) / 20; }
@@ -2712,8 +2769,9 @@ function estimateCore(G, maxSubs){
   const maxHp = () => G.HULL_BASE + G.HULL_PER_LV * (S.lv - 1) + G.HULL[S.hull - 1].hp;
   // 地層 k の平均のブロックを壊すのに当てる回数 (地圧は 0 になったあと)
   const hitsOf = (k, dmg, pierce) => { let h = 0; for (let x = 1; x < NM; x++) if (cnt[k][x]) h += cnt[k][x] * Math.ceil(hps[k][x] / cnt[k][x] / (pierce ? dmg : G.blockDmg(dmg, x))); return h / tot[k]; };
-  // 武器の、1 秒に壊すブロックの数
-  function rateOf(key, k){
+  // 武器の、1 秒に壊すブロックの数 (覚醒 3・6・最大の段の追加効果の分 AWK_GAIN も掛ける: data/equipment.js)
+  const rateOf = (key, k) => { const l = lv[key], r = rateBase(key, k); return r && l ? r * G.AWK_GAIN[G.awakeTier(E[key], l)] : r; };
+  function rateBase(key, k){
     const e = E[key], l = lv[key];
     if (!l || !e.dmg) return 0;
     const d = G.weaponDmg(e, l), st = q => G.weaponStat(e, q, l), h = hitsOf(k, d);

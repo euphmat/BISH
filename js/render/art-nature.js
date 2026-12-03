@@ -12,10 +12,11 @@ Object.assign(EQUIP_ART, {
   /* フロストレイ: 機首の氷の結晶。撃つと口元が光り、まわりに冷気の輪。光線そのものは drawRays */
   ray_ice: {
     body: svgBake("equip/ray_ice", 4.5),
+    tb: [null, null, null, null],   // 覚醒の段ごと (横の結晶 → 三つ又の槍 → 氷の冠。render/art.js の tierArt)
     flash: svgBake("fx/ice_flash", 4),
     draw(slot, S, now, c){
-      const g = c.guns.nose, kick = g.flash * g.flash * 0.4 * S;
-      uaImg(this.body, slot.x * S - kick, slot.y * S, S);
+      const g = c.guns.nose, kick = g.flash * g.flash * 0.4 * S, t = awakeTier(EQUIPS.ray_ice);
+      uaImg(t ? tierArt(this.tb, t, "equip/ray_ice", 4.5) : this.body, slot.x * S - kick, slot.y * S, S);
       if (g.flash > 0.05){
         ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = g.flash;
         uaImg(this.flash, (slot.x + RAY_ICE_TIP) * S - kick, 0, S * (0.6 + 0.5 * g.flash));
@@ -28,14 +29,17 @@ Object.assign(EQUIP_ART, {
     up: svgBake("equip/boom_mount", 4.5, { lo: false }, "u"),
     lo: svgBake("equip/boom_mount", 4.5, { lo: true }, "l"),
     rang: svgBake("equip/coral_rang", 9),
+    tr: [null, null, null, null],   // 覚醒の段ごとのブーメラン (三つ又 → 十字の二重 → 円月輪)
+    rangArt(){ const t = awakeTier(EQUIPS.boom_coral); return t ? tierArt(this.tr, t, "equip/coral_rang", 9) : this.rang; },
     draw(slot, S, now, c){
       const g = c.guns.wing, x = slot.x * S, y = RANG_ROOT_Y * S, k = 0.82 * S;
       uaImg(this.up, x, -y, k);
       uaImg(this.lo, x, y, k);
       const q = k * clamp(g.hitT * 1.25, 0, 1), rx = x + RANG_X * k;
       if (q > 0.05 * k){
-        uaImg(this.rang, rx, -y, q);
-        uaImg(this.rang, rx, y, q);
+        const R = this.rangArt();
+        uaImg(R, rx, -y, q);
+        uaImg(R, rx, y, q);
       }
     },
   },
@@ -46,10 +50,12 @@ Object.assign(EQUIP_ART, {
     flash: svgBake("fx/snow_flash", 4),
     ball: svgBake("fx/snow_ball", 6),
     burst: svgBake("fx/snow_burst", 4),
+    tu: [null, null, null, null], tl: [null, null, null, null], tball: [null, null, null, null],   // 覚醒の段ごと (2 つのドーム → 雪だるま → 吹雪の大砲 / 雪玉)
+    ballArt(){ const t = awakeTier(EQUIPS.gun_snow); return t ? tierArt(this.tball, t, "fx/snow_ball", 6) : this.ball; },
     draw(slot, S, now, c){
-      const g = c.guns.wing, kick = g.flash * g.flash * 1.1 * S, x = slot.x * S - kick, y = GUN_SNOW_ROOT_Y * S;
-      uaImg(this.up, x, -y, S);
-      ctx.save(); ctx.translate(0, y); ctx.scale(1, -1); uaImg(this.lo, x, 0, S); ctx.restore();
+      const g = c.guns.wing, kick = g.flash * g.flash * 1.1 * S, x = slot.x * S - kick, y = GUN_SNOW_ROOT_Y * S, t = awakeTier(EQUIPS.gun_snow);
+      uaImg(t ? tierArt(this.tu, t, "equip/gun_snow_one", 4.5, { lo: false }, "u") : this.up, x, -y, S);
+      ctx.save(); ctx.translate(0, y); ctx.scale(1, -1); uaImg(t ? tierArt(this.tl, t, "equip/gun_snow_one", 4.5, { lo: true }, "l") : this.lo, x, 0, S); ctx.restore();
       if (g.flash > 0.05){
         ctx.globalAlpha = g.flash;
         const fx = x + (GUN_SNOW_TIP + 0.6) * S, k = S * (0.6 + 0.5 * g.flash);
@@ -65,25 +71,33 @@ Object.assign(EQUIP_ART, {
     seg: svgBake("equip/worm_seg", 7),
     belt: svgBake("equip/worm_saddle", 7),
     tail: svgBake("equip/worm_tail", 7),
+    // 覚醒の段ごと [頭, 節, 帯, しっぽ] (大あご → 鎧の板 → 竜)
+    tiers: [null, [null, null, null, null], [null, null, null, null], [null, null, null, null]],
+    part(t, j){
+      if (!t) return j === 0 ? this.head : j === 1 ? this.seg : j === 2 ? this.belt : this.tail;
+      const L = this.tiers[t];
+      return L[j] || (L[j] = svgBake(WORM_PARTS[j] + AWK_SUFFIX[t], 7));
+    },
     drawBot(now, b){
       if (!b.active || !b.worm) return;
-      const S = shipPx(), X = b.wx, Y = b.wy, n = b.wn;
+      const S = shipPx(), X = b.wx, Y = b.wy, n = b.wn, t = awakeTier(EQUIPS.bot_worm);
       const hx = toScreenX(X[0]), hy = toScreenY(Y[0]), m = 130 * S;
       if (hx < -m || hy < -m || hx > CW + m || hy > CH + m) return;
       for (let k = n + 1; k >= 0; k--){
         const x = toScreenX(X[k]), y = toScreenY(Y[k]), p = k ? k - 1 : 0, q = k ? k : 1;
         const a = Math.atan2(Y[p] - Y[q], X[p] - X[q]), sw = 1 + (0.06 + 0.12 * b.dig) * Math.sin(b.wph * 1.4 - k * 0.9);
-        if (!k){ uaXf(x, y, a, 1, Math.cos(a) < 0 ? -1 : 1); uaImg(this.head, 0, 0, S * 1.05); continue; }   // 左を向いても、ランプは上
-        const t = 1 - 0.35 * k / (n + 1);   // しっぽほど細い
+        if (!k){ uaXf(x, y, a, 1, Math.cos(a) < 0 ? -1 : 1); uaImg(this.part(t, 0), 0, 0, S * 1.05); continue; }   // 左を向いても、ランプは上
+        const thin = 1 - 0.35 * k / (n + 1);   // しっぽほど細い
         uaXf(x, y, a, 1, sw);
-        if (k > n) uaImg(this.tail, 0, 0, S * 1.15 * Math.max(0.7, t));
-        else uaImg(k === 2 || k === 3 ? this.belt : this.seg, 0, 0, S * t);
+        if (k > n) uaImg(this.part(t, 3), 0, 0, S * 1.15 * Math.max(0.7, thin));
+        else uaImg(this.part(t, k === 2 || k === 3 ? 2 : 1), 0, 0, S * thin);
       }
       uaEnd();
     },
   },
   /* フルーツボム: 土爆弾と同じ台に果実のボムが 2 つ。種 (seed) とはじけ方 (burst / seedBurst) は drawBombs が描く */
   bomb_fruit: {
+    key: "bomb_fruit", ballName: "equip/fruit_ball", tb: [null, null, null, null],   // 覚醒の段ごとの玉 (葉の冠 → ぶどうの房 → 黄金の実)
     rack: svgBake("equip/bomb_rack", 4.5),
     ball: svgBake("equip/fruit_ball", 5),
     burst: svgBake("fx/fruit_burst", 3),
@@ -92,6 +106,7 @@ Object.assign(EQUIP_ART, {
     draw(slot, S, now, c){ drawBombRack(this, slot, S, c); },
   },
 });
+const WORM_PARTS = ["equip/worm_head", "equip/worm_seg", "equip/worm_saddle", "equip/worm_tail"];
 // render/art.js が先に作った番号の並びに、ここで足した分を入れる
 for (const k of BOMB_KEYS) BOMB_ART[EQUIPS[k].bombI] = EQUIP_ART[k];
 for (const k of GUN_KEYS) GUN_ART[EQUIPS[k].shotI] = EQUIP_ART[k];
@@ -157,16 +172,17 @@ function drawThrows(now){
     }
     ctx.globalAlpha = 1;
   }
+  const BA = B.n ? A.ballArt() : null;   // 雪玉は覚醒の段の絵
   if (B.n) for (let i = 0; i < SNOWB_MAX; i++){
     if (!B.st[i]) continue;
     const x = toScreenX(B.x[i]), y = toScreenY(B.y[i]), q = Math.max(z, SHIP_MIN_ZOOM * 0.8) * B.r[i] / 10;
     if (x < -m || y < -m || x > CW + m || y > CH + m) continue;
     const shake = B.left[i] < 0.5 ? 1 + 0.06 * Math.sin(now / 22) : 1;   // もうすぐ砕ける
     uaXf(x, y, B.rot[i]);
-    uaImg(A.ball, 0, 0, q * shake);
+    uaImg(BA, 0, 0, q * shake);
   }
   if (T.n){
-    const R = EQUIP_ART.boom_coral.rang;
+    const R = EQUIP_ART.boom_coral.rangArt();   // 覚醒の段の絵 (分裂した小さなブーメランも同じ絵)
     for (let i = 0; i < RANG_MAX; i++){
       if (!T.st[i]) continue;
       const x = toScreenX(T.x[i]), y = toScreenY(T.y[i]), q = S * 0.82 * T.k[i];

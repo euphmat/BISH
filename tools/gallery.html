@@ -40,6 +40,11 @@
   .big svg { width:300px; height:160px; }
   .big .lbl { font-size:12px; }
   .big .lbl code { color:var(--dim); font-size:11px; }
+  .awk { display:flex; gap:6px; }
+  .awk > div { display:flex; flex-direction:column; align-items:center; gap:2px; }
+  .awk svg { width:150px; height:96px; }
+  .awk small { font-size:10px; color:var(--dim); white-space:nowrap; }
+  .big .fx svg { width:120px; height:120px; }
   .icons { grid-template-columns:repeat(auto-fill, minmax(120px, 1fr)); }
   .icons .card { display:flex; align-items:center; gap:8px; font-size:11px; }
   .icons svg { width:34px; height:34px; flex:none; }
@@ -55,7 +60,7 @@
   <h1>BISH GALLERY</h1>
   <span class="stat" id="stat"></span>
   <span class="sp"></span>
-  <nav><a href="#sec-mat">素材</a><a href="#sec-ship">自機と装備</a><a href="#sec-ui">UI</a><a href="#sec-list">一覧</a></nav>
+  <nav><a href="#sec-mat">素材</a><a href="#sec-ship">自機と装備</a><a href="#sec-awk">覚醒の段</a><a href="#sec-ui">UI</a><a href="#sec-list">一覧</a></nav>
   <button id="bgDark" class="on">暗い背景</button><button id="bgLight">明るい背景</button>
 </header>
 <main id="out"></main>
@@ -68,6 +73,9 @@
 <script src="../js/svg/ship.js"></script>
 <script src="../js/svg/equip.js"></script>
 <script src="../js/svg/equip-nature.js"></script>
+<script src="../js/svg/awake-equip.js"></script>
+<script src="../js/svg/awake-nature.js"></script>
+<script src="../js/svg/awake-fx.js"></script>
 <script src="../js/svg/materials.js"></script>
 <script src="../js/svg/ui.js"></script>
 <script src="../js/svg/base.js"></script>

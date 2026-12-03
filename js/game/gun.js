@@ -47,7 +47,7 @@ const gunMake = () => ({ hitT: 0, on: false, flash: 0, aimed: false, rayX: 0, ra
 const gunsMake = () => ({ nose: gunMake(), wing: gunMake() });
 const guns = gunsMake();
 
-function shotsClear(){ shots.live.fill(0); shots.n = 0; }
+function shotsClear(){ shots.live.fill(0); shots.n = 0; awkClear(); }   // 覚醒の飛ぶもの・残るもの・少しあとの爆発も (game/awake.js)
 
 // 船 c の銃口 m ([前, 横]) のワールドの位置 (out に書く)
 const gunOut = { x: 0, y: 0 };
@@ -104,6 +104,7 @@ function gunStep(c, slot, dt, now, sound){
   hitSpend(g, hz, fire ? n : 0, fire);
   if (!fire) return g.aimed;
   for (let v = 0; v < n; v++) gunFire(c, e, now);
+  awkGunFire(c, e, now);   // 覚醒の大技 (game/awake.js)
   g.on = true; g.flash = 1;
   const o = gunMuzzle(c, e.muzzles[0]);
   sfxAt(e.shot.snd, o.x, o.y, sound ? 1 : 0.6);
@@ -124,6 +125,7 @@ function shotHit(i, now){
     if (!S.own[i] && now - S.sndAt > 90){ S.sndAt = now; sndHit(2, S.contactMat, S.contactX, S.contactY, S.contactI); }
     if (!state.fxLow && Math.random() < 0.35) spawnSparks(S.contactX, S.contactY, S.contactMat, now, a + Math.PI);
   }
+  awkShotLand(c, e, x, y, a, S.dmg[i], hit && n > 0, now);   // 覚醒: 水しぶき・水素爆発・砂つぶて (game/awake.js)
   const k = S.splHead; S.splHead = (k + 1) % SPLASH_MAX;
   S.splX[k] = x; S.splY[k] = y; S.splA[k] = a; S.splK[k] = S.kind[i]; S.splAt[k] = now;
 }
@@ -152,5 +154,6 @@ function updateGun(dt, now){
   if ((a || b) && !SHIP_MAIN.live()) noteEmpty();   // 前にブロックがあるのに耐久が尽きている
   updateShots(dt, now);
   updateThrows(dt, now);   // ブーメランと雪玉 (game/throw.js)
+  updateAwake(dt, now);    // 覚醒の追加効果 (飛ぶもの・残るもの・少しあとの爆発: game/awake.js)
   updateFrost(dt);         // 凍ったブロック (game/frost.js)
 }

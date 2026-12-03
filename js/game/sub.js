@@ -5,7 +5,8 @@
    船 (SHIPS): 武器の処理 (game/drill.js・blade.js・bot.js・bomb.js) は「船」を受け取って動く。
      自機 = SHIP_MAIN (id 0) / サブ機 k = subs[k].ship (id k + 1)。SHIPS = [自機, サブ機 1〜4] (持っていないサブ機は active() が false)
      { id, body (位置と向き: x, y, angle, vx, vy, moving), eq() 装備, active() 動いているか, live() 耐久が残っているか,
-       docked() 入港中か, work() 「掘っている」にする, drill・blade (武器の状態), guns (飛び道具: game/gun.js), bombW (ボムを投げる間隔), bots (ボット 3 体) }
+       docked() 入港中か, work() 「掘っている」にする, drill・blade (武器の状態), guns (飛び道具: game/gun.js), bombW (ボムを投げる間隔), bots (ボット 3 体),
+                awk (覚醒の大技の間かく: game/awake.js) }
 
    サブ機のきまり (ユーザーの指示: 完全に独立して、自機と同じように 採掘 → 素材を持ち帰る → 耐久を回復 をくり返す)
    - 宇宙基地でフラグメントで買う (subBuy)。値段は 1 機目から順に SUB_COSTS (data/station.js: 1,000 / 10,000 / 30,000 / 60,000)。
@@ -76,7 +77,7 @@ const NAV_MINE = 1, NAV_HOMEJ = 2, NAV_HOMEBG = 3;   // 道さがしの種類 (�
 /* ---------- 船 ---------- */
 const SHIP_MAIN = {
   id: 0, body: player, eq: () => state.equip, active: () => true, live: () => state.hp > 0,
-  docked: () => base.docked, work: markWork, drill, blade, guns, bombW: bomb, bots,
+  docked: () => base.docked, work: markWork, drill, blade, guns, bombW: bomb, bots, awk: awkMake(),
 };
 // サブ機 k の動きの状態 (セーブしない)。S = state.subs[k] (持っていなければ null)
 function subMake(k){
@@ -105,7 +106,7 @@ function subMake(k){
     id: k + 1, body: s, eq: () => s.S ? s.S.equip : SUB_NO_EQ, active: () => !!s.S,
     live: () => !!s.S && s.S.hp > 0 && s.mode !== SUB_M.RESCUE && !s.stow, docked: () => s.docked,
     work: () => { s.work = WORK_HOLD; },
-    drill: drillMake(), blade: bladeMake(), guns: gunsMake(), bombW: { cd: 0, reload: 1 }, bots: BOT_SLOTS.map((_, q) => botMake(q)),
+    drill: drillMake(), blade: bladeMake(), guns: gunsMake(), bombW: { cd: 0, reload: 1 }, bots: BOT_SLOTS.map((_, q) => botMake(q)), awk: awkMake(),
   };
   return s;
 }

@@ -83,7 +83,7 @@ function itemBuy(t){
 }
 const itemName = t => t.kind === "equip" ? EQUIPS[t.key].name : t.kind === "fac" ? FACILITIES[t.key].name : t.kind === "coat" ? "耐圧コート" : PANEL_SHORT[t.key];
 function itemArt(t, cls){
-  if (t.kind === "equip"){ const e = EQUIPS[t.key]; return svgUse(e.icon || e.art, cls); }
+  if (t.kind === "equip") return svgUse(equipIcon(EQUIPS[t.key]), cls);   // 覚醒の段の絵
   return t.kind === "subs" ? svgUse("ship/sub", cls) : uiIcon(t.kind === "fac" ? FACILITIES[t.key].icon : t.key, cls);
 }
 // 素材がそろったか: 2 = 倉庫の分でそろう (いま強化できる) / 1 = 積み荷と合わせればそろう (帰れば) / 0
@@ -207,7 +207,9 @@ function awakeMeter(e, lv){
   const a = weaponAwake(e, lv), next = (a + 1) * AWAKE_EVERY, can = next <= weaponMaxLv(e), fill = lv - a * AWAKE_EVERY;
   let pips = "";
   if (can) for (let k = 1; k <= AWAKE_EVERY; k++) pips += `<i class="${k <= fill ? "on" : ""}${k === AWAKE_EVERY ? " awk" : ""}${k === fill + 1 ? " nx" : ""}"></i>`;
-  return `<div class="uc-awk${a ? " got" : ""}"><span class="ua-n">覚醒<b>${a}</b></span>${can ? `<span class="ua-pips">${pips}</span>` : ""}</div>`;
+  // 覚醒 3・6・10 で付く追加効果の名前 (届いた段は光る。data/equipment.js の AWK)
+  const sk = e.awk ? `<span class="ua-sk">${e.awk.map((s, k) => `<i class="${a >= AWAKE_TIERS[k] ? "on" : ""}"><b>${AWAKE_TIERS[k]}</b>${s.name}</i>`).join("")}</span>` : "";
+  return `<div class="uc-awk${a ? " got" : ""}"><span class="ua-n">覚醒<b>${a}</b></span>${can ? `<span class="ua-pips">${pips}</span>` : ""}${sk}</div>`;
 }
 
 // 詳細 (選んだもの 1 つ)

@@ -75,7 +75,8 @@ function dropColSet(){
       const c = dropFlowerCol(s, k), b = L[k], e = eq ? equipOf(eq, b.slot) : null;
       C.frag[c] = 0;
       if (!e || !e.grab || !b.active){ C.on[c] = 0; continue; }
-      C.on[c] = C.on[s]; C.x[c] = b.x; C.y[c] = b.y; C.r[c] = grabSuck(e);
+      C.on[c] = C.on[s]; C.x[c] = b.x; C.y[c] = b.y; C.r[c] = grabSuck(e) * awkSuck(e, b);   // 覚醒: 花の香り・花吹雪 (game/awake.js)
+      if (C.on[c]) C.r[s] = Math.max(C.r[s], DROP_MAG_R * awkMag(e));                        // 覚醒: 花畑 (持ち主の吸引範囲)
     }
   }
 }
@@ -94,7 +95,7 @@ function dropColAdd(c, m, n){
 function dropNearestFor(c, bx, by, ox, oy, R, now){
   const D_ = drops;
   if (!D_.n || !dropCol.on[c]) return -1;
-  const R2 = R * R, near2 = DROP_MAG_R * DROP_MAG_R * 0.64;   // (持ち主の吸引範囲の 8 割の内側だけ外す: その外は取りに行く)
+  const ro = dropCol.r[dropCol.own[c]] * 0.8, R2 = R * R, near2 = ro * ro;   // (持ち主の吸引範囲の 8 割の内側だけ外す: その外は取りに行く。覚醒の花畑で広がる)
   const cx0 = dropChunkC(ox - R), cx1 = dropChunkC(ox + R), cy0 = dropChunkC(oy - R), cy1 = dropChunkC(oy + R);
   let best = -1, bd = Infinity;
   for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++){

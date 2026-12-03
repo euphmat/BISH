@@ -40,7 +40,7 @@ function bladeStep(c, dt, now, sound){
       if (n > 0 && !sounded){ sounded = true; sndHit(1, w.contactMat, w.contactX, w.contactY, w.contactI); }
       if (spark) spawnSparks(w.contactX, w.contactY, w.contactMat, now, Math.atan2(b.y - w.contactY, b.x - w.contactX));
     }
-    if (w.on){ c.work(); w.hitN = n; }
+    if (w.on){ c.work(); w.hitN = n; awkBlade(c, e, dmg, now); }   // 覚醒: 木の葉手裏剣・つむじ風・大輪斬 (game/awake.js)
     hitSpend(w, hz, n, w.on);
     if (spark && w.on) w.sparkT = 0.07;
   }

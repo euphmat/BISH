@@ -636,6 +636,14 @@ body.rescuing #riskEdge { opacity:1; background:radial-gradient(ellipse at cente
   background:none; border:1px solid rgba(255,214,10,.55); }
 .up-card.wake .ua-pips i.nx { animation:awkPip .7s ease-in-out infinite alternate; }   /* 次の強化で埋まるマス (覚醒) */
 @keyframes awkPip { from { background:rgba(255,214,10,.15); box-shadow:none; } to { background:var(--gold); box-shadow:0 0 8px var(--gold); } }
+/* 覚醒 3・6・10 の追加効果の名前 (届いた段は金に光る) */
+.uc-awk { flex-wrap:wrap; row-gap:5px; }
+.ua-sk { display:flex; gap:4px; flex-basis:100%; }
+.ua-sk i { flex:1; min-width:0; font-style:normal; font-size:9.5px; color:var(--mute); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  padding:2px 5px; border-radius:3px; border:1px solid rgba(255,255,255,.08); background:rgba(255,255,255,.03); }
+.ua-sk i b { font-family:var(--mono); font-size:9px; margin-right:4px; opacity:.7; }
+.ua-sk i.on { color:#fff3c4; border-color:rgba(255,214,10,.5); background:rgba(255,214,10,.1); text-shadow:0 0 6px rgba(255,214,10,.4); }
+.ua-sk i.on b { color:var(--gold); opacity:1; }
 .uc-eff.awk { color:#d8c27a; }
 .uc-eff.awk b.ue-nx, .up-card:not(.ready) .uc-eff.awk b.ue-nx { color:var(--gold); text-shadow:0 0 8px rgba(255,214,10,.45); }
 .uc-eff.awk.got b { color:var(--gold); }   /* 覚醒した効果 (いまの値) */

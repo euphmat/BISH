@@ -63,5 +63,5 @@ function rayFire(c, e, now){
     if (cellAlive(i)) freezeCell(i, e.freezeSec);
   }
   g.rayX = x; g.rayY = y; g.rayAt = now;
-  if (mark) c.work();
+  if (mark){ c.work(); if (c.live()) awkRay(c, e, x, y, ca, sa, dmg, now); }   // 覚醒: 冷気の爆ぜ・分光・絶対零度 (game/awake.js)
 }

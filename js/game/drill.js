@@ -83,8 +83,9 @@ function drillStep(c, dt, now){
     const live = c.live(), dmg = weaponDmg(e), hz = weaponStat(e, "hz"), n0 = hitCount(w, hz, dt), n = live ? n0 : 0;
     const tx = b.x + Math.cos(b.angle) * e.reach, ty = b.y + Math.sin(b.angle) * e.reach;
     touch = cutCircle(tx, ty, e.radius, n, dmg, now, w, b.x, b.y, e);
+    if (awkDrillBits(c, e, n, dmg, now)) touch = true;   // 覚醒: ツインドリル・トライドリル (game/awake.js)
     w.on = touch && live;   // 耐久が尽きたら空回り
-    if (w.on){ c.work(); w.hitN = n; }
+    if (w.on){ c.work(); w.hitN = n; if (n > 0) awkDrillShock(c, e, n, dmg, now); }   // 覚醒: 衝撃波
     hitSpend(w, hz, n, w.on);
   }
   // 回転: 削っている間は速く、移動中は中くらい、止まっていてもゆっくり回る

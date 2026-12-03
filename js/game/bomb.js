@@ -40,10 +40,12 @@ const bomb = {
   rot: new Float32Array(BOMB_MAX),     // 回りながら飛ぶ (描画用)
   st: new Uint8Array(BOMB_MAX),        // 0 = 空き / 1 = 飛んでいる / 2 = ブロックに当たって止まった
   own: new Uint8Array(BOMB_MAX),       // 投げた船 (SHIPS の番号: 0 = 自機 / 1〜 = サブ機)
-  seed: new Uint8Array(BOMB_MAX),      // 1 = フルーツボムから飛び散った種
+  seed: new Uint8Array(BOMB_MAX),      // 1 = フルーツボムから飛び散った種 / 2 = 種から飛び散った小さな種 (覚醒の二度はじけ)
   typ: new Uint8Array(BOMB_MAX),       // ボムの種類 (BOMB_KEYS の番号。絵と毒)
   dmg: new Int32Array(BOMB_MAX), rad: new Float32Array(BOMB_MAX),   // 投げたときの威力と爆発の半径
   poi: new Int32Array(BOMB_MAX),       // 投げたときの毒の威力 (毒の無いボムは 0)
+  tier: new Uint8Array(BOMB_MAX),      // 投げたときの覚醒の段 (絵と追加効果: game/awake.js)
+  gold: new Uint8Array(BOMB_MAX),      // 覚醒の黄金の実 (フルーツボム。大きく強くはじける)
   n: 0,                                // 飛んでいる数
   boomX: new Float32Array(BOOM_MAX), boomY: new Float32Array(BOOM_MAX), boomR: new Float32Array(BOOM_MAX), boomAt: new Float64Array(BOOM_MAX).fill(-1e9), boomHead: 0,
   boomT: new Uint8Array(BOOM_MAX), boomS: new Uint8Array(BOOM_MAX),   // 爆発したボムの種類・種か (しぶきの絵)
@@ -67,6 +69,7 @@ const spores = {
   left: new Float32Array(SPORE_MAX),   // 消えるまでの秒 (0 以下 = 空き)
   life: new Float32Array(SPORE_MAX),   // 出たときの秒 (描画の濃さ)
   tick: new Float32Array(SPORE_MAX),   // 次に毒を当てるまでの秒
+  vx: new Float32Array(SPORE_MAX), vy: new Float32Array(SPORE_MAX),   // 漂う速さ (覚醒の漂う毒霧。ふだんは 0)
   hz: new Float32Array(SPORE_MAX),     // 1 秒に当てる回数
   n: 0, head: 0,
   contactX: 0, contactY: 0, contactMat: 0, contactI: -1,   // cutCircle が書く接点 (使わない)
@@ -77,11 +80,11 @@ const poisonDmg = (e, lv) => Math.max(1, Math.floor(weaponDmg(e, lv) * weaponSta
 
 function bombsClear(){ bomb.st.fill(0); bomb.n = 0; spores.left.fill(0); spores.n = 0; }
 
-function sporeAdd(x, y, r, dmg, own, e){
+function sporeAdd(x, y, r, dmg, own, e, vx, vy){
   const P = spores, i = P.head;
   P.head = (i + 1) % SPORE_MAX;
   if (P.left[i] > 0) P.n--;
-  P.x[i] = x; P.y[i] = y; P.r[i] = r; P.dmg[i] = dmg; P.own[i] = own;
+  P.x[i] = x; P.y[i] = y; P.r[i] = r; P.dmg[i] = dmg; P.own[i] = own; P.vx[i] = vx || 0; P.vy[i] = vy || 0;
   P.left[i] = P.life[i] = e.poisonSec; P.hz[i] = e.poisonHz; P.tick[i] = 1 / e.poisonHz;   // 最初の毒は爆発の少しあと
   P.n++;
 }
@@ -92,6 +95,7 @@ function updateSpores(dt, now){
   for (let i = 0; i < SPORE_MAX; i++){
     if (P.left[i] <= 0) continue;
     P.left[i] -= dt; P.tick[i] -= dt;
+    P.x[i] += P.vx[i] * dt; P.y[i] += P.vy[i] * dt;
     if (P.tick[i] <= 0){
       P.tick[i] += 1 / P.hz[i];
       const c = SHIPS[P.own[i]], n = c.live() ? 1 : 0;
@@ -118,23 +122,26 @@ function bombThrow(c, e, k, of){
   bomb.t[i] = 0; bomb.fuse[i] = Infinity; bomb.left[i] = e.range; bomb.rot[i] = Math.random() * 6; bomb.st[i] = 1;
   bomb.seed[i] = 0; bomb.own[i] = c.id; bomb.typ[i] = e.bombI; bomb.dmg[i] = weaponDmg(e); bomb.rad[i] = weaponStat(e, "radius");
   bomb.poi[i] = e.poison ? poisonDmg(e) : 0;
+  bomb.tier[i] = awakeTier(e); bomb.gold[i] = 0;
+  if (awkGold(c, e)){ const G = e.awk[2]; bomb.gold[i] = 1; bomb.dmg[i] = awkDmg(bomb.dmg[i], G.mul); bomb.rad[i] *= G.rk; }   // 覚醒: 黄金の実 (game/awake.js)
   bomb.n++;
   c.bombW.reload = 0;
   if (!k) sfxAt("bomb/throw", bomb.x[i], bomb.y[i], c.id ? 0.6 : 1);
 }
 
 // フルーツボムがはじけた: 種を n 個、空の側へ広がるように飛び散らせる (種も同じ並びのボム。威力は seedPct %)
-function bombSeeds(x, y, own, typ, dmg, n){
+// gen = 種の代 (1 = ボムから / 2 = 種から: 覚醒の二度はじけ。小さく、近くへ) / tier = 覚醒の段
+function bombSeeds(x, y, own, typ, dmg, n, gen, tier){
   const e = EQUIPS[BOMB_KEYS[typ]], up = Math.atan2(y, x), d = Math.max(1, Math.floor(dmg * e.seedPct / 100));
   let i = 0;
   for (let k = 0; k < n; k++){
     while (i < BOMB_MAX && bomb.st[i]) i++;
     if (i === BOMB_MAX) return;
-    const a = up + (n > 1 ? (k / (n - 1) - 0.5) * 2.7 : 0) + (Math.random() - 0.5) * 0.3, v = 120 + Math.random() * 70;   // 空の側の扇
+    const a = up + (n > 1 ? (k / (n - 1) - 0.5) * 2.7 : 0) + (Math.random() - 0.5) * 0.3, v = (120 + Math.random() * 70) * (gen === 2 ? 0.6 : 1);   // 空の側の扇
     bomb.x[i] = x + Math.cos(a) * 3; bomb.y[i] = y + Math.sin(a) * 3; bomb.vx[i] = Math.cos(a) * v; bomb.vy[i] = Math.sin(a) * v;
-    bomb.t[i] = 0; bomb.fuse[i] = Infinity; bomb.left[i] = e.seedRange; bomb.rot[i] = a; bomb.st[i] = 1; bomb.seed[i] = 1;
-    bomb.own[i] = own; bomb.typ[i] = typ; bomb.dmg[i] = d; bomb.rad[i] = e.seedR; bomb.poi[i] = 0;
-    bomb.n++; bomb.seeds++;
+    bomb.t[i] = 0; bomb.fuse[i] = Infinity; bomb.left[i] = e.seedRange * (gen === 2 ? 0.5 : 1); bomb.rot[i] = a; bomb.st[i] = 1; bomb.seed[i] = gen || 1;
+    bomb.own[i] = own; bomb.typ[i] = typ; bomb.dmg[i] = d; bomb.rad[i] = e.seedR * (gen === 2 ? 0.7 : 1); bomb.poi[i] = 0; bomb.tier[i] = tier || 0; bomb.gold[i] = 0;
+    bomb.n++; if (gen !== 2) bomb.seeds++;
   }
 }
 
@@ -150,13 +157,13 @@ function bombBoom(i, now){
   const k = bomb.boomHead; bomb.boomHead = (k + 1) % BOOM_MAX;
   bomb.boomX[k] = x; bomb.boomY[k] = y; bomb.boomR[k] = bomb.rad[i]; bomb.boomAt[k] = now; bomb.boomT[k] = bomb.typ[i]; bomb.boomS[k] = bomb.seed[i];
   if (hit && !state.fxLow) for (let s = 0; s < 3; s++) spawnSparks(x, y, bomb.contactMat, now, Math.random() * Math.PI * 2);
-  const poi = bomb.poi[i];
-  if (poi) sporeAdd(x, y, bomb.rad[i], poi, bomb.own[i], EQUIPS[BOMB_KEYS[bomb.typ[i]]]);
+  const poi = bomb.poi[i], e = EQUIPS[BOMB_KEYS[bomb.typ[i]]], drift = poi && bomb.tier[i] >= 2 ? e.awk[1].v / (Math.hypot(x, y) || 1) : 0;
+  if (poi) sporeAdd(x, y, bomb.rad[i], poi, bomb.own[i], e, -x * drift, -y * drift);   // (覚醒の漂う毒霧: 星の奥へ漂う)
+  if (n) awkBoom(i, c, e, x, y, now);   // 覚醒: 破片・余震・大地割り / 胞子増殖・キノコの森 / 果汁・二度はじけ・黄金の実 (game/awake.js)
   if (bomb.seed[i]){ sfxAt("bomb/seed", x, y, (hit ? 1 : 0.6) * (c.id ? 0.6 : 1)); return; }
-  const e = EQUIPS[BOMB_KEYS[bomb.typ[i]]];
   if (e.seeds) sfxAt("bomb/fruit", x, y, (hit ? 1 : 0.6) * (c.id ? 0.6 : 1));
   else sfxAt(poi ? "bomb/spore" : "bomb/boom", x, y, (hit ? 1 : 0.6) * (c.id ? 0.6 : 1));
-  if (e.seeds) bombSeeds(x, y, bomb.own[i], bomb.typ[i], bomb.dmg[i], weaponStat(e, "seeds"));
+  if (e.seeds) bombSeeds(x, y, bomb.own[i], bomb.typ[i], bomb.dmg[i], weaponStat(e, "seeds"), 1, bomb.tier[i]);
 }
 
 // 船 c が投げる: 宇宙基地の中・耐久切れ (救難の間も) ではまかない

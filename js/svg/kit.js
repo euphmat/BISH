@@ -32,6 +32,12 @@ function defSVG(name, vb, body, opts){
   SVG_ASSETS[name] = { name, vb, body, opts: opts || {} };
 }
 const svgHas = name => !!SVG_ASSETS[name];
+/* 覚醒の段の絵 (ユーザーの指示: 覚醒 3・6・最大 で装備の見た目が大きく変わる)。段 t の絵の名前 = もとの名前 + AWK_SUFFIX[t]
+   defAwake(name, vbs, body, opts): name + "_a1" / "_a2" / "_a3" を登録する。vbs = 段ごとの viewBox [段1, 段2, 段3]、body(args, 段) */
+const AWK_SUFFIX = ["", "_a1", "_a2", "_a3"];
+function defAwake(name, vbs, body, opts){
+  for (let t = 1; t <= 3; t++) defSVG(name + AWK_SUFFIX[t], vbs[t - 1], args => body(args || {}, t), opts);
+}
 const svgVB = a => a.vb.join(" ");
 const svgPrefix = (name, extra) => "s_" + name.replace(/[^A-Za-z0-9]/g, "_") + (extra === undefined ? "" : "_" + extra);
 

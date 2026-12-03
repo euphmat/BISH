@@ -27,6 +27,7 @@ const rang = {
   k: new Float32Array(RANG_MAX),        // 絵の大きさ (覚醒で大きくなる)
   dmg: new Int32Array(RANG_MAX), own: new Uint8Array(RANG_MAX), tick: new Float32Array(RANG_MAX), spin: new Float32Array(RANG_MAX),
   st: new Uint8Array(RANG_MAX),         // 0 = 空き / 1 = 行き / 2 = 帰り
+  mini: new Uint8Array(RANG_MAX), pt: new Float32Array(RANG_MAX),   // 覚醒: 分裂した小さなブーメランか / 次に真珠を落とすまでの秒 (game/awake.js)
   n: 0, head: 0, sndAt: -1e9,
   contactX: 0, contactY: 0, contactMat: 0, contactI: -1,
   thrown: 0, hits: 0, caught: 0,        // 点検用
@@ -36,6 +37,7 @@ const snowB = {
   r: new Float32Array(SNOWB_MAX), max: new Float32Array(SNOWB_MAX), left: new Float32Array(SNOWB_MAX), tick: new Float32Array(SNOWB_MAX), rot: new Float32Array(SNOWB_MAX),
   dir: new Int8Array(SNOWB_MAX),        // 惑星のまわりを転がる向き (+1 / −1)
   dmg: new Int32Array(SNOWB_MAX), own: new Uint8Array(SNOWB_MAX), st: new Uint8Array(SNOWB_MAX),
+  kid: new Uint8Array(SNOWB_MAX),       // 覚醒の雪崩で転がり出た小さな雪玉 (砕けても、もう増えない: game/awake.js)
   n: 0, head: 0, sndAt: -1e9,
   contactX: 0, contactY: 0, contactMat: 0, contactI: -1,
   puffX: new Float32Array(SNOW_PUFF_MAX), puffY: new Float32Array(SNOW_PUFF_MAX), puffR: new Float32Array(SNOW_PUFF_MAX), puffAt: new Float64Array(SNOW_PUFF_MAX).fill(-1e9), puffHead: 0,
@@ -51,7 +53,7 @@ function boomFire(c, e){
     T.head = (i + 1) % RANG_MAX;
     if (!T.st[i]) T.n++;
     T.x[i] = o.x; T.y[i] = o.y; T.a[i] = c.body.angle; T.side[i] = e.muzzles[q][1] < 0 ? -1 : 1; T.t[i] = 0; T.reach[i] = reach; T.r[i] = r; T.k[i] = r / e.radius;
-    T.dmg[i] = dmg; T.own[i] = c.id; T.tick[i] = 0.04; T.spin[i] = 0; T.st[i] = 1;
+    T.dmg[i] = dmg; T.own[i] = c.id; T.tick[i] = 0.04; T.spin[i] = 0; T.st[i] = 1; T.mini[i] = 0; T.pt[i] = 0.1;
     T.thrown++;
   }
 }
@@ -69,13 +71,14 @@ function rangStep(dt, now){
       const w = (Math.PI * Math.cos(u * Math.PI) * T.reach[i] * RANG_BULGE - 11) / RANG_OUT * T.side[i];              // 横へ (ふくらんで、戻る)
       T.x[i] += (ca * v - sa * w) * dt; T.y[i] += (sa * v + ca * w) * dt;
       T.t[i] += dt;
-      if (T.t[i] >= RANG_OUT) T.st[i] = 2;
+      if (T.t[i] >= RANG_OUT){ T.st[i] = 2; awkRangApex(i, c, e, now); }   // 覚醒: 分裂・渦潮 (game/awake.js)
     } else {
       T.t[i] += dt;
       const dx = b.x - T.x[i], dy = b.y - T.y[i], d = Math.hypot(dx, dy), v = Math.min(1, (T.t[i] - RANG_OUT) * 2.2 + 0.15) * RANG_BACK * slow + Math.max(0, d - 300) * 3;
-      if (d < 14 || T.t[i] > RANG_LIFE || !c.active()){ T.st[i] = 0; T.n--; if (d < 14) T.caught++; continue; }
+      if (d < 14 || T.t[i] > RANG_LIFE || !c.active()){ T.st[i] = 0; T.n--; if (d < 14 && !T.mini[i]) T.caught++; continue; }
       T.x[i] += dx / d * v * dt; T.y[i] += dy / d * v * dt;
     }
+    awkRangFly(i, c, e, dt, now);   // 覚醒: 真珠
     T.tick[i] -= dt;
     if (T.tick[i] > 0) continue;
     T.tick[i] += 1 / e.shot.tick;
@@ -102,7 +105,7 @@ function snowFire(c, e){
     const tan = (-o.y * ca + o.x * sa) / l;
     S.dir[i] = Math.abs(tan) > 0.25 ? (tan > 0 ? 1 : -1) : (e.muzzles[q][1] < 0 ? -1 : 1);
     S.r[i] = e.startR; S.max[i] = weaponStat(e, "radius"); S.left[i] = weaponStat(e, "roll"); S.tick[i] = 0.05; S.rot[i] = Math.random() * 6;
-    S.dmg[i] = dmg; S.own[i] = c.id; S.st[i] = 1;
+    S.dmg[i] = dmg; S.own[i] = c.id; S.st[i] = 1; S.kid[i] = 0;
     S.thrown++;
   }
 }
@@ -116,6 +119,7 @@ function snowBurst(i, now){
   const k = S.puffHead; S.puffHead = (k + 1) % SNOW_PUFF_MAX;
   S.puffX[k] = S.x[i]; S.puffY[k] = S.y[i]; S.puffR[k] = R; S.puffAt[k] = now;
   sfxAt("snow/burst", S.x[i], S.y[i], Math.min(1.2, 0.5 + S.r[i] / 20) * (S.own[i] ? 0.6 : 1));
+  if (n) awkSnowBurst(i, c, e, now);   // 覚醒: つらら・雪崩 (game/awake.js)
 }
 function snowStep(dt, now){
   const S = snowB;

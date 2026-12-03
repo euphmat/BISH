@@ -1,7 +1,7 @@
 "use strict";
 /* =========================================================
    tools/gallery.js - アセット図鑑の中身
-   素材 (アイコン + ブロックのテクスチャの明るさ4段と奥の壁) / 自機と装備 (メインウェポン・サブウェポン・ボット・ボム) / 宇宙基地 / UI アイコン / 全アセットの一覧 (大きさ)
+   素材 (アイコン + ブロックのテクスチャの明るさ4段と奥の壁) / 自機と装備 (メインウェポン・サブウェポン・ボット・ボム) / 覚醒の段 (覚醒 3・6・最大の絵と追加効果の絵) / 宇宙基地 / UI アイコン / 全アセットの一覧 (大きさ)
    ========================================================= */
 
 (() => {
@@ -42,6 +42,24 @@
   html += `<div class="card">${svgInline("equip/blade_leaf_one", "", { lo: true })}<div class="lbl"><code>equip/blade_leaf_one</code> 下の翼用 (lo)</div></div>`;
   html += `<div class="card">${svgInline("equip/gun_sand_one", "", { lo: true })}<div class="lbl"><code>equip/gun_sand_one</code> 下の翼用 (lo)</div></div>`;
   html += `</div>`;
+
+  // ---- 覚醒の段 (覚醒 3・6・最大で見た目が大きく変わる。絵は js/svg/awake-equip.js・awake-nature.js、効果の絵は js/svg/awake-fx.js) ----
+  {
+    const T = AWAKE_TIERS, tierLbl = t => t ? `覚醒 ${T[t - 1]}${t === 3 ? " (最大)" : ""}` : "はじめ";
+    const row = (name, lbl, args) => `<div class="awk">${[0, 1, 2, 3].map(t => { const n = name + AWK_SUFFIX[t];
+      return `<div>${svgHas(n) ? svgInline(n, "", args) : ""}<small>${lbl(t)}</small></div>`; }).join("")}</div>`;
+    html += `<h2 id="sec-awk">覚醒の段 <small>覚醒 ${T.join("・")} で装備の絵が変わる (名前 + ${AWK_SUFFIX.slice(1).join(" / ")}) ・ 段ごとに攻撃の追加効果</small></h2><div class="big">`;
+    for (const e of Object.values(EQUIPS)){
+      if (!e.awk) continue;
+      html += `<div class="card">${row(e.art, t => tierLbl(t) + (t ? ` 「${esc(e.awk[t - 1].name)}」` : ""), { anim: true })}<div class="lbl">${esc(e.name)} <code>${e.art}</code></div></div>`;
+      if (e.icon) html += `<div class="card">${row(e.icon, tierLbl)}<div class="lbl">一覧のアイコン <code>${e.icon}</code></div></div>`;
+    }
+    for (const n of ["equip/blade_leaf_spin", "equip/bot_flower_back", "equip/bot_flower_petals", "equip/bomb_rack", "equip/soil_ball", "equip/mushroom_ball", "equip/fruit_ball",
+                     "equip/coral_rang", "fx/snow_ball", "equip/worm_head", "equip/worm_seg", "equip/worm_saddle", "equip/worm_tail"])
+      html += `<div class="card">${row(n, tierLbl)}<div class="lbl">キャンバスで焼く部品 <code>${n}</code></div></div>`;
+    for (const n of Object.keys(SVG_ASSETS).filter(n => n.startsWith("fx/awk_"))) html += `<div class="card fx">${svgInline(n, "")}<div class="lbl">攻撃の追加効果 <code>${n}</code></div></div>`;
+    html += `</div>`;
+  }
 
   // ---- 宇宙基地 (キャンバスで描くものを、DOM で重ねて見せる。並べ方は render/base.js の drawBase と同じ) ----
   html += `<h2 id="sec-base">宇宙基地 <small>base/* ・ ワールドの大きさ (ブロック 1 辺 = 24) ・ 外壁に囲まれた要塞。左右の翼が倉庫 ・ リングはゲームの中でゆっくり回る</small></h2><div class="big">`;

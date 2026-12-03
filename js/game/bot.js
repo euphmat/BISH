@@ -65,6 +65,7 @@ const botMake = k => ({
   spin: k * 1.1, pull: 0,  // フラワーボットの花びらの回転 (rad) と、吸い込んでいる強さ (0〜1。描画用)
   worm: false, wx: new Float32Array(WORM_MAX + 1), wy: new Float32Array(WORM_MAX + 1), wa: 0, wph: k * 2, wn: 0, dig: 0, bites: 0,   // ワームボットの頭と節の位置・向き・くねり・節の数・もぐっている強さ (game/worm.js)
   drop: -1, dropT: 0,      // フラワーボットが取りに行っている落とし物 (drops の番号。-1 = なし) と、その秒
+  aw: new Float64Array(3), // 覚醒の大技を次に出せる時刻 (ms) など (game/awake.js)
 });
 const bots = BOT_SLOTS.map((s, k) => botMake(k));
 const bot = bots[0];       // 1体目 (点検用の呼び名)
@@ -164,12 +165,14 @@ function updateOneBot(b, c, dt, now){
         const m = ORIG[i];
         botBolt(b, cx, cy, now);
         damageBlock(i, n * cellDmg(dmg, i), now, e);
+        if (live) awkZap(b, c, e, i, cx, cy, dmg, now);   // 覚醒: 連鎖雷 (game/awake.js)
         if (!c.id) sndZap(cx, cy, m, i);   // 雷と削る音 (game/sound.js。サブ機のボットは鳴らさない)
         spawnSparks(cx, cy, m, now, Math.atan2(b.y - cy, b.x - cx));
       }
     }
   }
   hitSpend(b, e.hz, n, zapping);
+  if (live) awkBotStep(b, c, e, o, now);   // 覚醒: にわか雨・雷神の太鼓 (game/awake.js)
 
   // 覚醒の大きな雷 (耐久は使わない)。落とせる所が無ければ少しあとにまた探す
   const nb = weaponStat(e, "bolts");
@@ -184,14 +187,15 @@ function updateOneBot(b, c, dt, now){
 }
 
 /* フラワーボット: 攻撃しない (耐久も使わない)。持ち主の回収範囲の中で止まっている山へ飛んで行き、吸い込む (game/drops.js の拾う者)
-   取りに行く山: 0.25 秒ごとに探す。消えた (吸い込んだ)・ほかの者が吸い寄せた・落ち始めた・持ち主から離れすぎた・長く取れない → 探し直す */
+   取りに行く山: 0.25 秒ごとに探す。消えた (吸い込んだ)・ほかの者が吸い寄せた・落ち始めた・持ち主から離れすぎた・長く取れない → 探し直す
+   (消えた・落ち始めた・ほかの者が吸い寄せたときは待たずにすぐ探す: 覚醒で吸い込む範囲が広いと、すぐ取り終わるため) */
 function flowerStep(b, c, e, o, dp, dt, now){
   b.target = -1;
   const D_ = drops, col = dropFlowerCol(c.id, b.k), R = grabRange(e);
   if (b.drop >= 0){
     const i = b.drop, st = D_.st[i], ex = D_.x[i] - o.x, ey = D_.y[i] - o.y, lim = R * 1.3;
     b.dropT += dt;
-    if (st === 0 || st === 1 || (st === 3 && D_.to[i] !== col) || ex * ex + ey * ey > lim * lim || b.dropT > FLOWER_GIVEUP || !dropCol.on[c.id]){ b.drop = -1; b.seekT = st === 0 ? 0 : FLOWER_SEEK_SEC; }
+    if (st === 0 || st === 1 || (st === 3 && D_.to[i] !== col) || ex * ex + ey * ey > lim * lim || b.dropT > FLOWER_GIVEUP || !dropCol.on[c.id]){ b.drop = -1; b.seekT = st <= 1 || st === 3 ? 0 : FLOWER_SEEK_SEC; }
   }
   b.seekT -= dt;
   if (b.drop < 0 && b.seekT <= 0){
@@ -199,6 +203,7 @@ function flowerStep(b, c, e, o, dp, dt, now){
     b.drop = dropNearestFor(col, b.x, b.y, o.x, o.y, R, now);
     b.dropT = 0;
   }
+  awkFlower(b, c, e, dt, now);   // 覚醒: 花吹雪 (吸い込む範囲は game/drops.js の dropColSet が awkSuck で読む)
   const pulling = D_.pullN[col] > 0;
   b.pull += ((pulling ? 1 : 0) - b.pull) * Math.min(1, dt * 5);
   b.spin = (b.spin + dt * (1.2 + 9 * b.pull)) % (Math.PI * 2);
