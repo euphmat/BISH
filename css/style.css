@@ -640,6 +640,7 @@ body.rescuing #riskEdge { opacity:1; background:radial-gradient(ellipse at cente
 .uc-eff.awk b.ue-nx, .up-card:not(.ready) .uc-eff.awk b.ue-nx { color:var(--gold); text-shadow:0 0 8px rgba(255,214,10,.45); }
 .uc-eff.awk.got b { color:var(--gold); }   /* 覚醒した効果 (いまの値) */
 .mchip.frag .mc-name { color:#c79bff; }     /* 覚醒の段・サブ機: フラグメント */
+.mchip.dig:not(.ok) { border-style:dashed; }   /* 覚醒の段: 惑星をここまで掘ると開く (まだ足りない) */
 /* 覚醒した瞬間: カードが金色に光って消える (1回だけ) */
 .up-card.awoke { animation:awoke 1.6s ease-out; }
 @keyframes awoke { 0% { border-color:var(--gold); box-shadow:0 0 0 2px rgba(255,214,10,.7), 0 0 34px rgba(255,214,10,.6); background:linear-gradient(180deg, #3a3210, #0b0f08); }

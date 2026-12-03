@@ -34,7 +34,8 @@
        ドリル = 攻撃速度 (hz) / ブレード = 刃の大きさ (radius) と攻撃速度 (hz) / ボット = 雷の本数 (bolts) / ボム = 1 度にまくボムの数 (count)
        フロストレイ = 貫通 (pierce) / コーラルブーメラン = 大きさと射程 (radius・reach) / スノーボール = 大きさと時間 (radius・roll) / ワームボット = 体の節 (segs) / フルーツボム = 種 (seeds)
        水鉄砲・サンドガン = 発射数 (count) / マッシュルームボム = 毒 (poison) と範囲 (radius) / フラワーボット = 回収範囲 (grabMul)
-     覚醒する段の強化は、素材ではなくフラグメントだけで払う (AWAKE_FRAG。ユーザーの指示)
+     覚醒する段の強化は、素材ではなくフラグメントだけで払う (AWAKE_FRAG。ユーザーの指示)。
+     覚醒は惑星を深く掘り進むほど先まで開く (AWAKE_DIG。最大の覚醒は星核の手前。ユーザーの声「星核にたどり着くころに、ようやく最大の覚醒」)
 
    回収の装備 (grab がある装備: フラワーボット。ユーザーの指示): 攻撃はしない (dmg も hz も無い)。
      grab: 強化の段ごとの回収範囲の表 (ワールド単位。dmg の代わりに段の数を決める)。持ち主からこの距離までの落とし物へ、ボットが自分で取りに行く
@@ -91,7 +92,9 @@ const EQUIP_KINDS = {
    **少しずつ強くなる** (ユーザーの声「クラウドボットが強化しやすすぎ・ドリルが強化しづらい・レベルアップが連続しすぎてインフレ」で作り直した):
      - 地表にしか無い素材 (雲・葉・氷 …) の武器は、最初の段から 1〜2 回の出撃の分ほどかかり、最後の段でも 3 倍ほどのなだらかな表にする
        (前は最初の段が安すぎて、1 回の出撃で 5〜10 段まとめて上がった)。地表の素材は地表を掘る間に全部集まるので、
-       その先の伸びは覚醒のフラグメント (AWAKE_FRAG) が決める
+       その先の伸びは覚醒のフラグメント (AWAKE_FRAG) と掘り進み (AWAKE_DIG) が決める
+     - 制作は 1 つずつ (ユーザーの声「連続して超強化はしづらく」): 雲 → 葉 → 水 → 土 → 砂・キノコ → 花 → 地表の素材の武器 (氷・珊瑚・雪・腐葉土・果実)。
+       地表の素材の武器は、その素材を星の 3 割ほど集めてから作れる (そのぶん強化の表は小さい)
      - 地中にも多い素材 (砂利・土・水) は深く掘るほど集まるので、段ごとに大きく増える表 (はじめは安い)。ドリルは
        最初の段がいちばん安い主役の武器 (草の中の砂利の溜まり: data/planet.js の PEBBLE)
      - ボットは耐久を使わずに勝手に掘るので、最初の段から高め (クラウドボットの制作も雲 60)
@@ -129,7 +132,7 @@ const EQUIPS = {
     desc: "葉を研いで作った刃を両翼に付ける。翼の先が触れたブロックを切る。",
     dmg: lvTable(1, 100), hz: 2, at: [4.7, 11], radius: 6,   // はじめはとても遅い (ユーザーの指示: 強すぎた)。覚醒でだんだん速くなる
     awake: { name: "刃・速さ", key: "radius", per: 1, pct: true, key2: "hz", per2: 0.5, unit2: "/秒" },   // 覚醒ごとに刃の円の半径 +1 (絵も大きくなる。覚醒 10 で 267%) と 1 秒に切る回数 +0.5 (2 → 7)
-    cost: { leaves: 120 },
+    cost: { leaves: 250 },   // (制作は 1 つずつ: 雲 → 葉 → 水 → 土 → 砂・キノコ → 花 → 地表の素材の武器)
     up: rampCost(99, { leaves: [44, 132] }),   // 葉だけ (なだらかに)
   },
   /* ボット: 自機のまわりを飛び回り、近くのブロックを自分で選んで壊す (歯が立たない硬いブロックは狙わない)
@@ -157,7 +160,7 @@ const EQUIPS = {
     desc: "土を丸めて固めた小さな爆弾。エンジンの間の台から定期的に後ろへまき、落ちた所のブロックを吹き飛ばす。",
     dmg: [1, 2, 4, 5, 7, 8, 10, 11, 13, 15, 17, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 49, 51, 53, 55, 57, 60, 62, 64, 66, 69, 71, 73, 76, 78, 80, 83, 85, 88, 90, 92, 95, 97, 100, 102, 105, 107, 110, 112, 115, 117, 120, 123, 125, 128, 130, 133, 136, 138, 141, 144, 146, 149, 152, 154, 157, 160, 163, 165, 168, 171, 174, 176, 179, 182, 185, 188, 191, 193, 196, 199, 202, 205, 208, 211, 214, 216, 219, 222, 225, 228, 231, 234, 237, 240], hz: 1, radius: 18, throwV: 90, range: 420,   // 420 = 17.5 ブロック
     count: 1, awake: { name: "ボムの数", key: "count", per: 1, unit: "個" },   // 覚醒ごとに 1 度にまく数 +1
-    cost: { soil: 40 },
+    cost: { soil: 50 },
     up: rampCost(99, { soil: [10, 460] }),   // 土だけ (土は深い所に多いので、段ごとに大きく増える)
   },
 
@@ -173,7 +176,7 @@ const EQUIPS = {
     shot: { speed: 620, range: 360, r: 3, spread: 0.045, jit: 0.015, snd: "gun/water" },   // 速さ・届く距離 (銃口から)・弾の半径・扇の 1 発ごとの角度 (rad)・ぶれ
     muzzles: [[27, 0]],
     awake: { name: "発射数", key: "count", per: 2, unit: "発" },
-    cost: { water: 60 },
+    cost: { water: 120 },
     up: rampCost(99, { water: [23, 226] }),   // 水だけ
   },
   /* サンドガン (サブウェポン): 両翼の筒から、前へ砂の弾を撃つ (左右で 1 組)。前の range 以内にブロックがあるときだけ撃つ
@@ -187,7 +190,7 @@ const EQUIPS = {
     shot: { speed: 480, range: 105, r: 6, spread: 0.06, jit: 0.035, snd: "gun/sand" },
     muzzles: [[8.5, -11], [8.5, 11]],   // 上の翼 / 下の翼 (横は機体アートの y と同じ向き)
     awake: { name: "発射数", key: "count", per: 1, unit: "発" },
-    cost: { sand: 60 },
+    cost: { sand: 150 },
     up: rampCost(99, { sand: [10, 59] }),   // 砂だけ (海の下の石の層の砂の溜まりで増やした)
   },
   /* マッシュルームボム (ボム): 土爆弾と同じようにまき (game/bomb.js)、その場に毒の胞子の雲を残す。
@@ -201,7 +204,7 @@ const EQUIPS = {
     dmg: lvTable(1, 180), hz: 1, radius: 24, throwV: 90, range: 540, count: 1,
     poison: 40, poisonSec: 4, poisonHz: 2,
     awake: { name: "毒・範囲", key: "poison", per: 8, unit: "%", key2: "radius", per2: 2.4, pct2: true },   // 覚醒 10 で 毒 120%・範囲 200%
-    cost: { mushroom: 40 },
+    cost: { mushroom: 130 },
     up: rampCost(99, { mushroom: [7, 27] }),   // キノコだけ (湿原のキノコを大きく・浅い洞窟の壁のキノコで増やした)
   },
   /* フラワーボット (ボット): 攻撃はしない。持ち主から grabRange(e) 以内に散らばった落とし物へ自分で飛んで行き、
@@ -213,8 +216,8 @@ const EQUIPS = {
     desc: "花びらで作った小さなボット。遠くに散らばった素材まで飛んで行って吸い込み、自機へ送り届ける。",
     grab: lvTable(240, 480), suck: 36, grabMul: 100, speed: 430,
     awake: { name: "回収範囲", key: "grabMul", per: 10, unit: "%" },   // 覚醒 10 で 200% (Lv100 で 960 = 40 ブロック・吸い込む範囲 72)
-    cost: { flower: 30 },
-    up: rampCost(99, { flower: [4, 11], water: [14, 41] }),   // 花と水 (花に水をやる。花は星に少ないので、水で量を出す)
+    cost: { flower: 200 },
+    up: rampCost(99, { flower: [2, 7], water: [14, 41] }),   // 花と水 (花に水をやる。花は星に少ないので、水で量を出す)
   },
 
   /* ---------- 使い道の無かった地表の素材 (氷・珊瑚・雪・腐葉土・果実) の武器 (ユーザーの指示) ----------
@@ -231,8 +234,8 @@ const EQUIPS = {
     shot: { mode: "ray", range: 190, r: 3, snd: "gun/ice" },
     muzzles: [[27, 0]],
     awake: { name: "貫通", key: "pierce", per: 1, unit: "個" },
-    cost: { ice: 30 },
-    up: rampCost(99, { ice: [3, 8] }),   // 氷だけ (雪の山脈の氷の柱と凍った湖)
+    cost: { ice: 220 },
+    up: rampCost(99, { ice: [2, 4] }),   // 氷だけ (雪の山脈の氷の柱と凍った湖)
   },
   /* コーラルブーメラン (サブウェポン): 両翼から珊瑚のブーメランを投げる (game/throw.js)。外へふくらみながら reach まで飛び、船へ戻って来る。
      ブロックを突き抜け、飛んでいる間 1 秒に tick 回、半径 radius に触れたブロック全部に当てる (行きと帰りの 2 回通る)。**帰りは威力 backMul 倍**。hits = 1 回投げて当たる数の目安 (掘る力)
@@ -245,8 +248,8 @@ const EQUIPS = {
     shot: { mode: "boom", range: 120, r: 7, tick: 10, hits: 8, snd: "gun/coral" },
     muzzles: [[6, -11], [6, 11]],
     awake: { name: "大きさ・射程", key: "radius", per: 1, pct: true, key2: "reach", per2: 12, pct2: true },   // 覚醒 10 で 大きさ 243%・射程 200%
-    cost: { coral: 40 },
-    up: rampCost(99, { coral: [4, 12] }),   // 珊瑚だけ (さんごの海)
+    cost: { coral: 300 },
+    up: rampCost(99, { coral: [2, 6] }),   // 珊瑚だけ (さんごの海)
   },
   /* スノーボール (サブウェポン): 両翼の筒から雪玉を転がす (game/throw.js)。惑星の中心へ落ち、地面の上を進む向きへ転がり続ける。
      1 秒に tick 回、触れているブロック全部に当て、当てるたびに大きくなる (startR → radius)。roll 秒たつと砕け、まわりに威力 × burstMul を 1 回
@@ -259,8 +262,8 @@ const EQUIPS = {
     shot: { mode: "snow", range: 170, r: 5, speed: 230, tick: 4, hits: 4, snd: "gun/snow" },
     muzzles: [[8.5, -11], [8.5, 11]],
     awake: { name: "大きさ・時間", key: "radius", per: 1.2, pct: true, key2: "roll", per2: 0.15, unit2: "秒" },   // 覚醒 10 で 大きさ 220%・4 秒
-    cost: { snow: 40 },
-    up: rampCost(99, { snow: [3, 9] }),   // 雪だけ (雪の山脈)
+    cost: { snow: 260 },
+    up: rampCost(99, { snow: [2, 4] }),   // 雪だけ (雪の山脈)
   },
   /* ワームボット (ボット): 土にもぐる小さなミミズ (game/worm.js)。持ち主から range 以内のブロックへ、体をくねらせて突っ込み、ブロックの中を掘り進む。
      頭と体の節が、それぞれ下にあるブロックに 1 秒に hz 回かみつく (節が多いほど、いっぺんにたくさん掘る)。ボットなので耐久は使わない
@@ -271,8 +274,8 @@ const EQUIPS = {
     desc: "腐葉土で育った、機械のミミズ。ブロックの中へもぐり込み、体じゅうでかじって進む。",
     dmg: lvTable(1, 100), hz: 4, range: 150, speed: 170, worm: true, segs: 4,
     awake: { name: "体の節", key: "segs", per: 1, unit: "節" },
-    cost: { humus: 30 },
-    up: rampCost(99, { humus: [3, 8] }),   // 腐葉土だけ (大樹の森と湿原)
+    cost: { humus: 240 },
+    up: rampCost(99, { humus: [2, 4] }),   // 腐葉土だけ (大樹の森と湿原)
   },
   /* フルーツボム (ボム): 土爆弾と同じようにまき (game/bomb.js)、はじけると種が seeds 個、外へ飛び散る。
      種は跳ねるように落ちてブロックに当たり、半径 seedR に 威力 × seedPct ÷ 100 (1 以上) を 1 回当ててはじける。覚醒すると種が 1 つ増える。強化は果実だけ */
@@ -283,8 +286,8 @@ const EQUIPS = {
     dmg: lvTable(1, 170), hz: 1, radius: 16, throwV: 90, range: 440, count: 1,
     seeds: 3, seedR: 11, seedPct: 60, seedRange: 190,
     awake: { name: "種", key: "seeds", per: 1, unit: "個" },   // 覚醒 10 で 13 個
-    cost: { fruit: 30 },
-    up: rampCost(99, { fruit: [3, 9] }),   // 果実だけ (大樹の森と林の木)
+    cost: { fruit: 270 },
+    up: rampCost(99, { fruit: [2, 4] }),   // 果実だけ (大樹の森と林の木)
   },
 };
 for (const k in EQUIPS) EQUIPS[k].key = k;
@@ -302,15 +305,24 @@ const weaponMaxAwake = e => e.awake ? Math.floor(weaponMaxLv(e) / AWAKE_EVERY) :
    up の表のその段を { frag: 個数 } に置きかえる (強化の費用の表の中で、FRAG_KEY だけは素材ではなく state.frag)。
    フラグメントの使い道はサブ機 (data/station.js の SUB_COSTS) と分け合うので、星核までに出せる数 (check.js の「10. バランス」) と合わせて決める */
 const FRAG_KEY = "frag";
-/* 値段はなだらかに (ユーザーの声「インフレ」: 前は 50 → 2,210 で、はじめの覚醒が安すぎて地表の間に Lv80 台まで上がった)。
-   フラグメントは掘りやすい地表でたくさん出て、深い所では少ししか出ないので、あとの覚醒をあまり高くすると後半に止まる */
-const AWAKE_FRAG = [500, 550, 600, 650, 700, 750, 800, 850, 900, 950];
+/* 値段はかなり高く (ユーザーの声「フラグメントの必要個数はかなり多く」: 前は 500 → 950。1 つの武器の覚醒しきりで 7,250 → 21,600)。
+   フラグメントは星核までに 約 8 万しか出ないので、全部の武器は覚醒しきれない (よく使う武器を選んで覚醒する)。
+   あとの覚醒をあまり高くすると、深い所 (フラグメントが少ししか出ない) で強化が止まる。check.js の「10. バランス」で見る */
+const AWAKE_FRAG = [800, 1000, 1200, 1500, 1800, 2200, 2600, 3000, 3500, 4000];
 for (const k in EQUIPS){
   const e = EQUIPS[k];
   if (e.awake) for (let a = 1; a * AWAKE_EVERY <= weaponMaxLv(e); a++) e.up[a * AWAKE_EVERY - 2] = { [FRAG_KEY]: AWAKE_FRAG[a - 1] };
 }
 // 覚醒の段か (lv → lv + 1 の強化で覚醒する)
 const awakeStep = (e, lv) => !!e.awake && (lv + 1) % AWAKE_EVERY === 0;
+/* 覚醒は深く掘り進むほど先まで開く (ユーザーの声「連続して超強化はしづらく・星核にたどり着くころに、ようやく最大の覚醒ができるように」)。
+   覚醒 n 回目には、惑星を AWAKE_DIG[n − 1] まで掘っていること (data/planet.js の digAt。地層の番号 + その地層を掘った割合: 2.6 = 深い層を 60%)。
+   地表で 覚醒 3 まで (地表を 60%・90% 掘ると 2・3) → 浅い層を 30% ずつで 6 まで → 深い層で 9 まで → 深い層を 90% 掘る (地底 = 星核の地層の手前) と 10。
+   フラグメントは柔らかい地表でいちばん早く集まるので、値段だけでは 1 つの武器へ注いで一気に覚醒しきれてしまう (これで止める) */
+const AWAKE_DIG = [0, 0.6, 0.9, 1.3, 1.6, 1.9, 2.3, 2.6, 2.8, 2.9];
+// 覚醒の段 (lv → lv + 1) に要る掘り進み (覚醒の段でなければ 0) / まだ掘りたりないか
+const awakeDig = (e, lv) => awakeStep(e, lv) ? AWAKE_DIG[(lv + 1) / AWAKE_EVERY - 1] : 0;
+const awakeLocked = (e, lv) => !digAt(awakeDig(e, lv));
 // 性能 (覚醒で強くなる性能なら、その分を足す。2 つ目の性能 key2 も)。毎フレーム呼んでよい (何も作らない)
 function weaponStat(e, key, lv){
   const a = e.awake;
@@ -424,7 +436,7 @@ function upCost(key){
   const lv = weaponLv(e);
   return lv < weaponMaxLv(e) ? e.up[lv - 1] : null;
 }
-const canUpgrade = key => { const c = upCost(key); return !!c && hasMats(c); };
+const canUpgrade = key => { const c = upCost(key); return !!c && hasMats(c) && !awakeLocked(EQUIPS[key], weaponLv(EQUIPS[key])); };
 function upgradeItem(key){
   if (!atBase() || !canUpgrade(key)) return false;
   payMats(upCost(key));

@@ -55,8 +55,8 @@ function blockAlive(gx, gy){
 const SURFACE_D = 7.5;       // 地表の厚さ (草原の草の厚さと同じ。草の下からが地中)
 const LAYERS = [
   { name: "地表",   d: -Infinity, hp: 1 },
-  { name: "浅い層", d: SURFACE_D, hp: 180 },   // (少しずつ強くなるように武器の強化をなだらかにしたので、250 / 280 / 350 から下げた)
-  { name: "深い層", d: 26,        hp: 200 },
+  { name: "浅い層", d: SURFACE_D, hp: 120 },   // (少しずつ強くなるように武器の強化と覚醒をなだらかにしたので、250 / 280 / 350 → 180 / 200 → 120 / 140 と下げた)
+  { name: "深い層", d: 26,        hp: 140 },
   { name: "地底",   d: 60,        hp: 250 },   // 岩盤と星核もここ
 ];
 const PRESS_MAX = 2000;      // 上の地層が手つかずのときの地圧
@@ -82,6 +82,11 @@ function layerRecount(){
 }
 // いま掘っている地層 (上から見て、まだ残っている最初の地層)
 function layerNow(){ let k = 0; while (k < LAYERS.length - 1 && layers.left[k] <= 0) k++; return k; }
+/* 掘り進んだ所 v = 地層の番号 + その地層を掘った割合 (0.3 = 地表を 30%・1.9 = 浅い層を 90%)。
+   武器の覚醒の条件 (data/equipment.js の AWAKE_DIG。ユーザーの声「星核にたどり着くころに、ようやく最大の覚醒ができるように」)。
+   上の地層は地圧があるので先に掘ってある (地層 k の割合だけを見る) */
+const layerDug = k => layers.total[k] ? 1 - layers.left[k] / layers.total[k] : 1;   // 地層 k の掘った割合 (0〜1)
+const digAt = v => { const k = Math.floor(v); return layerDug(k) >= v - k - 1e-9; };   // v まで掘ったか
 // いまの武器 (威力 dmg) を止める硬さ = 素材の装甲 + 地圧。毎フレーム呼んでよい
 const cellAr = i => MAT_AR[ORIG[i]] + layers.press[LAYER[i]];
 // 威力 dmg で セル i に入るダメージ (1 以上の整数)。pierce = 装甲を無視する (毒。地圧は無視できない)
