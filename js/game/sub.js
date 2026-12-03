@@ -9,6 +9,7 @@
 
    サブ機のきまり (ユーザーの指示: 完全に独立して、自機と同じように 採掘 → 素材を持ち帰る → 耐久を回復 をくり返す)
    - 宇宙基地でフラグメントで買う (subBuy)。値段は 1 機目から順に SUB_COSTS (data/station.js: 1,000 / 10,000 / 30,000 / 60,000)。
+     解放できる数はステージごと (SUB_STAGE_MAX: はじまりの星では 1 機まで = ユーザーの指示)。しくみは 4 機まで動く
      右パネルの「機体」のタブ (ui/panel.js)。発着台は基地の誘導路の上に横に並ぶ (SUB_PAD_DX)
    - 持っているサブ機は state.subs (1 機 = { x, y, angle, hp, equip, cargo })。動きの状態は subs[k] (セーブしない)
    - 装備は、どの機体も付けていない装備 (予備) を付ける (装備モーダルの見出しで機体を切り替える: ui/equip-modal.js)。
@@ -158,9 +159,11 @@ function subFresh(){ return { x: NaN, y: NaN, angle: Math.PI / 2, hp: NaN, equip
   });
 })();
 
-// 次に買うサブ機の値段 (もう 4 機持っていれば 0)
-const subNextCost = () => subCount() < SUB_MAX ? SUB_COSTS[subCount()] : 0;
-const canBuySub = () => subCount() < SUB_MAX && state.frag >= subNextCost();
+// いまのステージで解放できるサブ機の数 (はじまりの星では 1 機。data/station.js の SUB_STAGE_MAX)
+const subLimit = () => Math.min(SUB_MAX, SUB_STAGE_MAX[0]);
+// 次に買うサブ機の値段 (もう解放できる分を持っていれば 0)
+const subNextCost = () => subCount() < subLimit() ? SUB_COSTS[subCount()] : 0;
+const canBuySub = () => subCount() < subLimit() && state.frag >= subNextCost();
 // 買う (宇宙基地でだけ)。新しいサブ機は自分の発着台に満タンで来る
 function subBuy(){
   if (!atBase() || !canBuySub()) return false;

@@ -66,7 +66,7 @@ function itemCostAt(t, lv){
     case "hull": return lv < HULL.length ? HULL[lv].cost : null;
     case "cargo": return lv < CARGO.length ? CARGO[lv].cost : null;
     case "coat": return lv < COAT.length ? COAT[lv].cost : null;
-    case "subs": return SUB_COST_MAPS[lv] || null;
+    case "subs": return lv < subLimit() ? SUB_COST_MAPS[lv] : null;
     default: return lv < facMaxLv(t.key) ? FACILITIES[t.key].up[lv - 1] : null;
   }
 }
@@ -160,7 +160,7 @@ function renderTiles(){
 }
 function tileHTML(t, sel, ready){
   const lv = itemLv(t), cost = itemCostAt(t, lv), eq = t.kind === "equip", own = !eq || lv > 0, sn = eq && own ? onSub(t.key) : 0;
-  const lvText = t.kind === "subs" ? `${lv}/${SUB_MAX}` : !own ? "制作" : cost ? "Lv" + lv : "MAX";
+  const lvText = t.kind === "subs" ? `${lv}/${subLimit()}` : !own ? "制作" : cost ? "Lv" + lv : "MAX";
   return `<button class="ptab${sel ? " on" : ""}${own ? "" : " none"}${ready ? ready > 1 ? " now" : " soon" : ""}${cost ? "" : " max"}" role="tab" aria-selected="${sel}" data-tab="${t.key}" aria-label="${itemName(t)}">`
     + (eq && own ? isEquipped(t.key) ? `<i class="ut-eq"></i>` : sn ? `<i class="ut-eq sub">${sn}</i>` : "" : "")
     + `<span class="pt-ico">${itemArt(t, "pt-svg")}</span>`
@@ -229,7 +229,7 @@ function renderDetail(){
   else if (t.kind === "fac"){ const f = FACILITIES[t.key], u = v => (f.pre || "") + v + f.unit; eff = effLine(f.stat, u(facVal(t.key)), cost ? u(facVal(t.key, lv + 1)) : ""); }
   else extra = `<div class="ud-subs">${state.subs.map((S, k) => subRowHTML(k)).join("")}</div>`;
   panelEl.bulk = bulkCount(t);
-  const lvTag = t.kind === "subs" ? `${lv}/${SUB_MAX}` : own ? "Lv" + lv : "";
+  const lvTag = t.kind === "subs" ? `${lv}/${subLimit()}` : own ? "Lv" + lv : "";
   setHTML($("tabBody"), `<div class="up-card${own ? " own" : ""}${ready > 1 ? " ready" : ""}${wake ? " wake" : ""}${panelEl.awoke === t.key ? " awoke" : ""} k-${t.kind}" id="udCard">
     <div class="ud-head"><div class="uc-art">${itemArt(t, "uc-svg")}</div>
       <div class="uc-main"><div class="uc-name">${itemName(t)}${lvTag ? `<em class="uc-lv">${lvTag}</em>` : ""}</div>${eff}</div></div>

@@ -218,7 +218,7 @@ function boot(){
     FACILITIES, FAC_KEYS, facLv, facVal, crystal, cpanel, CRYSTAL_X, CRYSTAL_Y, CRYSTAL_HP, CRYSTAL_AR, CRYSTAL_RY, CRYSTAL_CRACKS, crystalDmg, crystalStage, RESCUE_SEC, BANK_XP_SEC, cargoAdd, get cargoOpen(){ return cargoOpen; },
     drops, DROP_MAX, DROP_FRAG, DROP_MAG_R, DROP_MAG_KEEP, DROP_STACK_MAX, DROP_DRAW_CAP, dropMagR, dropArt, spawnDrop, updateDrops, drawDrops, dropsSave, dropsLoad, dropsClear, dropsWake, saveState, cargoFull, cargoAddN,
     LAYER, LAYERS, PRESS_MAX, SURFACE_D, layers, layerRecount, layerNow, cellAr, cellDmg, cellMaxHp, ANG_H, angIdx, GEN, BACK, DEAD, isAir, savePlanet, loadPlanet, water, updateWater, waterWakeAll, WATER_HZ, WATER_MOVES, destroyCell, BASE_LOW, BASE_CLEAR_ANG, surfaceR, get planetCv(){ return planetCv; },
-    subs, SHIPS, SUB_M, SUB_MAX, SUB_COSTS, subBuy, canBuySub, subNextCost, subCount, updateSubs, subMaxHp, subCap, subStatus, subRescueStart, nav, NAV_WALL, SUB_PAD_Y, FRAG_COST, FRAG_CHARGE_MAX,
+    subs, SHIPS, SUB_M, SUB_MAX, SUB_COSTS, SUB_STAGE_MAX, subLimit, subBuy, canBuySub, subNextCost, subCount, updateSubs, subMaxHp, subCap, subStatus, subRescueStart, nav, NAV_WALL, SUB_PAD_Y, FRAG_COST, FRAG_CHARGE_MAX,
     FRAG_KEY, AWAKE_FRAG, AWAKE_DIG, awakeDig, awakeLocked, digAt, layerDug, rampCost, costHave, SLOT_KEYS, grabRange, grabSuck, dropCol, dropFlowerCol, dropNearestFor, flowerFly,
     hitstop, hitKill, hitPunch, hitstopStep, hitstopCommit, hitCam, drawHitFx, HITSTOP_SHARE, HITSTOP_TANK, HITSTOP_MAX, setHitOwn: n => { hitOwn = n; }, hitOwnNow: () => hitOwn, hitCamNow: () => [camX, camY],
     frost, FROZEN, FROST_MAX, frostClear, freezeCell, updateFrost, rang, RANG_MAX, snowB, SNOWB_MAX, throwsClear, updateThrows, gunRange, WORM_MAX, COAT, coatLv, coatPct, coatStage, coatUpgrade, coatApply, navMulBuild,
@@ -1827,7 +1827,7 @@ if (!QUICK){
     const p = G.player, S = G.state, M = G.SUB_M, W = S.wlv, C0 = G.SUB_COSTS[0];
     const sub = G.subs[0];
     // 買う: 宇宙基地でだけ・フラグメントが足りるときだけ
-    check(G.SUB_MAX === 4 && G.SUB_COSTS.join() === "1000,10000,30000,60000", `サブ機は 4 機まで (値段 ${G.SUB_COSTS.map(c => c.toLocaleString()).join(" / ")})`);
+    check(G.SUB_MAX === 4 && G.SUB_COSTS.join() === "1000,10000,30000,60000" && G.subLimit() === 1, `サブ機のしくみは 4 機まで (値段 ${G.SUB_COSTS.map(c => c.toLocaleString()).join(" / ")})・はじまりの星で解放できるのは 1 機`);
     S.frag = C0 - 1; goBase();
     check(!G.canBuySub() && !G.subBuy(), `フラグメントが ${C0.toLocaleString()} に足りなければ買えない`);
     S.frag = C0 + 7; leaveBase();
@@ -1841,8 +1841,11 @@ if (!QUICK){
     const Sb = S.subs[0];
     check(G.subCount() === 1 && S.frag === 7 && sub.mode === M.DOCK && Math.hypot(sub.x - sub.padX, sub.y - sub.padY) < 1 && Sb.hp === G.subMaxHp(),
       `サブ機を ${C0.toLocaleString()} フラグメントで買うと、基地の発着台に満タン (耐久 ${Sb.hp}) で来る`);
-    check(G.subNextCost() === G.SUB_COSTS[1] && (B.els.tabBody._html || "").includes("data-subequip=\"0\"") && (B.els.tabBody._html || "").includes(`/${G.fmt(G.SUB_COSTS[1])}<`),
-      `サブ機の詳細に買ったサブ機 (様子・装備) と、次の 1 機 (${G.SUB_COSTS[1].toLocaleString()})`);
+    S.frag = 999999; pick("hull"); pick("subs");
+    check(!G.subNextCost() && !G.canBuySub() && !G.subBuy() && G.subCount() === 1 && (B.els.tabBody._html || "").includes("data-subequip=\"0\"") && (B.els.tabBody._html || "").includes("1/1<")
+      && B.els.udBuy.hidden && !B.els.udMax.hidden,
+      "はじまりの星ではサブ機は 1 機まで: 2 機目はフラグメントがあっても買えない (詳細に買ったサブ機と 1/1)");
+    S.frag = 7;
     check(G.subs.every(s => !G.NAV_WALL[G.w2g(s.padY) * G.D + G.w2g(s.padX)] && G.insideBase(s.padX, s.padY)) && new Set(G.subs.map(s => s.padX)).size === 4
       && G.NAV_WALL[G.w2g(G.BASE_Y + G.BASE_TOP + 8) * G.D + G.w2g(G.BASE_X)] && !G.NAV_WALL[G.w2g(G.BASE_Y + G.BASE_BOT - 8) * G.D + G.w2g(G.BASE_X)],
       "4 機の発着台は基地の中に横に並ぶ・道さがしは基地の壁を通らない (門は通れる)");
@@ -1977,9 +1980,10 @@ if (!QUICK){
         `サブ機の耐久が尽きると、積み荷の ${G.DROP_PCT}% (${lie} 個) をその場に落とし、基地へ引き戻されて残りを倉庫へ`);
       G.dropsClear();
     }
-    // 7) 4 機そろえる: 値段は順に上がり、4 機で買い止め。それぞれ別の武器で同時に動いても、詰まらず・耐久を切らさず・重くならない
+    // 7) 4 機そろえる (次のステージのぶん。しくみを見るため上限を 4 にする): 値段は順に上がり、4 機で買い止め。それぞれ別の武器で同時に動いても、詰まらず・耐久を切らさず・重くならない
     {
       goBase();
+      const lim0 = G.SUB_STAGE_MAX[0]; G.SUB_STAGE_MAX[0] = G.SUB_MAX;
       let paid = true;
       for (let k = 1; k < G.SUB_MAX; k++){ S.frag = G.SUB_COSTS[k]; paid = paid && G.subBuy() && S.frag === 0; }
       S.frag = 999999;
@@ -2004,6 +2008,7 @@ if (!QUICK){
       for (let k = 1; k < 4; k++) for (const q of G.SLOT_KEYS) G.unequipSlot(q, S.subs[k].equip);
       runSub(60 * 2, () => G.subs.slice(1).every(s => s.docked));
       G.equipItem("drill_starter", "nose", Sb.equip);
+      G.SUB_STAGE_MAX[0] = lim0;
     }
     // 8) 水はサブ機に流れ込まない・保存して読み込んでも残る
     {
@@ -2692,7 +2697,7 @@ head("9. アセット図鑑");
    - 耐久と積載量の先に尽きた方で帰る。行き帰り 20 秒 + 深さ 1 ブロックに 0.2 秒 (サブ機は高速移動しないので 45 秒 + 0.3 秒) と、修復の時間
    寄り道・探索・迷う時間は入らないので、実際のプレイはこの 1.5〜2 倍ほどかかる */
 const EST_CLEAR = 0.96;
-const EST_SUB_SAVE = 2;   // 見積もりで、覚醒より先に貯めて買うサブ機の数 (1 機目 1,000・2 機目 10,000)
+const EST_SUB_SAVE = 2;   // 見積もりで、覚醒より先に貯めて買うサブ機の数 (1 機目 1,000・2 機目 10,000。解放できる数 subLimit() まで)
 function estimateCore(G, maxSubs){
   const NM = G.MATS.length, E = G.EQUIPS, F = G.FACILITIES, FK = G.FRAG_KEY, NL = G.LAYERS.length, wk = Object.keys(E);
   const cnt = [...Array(NL)].map(() => new Float64Array(NM)), hps = [...Array(NL)].map(() => new Float64Array(NM)), tot = new Float64Array(NL), mulS = new Float64Array(NL), depS = new Float64Array(NL);
@@ -2832,13 +2837,13 @@ head("10. バランス (星核までの道のり)");
   check(!over.length, over.length ? `使う素材が星にある量の ${BUDGET.costShare * 100}% を超える: ${over.map(([m, r]) => `${name(m)} ${(r * 100).toFixed(0)}%`).join("・")}`
     : `制作と強化に使う素材は、星にある量の ${BUDGET.costShare * 100}% 以内 (多いもの: ${shares.map(([m, r]) => `${name(m)} ${(r * 100).toFixed(0)}%`).join("・")})`);
   // 10-2. 星核までの時間の見積もり (地層を上から順に掘りつくす)
-  const t0 = performance.now(), est = estimateCore(G, G.SUB_MAX), solo = estimateCore(G, 0), ms = performance.now() - t0;
+  const t0 = performance.now(), est = estimateCore(G, G.subLimit()), solo = estimateCore(G, 0), ms = performance.now() - t0;
   est.phase.forEach((p, k) => {
     console.log(`    ${G.LAYERS[k].name} (HP × ${G.LAYERS[k].hp}): ${p.h.toFixed(1)}h・自機の武器で平均のブロック 1 つ ${p.first.toFixed(1)} → ${p.last.toFixed(1)} 秒・終わるころ 自機 Lv${p.me}・耐久 ${p.hp.toLocaleString()}・船体 ${p.hull}・積載量 ${p.cargo}・修復 ${p.dock}・サブ機 ${p.subs}`);
     console.log(`        ${Object.keys(p.lv).map(w => `${G.EQUIPS[w].name} ${p.lv[w]}`).join(" / ")}`);
   });
   const frags = Math.floor(est.items / G.FRAG_COST), perAwk = G.AWAKE_FRAG.reduce((a, b) => a + b, 0), all = Math.floor(G.PLANET_TOTAL / G.FRAG_COST);
-  console.log(`    フラグメント: 星核までに 約 ${frags.toLocaleString()}・星全部で ${all.toLocaleString()} (武器 1 つの覚醒しきり ${perAwk.toLocaleString()}・サブ機 4 機 ${G.SUB_COSTS.reduce((a, b) => a + b, 0).toLocaleString()})。サブ機は ${est.subAt.map((h, k) => `${k + 1} 機目 ${h.toFixed(1)}h`).join(" / ")}`);
+  console.log(`    フラグメント: 星核までに 約 ${frags.toLocaleString()}・星全部で ${all.toLocaleString()} (武器 1 つの覚醒しきり ${perAwk.toLocaleString()}・サブ機 ${G.subLimit()} 機まで ${G.SUB_COSTS.slice(0, G.subLimit()).reduce((a, b) => a + b, 0).toLocaleString()})。サブ機は ${est.subAt.map((h, k) => `${k + 1} 機目 ${h.toFixed(1)}h`).join(" / ")}`);
   const [slo, shi] = BUDGET.subShare, sh = est.subAt.length ? est.subAt[0] / est.hours : Infinity;
   check(sh >= slo && sh <= shi && all >= G.SUB_COSTS.reduce((a, b) => a + b, 0), `1 機目のサブ機 (${G.SUB_COSTS[0].toLocaleString()}) は 約 ${est.subAt[0]?.toFixed(1)} 時間で買える (星核までの ${(sh * 100).toFixed(0)}%。目安 ${slo * 100}〜${shi * 100}%)・4 機とも星のブロックで買える`);
   check(solo.hours > est.hours * BUDGET.subGain, `サブ機が前提の硬さ: サブ機なしだと 約 ${solo.hours.toFixed(1)} 時間 (${(solo.hours / est.hours * 100 - 100).toFixed(0)}% 長い。目安 ${Math.round(BUDGET.subGain * 100 - 100)}% 以上)`);
@@ -2847,10 +2852,10 @@ head("10. バランス (星核までの道のり)");
   // 最大の覚醒は星核にたどり着くころ (ユーザーの声): 開くのは星核までの BUDGET.awakeLate より後・1 つの武器に注げば星核までのフラグメントで払える
   {
     const D = G.AWAKE_DIG, lastAt = (est.trace.find(r => r.dig >= D[D.length - 1] - 1e-9) || { t: Infinity }).t;
-    const spare = frags - G.SUB_COSTS.slice(0, EST_SUB_SAVE).reduce((a, b) => a + b, 0);
+    const nSave = Math.min(EST_SUB_SAVE, G.subLimit()), spare = frags - G.SUB_COSTS.slice(0, nSave).reduce((a, b) => a + b, 0);
     console.log(`    覚醒が開く: ${D.map((v, i) => `${i + 1} 回目 ${(est.trace.find(r => r.dig >= v - 1e-9) || { t: NaN }).t.toFixed(1)}h`).join("・")}・星核までの覚醒 ${Object.keys(est.trace[est.trace.length - 1].lv).reduce((a, k) => a + G.weaponAwake(G.EQUIPS[k], est.trace[est.trace.length - 1].lv[k] || 1), 0)} 回`);
     check(lastAt >= est.hours * BUDGET.awakeLate && perAwk <= spare,
-      `最大の覚醒は星核のころ: 開くのは 約 ${lastAt.toFixed(1)} 時間 (星核までの ${(lastAt / est.hours * 100).toFixed(0)}%。目安 ${BUDGET.awakeLate * 100}% より後)・1 つの武器の覚醒しきり ${perAwk.toLocaleString()} は星核までのフラグメント (サブ機 ${EST_SUB_SAVE} 機のあと ${spare.toLocaleString()}) で払える`);
+      `最大の覚醒は星核のころ: 開くのは 約 ${lastAt.toFixed(1)} 時間 (星核までの ${(lastAt / est.hours * 100).toFixed(0)}%。目安 ${BUDGET.awakeLate * 100}% より後)・1 つの武器の覚醒しきり ${perAwk.toLocaleString()} は星核までのフラグメント (サブ機 ${nSave} 機のあと ${spare.toLocaleString()}) で払える`);
   }
   // 10-3. 少しずつ強くなるか (見積もりの出撃ごとの記録 est.trace で見る)
   {
