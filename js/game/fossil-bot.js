@@ -131,6 +131,12 @@ function sonarAlive(k, now, keep){
   return true;
 }
 const sonarKeep = () => EQUIPS.bot_trilo.keep;
+// 印と音の輪を全部消す (弱点看破も。点検で時刻を巻き戻したとき)
+function sonarClear(){
+  const S = sonar;
+  for (let k = 0; k < SONAR_MAX; k++){ const i = S.i[k]; if (i >= 0){ S.on[i] = 0; WEAK[i] = 0; S.i[k] = -1; } }
+  S.n = 0; S.pt.fill(-1e9);
+}
 // 消えた印をまとめて外す (1 秒に 1 回。描いていない間も弱点看破が残らないように。game/bot.js の updateBot から)
 function sonarSweep(now){
   if (sonar.n <= 0 || now < sonar.sweepAt) return;

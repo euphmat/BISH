@@ -5,7 +5,7 @@
    - 星核砲は宇宙基地の真上 (CANNON_DY) に浮かぶ砲台。宇宙基地そのものには手を加えない。数字は data/station.js の CANNON_*
    - 組み上げ (cannonBuild) は宇宙基地で、星核で 1 段ずつ (右パネルの「基地」の枠)。段ごとに砲台の部品が増える (svg/cannon.js の base/cannon)
    - 完成すると、自機が宇宙基地に入港している間、共鳴が CANNON_CHARGE あれば CANNON_CD 秒ためて撃つ (cannonFire):
-     大水晶に CANNON_DMG − 装甲 を 1 回。共鳴を CANNON_CHARGE 使い、同じ数のフラグメントがはじけ出る (共鳴 1 でフラグメント 1 は武器と同じ)
+     大水晶に CANNON_DMG − 装甲 を 1 回。共鳴を CANNON_CHARGE 使い、その FRAG_YIELD 倍のフラグメントがはじけ出る (共鳴 1 でフラグメント FRAG_YIELD は武器と同じ)
    - 大水晶が砕けると (game/crystal.js の crystalBreak → cannonCrystalBroke)、少しあとに旅立ちの画面 (ui/travel.js) を出す。
      「次の星へ」で starTravel: 星の番号を進め、惑星・大水晶・星核砲・落とし物・残骸を新しくして、読み込み直す。
      レベル・装備・倉庫・フラグメント・サブ機・増設基地の段・化石の図鑑はそのまま。積み荷と格納庫・輸送便の中身は倉庫へ入れてから出る
@@ -37,14 +37,14 @@ function updateCannon(dt, now){
   if (cannon.charge >= 1) cannonFire(now);
 }
 
-// 撃つ: 大水晶に 1 回 (共鳴 CANNON_CHARGE を使い、同じ数のフラグメントがはじけ出る)
+// 撃つ: 大水晶に 1 回 (共鳴 CANNON_CHARGE を使い、その FRAG_YIELD 倍のフラグメントがはじけ出る)
 function cannonFire(now){
   cannon.charge = 0; cannon.firedAt = now; cannon.shots++;
   const x = CRYSTAL_X, y = CRYSTAL_Y - CRYSTAL_RY * 0.6, d = Math.min(state.crystalHp, crystalDmg(CANNON_DMG));
   state.crystalHp -= d;
   state.fragCharge -= CANNON_CHARGE * FRAG_COST;
   crystal.hitAt = now; crystal.fragAt = now; crystal.fragN += CANNON_CHARGE;
-  for (let k = 0; k < 8; k++) spawnFragDrop(x, y, CRYSTAL_X, CRYSTAL_Y, CANNON_CHARGE / 8, now, 1.6);   // (120 ÷ 8 = 15 ずつ)
+  for (let k = 0; k < 8; k++) spawnFragDrop(x, y, CRYSTAL_X, CRYSTAL_Y, CANNON_CHARGE * FRAG_YIELD / 8, now, 1.6);   // (120 × 3 ÷ 8 = 45 ずつ)
   spawnDmgPopAt(x, y, d, "copper", state.crystalHp <= 0, now);
   crystalFxChip(x, y, 2, now);
   hitPunch(x, y, 1.1);

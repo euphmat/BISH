@@ -32,7 +32,7 @@ const REPAIR_RATE = 5;      // 宇宙基地で 1 秒に回復する耐久 (修�
 
 // 船体の段: hp = 耐久の上乗せ / cost = その段へ上げるのに使う素材 (Lv 1 は最初から)。土と粘土だけ (ユーザーの指示)
 const HULL_HP = [0, 5, 20, 40, 45, 60, 80, 85, 105, 130, 140, 160, 190, 200, 225, 260, 270, 300, 340, 350, 385, 430, 445, 480, 530, 545, 590, 650];
-const HULL_COST = rampCost(HULL_HP.length - 1, { soil: [40, 1600], clay: [28, 1120] });
+const HULL_COST = rampCost(HULL_HP.length - 1, { soil: [40, 1600], clay: [32, 1310] });
 const HULL = HULL_HP.map((hp, i) => i ? { hp, cost: HULL_COST[i - 1] } : { hp });
 
 const hullLv = () => clamp(Math.floor(state.hullLv) || 1, 1, HULL.length);
@@ -53,7 +53,7 @@ function hullUpgrade(){
    cap = 積める個数 / cost = その段へ上げるのに使う素材 (Lv 1 は最初から)。木材だけ (ユーザーの指示)
    序盤のやわらかい層ではすぐ満杯になり、後半はドリルが強くなって1回の出撃で掘る数が増えるので、大きく伸ばす */
 const CARGO_CAP = [60, 65, 80, 100, 105, 125, 150, 160, 185, 220, 230, 260, 300, 315, 350, 400, 420, 470, 550, 580, 645, 750, 785, 870, 1000, 1040, 1145, 1300];
-const CARGO_COST = rampCost(CARGO_CAP.length - 1, { wood: [44, 218] });   // なだらかに (少しずつ大きくなるように。前は 18 → 336 で、はじめの段が安すぎた)
+const CARGO_COST = rampCost(CARGO_CAP.length - 1, { wood: [54, 268] });   // なだらかに (少しずつ大きくなるように。前は 18 → 336 で、はじめの段が安すぎた)
 const CARGO = CARGO_CAP.map((cap, i) => i ? { cap, cost: CARGO_COST[i - 1] } : { cap });
 const cargoLv = () => clamp(Math.floor(state.cargoLv) || 1, 1, CARGO.length);
 const cargoCap = lv => CARGO[(lv || cargoLv()) - 1].cap;
@@ -96,7 +96,7 @@ coatApply();
    石炭は地表の岩の露頭と、浅い層の土を横切る石炭の筋で手に入る (data/planet.js)。深い所ほど多い。
    高速移動で減る耐久は倍率に比例 (boostEnergy): 同じ距離を進むのに使う耐久は倍率によらず同じ (遅いうちに耐久ばかり減る、にしない) */
 const BOOST_MULS = [2, 2.4, 2.8, 3.2, 3.6, 4, 4.5, 5, 5.5, 6, 6.6, 7.2, 7.8, 8.4, 9, 9.7, 10.4, 11.1, 11.8, 12.5];
-const BOOST_COST = rampCost(BOOST_MULS.length - 1, { coal: [6, 64] });   // 石炭だけ (はじめは露頭の分で数段・あとは深い所の石炭で)
+const BOOST_COST = rampCost(BOOST_MULS.length - 1, { coal: [10, 600] });   // 石炭だけ (はじめは露頭の分で数段・あとは深い所の石炭で。最終バランスで、星の石炭の 7 割を使うように)
 const BOOST = BOOST_MULS.map((mul, i) => i ? { mul, cost: BOOST_COST[i - 1] } : { mul });
 const boostLv = () => clamp(Math.floor(state.boostLv) || 1, 1, BOOST.length);
 const boostMul = lv => BOOST[(lv || boostLv()) - 1].mul;

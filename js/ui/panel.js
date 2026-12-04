@@ -353,9 +353,9 @@ function awakeMeter(e, lv){
   const a = weaponAwake(e, lv), next = (a + 1) * AWAKE_EVERY, can = next <= weaponMaxLv(e), fill = lv - a * AWAKE_EVERY;
   let pips = "";
   if (can) for (let k = 1; k <= AWAKE_EVERY; k++) pips += `<i class="${k <= fill ? "on" : ""}${k === AWAKE_EVERY ? " awk" : ""}${k === fill + 1 ? " nx" : ""}"></i>`;
-  // 覚醒 3・6・10 で付く追加効果の名前 (届いた段は光る。data/equipment.js の AWK)
-  const sk = e.awk ? `<span class="ua-sk">${e.awk.map((s, k) => `<i class="${a >= AWAKE_TIERS[k] ? "on" : ""}"><b>${AWAKE_TIERS[k]}</b>${s.name}</i>`).join("")}</span>` : "";
-  return `<div class="uc-awk${a ? " got" : ""}"><span class="ua-n">覚醒<b>${a}</b></span>${can ? `<span class="ua-pips">${pips}</span>` : ""}${sk}</div>`;
+  // 覚醒 3・6・10 (化石ボットは進化 1・2・3) で付く追加効果の名前 (届いた段は光る。data/equipment.js の AWK)
+  const T = awakeTiers(e), sk = e.awk ? `<span class="ua-sk">${e.awk.map((s, k) => `<i class="${a >= T[k] ? "on" : ""}"><b>${T[k]}</b>${s.name}</i>`).join("")}</span>` : "";
+  return `<div class="uc-awk${a ? " got" : ""}"><span class="ua-n">${awakeWord(e)}<b>${a}</b></span>${can ? `<span class="ua-pips">${pips}</span>` : ""}${sk}</div>`;
 }
 // 詳細の Lv: 「Lv12 ▸ 13」(次は金)・いちばん上は「Lv28 MAX」・サブ機とスキルは数 / 数。まだ持っていないものは出さない
 function lvTagHTML(t, lv, cost, own){

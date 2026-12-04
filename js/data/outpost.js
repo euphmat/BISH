@@ -18,7 +18,7 @@ const OUT_REP = [40, 47, 54, 61, 68, 75, 82, 88, 94, 100];                   // 
 const OUT_FLY_SPEED = 900;   // 輸送便の速さ (ワールド単位 / 秒)
 const OUT_WAIT = 4;          // 格納庫に素材が入ってから輸送便が出るまでの秒
 // 費用: OUT_COST[lv] = Lv lv → lv + 1 (Lv 0 → 1 = 建てる)。石と鉄の 2 つ (石は浅い層に多く、鉄は粘土の中と岩の露頭に少し)
-const OUT_COST = [{ stone: 120, iron: 10 }].concat(rampCost(OUT_CAP.length - 1, { stone: [100, 360], iron: [8, 24] }));
+const OUT_COST = [{ stone: 145, iron: 14 }].concat(rampCost(OUT_CAP.length - 1, { stone: [112, 420], iron: [11, 34] }));
 
 // セーブの形を整える (state.out = 基地ごとの { lv, silo: 格納庫の素材, fly: 飛んでいる輸送便の素材 | null, p: 輸送便の進み 0〜1, t: 出るまでの秒 })
 const cleanMats = o => { const r = {}; if (isPlainObj(o)) for (const k in o){ const n = Math.floor(o[k]); if (MAT_ID[k] && n > 0) r[k] = n; } return r; };

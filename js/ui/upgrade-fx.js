@@ -156,7 +156,7 @@ function ufxStamp(kind, t, o, a, D){
   else if (kind === "make"){ main = UFX_MADE[o.label] || "完成"; if (t.kind === "subs") sub = "サブ機 " + lv; }
   else if (kind === "awake"){
     const tier = awakeTier(e);
-    main = "覚醒 " + weaponAwake(e);
+    main = awakeWord(e) + " " + weaponAwake(e);   // (化石ボットは「進化」)
     sub = tier > o.tier && e.awk ? e.awk[tier - 1].name : e.awake.name + " " + awakeText(e);   // 新しい追加効果 (覚醒 3・6・最大) か、覚醒の効果
   } else { main = "Lv" + lv; if (kind === "bulk") sub = "+" + o.n; }
   setText(N.main, main); setText(N.sub, sub);
