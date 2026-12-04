@@ -523,6 +523,65 @@ body.rescuing #riskEdge { opacity:1; background:radial-gradient(ellipse at cente
 .cgm-usvg { width:20px; height:20px; display:block; }
 .cgm-ghost { position:fixed; left:0; top:0; z-index:100; width:46px; height:46px; margin:-23px 0 0 -23px; pointer-events:none; filter:drop-shadow(0 6px 10px rgba(0,0,0,.7)) drop-shadow(0 0 8px rgba(255,200,61,.5)); }
 #cargoOverlay.dragging, #cargoOverlay.dragging * { cursor:grabbing !important; }
+
+/* ---------- サブ機のスキル「優先採掘」の設定 (ui/sub-skill.js。開いている間はゲームが止まる) ----------
+   上 = 優先 1・2・3 の枠 (選んでいる枠が紫に光る・ドラッグで重ねると金) / 下 = 星の素材のタイル (まだ見つけていない素材は影と「？？？」。背景に素材の色) */
+#skillOverlay { position:absolute; inset:0; z-index:55; display:flex; align-items:center; justify-content:center; background:rgba(0,4,8,.8); }
+#skillOverlay[hidden] { display:none; }
+.skm { width:min(560px, 94%); max-height:96dvh; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; padding:14px 16px 16px; display:flex; flex-direction:column; gap:12px; animation:eqmIn .18s ease-out; }
+.skm > * { flex:none; }
+.skm-head { display:flex; align-items:center; gap:10px; }
+.skm-ico { width:30px; height:30px; flex:none; }
+.skm-svg { width:100%; height:100%; display:block; filter:drop-shadow(0 0 6px rgba(199,155,255,.55)); }
+.skm-head h3 { font-size:16px; letter-spacing:.3em; }
+.skm-slots { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; }
+.sk-slot { position:relative; display:flex; flex-direction:column; align-items:center; gap:3px; min-width:0; padding:12px 4px 9px; border-radius:10px; cursor:pointer; touch-action:none; color:#dfeaf3;
+  border:1px dashed rgba(199,155,255,.4); background:linear-gradient(180deg, #130d22, #07060c); transition:border-color .12s, box-shadow .12s, transform .12s; }
+.sk-slot.filled { cursor:grab; border-style:solid; border-color:color-mix(in srgb, var(--mc) 45%, rgba(199,155,255,.45));
+  background:radial-gradient(circle at 50% 36%, color-mix(in srgb, var(--mc) 26%, transparent), transparent 64%), linear-gradient(180deg, #150f24, #07060c); }
+.sk-slot.sel { border-color:#c79bff; box-shadow:0 0 0 1px #c79bff, 0 0 16px rgba(199,155,255,.45); }
+.sk-slot.over { border-color:var(--gold); box-shadow:0 0 0 1px var(--gold), 0 0 18px rgba(255,214,10,.5); transform:translateY(-2px); }
+.sk-slot.lifted .sk-art { opacity:.25; }
+.sk-rank { position:absolute; top:5px; left:8px; font-size:16px; font-weight:900; line-height:1; color:#c79bff; font-variant-numeric:tabular-nums; }
+.sk-slot:first-child .sk-rank { color:var(--gold); }
+.sk-art { width:48px; height:48px; display:flex; align-items:center; justify-content:center; }
+.sk-ico { width:100%; height:100%; display:block; filter:drop-shadow(0 3px 3px rgba(0,0,0,.55)); }
+.sk-plus { position:relative; width:20px; height:20px; opacity:.55; }
+.sk-plus::before, .sk-plus::after { content:""; position:absolute; left:50%; top:50%; border-radius:1px; background:#c79bff; }
+.sk-plus::before { width:18px; height:2px; margin:-1px 0 0 -9px; }
+.sk-plus::after { width:2px; height:18px; margin:-9px 0 0 -1px; }
+.sk-name { max-width:100%; overflow:hidden; text-overflow:ellipsis; font-size:12.5px; font-weight:700; letter-spacing:.06em; white-space:nowrap; }
+.sk-slot.empty .sk-name { color:var(--mute); }
+.sk-st { font-style:normal; font-size:9.5px; font-weight:800; letter-spacing:.1em; padding:1px 7px; border-radius:8px; }
+.sk-st.on { color:#1d1600; background:linear-gradient(180deg, #fff2b0, var(--gold)); animation:skHunt 1s ease-in-out infinite alternate; }
+.sk-st.off { color:var(--mute); border:1px solid rgba(255,255,255,.2); }
+.sk-st.bad { color:#ffb3a8; border:1px solid rgba(255,106,90,.65); }
+@keyframes skHunt { from { box-shadow:0 0 0 rgba(255,214,10,0); } to { box-shadow:0 0 9px rgba(255,214,10,.7); } }
+.skm-grid { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:5px; max-height:min(46vh, 380px); overflow-y:auto; padding:2px; scrollbar-width:thin; }
+.sk-mat { position:relative; display:flex; flex-direction:column; align-items:center; min-width:0; padding:5px 2px 4px; border-radius:7px; cursor:grab; touch-action:none; color:#dfeaf3;
+  border:1px solid color-mix(in srgb, var(--mc) 30%, rgba(255,255,255,.06));
+  background:radial-gradient(circle at 50% 36%, color-mix(in srgb, var(--mc) 24%, transparent), transparent 62%), linear-gradient(180deg, #0e1923, #060b10);
+  transition:transform .12s, border-color .12s, opacity .12s; }
+.sk-mat:hover { transform:translateY(-1px); border-color:color-mix(in srgb, var(--mc) 70%, #fff 10%); }
+.sk-mat.picked { border-color:#c79bff; box-shadow:inset 0 0 0 1px rgba(199,155,255,.55); }
+.sk-mat.lifted { opacity:.25; }
+.sk-mat.gone { opacity:.38; }
+.sk-mart { width:32px; height:32px; }
+.sk-mico { width:100%; height:100%; display:block; filter:drop-shadow(0 2px 2px rgba(0,0,0,.5)); }
+.sk-mname { max-width:100%; overflow:hidden; font-size:9.5px; letter-spacing:.04em; white-space:nowrap; }
+.sk-mat.unk .sk-mname { color:var(--mute); letter-spacing:.12em; }
+.sk-badge { position:absolute; top:2px; right:3px; z-index:1; min-width:15px; height:15px; border-radius:8px; background:#c79bff; color:#160c2a; font-size:10px; font-weight:900; line-height:15px; text-align:center; }
+#skillOverlay.dragging, #skillOverlay.dragging * { cursor:grabbing !important; }
+.skm-ghost { filter:drop-shadow(0 6px 10px rgba(0,0,0,.7)) drop-shadow(0 0 8px rgba(199,155,255,.6)); }
+/* 装備モーダルの見出しの「優先採掘」(サブ機を見ているとき): 優先の素材 3 つ。押すと設定の画面 */
+.eqm-skill { display:inline-flex; align-items:center; gap:4px; flex:none; height:32px; padding:0 10px 0 6px; cursor:pointer; border-radius:16px; font-size:12px; font-weight:700; letter-spacing:.06em;
+  color:#e4d4ff; border:1px solid rgba(199,155,255,.55); background:rgba(199,155,255,.12); }
+.eqm-skill[hidden] { display:none; }
+.eqm-skill:hover { border-color:#c79bff; box-shadow:0 0 10px rgba(199,155,255,.35); }
+.eqm-skill > span { margin-right:2px; }
+.eqs-svg { width:20px; height:20px; display:block; }
+.eqs-mat { width:20px; height:20px; display:block; }
+.eqs-none { width:6px; height:6px; margin:0 7px; border-radius:50%; background:rgba(199,155,255,.4); }
 /* HUD の積み荷のゲージ・警告の帯は押せる (積み荷の画面が開く) */
 #cargoBar, #hudTrip { cursor:pointer; }
 #cargoBar:hover .g-ico { border-color:rgba(255,200,61,.6); box-shadow:0 0 10px rgba(255,200,61,.3); }
@@ -609,6 +668,23 @@ body.rescuing #riskEdge { opacity:1; background:radial-gradient(ellipse at cente
 .ud-subs { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
 .ud-subs:empty { display:none; }
 .ud-subs .sub-row { min-height:34px; padding:4px 8px 4px 5px; text-align:left; }
+/* サブ機のスキル (優先採掘): サブ機ごとの行 = 番号・優先の素材 3 つ・設定。押すと設定の画面 (ui/sub-skill.js) */
+.ud-skill { display:flex; flex-direction:column; gap:5px; }
+.ud-skill:empty { display:none; }
+.sk-row { display:flex; align-items:center; gap:6px; min-height:36px; padding:4px 10px 4px 5px; border-radius:6px; cursor:pointer; text-align:left; color:#e4d4ff;
+  border:1px solid rgba(199,155,255,.45); background:linear-gradient(180deg, rgba(40,24,70,.55), rgba(12,8,22,.85)); }
+.sk-row:hover { border-color:rgba(199,155,255,.9); box-shadow:0 0 10px rgba(199,155,255,.25); }
+.sk-row.off { opacity:.5; cursor:default; border-style:dashed; box-shadow:none; }
+.skr-slots { flex:1; display:flex; gap:5px; margin-left:4px; }
+.skr-slot { position:relative; width:28px; height:28px; border-radius:6px; border:1px solid rgba(199,155,255,.4); background:rgba(0,0,0,.4); }
+.skr-slot.empty { border-style:dashed; opacity:.6; }
+.skr-slot b { position:absolute; top:-4px; left:-3px; z-index:1; font-size:9px; font-weight:900; color:#c79bff; text-shadow:0 0 3px #000, 0 0 3px #000; }
+.skr-slot:first-child b { color:var(--gold); }
+.skr-svg { width:100%; height:100%; display:block; }
+.skr-off { font-size:10.5px; letter-spacing:.12em; color:var(--mute); }
+.skr-go { font-size:10.5px; font-weight:800; letter-spacing:.14em; color:#c79bff; }
+/* まだ見つけていない素材の絵: 影 (うっすら紫に縁どる)。優先採掘で未知の素材を選んだとき */
+svg.unk { filter:brightness(0) drop-shadow(0 0 1.4px rgba(199,155,255,.95)); }
 /* ボタン: 強化 (押しっぱなしで続けて) と まとめて */
 .ud-act { display:flex; gap:7px; margin-top:10px; }
 .uc-btn { cursor:pointer; border-radius:10px; white-space:nowrap; touch-action:manipulation; transition:filter .12s, transform .06s; border:1px solid rgba(255,200,61,.75); }
@@ -747,6 +823,12 @@ body.rescuing #riskEdge { opacity:1; background:radial-gradient(ellipse at cente
 .sr-bar.hp i { background:linear-gradient(90deg, #1e8a4c, var(--hp)); }
 .sr-bar.cg i { background:linear-gradient(90deg, #8a531a, var(--warn)); }
 .sub-row.s-home .sr-st, .sub-row.s-dock .sr-st { color:var(--cyan); }
+/* 優先採掘で素材を追いかけている: 「優先」と、その素材の絵 */
+.sub-row.s-hunt { border-color:rgba(255,214,10,.6); }
+.sub-row.s-hunt .sr-st { color:var(--gold); }
+.sr-mat { display:none; width:16px; height:16px; flex:none; margin-left:-3px; }
+.sr-mat:not(:empty) { display:block; }
+.sr-msvg { width:100%; height:100%; display:block; filter:drop-shadow(0 0 3px rgba(255,214,10,.55)); }
 .sub-row.s-sos { border-color:rgba(255,106,90,.85); }
 .sub-row.s-sos .sr-st { color:var(--bad); animation:hpBlink .9s steps(2, jump-none) infinite; }
 

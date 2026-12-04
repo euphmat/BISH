@@ -45,6 +45,7 @@ function setMuseum(open){
     if (equipOpen) setEquipModal(false);
     if (cargoOpen) setCargoModal(false);
     if (newsOpen) setNews(false);
+    if (skillOpen) setSkillModal(false);
     if (typeof setSheet === "function") setSheet(false);
     clearInput(); if (window.mobileStickReset) mobileStickReset();
     renderMuseum();

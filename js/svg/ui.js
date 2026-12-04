@@ -75,6 +75,11 @@ defSVG("ui/frag", [0, 0, 24, 24], `<path d="M12 2.2 18.6 9.4 14.6 21.6H9.4L5.4 9
 // サブ機: 上から見た小さな機体 (紫の灯)。HUD のサブ機の行・装備モーダルの切り替え
 defSVG("ui/sub", [0, 0, 24, 24], `<path d="M21 12 16.4 9.6 11 9.2 6.6 3.6 3.8 3 4.8 9.2 2.6 10.4V13.6L4.8 14.8 3.8 21 6.6 20.4 11 14.8 16.4 14.4z" fill="#33205a" stroke="#e4d4ff" stroke-width="1.1" stroke-linejoin="round"/>
     <path d="M20.4 12 16 10.2H6.4L4.6 12 6.4 13.8H16z" fill="#dce7f1"/><ellipse cx="13" cy="12" rx="2.6" ry="1.4" fill="#c79bff"/>`, { dom: true });
+// 優先採掘 (サブ機のスキル): サブ機の紫の照準の中に、狙う素材の結晶 (光は左上から)。右パネルのタイル・設定の画面
+defSVG("ui/prio", [0, 0, 24, 24], `<circle cx="12" cy="12" r="7.6" fill="#1c1236" stroke="#c79bff" stroke-width="1.6"/>
+    <path d="M12 1.8v4.2M12 18v4.2M1.8 12H6M18 12h4.2" stroke="#c79bff" stroke-width="1.9" stroke-linecap="round"/>
+    <path d="M12 7.4 15.8 12 12 16.6 8.2 12z" fill="#e0a800" stroke="#fff2b0" stroke-width=".8" stroke-linejoin="round"/>
+    <path d="M12 7.4 8.2 12h3.8z" fill="#fff2b0"/><path d="M12 7.4 15.8 12H12z" fill="#ffd60a"/>`, { dom: true });
 
 // 使いやすい呼び名 (DOM 用。共有シンボルを <use> で置く)
 const uiIcon = (key, cls) => svgUse("ui/" + key, cls || "ui-ico");

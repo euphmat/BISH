@@ -14,6 +14,7 @@
    機体の枠は画面の高さから大きさを決める (css の .eqm-ship-box)。縮めて切れることはない
    サブ機を持っていれば、見出しの切り替え (自機 | サブ1 | … | サブ4) で、サブ機の装備も同じように付け替えられる (game/sub.js)。
      装備は1つずつ: ほかの機体に付いている装備は予備に出ない (外すと予備に入る)
+     優先採掘 (サブ機のスキル) を搭載したサブ機を見ているときは、見出しに「優先採掘」と優先の素材 3 つ。押すと設定の画面 (ui/sub-skill.js)
    装備は「機体の上」か「予備」のどちらか1か所にだけ出す (同じ絵を何度も並べない)。
    開く: 右パネルの機体カード / HUD の装備 / E キー / スマホの左下メニュー
    ========================================================= */
@@ -24,7 +25,7 @@ let eqmPreview = null;   // ドラッグ中に機体へ映す装備の組み合�
 let eqmGhost = null;
 let eqmPick = null;      // 空きの受け口をタップして選んでいる (次にタップした予備をここへ付ける)
 let eqmWho = "main";     // 付け替えている機体 ("main" = 自機 / "0"〜"3" = サブ機 k)
-const eqmEl = { root: $("equipOverlay"), invWrap: $("eqmInvWrap"), ship: $("eqmShip"), sockets: $("eqmSockets"), inv: $("eqmInv"), stat: $("eqmStat"), bay: $("eqmBotBay"), who: $("eqmWho") };
+const eqmEl = { root: $("equipOverlay"), invWrap: $("eqmInvWrap"), ship: $("eqmShip"), sockets: $("eqmSockets"), inv: $("eqmInv"), stat: $("eqmStat"), bay: $("eqmBotBay"), who: $("eqmWho"), skill: $("eqmSkill") };
 // 付け替えているサブ機 (自機なら null) / 付け替えている機体の装備
 const eqmSub = () => { const s = eqmWho === "main" ? null : subs[+eqmWho]; return s && s.S ? s : null; };
 const eqmEq = () => { const s = eqmSub(); return s ? s.S.equip : state.equip; };
@@ -40,6 +41,7 @@ function setEquipModal(open, who){
   if (open && cargoOpen) setCargoModal(false);   // 積み荷の画面とは同時に開かない
   if (open && newsOpen) setNews(false);          // アップデート情報とも
   if (open && museumOpen) setMuseum(false);      // 化石の図鑑とも
+  if (open && skillOpen) setSkillModal(false);   // 優先採掘の設定とも
   if (open && typeof setSheet === "function") setSheet(false);   // スマホ: 右パネル (下から出るシート) は閉じる
   equipOpen = open;
   sfx(open ? "eq/open" : "eq/close");
@@ -64,6 +66,10 @@ function renderEquipModal(justSlot){
     const on = k === eqmWho;
     return `<button class="eqw${on ? " on" : ""}" data-who="${k}" role="tab" aria-selected="${on}">${svgUse(art, "eqw-svg")}<span>${n}</span></button>`;
   }).join(""));
+  // 優先採掘 (サブ機のスキル): 搭載したサブ機を見ているときだけ。優先の素材 3 つ (空きは点)
+  const sub = eqmSub(), sk = !!(sub && sub.S.sk.prio);
+  setHidden(eqmEl.skill, !sk);
+  if (sk) setHTML(eqmEl.skill, `${uiIcon("prio", "eqs-svg")}<span>${SUB_SKILLS.prio.name}</span>${sub.S.prio.map(k => k ? prioIcon(k, "eqs-mat") : `<i class="eqs-none"></i>`).join("")}`);
   eqmEl.ship.innerHTML = shipComposite({ equip, animate: true, cls: "eqm-svg", body: isSub ? "ship/sub" : "ship/body" });
   // ボットの格納庫 (機体の右の列): 付いている数 / 受け口の数
   const nBot = BOT_SLOTS.filter(s => equip[s]).length;
@@ -201,6 +207,7 @@ window.addEventListener("pointercancel", e => eqmPointerUp(e, true));
 $("eqmClose").addEventListener("click", () => setEquipModal(false));
 // スマホ: 見出しの「強化」で強化の画面へ / まだ作っていない装備を押すと、強化の画面でその装備を開く
 $("eqmUp").addEventListener("click", () => panelGo());
+eqmEl.skill.addEventListener("click", () => { const s = eqmSub(); if (s) setSkillModal(true, s.k); });   // 優先採掘の設定へ
 eqmEl.inv.addEventListener("click", e => {
   const b = e.target.closest("[data-lock]");
   if (b) panelGo(b.dataset.lock);

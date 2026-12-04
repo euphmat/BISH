@@ -5,7 +5,7 @@
 
 let started = false;
 // タイトル画面・設定・装備モーダル・積み荷の画面・アップデート情報を開いている間はゲームを止める
-const isPaused = () => !started || settingsOpen || equipOpen || cargoOpen || newsOpen || museumOpen;
+const isPaused = () => !started || settingsOpen || equipOpen || cargoOpen || newsOpen || museumOpen || skillOpen;
 
 // オーバーレイが出ている間はスマホの操作系を隠す (css/mobile.css の body.ui-open)
 function syncUiOpen(){ document.body.classList.toggle("ui-open", isPaused()); }

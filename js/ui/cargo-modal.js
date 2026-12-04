@@ -25,6 +25,7 @@ function setCargoModal(open){
     if (equipOpen) setEquipModal(false);
     if (newsOpen) setNews(false);
     if (museumOpen) setMuseum(false);
+    if (skillOpen) setSkillModal(false);
     if (typeof setSheet === "function") setSheet(false);   // スマホ: 右パネル (下から出るシート) は閉じる
   }
   cargoOpen = open;

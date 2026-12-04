@@ -29,7 +29,7 @@ function defaultState(){
     frag: 0,               // フラグメント (大水晶を削ると手に入る通貨。整数。data/station.js)
     fragCharge: 0,         // 大水晶の共鳴 (積み荷を持ち帰ると溜まり、フラグメントが出るたびに減る。整数)
     // 持っているサブ機 (フラグメントで買う。最大 4 機。自分で掘って帰ってくる: game/sub.js)。
-    //   1 機 = { x, y, angle, hp, equip, cargo }。位置が NaN なら発着台から
+    //   1 機 = { x, y, angle, hp, equip, cargo, sk (搭載したスキル), prio (優先採掘の素材 3 つ) }。位置が NaN なら発着台から
     subs: [],
     // --- 積み荷: 掘った素材はまずここに入り、宇宙基地に入港すると倉庫 (mats) へ移る (game/cargo.js) ---
     cargo: {},             // キー → 個数 (合計は積載量まで)

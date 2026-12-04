@@ -234,7 +234,8 @@ function boot(){
     SAVE_KEY, OUT_HALF_W, OUT_BOT, OUT_GAP, outBoxHas, outWX, outWY, craftItem, REX_POP, OUT_N, OUT_NAMES, OUT_COLORS, OUT_CAP, OUT_LOAD, OUT_REP, OUT_COST, OUT_X, OUT_Y, OUT_R, OUT_ANGS, OUT_WAIT, outpost, outLv, outBuilt, outCap, outRep, outUpgrade, siloCount, portAt, nearestPort, outBank, updateOutposts, outFlyAt, insideOut, depositMain,
     FOSSILS, FOS_BY_KEY, FOS_HOME, FOS_PARTS, FOS_FULL, FOS_EVERY, FOS_WAKE_MUL, fosMask, fosCount, fosDone, fosAllDone, fosMul, fosPow, fossil, fossilFound, fossilWake, biomeAt,
     sonar, SONAR_MAX, fosBot, MUS_DY, setMuseum, get museumOpen(){ return museumOpen; }, renderMuseum,
-    NEWS, NEWS_TAGS, setNews, setSettings, get newsOpen(){ return newsOpen; }, get settingsOpen(){ return settingsOpen; } };})()`,
+    NEWS, NEWS_TAGS, setNews, setSettings, get newsOpen(){ return newsOpen; }, get settingsOpen(){ return settingsOpen; },
+    updateHUD, SUB_SKILLS, SKILL_KEYS, PRIO_N, PRIO_VAL, PRIO_RETRY, MAT_LEFT, subSkillBuy, canBuySkill, subSkillCount, subPrioSet, subPrioReady, subTakes, setSkillModal, renderSkillModal, get skillOpen(){ return skillOpen; } };})()`,
     context, { filename: "bish-bundle.js" });
   let t = 0;
   // ms = 画面のリフレッシュの間隔 (省くと 60Hz)
@@ -997,7 +998,7 @@ if (!QUICK){
   const tabOf = k => new RegExp(`class="ptab[^"]*"[^>]*data-tab="${k}"`).test(B.els.panelTabs._html || "");
   // タイルに「そろった」の印 (▲) があるか
   const tabDot = (attr, k) => new RegExp(`class="ptab[^"]*"[^>]*${attr}="${k}"[^>]*>(?:(?!</button>)[\\s\\S])*pt-dot`).test(B.els.panelTabs._html || "");
-  const TILES = Object.keys(G.EQUIPS).concat("hull", "cargo", "coat", "boost", "subs", G.FAC_KEYS, "out0", "out1", "out2");
+  const TILES = Object.keys(G.EQUIPS).concat("hull", "cargo", "coat", "boost", "subs", G.SKILL_KEYS.map(k => "sk_" + k), G.FAC_KEYS, "out0", "out1", "out2");
   check(TILES.every(tabOf) && (tabs.match(/class="ptab[ "]/g) || []).length === TILES.length && ["メイン", "サブ", "ボット", "ボム", "機体", "基地"].every(n => tabs.includes(`ug-name">${n}<`)) && !tabs.includes("倉庫"),
     `右パネルの強化に、強化できるもの全部のタイルが並ぶ (${TILES.length} 枚・6 つの枠)。倉庫は無い`);
   const tab = k => { G.state.tab = "_"; B.fire("panelTabs", "click", { target: fakeEl("[data-tab]", { tab: k }) }); };
@@ -2244,6 +2245,118 @@ if (!QUICK){
         `サブ機の耐久が尽きると、積み荷の ${G.DROP_PCT}% (${lie} 個) をその場に落とし、基地へ引き戻されて残りを倉庫へ`);
       G.dropsClear();
     }
+    /* 6b) スキル「優先採掘」(ユーザーの指示): フラグメントでサブ機に搭載し、素材を 3 つまで優先の順に指定すると (未知の素材も)、
+           サブ機はその素材へ向かって掘り、それだけを拾って持ち帰る。届かない素材 (星核) を指定しても、ふだんどおりに掘る */
+    {
+      const SK = G.SUB_SKILLS.prio, cost = SK.cost;
+      check(G.SKILL_KEYS.includes("prio") && G.PRIO_N === 3 && G.PRIO_VAL.length === 3 && G.PRIO_VAL[0] > G.PRIO_VAL[1] && G.PRIO_VAL[1] > G.PRIO_VAL[2] && G.subSkillCount("prio") === 0 && !Sb.sk.prio && Sb.prio.join() === ",,",
+        `サブ機のスキル「${SK.name}」: 優先の素材は ${G.PRIO_N} つ (価値 ${G.PRIO_VAL.join(" / ")})・はじめは搭載していない`);
+      // 買う: 宇宙基地でだけ・フラグメントが足りるときだけ。右パネルの機体の枠 (サブ機のとなり) にタイル
+      S.frag = cost - 1; goBase();
+      check(!G.canBuySkill("prio") && !G.subSkillBuy("prio"), `フラグメントが ${cost.toLocaleString()} に足りなければ搭載できない`);
+      S.frag = cost + 5; leaveBase();
+      check(!G.subSkillBuy("prio") && !Sb.sk.prio, "スキルは宇宙基地でしか搭載できない");
+      goBase(); pick("sk_prio");
+      const tiles = B.els.panelTabs._html || "", hullG = tiles.slice(tiles.indexOf("g-hull"), tiles.indexOf("g-base"));
+      check(hullG.indexOf('data-tab="subs"') >= 0 && hullG.indexOf('data-tab="sk_prio"') > hullG.indexOf('data-tab="subs"') && B.els.udBuyText._text === "搭載" && !B.els.udBuy.disabled && B.els.udBulk.hidden
+        && (B.els.tabBody._html || "").includes("優先採掘") && (B.els.tabBody._html || "").includes("未搭載"),
+        "優先採掘の「搭載」は右パネルの機体の枠、サブ機のとなり (まとめては無い・詳細にサブ機の行)");
+      B.fire("udBuy", "click", {});
+      check(Sb.sk.prio === 1 && S.frag === 5 && G.subSkillCount("prio") === 1 && !G.canBuySkill("prio") && B.els.udBuy.hidden && (B.els.panelTabs._html || "").includes(">1/1<")
+        && (B.els.tabBody._html || "").includes('data-skillsub="0"'),
+        `${cost.toLocaleString()} フラグメントでサブ機 1 に搭載 (タイル 1/1・詳細のサブ機の行から設定へ)`);
+      // 設定の画面: 右パネルのサブ機の行から開く。星の素材ぜんぶのタイル (まだ見つけていない素材は影と「？？？」)
+      const unk = G.MAT_LIST.filter(m => !S.found[m.key]).map(m => m.key);
+      B.fire("tabBody", "click", { target: fakeEl("[data-skillsub]", { skillsub: "0" }) });
+      const grid = B.els.skmGrid._html || "";
+      check(G.skillOpen && G.isPaused() && (grid.match(/class="sk-mat/g) || []).length === G.MAT_LIST.length && unk.length > 0 && unk.every(k => grid.includes(`sk-mat unk`) && grid.includes(`data-mat="${k}"`))
+        && (grid.match(/？？？/g) || []).length === unk.length,
+        `設定の画面が開いてゲームが止まる: 素材 ${G.MAT_LIST.length} 種のタイル (まだ見つけていない ${unk.length} 種は影と「？？？」でも選べる)`);
+      // タップで入れる: 選んでいる枠 (はじめは 1) に入り、次の空いている枠へ。同じ素材はほかの枠と入れかわる
+      const sptr = (type, extra) => B.fire(type === "pointerdown" ? "skillOverlay" : "window", type, Object.assign({ pointerId: 4, clientX: 0, clientY: 0, preventDefault(){} }, extra));
+      const tapMat = k => { sptr("pointerdown", { target: fakeEl(".sk-mat", { mat: k }) }); sptr("pointerup", {}); };
+      const tapSlot = q => { sptr("pointerdown", { target: fakeEl(".sk-slot", { slot: String(q) }) }); sptr("pointerup", {}); };
+      tapMat("iron"); tapMat("core");
+      const a1 = Sb.prio.join();
+      tapSlot(0); tapMat("core");   // 1 に星核 → 2 にあった星核と入れかわる
+      const a2 = Sb.prio.join();
+      tapSlot(0); tapSlot(0);       // 選んでいる枠をもう一度押すと空く
+      const a3 = Sb.prio.join();
+      // ドラッグ: 素材を枠 3 へ / 枠 2 を枠 1 へ (入れかえ) / 枠を外へ (空ける)
+      hitUnderPointer = fakeEl(".sk-slot", { slot: "2" });
+      sptr("pointerdown", { target: fakeEl(".sk-mat", { mat: "coal" }) }); sptr("pointermove", { clientX: 40 }); sptr("pointerup", {});
+      hitUnderPointer = fakeEl(".sk-slot", { slot: "0" });
+      sptr("pointerdown", { target: fakeEl(".sk-slot", { slot: "1" }) }); sptr("pointermove", { clientX: 40 }); sptr("pointerup", {});
+      const a4 = Sb.prio.join();
+      hitUnderPointer = null;
+      sptr("pointerdown", { target: fakeEl(".sk-slot", { slot: "2" }) }); sptr("pointermove", { clientX: 40 }); sptr("pointerup", {});
+      const a5 = Sb.prio.join();
+      check(a1 === "iron,core," && a2 === "core,iron," && a3 === ",iron," && a4 === "iron,,coal" && a5 === "iron,," && (B.els.skmSlots._html || "").includes('data-slot="2"'),
+        `優先の枠: タップで順に入る (${a1}) ・同じ素材は入れかわる (${a2}) ・押して空ける (${a3}) ・ドラッグで入れる / 入れかえる (${a4}) ・外へ出して空ける (${a5})`);
+      B.fire("skmClose", "click", {});   // (キーで閉じると、この起こしたゲームで音が使えるようになり、BGM の点検の数がずれる)
+      check(!G.skillOpen && !G.isPaused(), "× で閉じる");
+      // 装備モーダルのサブ機の見出しにも「優先採掘」(押すと設定の画面)
+      G.setEquipModal(true, 0);
+      const eqs = B.els.eqmSkill;
+      check(!eqs.hidden && (eqs._h || "").includes("s_ui_prio") && (eqs._h || "").includes("s_mat_iron") && (eqs._h || "").includes("eqs-none"), "装備モーダルでサブ機を見ると、見出しに優先採掘と優先の素材 (空きは点) が出る");
+      B.fire("eqmSkill", "click", {});
+      check(G.skillOpen && !G.equipOpen, "見出しの優先採掘を押すと、装備モーダルを閉じて設定の画面が開く");
+      G.setSkillModal(false);
+      G.setEquipModal(true, "main");
+      check(B.els.eqmSkill.hidden, "自機を見ているときは優先採掘を出さない");
+      G.setEquipModal(false);
+
+      // 動かす: 宇宙基地のそばにある素材を優先にすると、その素材ばかり持ち帰る
+      const near = k => { const m = G.MAT_ID[k], cx = G.w2g(sub.padX), cy = G.w2g(sub.padY); let n = 0; for (let gy = cy; gy < cy + 70; gy++) for (let gx = cx - 60; gx <= cx + 60; gx++){ const i = gy * G.D + gx; if (G.ORIG[i] === m && G.cellAlive(i)) n++; } return n; };
+      const want = ["gravel", "flower", "clay", "sand", "wood", "leaves", "fruit", "soil"].find(k => near(k) >= 30);
+      G.subPrioSet(0, 0, ""); G.subPrioSet(0, 1, ""); G.subPrioSet(0, 2, "");
+      check(!!want, `宇宙基地のそばに優先にする素材がある (${want} ${want ? near(want) : 0} 個)`);
+      for (const s of G.subs) if (s.S){ s.x = s.padX; s.y = s.padY; s.S.hp = G.subMaxHp(); s.S.cargo = {}; s.n = 0; s.docked = true; s.mode = M.DOCK; s.think = 0.2; s.pathN = 0; s.wait = 0; s.req = 0; }
+      G.dropsClear();
+      G.subPrioSet(0, 0, want);
+      const m0 = Object.assign({}, S.mats), t0 = sub.trips, r0 = sub.rescues, w0_ = sub.warps, h0 = sub.hunted, wid = G.MAT_ID[want];
+      let huntF = 0, bad = 0, startHunt = false, hudIco = false, wasDock = true;
+      const st = runSub(60 * 4, () => {
+        if (wasDock && !sub.docked) startHunt = !!sub.hunt;
+        wasDock = sub.docked;
+        if (sub.hunt){ huntF++; if (startHunt) for (const k in Sb.cargo) if (k !== want) bad++; }
+        if (sub.hunt === wid && !hudIco){ G.updateHUD(); hudIco = (B.els.subRowMat0._h || "").includes("s_mat_" + want) && G.subStatus(sub) === "hunt"; }
+        return false;
+      });
+      const dm = {}; let tot = 0;
+      for (const k in S.mats){ const d = (S.mats[k] || 0) - (m0[k] || 0); if (d > 0){ dm[k] = d; tot += d; } }
+      const share = tot ? (dm[want] || 0) / tot : 0, got = dm[want] || 0;
+      check(sub.trips - t0 >= 2 && sub.hunted - h0 >= 8 && share >= 0.6 && huntF > 0 && sub.rescues === r0 && sub.warps === w0_ && st.maxOv < 0.5,
+        `${G.MATS[wid].name}を優先 1 にすると: 4 分で ${sub.trips - t0} 回帰り、持ち帰った ${tot} 個のうち ${G.MATS[wid].name} ${got} 個 (${(share * 100).toFixed(0)}%。優先の素材を掘った ${sub.hunted - h0} 回)・耐久切れ・詰まり無し`);
+      check(!bad, `優先の素材を追いかけている間は、ほかの素材を拾わない (道の途中で掘った素材は置いていく。違反 ${bad})`);
+      check(hudIco, "追いかけている間、HUD のサブ機の行は「優先」とその素材の絵");
+      check(st.ms / st.frames < 0.6 && st.nav[7] < BUDGET.navSliceMs, `優先採掘の道さがしも重くない (${(st.ms / st.frames).toFixed(3)}ms / フレーム・1 回 ${st.nav[7].toFixed(2)}ms。目安 ${BUDGET.navSliceMs}ms)`);
+      // 届かない素材 (星核): 指定しても、ふだんどおりに掘って帰る。設定の画面の札は「届かない」
+      G.subPrioSet(0, 0, "core");
+      for (const s of G.subs) if (s.S){ s.x = s.padX; s.y = s.padY; s.S.hp = G.subMaxHp(); s.S.cargo = {}; s.n = 0; s.docked = true; s.mode = M.DOCK; s.think = 0.2; s.pathN = 0; s.wait = 0; s.req = 0; }
+      {
+        const mm = Object.values(S.mats).reduce((a, b) => a + b, 0), t1 = sub.trips, r1 = sub.rescues + sub.warps;
+        let hunt = 0;
+        runSub(60 * 2, () => { if (sub.hunt) hunt++; return false; });
+        G.setSkillModal(true, 0);
+        const sl = B.els.skmSlots._html || "";
+        G.setSkillModal(false);
+        check(!hunt && sub.trips > t1 && Object.values(S.mats).reduce((a, b) => a + b, 0) > mm && sub.rescues + sub.warps === r1 && sl.includes("届かない") && G.MAT_LEFT[G.MAT_ID.core] > 0,
+          `届かない素材 (星核) を優先にしても、ふだんどおりに掘って帰る (2 分で ${sub.trips - t1} 回・枠の札は「届かない」)`);
+      }
+      // 星にもう無い素材は探さない / 拾わない素材にした優先の素材は探さない
+      {
+        const m = G.MAT_ID.core, keep = G.MAT_LEFT[m];
+        G.MAT_LEFT[m] = 0; sub.prioMiss = -1e9;
+        const none = !G.subPrioReady(sub, 0);
+        G.MAT_LEFT[m] = keep;
+        S.skip.core = true; const skip = !G.subPrioReady(sub, 0); delete S.skip.core;
+        check(none && skip && G.subPrioReady(sub, 0), "優先の素材が星に残っていない・拾わない素材にしたときは、探さない");
+      }
+      // 素材の数 (MAT_LEFT) は壊しても水が流れても数え直しと合う
+      { const c = new Int32Array(G.MATS.length); for (let i = 0; i < G.NCELL; i++) if (G.cellAlive(i)) c[G.ORIG[i]]++; check(c.every((n, k) => n === G.MAT_LEFT[k]), "素材ごとに残っている数 (優先採掘が見る) は、壊しても水が流れても数え直しと合う"); }
+      G.subPrioSet(0, 0, "");   // (このあとの点検は、優先の素材なしで)
+    }
     // 7) 4 機そろえる (次のステージのぶん。しくみを見るため上限を 4 にする): 値段は順に上がり、4 機で買い止め。それぞれ別の武器で同時に動いても、詰まらず・耐久を切らさず・重くならない
     {
       goBase();
@@ -2279,11 +2392,15 @@ if (!QUICK){
       sub.out = true; const j = G.w2g(sub.y) * G.D + G.w2g(sub.x), wt = G.waterTouchesPlayer(j); sub.out = false;
       check(wt, "水はサブ機のいるセルに流れ込まない");
       Sb.cargo = { clay: 5 }; sub.n = 5;
+      G.subPrioSet(0, 0, "fossil"); G.subPrioSet(0, 2, "core");
       B.fire("window", "pagehide", {});
       const B5 = boot(); B5.step(1);
       const s5 = B5.G.state.subs;
       check(s5.length === 4 && s5[0].equip.nose === "drill_starter" && s5[0].cargo.clay === 5 && B5.G.subs[0].n === 5 && B5.G.subs[3].S === s5[3] && B5.G.state.equip.nose === "",
         "4 機のサブ機・その装備と積み荷は、保存して読み込んでも残る");
+      check(s5[0].sk.prio === 1 && s5[0].prio.join() === "fossil,,core" && B5.G.subs[0].rank[B5.G.MAT_ID.fossil] === 1 && B5.G.subs[0].rank[B5.G.MAT_ID.core] === 3 && !s5[1].sk.prio && s5[1].prio.join() === ",,",
+        "サブ機のスキルと優先の素材も、保存して読み込んでも残る");
+      G.subPrioSet(0, 0, ""); G.subPrioSet(0, 2, "");
       Sb.cargo = {}; sub.n = 0;
     }
     // 9) 終盤: 基地のまわりを掘りつくしても止まらない。星の反対側・中心・拾わない素材・硬くて時間のかかるブロックまで、最後の 1 個まで壊す (ユーザーの指示)

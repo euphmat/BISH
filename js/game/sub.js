@@ -12,7 +12,7 @@
    - 宇宙基地でフラグメントで買う (subBuy)。値段は 1 機目から順に SUB_COSTS (data/station.js: 1,000 / 10,000 / 30,000 / 60,000)。
      解放できる数はステージごと (SUB_STAGE_MAX: はじまりの星では 1 機まで = ユーザーの指示)。しくみは 4 機まで動く
      右パネルの「機体」のタブ (ui/panel.js)。発着台は基地の誘導路の上に横に並ぶ (SUB_PAD_DX)
-   - 持っているサブ機は state.subs (1 機 = { x, y, angle, hp, equip, cargo })。動きの状態は subs[k] (セーブしない)
+   - 持っているサブ機は state.subs (1 機 = { x, y, angle, hp, equip, cargo, sk, prio })。動きの状態は subs[k] (セーブしない)
    - 装備は、どの機体も付けていない装備 (予備) を付ける (装備モーダルの見出しで機体を切り替える: ui/equip-modal.js)。
      装備は1つずつなので、付けるとほかの機体からは外れる
    - 耐久・積み荷は自機と同じきまり: 基地の外で 時間・掘る で耐久が減る (data/ship.js の ENERGY_*。深いほど早い: energyMul) / 拾った素材は積み荷へ (積載量まで) /
@@ -43,6 +43,12 @@
    - 帰り道では武器をしまう (s.stow。トンネルの壁を削って耐久を使わないように)。道がふさがっていて掘るときだけ出す
    - 回収: いくつか掘ったら・帰る前に、まわり (SUB_SWEEP_R) の見通せる落とし物を拾いに行く (出たばかりのものは少し待つ)
    - 詰まらない: 進めない時間が続いたら道を引き直す。掘りきれないブロックはしばらく避ける。何度も詰まったら基地へ引き戻す (積み荷は落とさない)
+   スキル (フラグメントでサブ機ごとに搭載する。data/sub-skill.js。ユーザーの指示)
+   - 優先採掘 (prio): 素材を 3 つまで優先の順に指定する (S.prio。まだ見つけていない素材も)。入港中と、掘り終えて次を選ぶときに、
+     まず「優先の素材だけを探す道さがし」(scope 3。navRun の nav.prio) をする: 点数 = 優先の価値 PRIO_VAL ÷ (道のコスト + SUB_C)。
+     見つかったら、その素材を追いかける (s.hunt = 素材の番号): 追いかけている間は優先の素材だけを拾い (subTakes。道の途中の土などは置いていく)、
+     1 つ掘るごとにまわりの落とし物を拾う。届く所にもう無くなったら、優先の素材を積んでいれば持ち帰る (帰還)。
+     はじめから届く所に無ければ (星核など)、ふだんどおりに掘り、PRIO_RETRY のあいだは探さない (重い道さがしをくり返さない)
    描画は render/sub.js。右パネルの「機体」のタブ (ui/panel.js) で買い、HUD (ui/hud.js) とミニマップに様子が出る
    毎フレームの処理では配列もオブジェクトも作らない (道さがしは型付き配列を使い回す。新しい行き先を考えるときだけ価値の表を作り直す)
    ========================================================= */
@@ -101,6 +107,9 @@ function subMake(k){
     sweepT: 0, sweepCnt: 0, dropI: -1, dropT: 0, scanT: 0, young: 0, hoverT: 0, hoverX: 0, hoverY: 0,
     rescueT: 0, rescueAt: -1e9, dockAt: -1e9, sndT: k * 0.05,
     trips: 0, banked: 0, rescues: 0, warps: 0, mined: 0,   // 記録 (点検用)
+    // 優先採掘 (スキル): rank = 素材の番号 → 優先の順 (1〜3。0 = 優先ではない) / hunt = いま追いかけている優先の素材 (0 = ふだんどおり) /
+    // prioMiss = この時刻 (ミリ秒) までは優先の素材を探さない (届く所に無かった) / hunted = 優先の素材を掘った数 (点検用)
+    rank: new Uint8Array(MATS.length), hunt: 0, prioMiss: -1e9, hunted: 0,
   };
   s.ship = {
     id: k + 1, body: s, eq: () => s.S ? s.S.equip : SUB_NO_EQ, active: () => !!s.S,
@@ -131,7 +140,15 @@ const subHasBomb = s => !!EQUIPS[s.S.equip.bomb];
 const subCanMine = s => !!subTool(s) || subHelpDmg(s) > 1;
 
 /* ---------- 読み込み (セーブの形を整える) ---------- */
-function subFresh(){ return { x: NaN, y: NaN, angle: Math.PI / 2, hp: NaN, equip: Object.assign({}, SUB_NO_EQ), cargo: {} }; }
+function subFresh(){ return { x: NaN, y: NaN, angle: Math.PI / 2, hp: NaN, equip: Object.assign({}, SUB_NO_EQ), cargo: {}, sk: {}, prio: subPrioBlank() }; }
+const subPrioBlank = () => Array.from({ length: PRIO_N }, () => "");
+// スキルと優先採掘の素材の形を整える (読み込み・買ったとき)。優先の素材は 3 つ・同じ素材は 1 つだけ・知らないキーは空き
+function subSkillFix(S){
+  if (!isPlainObj(S.sk)) S.sk = {};
+  for (const k in S.sk){ if (SUB_SKILLS[k] && S.sk[k]) S.sk[k] = 1; else delete S.sk[k]; }
+  const P = Array.isArray(S.prio) ? S.prio : [];
+  S.prio = subPrioBlank().map((_, q) => typeof P[q] === "string" && MAT_ID[P[q]] && P.indexOf(P[q]) === q ? P[q] : "");
+}
 (() => {
   if (!Array.isArray(state.subs)) state.subs = [];
   state.subs = state.subs.filter(isPlainObj).slice(0, SUB_MAX);
@@ -147,6 +164,7 @@ function subFresh(){ return { x: NaN, y: NaN, angle: Math.PI / 2, hp: NaN, equip
       if (S.equip[q]) used[S.equip[q]] = true;
     }
     if (!isPlainObj(S.cargo)) S.cargo = {};
+    subSkillFix(S); subPrioSync(s);
     let n = 0;
     for (const m in S.cargo){ const v = Math.floor(S.cargo[m]) || 0; if (v > 0 && MAT_ID[m]){ S.cargo[m] = v; n += v; } else delete S.cargo[m]; }
     s.n = n;
@@ -174,8 +192,74 @@ function subBuy(){
   state.subs.push(S);
   s.S = S; s.n = 0; s.x = s.padX; s.y = s.padY; s.angle = Math.PI / 2;
   s.mode = SUB_M.DOCK; s.docked = true; s.think = 0.5;
+  subPrioSync(s);
   return true;
 }
+
+/* ---------- スキル (フラグメントでサブ機ごとに搭載する。data/sub-skill.js) ---------- */
+const subHasSkill = (s, k) => !!(s.S && s.S.sk[k]);
+// スキル k を搭載したサブ機の数 / 次に搭載するサブ機の番号 (全部に搭載していれば -1)
+function subSkillCount(k){ let n = 0; for (const S of state.subs) if (S.sk[k]) n++; return n; }
+function subSkillNext(k){ for (let q = 0; q < state.subs.length; q++) if (!state.subs[q].sk[k]) return q; return -1; }
+const canBuySkill = k => !!SUB_SKILLS[k] && subSkillNext(k) >= 0 && state.frag >= SUB_SKILLS[k].cost;
+// 搭載する (宇宙基地でだけ)。サブ機の番号 q を省くと、まだ搭載していない最初のサブ機へ
+function subSkillBuy(k, q){
+  if (!atBase() || !canBuySkill(k)) return false;
+  if (q === undefined) q = subSkillNext(k);
+  const S = state.subs[q];
+  if (!S || S.sk[k]) return false;
+  state.frag -= SUB_SKILLS[k].cost;
+  S.sk[k] = 1;
+  subPrioSync(subs[q]);
+  return true;
+}
+
+/* ---------- 優先採掘 ----------
+   S.prio = 優先する素材のキー 3 つ (空きは "")。s.rank に素材の番号 → 順 (1〜3) を書いておく (拾うかどうかを毎フレーム見るので) */
+function subPrioSync(s){
+  s.rank.fill(0);
+  const S = s.S;
+  if (!S || !S.sk.prio) { s.hunt = 0; return; }
+  for (let q = 0; q < PRIO_N; q++){ const m = MAT_ID[S.prio[q]]; if (m) s.rank[m] = q + 1; }
+  if (s.hunt && !s.rank[s.hunt]) s.hunt = 0;   // 追いかけていた素材を外した: ふだんどおりに拾う
+}
+/* サブ機 k の優先 slot (0〜2) を素材 key にする ("" = 空ける)。ほかの枠にある同じ素材は、入れかわりにこの枠の素材へ。
+   変えたら、すぐに探し直す (届かなかった記録を消す) */
+function subPrioSet(k, slot, key){
+  const s = subs[k], S = s && s.S;
+  if (!S || !S.sk.prio || slot < 0 || slot >= PRIO_N || (key && !MAT_ID[key])) return false;
+  const was = S.prio[slot], at = key ? S.prio.indexOf(key) : -1;
+  if (was === key) return false;
+  if (at >= 0) S.prio[at] = was;
+  S.prio[slot] = key;
+  s.prioMiss = -1e9;
+  subPrioSync(s);
+  return true;
+}
+// いま追いかけているなら、優先の素材だけを拾う (game/drops.js の dropCanTake・subCargoAddN・回収)
+const subTakes = (s, m) => !s.hunt || s.rank[m] > 0;
+// 優先の素材を探してよいか: スキルがある・指定した素材が星に残っている (拾わない素材は除く)・届かなかったばかりではない
+function subPrioReady(s, now){
+  const S = s.S;
+  if (!S.sk.prio || now < s.prioMiss) return false;
+  for (let q = 0; q < PRIO_N; q++){ const k = S.prio[q], m = MAT_ID[k]; if (m && !state.skip[k] && MAT_LEFT[m] > 0) return true; }
+  return false;
+}
+// 道さがしの価値の表 (優先の素材だけ。nav.pMax = いちばん大きい価値)
+function subPrioVal(s){
+  const PV = nav.PV, S = s.S;
+  PV.fill(0); nav.pMax = 0;
+  for (let q = 0; q < PRIO_N; q++){
+    const k = S.prio[q], m = MAT_ID[k];
+    if (!m || state.skip[k] || MAT_LEFT[m] <= 0) continue;
+    PV[m] = PRIO_VAL[q];
+    if (PRIO_VAL[q] > nav.pMax) nav.pMax = PRIO_VAL[q];
+  }
+}
+// 積んでいる優先の素材の数
+function subPrioCarry(s){ let n = 0; const c = s.S.cargo; for (const k in c) if (s.rank[MAT_ID[k]]) n += c[k]; return n; }
+// 優先の素材が届く所に無かった: ふだんどおりに戻し、しばらく探さない
+function subPrioMiss(s, now){ s.hunt = 0; s.prioMiss = now + PRIO_RETRY; }
 
 /* ---------- 宇宙基地の壁 (道さがしで通れないセル) ---------- */
 const NAV_WALL = new Uint8Array(NCELL);
@@ -211,6 +295,8 @@ const nav = {
   turn: 0,                                 // 次にだれの頼みから見るか (順番に回す)
   cl: new Int32Array(SUB_MAX),             // ほかのサブ機が向かっているセル (-1 = 無い)
   V: new Float32Array(MATS.length),        // 素材の価値 (subWant)
+  prio: false, PV: new Float32Array(MATS.length), pMax: 0,   // 優先採掘: 優先の素材だけを探す (scope 3) / その価値 / いちばん大きい価値
+  bestM: 0, resPrio: 0,                    // 優先採掘: 選んだブロックの素材 / 結果の素材 (追いかける素材)
   dmg: 1,                                  // 道具の 1 回の威力
   hz: 1, helpDmg: 0,
   full: false, aim: false,                 // 硬いブロックも通る (星全体から選んだ所へ・帰り道) / 行き先が決まっている (A*)
@@ -324,7 +410,7 @@ function navBegin(kind, s, maxNodes){
   if (++N.stamp >= 0xffffffff){ N.mark.fill(0); N.stamp = 1; }
   N.full = kind !== NAV_MINE || s.scope === 2; N.aim = N.full;   // (帰り道も、硬いブロックを通ってよい)
   navSetTool(s);
-  N.job = kind; N.owner = s.k; N.resKind = 0; N.nodes = 0; N.maxNodes = maxNodes; N.best = -1; N.bestS = 0; N.hn = 0;
+  N.job = kind; N.owner = s.k; N.resKind = 0; N.nodes = 0; N.maxNodes = maxNodes; N.best = -1; N.bestS = 0; N.bestM = 0; N.hn = 0;
   const gx = clamp(w2g(s.x), 1, D - 2), gy = clamp(w2g(s.y), 1, D - 2), st = gy * D + gx;
   N.start = st;
   N.mark[st] = N.stamp; N.g[st] = 0; N.from[st] = -1; N.val[st] = 0; N.hpos[st] = -1;
@@ -357,8 +443,10 @@ function navPickAll(s){
 function navStart(s){
   const kind = s.req;
   s.req = 0;
+  nav.prio = kind === NAV_MINE && s.scope === 3;
   if (kind === NAV_MINE){
     subWant();
+    if (nav.prio) subPrioVal(s);
     for (let q = 0; q < SUB_MAX; q++){ const o = subs[q]; nav.cl[q] = o !== s && o.S && o.target && o.pathN ? o.path[o.pathN - 1] : -1; }
     if (s.scope === 2){   // 星全体から 1 つ選んで、そこへの A*
       nav.full = true; navSetTool(s);
@@ -373,10 +461,10 @@ function navStart(s){
   }
 }
 function navCancel(){ nav.job = 0; nav.owner = -1; nav.resKind = 0; }
-// 掘る所さがしを、広さ scope (0 = 近く・1 = 広く・2 = 星全体) で頼む
+// 掘る所さがしを、広さ scope (0 = 近く・1 = 広く・2 = 星全体・3 = 優先の素材だけ。行ける遠さまで) で頼む
 function navAskMine(s, scope){
   s.scope = scope;
-  s.reqMax = scope === 2 ? NAV_FULL : scope === 1 ? NAV_WIDE : NAV_LOCAL;
+  s.reqMax = scope >= 2 ? NAV_FULL : scope === 1 ? NAV_WIDE : NAV_LOCAL;
   s.reqG = scope === 2 ? Infinity : subSearchReach(s);
   navAsk(s, NAV_MINE);
 }
@@ -424,8 +512,17 @@ function navRun(budget){
     N.nodes++; N.total++;
     if (mine){
       if (gi > N.gMax){ navFinish(); break; }
+      if (N.prio){   // 優先採掘: 優先の素材だけが候補 (点数 = その価値 ÷ (コスト + SUB_C))。この先はコストが増えるだけなので、いまの候補を超えられなくなったら終わる
+        if (N.bestS > 0 && N.pMax / (gi + SUB_C) <= N.bestS){ navFinish(); break; }
+        if (i !== N.start){
+          let v = 0, m = 0;
+          if (!N.air){ if (navSolid(i)){ m = ORIG[i]; v = N.PV[m]; } }
+          else if (!N.avoid[i]) for (let k = 0; k < 8; k++){ const j = i + NAV_DI[k]; if (navSolid(j) && N.PV[ORIG[j]] > v && cellAr(j) < N.helpDmg && (!N.drop || navBelow(i, j))){ m = ORIG[j]; v = N.PV[m]; } }
+          if (v > 0){ const s = v / (gi + SUB_C); if (s > N.bestS && !navClaimed(i)){ N.bestS = s; N.best = i; N.bestM = m; } }
+        }
+      }
       // 候補: 掘るブロック (道具あり) / 掘れるブロックのそばの空気 (ボットとボムだけ)。ほかのサブ機が向かっている所のそばは選ばない
-      if (!N.air){
+      else if (!N.air){
         if (i !== N.start && navSolid(i)){ const s = N.val[i] / (gi + SUB_C); if (s > N.bestS && !navClaimed(i)){ N.bestS = s; N.best = i; } }
       } else if (i !== N.start){
         let v = 0;
@@ -460,6 +557,7 @@ function navRun(budget){
 function navFinish(){
   const N = nav, kind = N.job;
   N.job = 0; N.resKind = kind; N.resOwner = N.owner; N.owner = -1; N.resOk = false; N.outN = 0;
+  N.resPrio = kind === NAV_MINE && N.prio ? N.bestM : 0;
   if (N.best < 0 || (kind === NAV_MINE && N.bestS <= 0)) return;
   let n = 0;
   for (let j = N.best; j >= 0; j = N.from[j]){ if (++n > NAV_PATH_MAX) return; }
@@ -522,7 +620,7 @@ function navClear(x0, y0, x1, y1){
 /* ---------- 積み荷 ---------- */
 // サブ機 s に拾った素材 mat を n 個積む (game/drops.js)。積めた数を返す
 function subCargoAddN(s, mat, n){
-  if (!s.S || state.skip[mat.key]) return 0;
+  if (!s.S || state.skip[mat.key] || !subTakes(s, mat.id)) return 0;
   const t = Math.min(n, subCap() - s.n);
   if (t <= 0) return 0;
   const c = s.S.cargo;
@@ -649,6 +747,7 @@ function subFollow(s, dt, now){
 function subAdopt(s, kind){
   s.pathN = nav.outN; s.path.set(nav.out.subarray(0, nav.outN)); s.pi = 1; s.aimT = 0; s.digCell = -1;
   s.air = nav.air; s.target = kind === NAV_MINE && !nav.air;
+  if (kind === NAV_MINE) s.hunt = nav.resPrio;   // 優先の素材を追いかける (ふだんの掘る所なら 0)
 }
 // いまの道具でブロック j を掘る秒 (道さがしの表を使わずに)
 function subDigSec(s, j){
@@ -671,7 +770,7 @@ function subFindDrop(s, now){
   for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++){
     for (let j = D_.head[cy * DROP_GRID + cx]; j >= 0; j = D_.nx[j]){
       const dx = D_.x[j] - x, dy = D_.y[j] - y, d2 = dx * dx + dy * dy;
-      if (d2 >= R2 || D_.m[j] === DROP_FRAG || state.skip[MATS[D_.m[j]].key]) continue;   // フラグメントは拾わない (自機だけ)
+      if (d2 >= R2 || D_.m[j] === DROP_FRAG || state.skip[MATS[D_.m[j]].key] || !subTakes(s, D_.m[j])) continue;   // フラグメントは拾わない (自機だけ)・追いかけている間は優先の素材だけ
       if (now - D_.born[j] < DROP_WAIT_MS){ s.young++; continue; }
       if (d2 < bd && !subIgnored(j, now) && navClear(x, y, D_.x[j], D_.y[j])){ bd = d2; best = j; }
     }
@@ -681,7 +780,7 @@ function subFindDrop(s, now){
     const j = D_.act[k];
     if (D_.st[j] !== 1) continue;
     const dx = D_.x[j] - x, dy = D_.y[j] - y, d2 = dx * dx + dy * dy;
-    if (d2 >= R2 || D_.m[j] === DROP_FRAG || state.skip[MATS[D_.m[j]].key]) continue;   // フラグメントは拾わない (自機だけ)
+    if (d2 >= R2 || D_.m[j] === DROP_FRAG || state.skip[MATS[D_.m[j]].key] || !subTakes(s, D_.m[j])) continue;
     if (now - D_.born[j] < DROP_WAIT_FLY_MS){ s.young++; continue; }
     if (d2 < bd && !subIgnored(j, now) && navClear(x, y, D_.x[j], D_.y[j])){ bd = d2; best = j; }
   }
@@ -744,7 +843,7 @@ function subRescueStart(s, now, keep){
 }
 // 入港した (壁の内側に入った)
 function subDock(s, now){
-  s.dockAt = now; s.debt = 0; s.work = 0;
+  s.dockAt = now; s.debt = 0; s.work = 0; s.hunt = 0;
   subBank(s, now);
   if (s.mode === SUB_M.HOME || s.mode === SUB_M.RESCUE){
     navDrop(s);
@@ -753,8 +852,10 @@ function subDock(s, now){
 }
 
 /* ---------- 毎フレーム ---------- */
+let subClock = 0;   // サブ機の時刻 (updateSubs の now。設定の画面が「届かない」かを s.prioMiss と比べる: ui/sub-skill.js)
 function updateSubs(dt, now){
   if (dt <= 0) return;
+  subClock = now;
   if (nav.job) navRun(NAV_SLICE);   // 道さがしは全部のサブ機で 1 フレームに NAV_SLICE ノード
   navAvoidExpire(now);
   for (let k = 0; k < SUB_MAX; k++){
@@ -811,6 +912,7 @@ function subModeDock(s, dt, now){
     s.wait = 0;
     const r = navTake(s, NAV_MINE);
     if (r === 1){ subAdopt(s, NAV_MINE); s.allOut = s.scope === 2; s.mode = SUB_M.GO; s.homeE = -1; s.homeT = 1; s.stuckN = 0; s.sweepCnt = 0; }
+    else if (r === 0 && s.scope === 3){ subPrioMiss(s, now); navAskMine(s, 1); }   // 優先の素材は届く所に無い: ふだんどおりに
     else if (r === 0 && s.scope < 2) navAskMine(s, 2);   // まわりに無い: 星全体から (反対側に残っていても・硬くても行く)
     else { s.think = r === 0 ? 2 : 0.5; if (r === 0 && nav.goal >= 0) navAvoid(nav.goal, now); }   // 選んだ所に届かない: しばらく避けて、ほかを選ぶ
     return;
@@ -819,7 +921,7 @@ function subModeDock(s, dt, now){
   if (s.think > 0) return;
   if (!subCanMine(s)){ s.think = 1; return; }   // 武器が無い: 待つ
   if (planetBroken >= PLANET_TOTAL){ s.think = SUB_IDLE_RETRY; return; }   // 全部壊した
-  navAskMine(s, 1);
+  navAskMine(s, subPrioReady(s, now) ? 3 : 1);   // 優先採掘のスキルがあれば、まず優先の素材を探す
 }
 // 掘る所をさがせる遠さ (コストの秒)。帰りの分を残した耐久で行って掘れるところまで
 function subSearchReach(s){ return Math.max(4, (s.S.hp - subHomeNeed(s)) / (ENERGY_TIME + ENERGY_WORK)); }
@@ -832,6 +934,12 @@ function subModeGo(s, dt, now){
     s.wait = 0;
     const r = navTake(s, NAV_MINE);
     if (r === 1) subAdopt(s, NAV_MINE);
+    else if (r === 0 && s.scope === 3){   // 優先の素材は、もう届く所に無い
+      const carry = s.hunt && subPrioCarry(s) > 0;
+      subPrioMiss(s, now);
+      if (carry){ subGoHome(s, true); return; }   // 見つけた分を持ち帰る (まわりの落とし物を拾ってから)
+      navAskMine(s, s.allOut ? 2 : 0); s.holding = true; return;
+    }
     else if (r === 0 && s.scope < 1){ navAskMine(s, 1); s.holding = true; return; }   // 近くに無い: 広く探す
     else if (r === 0){ subGoHome(s, true); return; }   // 行ける所に掘れる物が無い: 拾って帰る
     else return;                                       // (結果を受け取りそこねた: 次のフレームで頼み直す)
@@ -839,7 +947,7 @@ function subModeGo(s, dt, now){
   if (!s.pathN){
     if (s.sweepCnt >= SUB_SWEEP_EVERY && subSweepWorth(s, now)){ subSweepStart(s); return; }
     if (navPending(s, NAV_HOMEBG)) navDrop(s);   // 掘る所さがしを先に
-    navAskMine(s, s.allOut ? 2 : 0); s.holding = true;
+    navAskMine(s, subPrioReady(s, now) ? 3 : s.allOut ? 2 : 0); s.holding = true;
     return;
   }
   const st = subFollow(s, dt, now);
@@ -847,6 +955,7 @@ function subModeGo(s, dt, now){
     s.pathN = 0;
     if (s.air){ s.mode = SUB_M.HOVER; s.hoverT = 0; s.hoverX = s.x; s.hoverY = s.y; return; }
     s.sweepCnt++; s.mined++;
+    if (s.hunt){ s.hunted++; s.sweepCnt = SUB_SWEEP_EVERY; }   // 優先の素材を掘った: すぐ拾う
   } else if (st === 3) s.pathN = 0;
   subHomeEstimate(s, dt);
 }
@@ -942,7 +1051,7 @@ function subHitSound(s, dt){
   if (sndAtt(w.contactX, w.contactY) > 0.12) sfxAt(SND_HIT[w.contactMat], w.contactX, w.contactY, 0.45);
 }
 
-// 様子 (HUD・右パネル): "dock" 修復 / "idle" 待機 / "go" 採掘 / "sweep" 回収 / "home" 帰還 / "sos" 救難
+// 様子 (HUD・右パネル): "dock" 修復 / "idle" 待機 / "go" 採掘 / "hunt" 優先の素材を採掘 / "sweep" 回収 / "home" 帰還 / "sos" 救難
 function subStatus(s){
   const M = SUB_M;
   switch (s.mode){
@@ -950,6 +1059,6 @@ function subStatus(s){
     case M.SWEEP: return "sweep";
     case M.HOME: return "home";
     case M.RESCUE: return "sos";
-    default: return "go";
+    default: return s.hunt ? "hunt" : "go";
   }
 }

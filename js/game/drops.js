@@ -58,30 +58,32 @@ const dropMagR = () => DROP_MAG_R;
 const DROP_SHIPS = 1 + SUB_COSTS.length;
 const DROP_COLS = DROP_SHIPS * (1 + BOT_SLOTS.length);
 const dropFlowerCol = (ship, k) => DROP_SHIPS + ship * BOT_SLOTS.length + k;
-// on = 素材を拾えるか (持ち主の積み荷に空きがある) / frag = フラグメントを拾えるか (自機だけ。積み荷とは別)
-const dropCol = { x: new Float32Array(DROP_COLS), y: new Float32Array(DROP_COLS), r: new Float32Array(DROP_COLS), own: new Uint8Array(DROP_COLS), on: new Uint8Array(DROP_COLS), frag: new Uint8Array(DROP_COLS) };
+// on = 素材を拾えるか (持ち主の積み荷に空きがある) / frag = フラグメントを拾えるか (自機だけ。積み荷とは別) /
+// hunt = 持ち主のサブ機が優先採掘で素材を追いかけている (優先の素材だけ拾う: game/sub.js の subTakes)
+const dropCol = { x: new Float32Array(DROP_COLS), y: new Float32Array(DROP_COLS), r: new Float32Array(DROP_COLS), own: new Uint8Array(DROP_COLS), on: new Uint8Array(DROP_COLS), frag: new Uint8Array(DROP_COLS), hunt: new Uint8Array(DROP_COLS) };
 for (let c = 0; c < DROP_COLS; c++) dropCol.own[c] = c < DROP_SHIPS ? c : ((c - DROP_SHIPS) / BOT_SLOTS.length) | 0;
 function dropColSet(){
   const C = dropCol;
   C.x[0] = player.x; C.y[0] = player.y; C.on[0] = !rescue.on && !cargoFull() ? 1 : 0; C.frag[0] = !rescue.on ? 1 : 0; C.r[0] = DROP_MAG_R;
   for (let k = 0; k < SUB_MAX; k++){
     C.on[k + 1] = subDropCol(subs[k], C, k + 1) ? 1 : 0;   // game/sub.js (位置も書く)
-    C.frag[k + 1] = 0; C.r[k + 1] = DROP_MAG_R;
+    C.frag[k + 1] = 0; C.r[k + 1] = DROP_MAG_R; C.hunt[k + 1] = subs[k].hunt ? 1 : 0;
   }
   // フラワーボット: 飛んでいて、持ち主が拾えるときだけ
   for (let s = 0; s < DROP_SHIPS; s++){
     const sh = SHIPS[s], L = sh.bots, eq = sh.active() ? sh.eq() : null;
     for (let k = 0; k < L.length; k++){
       const c = dropFlowerCol(s, k), b = L[k], e = eq ? equipOf(eq, b.slot) : null;
-      C.frag[c] = 0;
+      C.frag[c] = 0; C.hunt[c] = C.hunt[s];
       if (!e || !e.grab || !b.active){ C.on[c] = 0; continue; }
       C.on[c] = C.on[s]; C.x[c] = b.x; C.y[c] = b.y; C.r[c] = grabSuck(e) * awkSuck(e, b);   // 覚醒: 花の香り・花吹雪 (game/awake.js)
       if (C.on[c]) C.r[s] = Math.max(C.r[s], DROP_MAG_R * awkMag(e));                        // 覚醒: 花畑 (持ち主の吸引範囲)
     }
   }
 }
-// 拾う者 c が、いま素材 m (番号。DROP_FRAG も) を拾えるか
-const dropCanTake = (c, m) => m === DROP_FRAG ? dropCol.frag[c] === 1 : dropCol.on[c] === 1 && !state.skip[MATS[m].key];
+// 拾う者 c が、いま素材 m (番号。DROP_FRAG も) を拾えるか。サブ機 (とそのフラワーボット) は、優先の素材を追いかけている間はそれだけ (game/sub.js の subTakes)
+const dropCanTake = (c, m) => m === DROP_FRAG ? dropCol.frag[c] === 1 : dropCol.on[c] === 1 && !state.skip[MATS[m].key] && (dropCol.hunt[c] === 0 || dropHuntTakes(c, m));
+const dropHuntTakes = (c, m) => subs[dropCol.own[c] - 1].rank[m] > 0;
 // 拾わない素材か (フラグメントは拾わないにできない)
 const dropSkipped = m => m !== DROP_FRAG && !!state.skip[MATS[m].key];
 // 拾う者 c に素材 m を n 個積む。積めた数を返す。フラグメントは積み荷ではなく、そのまま持ち物 (state.frag) へ

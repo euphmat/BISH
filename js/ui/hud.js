@@ -12,6 +12,7 @@
                    危ない間は、耐久切れで落とす数 (−N) と、落とす分の赤い斜線。拾わない素材があれば ⊘ と数。押すと積み荷の画面
      帰還計        いまの様子 (出撃中・そろそろ帰還・満載・修復中 …)。秒数は出さない (ユーザーの指示)
      サブ機        持っている分だけ (4 機まで・2 列): 番号・様子 (採掘・帰還・修復…) と、耐久 (緑) と積み荷 (金) の細いゲージ。
+                   優先採掘 (サブ機のスキル) で素材を追いかけている間は「優先」と、その素材の絵
                    押すとそのサブ機の装備 (game/sub.js)
    画面の縁 (#riskEdge): そろそろ帰る頃は黄色く、危ないときは赤く脈打つ
    書き換えは 0.2 秒ごと (game/loop.js の hudT)。同じ値なら DOM に触らない
@@ -22,7 +23,7 @@ const hudEl = {};
  "hpGhost", "hpNeed", "hpDrain",
  "cargoBar", "cargoText", "cargoMax", "cargoMats", "cargoNote", "cargoLose", "hudTrip", "tripIco", "tripText", "riskEdge", "subRows"].forEach(id => { hudEl[id] = $(id); });
 // サブ機の行 (4 つ。持っている分だけ出す)
-const hudSubs = Array.from({ length: SUB_MAX }, (_, k) => ({ row: $("subRow" + k), st: $("subRowSt" + k), hp: $("subRowHp" + k), cg: $("subRowCg" + k), cls: "" }));
+const hudSubs = Array.from({ length: SUB_MAX }, (_, k) => ({ row: $("subRow" + k), st: $("subRowSt" + k), mat: $("subRowMat" + k), hp: $("subRowHp" + k), cg: $("subRowCg" + k), cls: "" }));
 $("fragIco").innerHTML = uiIcon("frag", "hf-svg");
 $("hpIco").innerHTML = uiIcon("energy", "g-svg");
 $("cargoIco").innerHTML = uiIcon("cargo", "g-svg");
@@ -143,6 +144,7 @@ function updateHUD(){
     if (!s.S) continue;
     const st = subStatus(s);
     setText(h.st, SUB_ST_NAME[st]);
+    setHTML(h.mat, subHuntIcon(s));   // 優先採掘で追いかけている素材 (ui/panel.js)
     setWidth(h.hp, s.S.hp / subMaxHp() * 100);
     setWidth(h.cg, s.n / subCap() * 100);
     if (h.cls !== st){ if (h.cls) h.row.classList.remove("s-" + h.cls); h.row.classList.add("s-" + st); h.cls = st; }

@@ -70,16 +70,19 @@ const layers = {
 };
 const layerOf = d => { let k = LAYERS.length - 1; while (k > 0 && d < LAYERS[k].d) k--; return k; };
 function layerPress(k){ layers.press[k + 1] = layers.hard ? Math.ceil(PRESS_MAX * layers.left[k] / layers.total[k]) : 0; }
-// セル i にブロックが増えた (+1) / 無くなった (-1)
+// 素材ごとの残っているブロックの数 (水も。サブ機の優先採掘が、もう無い素材を探さないように: game/sub.js)
+const MAT_LEFT = new Int32Array(MATS.length);
+// セル i にブロックが増えた (+1) / 無くなった (-1)。いまの素材 ORIG[i] の数も
 function layerCount(i, n){
   const k = LAYER[i];
   layers.left[k] += n;
+  MAT_LEFT[ORIG[i]] += n;
   if (k + 1 < LAYERS.length) layerPress(k);
 }
 // 全部数え直す (読み込んだとき)
 function layerRecount(){
-  layers.left.fill(0);
-  for (let i = 0; i < NCELL; i++) if (cellAlive(i)) layers.left[LAYER[i]]++;
+  layers.left.fill(0); MAT_LEFT.fill(0);
+  for (let i = 0; i < NCELL; i++) if (cellAlive(i)){ layers.left[LAYER[i]]++; MAT_LEFT[ORIG[i]]++; }
   for (let k = 0; k + 1 < LAYERS.length; k++) layerPress(k);
 }
 // いま掘っている地層 (上から見て、まだ残っている最初の地層)

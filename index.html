@@ -62,19 +62,19 @@
       <!-- サブ機 (持っている分だけ。4 機まで): 番号・様子・耐久・積み荷。押すとそのサブ機の装備 (game/sub.js) -->
       <div class="sub-rows" id="subRows" hidden>
         <div class="sub-row" id="subRow0" data-sub="0" role="button" tabindex="-1" title="サブ機 1" hidden>
-          <span class="sr-ico" id="subIco0"></span><em class="sr-n">1</em><b class="sr-st" id="subRowSt0"></b>
+          <span class="sr-ico" id="subIco0"></span><em class="sr-n">1</em><b class="sr-st" id="subRowSt0"></b><span class="sr-mat" id="subRowMat0"></span>
           <span class="sr-bars"><span class="sr-bar hp"><i id="subRowHp0"></i></span><span class="sr-bar cg"><i id="subRowCg0"></i></span></span>
         </div>
         <div class="sub-row" id="subRow1" data-sub="1" role="button" tabindex="-1" title="サブ機 2" hidden>
-          <span class="sr-ico" id="subIco1"></span><em class="sr-n">2</em><b class="sr-st" id="subRowSt1"></b>
+          <span class="sr-ico" id="subIco1"></span><em class="sr-n">2</em><b class="sr-st" id="subRowSt1"></b><span class="sr-mat" id="subRowMat1"></span>
           <span class="sr-bars"><span class="sr-bar hp"><i id="subRowHp1"></i></span><span class="sr-bar cg"><i id="subRowCg1"></i></span></span>
         </div>
         <div class="sub-row" id="subRow2" data-sub="2" role="button" tabindex="-1" title="サブ機 3" hidden>
-          <span class="sr-ico" id="subIco2"></span><em class="sr-n">3</em><b class="sr-st" id="subRowSt2"></b>
+          <span class="sr-ico" id="subIco2"></span><em class="sr-n">3</em><b class="sr-st" id="subRowSt2"></b><span class="sr-mat" id="subRowMat2"></span>
           <span class="sr-bars"><span class="sr-bar hp"><i id="subRowHp2"></i></span><span class="sr-bar cg"><i id="subRowCg2"></i></span></span>
         </div>
         <div class="sub-row" id="subRow3" data-sub="3" role="button" tabindex="-1" title="サブ機 4" hidden>
-          <span class="sr-ico" id="subIco3"></span><em class="sr-n">4</em><b class="sr-st" id="subRowSt3"></b>
+          <span class="sr-ico" id="subIco3"></span><em class="sr-n">4</em><b class="sr-st" id="subRowSt3"></b><span class="sr-mat" id="subRowMat3"></span>
           <span class="sr-bars"><span class="sr-bar hp"><i id="subRowHp3"></i></span><span class="sr-bar cg"><i id="subRowCg3"></i></span></span>
         </div>
       </div>
@@ -203,6 +203,7 @@
       <header class="eqm-head">
         <h3 id="eqmTitle">装備</h3>
         <div class="eqm-who" id="eqmWho" role="tablist" aria-label="付ける機体" hidden></div>
+        <button id="eqmSkill" class="eqm-skill" hidden></button>
         <span class="eqm-sp"></span>
         <button id="eqmUp" class="swap-btn"><span class="sw-ico" id="eqmUpIco"></span>強化</button>
         <button id="eqmClose" class="icon-btn" aria-label="閉じる">×</button>
@@ -232,6 +233,21 @@
         <span class="cgm-hico" id="cgmHatchIco"></span><b>捨てる</b>
         <button id="cgmUndo" class="cgm-undo" hidden></button>
       </div>
+    </div>
+  </div>
+
+  <!-- ================= サブ機のスキル「優先採掘」の設定 (ui/sub-skill.js。開いている間はゲームが止まる) ================= -->
+  <div id="skillOverlay" hidden>
+    <div class="skm plate" role="dialog" aria-modal="true" aria-labelledby="skmTitle">
+      <header class="skm-head">
+        <span class="skm-ico" id="skmIco"></span>
+        <h3 id="skmTitle">優先採掘</h3>
+        <div class="eqm-who skm-who" id="skmWho" role="tablist" aria-label="サブ機" hidden></div>
+        <span class="eqm-sp"></span>
+        <button id="skmClose" class="icon-btn" aria-label="閉じる">×</button>
+      </header>
+      <div class="skm-slots" id="skmSlots"></div>
+      <div class="skm-grid" id="skmGrid"></div>
     </div>
   </div>
 
@@ -327,6 +343,7 @@
 <script src="js/data/equipment.js"></script>
 <script src="js/data/ship.js"></script>
 <script src="js/data/station.js"></script>
+<script src="js/data/sub-skill.js"></script>
 <script src="js/data/outpost.js"></script>
 <script src="js/data/fossil.js"></script>
 <script src="js/data/news.js"></script>
@@ -388,6 +405,7 @@
 <script src="js/ui/devhud.js"></script>
 <script src="js/ui/equip-modal.js"></script>
 <script src="js/ui/cargo-modal.js"></script>
+<script src="js/ui/sub-skill.js"></script>
 <script src="js/ui/ui-sound.js"></script>
 <script src="js/ui/mobile.js"></script>
 <script src="js/game/loop.js"></script>
