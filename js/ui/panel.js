@@ -203,7 +203,7 @@ function renderShipCard(){
 
 /* 絞り込み: すべて (種類の枠) / 強化できる (いま → 帰れば → もうすぐ) / 装備中 (どれかの機体に付いている装備)
    どの絞り込みでも、同じ形のタイルが 1 枚の一覧に並ぶ (入れ子にしない) */
-const PANEL_FILTERS = [["all", "すべて"], ["ready", "強化できる"], ["equip", "装備中"]];
+const PANEL_FILTERS = [["all", "All"], ["ready", "Ready"], ["equip", "Equipped"]];   // 名前は英語 (ユーザーの指示)
 const PANEL_NEXT_N = 4;   // 「もうすぐ」に出す数
 const panelFilter = () => PANEL_FILTERS.some(f => f[0] === state.pfilter) ? state.pfilter : "all";
 const itemEquipped = t => t.kind === "equip" && !!state.owned[t.key] && (isEquipped(t.key) || !!onSub(t.key));
