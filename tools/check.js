@@ -1065,6 +1065,21 @@ if (!QUICK){
     goBase();
     G.state.wlv.blade_leaf = lv0; G.state.frag = frag0; G.state.mats.leaves = 0; B.step(15);
   }
+  // 強化の一覧の絞り込み: すべて / 強化できる / 装備中
+  {
+    const filter = f => B.fire("panelFilter", "click", { target: fakeEl("[data-filter]", { filter: f }) });
+    const shown = () => ((B.els.panelTabs._html || "").match(/data-tab="/g) || []).length;
+    const all = shown(), noName = Object.keys(G.EQUIPS).filter(k => !(B.els.panelTabs._html || "").includes(`title="${G.EQUIPS[k].name}"`));
+    check(!noName.length && !(B.els.panelTabs._html || "").includes(">undefined<"), `一覧のタイルに装備が全部並び、短い名前がある${noName.length ? ` (無い: ${noName.join(" ")})` : ""}`);
+    tab("hull"); filter("equip");   // 一覧に無いものを選んでいたら、いちばん上を選び直す
+    const eq = shown(), eqOk = tabOf("drill_starter") && !tabOf("hull") && G.state.tab === "drill_starter";
+    filter("ready");
+    const rd = B.els.panelTabs._html || "";
+    check(eq > 0 && eq < all && eqOk && shown() > 0 && shown() < all && rd.includes("もうすぐ") && rd.includes(`data-tab="${G.state.tab}"`),
+      `絞り込み: すべて ${all} → 装備中 ${eq} → 強化できる ${shown()} (選んでいるものは一覧の中)`);
+    filter("all");
+    check(shown() === all, "「すべて」で全部に戻る");
+  }
   // 船体の強化: 耐久の上限が増える
   {
     tab("hull");
