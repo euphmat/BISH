@@ -227,9 +227,13 @@ function boot(){
     shots, guns, updateGun, updateShots, shotsClear, SHOT_MAX, spores, SPORE_MAX, poisonDmg, weaponShots, weaponHitHz, GUN_KEYS, BOMB_KEYS,
     ck, ckVerify, CK, CK_PMAX, CK_MEM, CK_BUDGET_CELLS, ckE, drawPlanet, planetVer: () => planetVer, frameGap, rafMs: () => rafMs, FPS_CAP, whWing, mmBg, drawMinimap, DPR: () => DPR,
     trackFrameRate, setDprCap, dprCap: () => dprCap, dprTop: () => dprTop, applyPowerSave,
-    fragChargeAdd, crystalHit, CSH_MAX, crystalFxStat: () => ({ n: csh.n, shard: cfx.shard || [], glint: cfx.glint || {} }), spareEquips, onSub, isEquipped, waterTouchesPlayer, SUB_R, DROP_GET_R, renderEquipModal, drawSub, updatePanel,
+    fragChargeAdd, crystalHit, CRYSTAL_CHIP_N, CRYSTAL_BURST, CSH_MAX, crystalFxStat: () => ({ n: csh.n, shard: cfx.shard || [], glint: cfx.glint || {} }), spareEquips, onSub, isEquipped, waterTouchesPlayer, SUB_R, DROP_GET_R, renderEquipModal, drawSub, updatePanel,
     stickAxis, stickSnap, touchAxis, readMoveInput, STICK_DEAD, STICK_SNAP,
     awk, awkClear, awkShots, awkZones, awkLater, AWK_SHOT_MAX, AWK_ZONE_MAX, AWK_LATER_MAX, AWK_FX, AWK_FX_ART, AWK_KEYS, AWK_GAIN, AWK_SUFFIX, AWAKE_TIERS, awakeTier, awkOf, equipArt, equipIcon,
+    BOOST, BOOST_MULS, boostLv, boostMul, boostEnergy, boostUpgrade,
+    SAVE_KEY, OUT_HALF_W, OUT_BOT, OUT_GAP, outBoxHas, outWX, outWY, craftItem, REX_POP, OUT_N, OUT_NAMES, OUT_COLORS, OUT_CAP, OUT_LOAD, OUT_REP, OUT_COST, OUT_X, OUT_Y, OUT_R, OUT_ANGS, OUT_WAIT, outpost, outLv, outBuilt, outCap, outRep, outUpgrade, siloCount, portAt, nearestPort, outBank, updateOutposts, outFlyAt, insideOut, depositMain,
+    FOSSILS, FOS_BY_KEY, FOS_HOME, FOS_PARTS, FOS_FULL, FOS_EVERY, FOS_WAKE_MUL, fosMask, fosCount, fosDone, fosAllDone, fosMul, fosPow, fossil, fossilFound, fossilWake, biomeAt,
+    sonar, SONAR_MAX, fosBot, MUS_DY, setMuseum, get museumOpen(){ return museumOpen; }, renderMuseum,
     NEWS, NEWS_TAGS, setNews, setSettings, get newsOpen(){ return newsOpen; }, get settingsOpen(){ return settingsOpen; } };})()`,
     context, { filename: "bish-bundle.js" });
   let t = 0;
@@ -308,6 +312,15 @@ const hpNotInt = () => { let n = 0; for (let i = 0; i < G.NCELL; i++) if (G.ORIG
   check(!badMat.length && !hpNotInt(), badMat.length ? `素材の hp が整数でない: ${badMat.join(", ")}` : "ブロックの HP はすべて 1 以上の整数");
   const bad = [];
   for (const [k, e] of Object.entries(G.EQUIPS)){
+    // 化石ボット (fossil: 図鑑の種類。data/fossil.js): 10 段・強化は化石だけ・覚醒しない。攻撃しないものは pow (段ごとの性能。強化するほど上がる)
+    if (e.fossil){
+      const nLv = G.weaponMaxLv(e), tab = e.dmg || e.pow;
+      if (!G.FOS_BY_KEY[e.fossil] || G.FOS_BY_KEY[e.fossil].bot !== k) bad.push(`${k}: 化石ボットの種類 ${e.fossil}`);
+      if (e.kind !== "bot" || e.awake || e.awk) bad.push(`${k}: 化石ボットはボットで、覚醒しない`);
+      if (!Array.isArray(tab) || tab.length !== 10 || tab.some((v, i) => !(v > 0) || (i && v <= tab[i - 1])) || (e.dmg && e.dmg.some(d => !Number.isInteger(d)))) bad.push(`${k}: 段ごとの性能は 10 段・強化するほど上がる`);
+      if (!Array.isArray(e.up) || e.up.length !== nLv - 1 || e.up.some(c => Object.keys(c).join() !== "fossil") || Object.keys(e.cost || {}).join() !== "fossil") bad.push(`${k}: 復元と強化は化石だけ`);
+      continue;
+    }
     // 回収の装備 (grab: フラワーボット) は攻撃しない: dmg・hz の代わりに、段ごとの回収範囲の表 grab (強化するほど広がる整数)
     if (e.grab){
       if (e.dmg || e.hz) bad.push(`${k}: 回収の装備は dmg / hz を持たない`);
@@ -674,8 +687,8 @@ if (!QUICK){
     G.state.hp = 80; G.energy.debt = 0;
     key("d", true); key(" ", true); B.step(60); key("d", false); key(" ", false);   // 基地から離れる向きへ
     const boost = 80 - G.state.hp;
-    check(Math.abs(idle - 10 * G.ENERGY_TIME) <= 1 && Math.abs(boost - (G.ENERGY_TIME + G.ENERGY_BOOST)) <= 1,
-      `宇宙基地の外では何もしなくても耐久が減り (10秒で ${idle})、高速移動の間はもっと減る (1秒で ${boost})`);
+    check(Math.abs(idle - 10 * G.ENERGY_TIME) <= 1 && Math.abs(boost - (G.ENERGY_TIME + G.boostEnergy())) <= 1,
+      `宇宙基地の外では何もしなくても耐久が減り (10秒で ${idle})、高速移動の間はもっと減る (1秒で ${boost}・ブースター Lv${G.boostLv()})`);
     // 深いほど耐久が早く減る (地表 1 倍 → 中心 約 12 倍)。帰りに要る耐久の見積もりも深いほど多い
     {
       const at = r => G.energyMul(0, r * G.BS), m = [G.SEA + 10, G.SEA, G.SEA - 16, 80, 0].map(at);
@@ -984,7 +997,7 @@ if (!QUICK){
   const tabOf = k => new RegExp(`class="ptab[^"]*"[^>]*data-tab="${k}"`).test(B.els.panelTabs._html || "");
   // タイルに「そろった」の印 (▲) があるか
   const tabDot = (attr, k) => new RegExp(`class="ptab[^"]*"[^>]*${attr}="${k}"[^>]*>(?:(?!</button>)[\\s\\S])*pt-dot`).test(B.els.panelTabs._html || "");
-  const TILES = Object.keys(G.EQUIPS).concat("hull", "cargo", "coat", "subs", G.FAC_KEYS);
+  const TILES = Object.keys(G.EQUIPS).concat("hull", "cargo", "coat", "boost", "subs", G.FAC_KEYS, "out0", "out1", "out2");
   check(TILES.every(tabOf) && (tabs.match(/class="ptab[ "]/g) || []).length === TILES.length && ["メイン", "サブ", "ボット", "ボム", "機体", "基地"].every(n => tabs.includes(`ug-name">${n}<`)) && !tabs.includes("倉庫"),
     `右パネルの強化に、強化できるもの全部のタイルが並ぶ (${TILES.length} 枚・6 つの枠)。倉庫は無い`);
   const tab = k => { G.state.tab = "_"; B.fire("panelTabs", "click", { target: fakeEl("[data-tab]", { tab: k }) }); };
@@ -1837,10 +1850,233 @@ if (!QUICK){
     // 落ちているフラグメントは保存して読み込んでも残る
     G.saveState(); G.dropsLoad();
     check(frags() === 1, "落ちているフラグメントは保存して読み込んでも残る");
+    // 一片が割れる (シャリン) と、共鳴を使ってフラグメントがまとめてはじけ出る。フラグメント 1 つに共鳴 FRAG_COST は同じ
+    { const burst = (ch, t0) => { S.fragCharge = ch * G.FRAG_COST; const n0 = G.crystal.fragN, b0 = G.crystal.burstN, c0 = G.crystal.chips;
+        for (let k = 0; k < G.CRYSTAL_CHIP_N; k++) G.crystalHit(G.CRYSTAL_X, G.CRYSTAL_Y + 30, 1, 1, t0 + k * 100, {}, e);
+        return { n: G.crystal.fragN - n0, b: G.crystal.burstN - b0, chip: G.crystal.chips - c0, left: S.fragCharge, flow: G.crystal.flow }; };
+      const A = burst(100, 700000), Z = burst(G.CRYSTAL_CHIP_N + 3, 800000);
+      check(A.chip === 1 && A.b === G.CRYSTAL_BURST && A.n === G.CRYSTAL_CHIP_N + G.CRYSTAL_BURST && A.left === (100 - A.n) * G.FRAG_COST
+        && Z.b === 3 && Z.left === 0 && Z.flow === 0,
+        `一片が割れると、フラグメントが ${A.b} 個まとめてはじけ出る (${G.CRYSTAL_CHIP_N} 回で ${A.n} 個・共鳴は出た数だけ減る)。共鳴が足りなければあるだけ出て、削りきりの締め`);
+      G.dropsClear(); }
     G.fragChargeAdd(1e9);
     check(S.fragCharge === G.FRAG_CHARGE_MAX, `共鳴は ${G.FRAG_CHARGE_MAX} まで (溜め込んで一気に、ができない)`);
     S.fragCharge = 0; S.crystalHp = G.CRYSTAL_HP; G.dropsClear();
     p.x = G.BASE_X; p.y = G.BASE_Y; B.step(2); G.saveState();
+  }
+
+  /* ----- ユーザーの指示で足したもの: ブースター (石炭) / 増設基地 (石と鉄で 西・東・南) / 化石の図鑑と化石ボット -----
+     化石ボットはブロックを壊し、輸送便は倉庫を増やすので、ここまでのセーブから別のゲームを起こして試す (このあとの点検の地形を変えない) */
+  {
+    const snap = Object.assign({}, store), media0 = audio.media, els0 = audio.els;   // (この中で鍵を押すと BGM がもう 1 つ Web Audio に通る: 「8. 音」の数を変えない)
+    const B = boot(), G = B.G;
+    softPlanet(G);
+    B.fire("startBtn", "click", {}); B.step(2);
+    const p = G.player, S = G.state, W = S.wlv;
+    const key = (k, down) => B.fire("window", down ? "keydown" : "keyup", { key: k, code: k === " " ? "Space" : "Key" + k.toUpperCase(), target: {}, preventDefault(){} });
+    const goBase = () => { p.x = G.BASE_X; p.y = G.BASE_Y; B.step(15); };
+    const leaveBase = () => { p.x = G.BASE_X + G.BASE_HALF_W + 300; p.y = G.BASE_Y; B.step(15); };
+    const sumMats = () => Object.values(S.mats).reduce((a, b) => a + b, 0);
+    const cumXp = () => { let t = S.xp; for (let l = 1; l < S.lv; l++) t += G.xpNeed(l); return t; };
+    const cellXY = i => [G.g2w(i % G.D) + G.BS / 2, G.g2w((i / G.D) | 0) + G.BS / 2];
+    S.cargo = {}; S.cargoXp = 0; G.cargoRecount(); G.dropsClear();
+
+    // 1) ブースター: はじめは遅く、石炭で強化するほど速い (ユーザーの指示)。同じ距離なら倍率によらず耐久は同じ
+    {
+      const BM = G.BOOST_MULS, per = BM.map((m, i) => G.boostEnergy(i + 1) / m);
+      check(BM[0] <= 2.5 && BM[BM.length - 1] >= 12 && BM.every((m, i) => !i || m > BM[i - 1]) && G.BOOST.slice(1).every(b => Object.keys(b.cost).join() === "coal")
+        && per.every(v => Math.abs(v - per[0]) < 1e-9) && S.boostLv === 1,
+        `ブースター: 高速移動ははじめ ×${BM[0]} (遅い)、石炭で強化すると ×${BM[BM.length - 1]} まで (${BM.length} 段)。耐久は倍率に比例 (同じ距離なら同じだけ使う)`);
+      // 宇宙で右へ 0.25 秒進んだ距離
+      const fly = (lv, boost) => {
+        S.boostLv = lv; S.hp = G.shipMaxHp(); p.x = G.BASE_X + 2500; p.y = G.BASE_Y - 2500; B.step(1);
+        const x0 = p.x;
+        key("d", true); if (boost) key(" ", true); B.step(15); key("d", false); key(" ", false); B.step(1);
+        return p.x - x0;
+      };
+      const d0 = fly(1, false), d1 = fly(1, true), d20 = fly(BM.length, true);
+      check(Math.abs(d1 / d0 - BM[0]) < 0.15 && Math.abs(d20 / d0 - BM[BM.length - 1]) < 0.4,
+        `高速移動の速さ: ふつうの ${(d1 / d0).toFixed(1)} 倍 (Lv1) → ${(d20 / d0).toFixed(1)} 倍 (Lv${BM.length})`);
+      S.boostLv = 1; S.mats.coal = 1000;
+      leaveBase(); const out = G.boostUpgrade();
+      goBase(); const c0 = S.mats.coal, ok = G.boostUpgrade();
+      check(!out && ok && S.boostLv === 2 && S.mats.coal === c0 - G.BOOST[1].cost.coal,
+        `ブースターの強化は宇宙基地でだけ (石炭 ${G.BOOST[1].cost.coal} で Lv2 = ×${BM[1]})`);
+      S.boostLv = 1;
+    }
+
+    // 2) 増設基地: 惑星の左・右・下。石と鉄で建て、入港すると積み荷を格納庫へ (上限まで)。輸送便が宇宙基地へ運ぶ
+    {
+      const O = S.out;
+      const inside = k => {   // 基地の箱の中に残っているブロック (水を除く)
+        let n = 0;
+        for (let gy = G.w2g(G.OUT_Y[k] - 300); gy <= G.w2g(G.OUT_Y[k] + 300); gy++) for (let gx = G.w2g(G.OUT_X[k] - 300); gx <= G.w2g(G.OUT_X[k] + 300); gx++){
+          if (!G.blockAlive(gx, gy) || G.ORIG[gy * G.D + gx] === G.MAT_ID.water) continue;
+          if (G.outBoxHas(k, G.g2w(gx) + G.BS / 2, G.g2w(gy) + G.BS / 2, 0)) n++;
+        }
+        return n;
+      };
+      const ground = k => {   // 基地のすぐ下に地面 (か海) がある
+        for (let lx = -G.OUT_HALF_W; lx <= G.OUT_HALF_W; lx += 6) for (let ly = G.OUT_BOT; ly <= G.OUT_BOT + (G.OUT_GAP + 1.5) * G.BS; ly += 6)
+          if (G.blockAlive(G.w2g(G.outWX(k, lx, ly)), G.w2g(G.outWY(k, lx, ly)))) return true;
+        return false;
+      };
+      const R = G.SEA * G.BS, ks = [0, 1, 2];
+      check(G.OUT_N === 3 && G.OUT_X[0] < -R && G.OUT_X[1] > R && G.OUT_Y[2] > R && ks.every(k => !G.outBuilt(k) && !inside(k) && ground(k)) && G.portAt(G.OUT_X[0], G.OUT_Y[0]) === -1,
+        `増設基地の場所は 惑星の左・右・下 の地面のすぐ上 (箱の中にブロックは無い)。はじめは建てていない (入っても港にならない)`);
+      S.mats.stone = 5000; S.mats.iron = 500;
+      leaveBase(); const out = G.outUpgrade(0);
+      goBase();
+      const st0 = S.mats.stone, ir0 = S.mats.iron, ok = ks.every(k => G.outUpgrade(k));
+      check(!out && ok && ks.every(k => G.outLv(k) === 1) && S.mats.stone === st0 - 3 * G.OUT_COST[0].stone && S.mats.iron === ir0 - 3 * G.OUT_COST[0].iron && G.OUT_COST.every(c => Object.keys(c).sort().join() === "iron,stone"),
+        `増設基地は宇宙基地で、石 ${G.OUT_COST[0].stone}・鉄 ${G.OUT_COST[0].iron} で建てる (基地の外では建てられない)。強化も石と鉄`);
+      // 西の基地に入港: 積み荷を格納庫へ下ろし、経験値が入り、修復する (宇宙基地より遅い)。制作・強化はできない
+      for (const o of O){ o.silo = {}; o.fly = null; o.t = 0; o.p = 0; }
+      S.cargo = { stone: 40, coal: 20 }; S.cargoXp = 300; G.cargoRecount();
+      const xp0 = cumXp(), m0 = sumMats();
+      p.x = G.OUT_X[0] - 900; p.y = G.OUT_Y[0]; B.step(2);
+      S.hp = 40; G.energy.debt = 0;
+      p.x = G.OUT_X[0]; p.y = G.OUT_Y[0]; B.step(2);
+      const docked = G.base.docked && G.base.port === 1 && !G.atBase(), hp1 = S.hp;
+      B.step(60);
+      const rep = S.hp - hp1, want = G.repairRate() * G.OUT_REP[0] / 100;
+      S.mats.gravel = 1e6; const up = G.upgradeItem("drill_starter"); delete S.mats.gravel;
+      check(docked && G.cargo.n === 0 && G.siloCount(0) === 60 && cumXp() - xp0 === 300 && sumMats() === m0 && Math.abs(rep - want) <= 1 && !up,
+        `西の基地に入港すると、積み荷 60 個を格納庫へ下ろし、経験値 300 が入る (倉庫はまだ増えない)・修復は宇宙基地の ${G.OUT_REP[0]}% (1 秒で ${rep})・強化はできない`);
+      // 格納庫の上限: あふれた分は積み荷に残る
+      O[0].silo = {}; S.cargo = { soil: G.outCap(0) + 25 }; S.cargoXp = 0; G.cargoRecount();
+      G.outBank(0, B.now());
+      check(G.siloCount(0) === G.outCap(0) && G.cargo.n === 25, `格納庫は Lv1 で ${G.outCap(0)} まで (あふれた 25 個は積み荷に残る)。強化すると ${G.OUT_CAP[G.OUT_CAP.length - 1].toLocaleString()} まで`);
+      // 輸送便: 格納庫の素材を 1 便ずつ宇宙基地の倉庫へ。届くと共鳴も溜まる。飛んでいる便の中身もセーブされる
+      p.x = G.BASE_X + 3000; p.y = G.BASE_Y - 3000; B.step(2);
+      O[0].silo = { stone: 2 * G.OUT_LOAD[0] }; O[0].t = 0; S.fragCharge = 0;
+      const s0 = S.mats.stone || 0, l0 = G.outpost.landed, F0 = G.outFlyAt(0, 0), f0x = F0.x, f0y = F0.y, F1 = G.outFlyAt(0, 1);
+      let t = 3000000, sec = 0, saved = false;
+      for (; sec < 90 && G.outpost.landed - l0 < 2; sec += 1 / 60){
+        t += 1000 / 60; G.updateOutposts(1 / 60, t);
+        if (O[0].fly && !saved){ G.saveState(); saved = JSON.parse(store[G.SAVE_KEY]).out[0].fly.stone === G.OUT_LOAD[0]; }
+      }
+      check(G.outpost.landed - l0 === 2 && S.mats.stone === s0 + 2 * G.OUT_LOAD[0] && G.siloCount(0) === 0 && S.fragCharge === 2 * G.OUT_LOAD[0] && saved && F0 === F1
+        && Math.hypot(F1.x - G.BASE_X, F1.y - G.BASE_Y) < 2 && Math.hypot(f0x, f0y) > G.OUT_R[0],
+        `輸送便が 1 便 ${G.OUT_LOAD[0]} 個ずつ宇宙基地の倉庫へ運ぶ (2 便 ${sec.toFixed(0)} 秒)・届くと共鳴も溜まる・飛んでいる便の中身もセーブされる`);
+      // いちばん近い港: 帰りの見積もりと画面の端の矢印 (建てた増設基地か宇宙基地)
+      p.x = G.OUT_X[0] - 500; p.y = G.OUT_Y[0];
+      const near = G.nearestPort(p.x, p.y).port, rcNear = G.returnCost();
+      for (const o of O) o.lv = 0;
+      const far = G.nearestPort(p.x, p.y).port, rcFar = G.returnCost();
+      for (const o of O) o.lv = 1;
+      check(near === 1 && far === 0 && rcNear < rcFar, `帰りの見積もりは、いちばん近い港まで (西の基地のそばで 耐久 ${rcNear}・建てていなければ宇宙基地まで ${rcFar})`);
+      for (const o of O){ o.silo = {}; o.fly = null; }
+      S.cargo = {}; G.cargoRecount();
+      goBase();
+    }
+
+    // 3) 化石の図鑑: 地方ごとの種類・部位は 1・8・15・22 個目に見つかる・そろうと復元・全部そろうと太古の目覚め
+    {
+      const FM = G.MAT_ID.fossil, spAt = i => G.FOS_HOME[G.biomeAt(Math.atan2(((i / G.D) | 0) - G.GC + 0.5, (i % G.D) - G.GC + 0.5)).key];
+      const per = {}, cell = {};
+      for (let i = 0; i < G.NCELL; i++) if (G.GEN[i] === FM){ const sp = spAt(i); per[sp] = (per[sp] || 0) + 1; if (!(sp in cell)) cell[sp] = i; }
+      const need = 1 + G.FOS_EVERY * (G.FOS_PARTS - 1);
+      check(G.FOSSILS.every(f => per[f.key] >= need * 3), `化石はどの種類の地方にもたっぷりある (${G.FOSSILS.map(f => `${f.name} ${per[f.key]}`).join("・")}。1 種類の部位 4 つは ${need} 個で見つかる)`);
+      S.fos = {}; S.fosDig = {}; S.fosWoke = false;
+      const found0 = G.fossil.found, dig = (sp, n) => { for (let q = 0; q < n; q++) G.fossilFound(cell[sp], 0, 0, B.now()); };
+      dig("trilo", 1); const one = G.fosCount("trilo");
+      dig("trilo", G.FOS_EVERY - 1); const still = G.fosCount("trilo");
+      dig("trilo", 1); const two = G.fosCount("trilo");
+      dig("trilo", 50);
+      check(one === 1 && still === 1 && two === 2 && G.fosDone("trilo") && S.fosDig.trilo === need && G.fossil.found - found0 === 4 && !G.fosCount("ammo"),
+        `化石を掘ると、その地方の種類の部位が見つかる (1・${1 + G.FOS_EVERY}・${1 + 2 * G.FOS_EVERY}・${need} 個目。運によらない)。草原の化石で三葉虫がそろう`);
+      // 復元 (制作): その種類がそろってから・宇宙基地で・化石で
+      goBase(); S.mats.fossil = 1000;
+      const lock = !G.canCraft("bot_ammo"), ok = G.craftItem("bot_trilo");
+      check(lock && ok && S.owned.bot_trilo && S.mats.fossil === 1000 - G.EQUIPS.bot_trilo.cost.fossil && !G.craftItem("bot_ammo"),
+        `図鑑でそろった種類だけ、化石 ${G.EQUIPS.bot_trilo.cost.fossil} で化石ボットを復元できる (そろっていないアンモナイトはまだ)`);
+      // 図鑑の画面 (止まる)
+      G.setMuseum(true); B.step(1);
+      const html = B.els.museumList._html || "";
+      const open = G.museumOpen && G.isPaused() && G.FOSSILS.every(f => html.includes(f.name)) && B.els.museumCount._text === `4/${G.FOSSILS.length * G.FOS_PARTS}`;
+      G.setMuseum(false); B.step(1);
+      check(open && !G.museumOpen && !G.isPaused(), "化石の図鑑の画面: 4 種類が並び、見つけた部位の数が出る・開いている間は止まる");
+      // 全部そろうと太古の目覚め: 化石ボットの性能が上がる
+      const pow0 = G.fosPow(G.EQUIPS.bot_trilo, 1);
+      dig("ammo", need); dig("ptera", need); dig("rex", need);
+      check(G.fosAllDone() && S.fosWoke && G.fosMul() === G.FOS_WAKE_MUL && G.fosPow(G.EQUIPS.bot_trilo, 1) === pow0 * G.FOS_WAKE_MUL,
+        `4 種類がそろうと太古の目覚め: 化石ボットの性能が ×${G.FOS_WAKE_MUL} (三葉虫のソナー ${pow0} → ${G.fosPow(G.EQUIPS.bot_trilo, 1)} ブロック)`);
+      S.fosWoke = false;
+      for (const f of G.FOSSILS){ S.owned[f.bot] = true; W[f.bot] = 1; }
+    }
+
+    // 4) 化石ボット: ボットごとにちがう働き (ソナー / 水を飲む / 運び屋 / 大あご)。どれも耐久は使わない
+    {
+      const E = G.EQUIPS, FB = G.fosBot, bt = G.bots[0];
+      for (const s of G.SLOT_KEYS) G.unequipSlot(s);
+      leaveBase();   // (翼竜は持ち主が港にいる間は運ばない)
+      let t = 4000000;
+      const run = sec => { for (let f = 0; f < 60 * sec; f++){ t += 1000 / 60; G.updateBot(1 / 60, t); } };
+      const firstCell = (want, ok) => { for (let i = 0; i < G.NCELL; i++) if (G.cellAlive(i) && G.ORIG[i] === want && (!ok || ok(i))) return i; return -1; };
+      const park = i => { const [x, y] = cellXY(i), l = Math.hypot(x, y); p.x = x + x / l * 60; p.y = y + y / l * 60; bt.x = p.x; bt.y = p.y; bt.vx = bt.vy = 0; };
+      const hp0 = () => { S.hp = G.shipMaxHp(); G.energy.debt = 0; G.energy.work = 0; };
+      // 三葉虫: まわりのめずらしい素材 (鉱石・化石) に印を付ける
+      G.equipItem("bot_trilo", "bot"); hp0();
+      const ore = firstCell(G.MAT_ID.iron, i => G.LAYER[i] >= 1);
+      park(ore); bt.hitT = 0;
+      const p0 = G.sonar.pings, k0 = G.sonar.marks;
+      run(1.2);
+      check(G.sonar.pings > p0 && G.sonar.marks > k0 && G.sonar.on[ore] === 1 && S.hp === G.shipMaxHp(),
+        `三葉虫のソナー: ${E.bot_trilo.every} 秒ごとに音の輪を出し、まわり ${G.fosPow(E.bot_trilo)} ブロックの鉱石・化石に印を付ける (${G.sonar.marks - k0} 個)`);
+      // アンモナイト: まわりの水のブロックを飲みほす (水の素材になる)
+      G.unequipSlot("bot"); G.equipItem("bot_ammo", "bot"); hp0();
+      const wet = firstCell(G.MAT_ID.water, i => G.LAYER[i] >= 1);
+      park(wet);
+      const d0 = FB.drank, b0 = G.broken;
+      run(4);
+      const drank = FB.drank - d0;
+      check(drank >= 2 && G.broken - b0 >= drank && S.hp === G.shipMaxHp() && G.energy.work === 0,
+        `アンモナイト: まわりの水へ泳いで行き、1 秒に ${G.fosPow(E.bot_ammo)} 個ずつ飲みほす (4 秒で ${drank} 個)・耐久は使わない`);
+      G.dropsClear();
+      // 翼竜: 積み荷が多くなると、つかんでいちばん近い港へ運ぶ
+      G.unequipSlot("bot"); G.equipItem("bot_ptera", "bot"); hp0();
+      for (const o of S.out){ o.silo = {}; o.fly = null; }
+      p.x = G.OUT_X[0] - 700; p.y = G.OUT_Y[0]; bt.x = p.x; bt.y = p.y - 30; bt.vx = bt.vy = 0; bt.fos = 0; bt.hitT = 0;
+      S.cargo = { stone: G.cargoCap() }; S.cargoXp = 100; G.cargoRecount();
+      const n0 = G.cargo.n, tr0 = FB.trips, xp0 = cumXp();
+      let far = 0;
+      for (let f = 0; f < 60 * 5 && FB.trips === tr0; f++){ t += 1000 / 60; G.updateBot(1 / 60, t); far = Math.max(far, Math.hypot(bt.x - p.x, bt.y - p.y)); }
+      const moved = n0 - G.cargo.n, pw = Math.round(G.fosPow(E.bot_ptera));
+      let back = Infinity;   // (戻ると、積み荷がまだ多ければまた運ぶ)
+      for (let f = 0; f < 60 * 2; f++){ t += 1000 / 60; G.updateBot(1 / 60, t); back = Math.min(back, Math.hypot(bt.x - p.x, bt.y - p.y)); }
+      check(FB.trips === tr0 + 1 && moved === pw && G.siloCount(0) >= pw && cumXp() > xp0 && far > 500 && back < 90,
+        `翼竜の運び屋: 積み荷が ${E.bot_ptera.take * 100}% を超えると ${pw} 個つかんで、いちばん近い港 (西の基地) の格納庫へ運び (${far.toFixed(0)} 離れる)、戻ってくる`);
+      S.cargo = {}; S.cargoXp = 0; G.cargoRecount();
+      // ティラノ: まわりのブロックにかみつく (めずらしい素材から・装甲を無視する)
+      G.unequipSlot("bot"); G.equipItem("bot_rex", "bot"); hp0();
+      const rock = firstCell(G.MAT_ID.stone, i => G.LIGHT[i] === 1 && G.LAYER[i] === 0);
+      park(rock);
+      const hpNear = () => { let h = 0; const cx = G.w2g(p.x), cy = G.w2g(p.y); for (let gy = cy - 9; gy <= cy + 9; gy++) for (let gx = cx - 9; gx <= cx + 9; gx++){ const i = gy * G.D + gx; if (G.cellAlive(i)) h += G.HP[i]; } return h; };
+      const bi0 = FB.bites, h0 = hpNear();
+      run(4);
+      const bites = FB.bites - bi0, dealt = h0 - hpNear(), dmg = G.weaponDmg(E.bot_rex);
+      check(bites >= 2 && dealt >= bites * Math.min(dmg, 15) && S.hp === G.shipMaxHp() && G.energy.work === 0,
+        `ティラノの大あご: 突進して 1 秒に ${E.bot_rex.hz} 回かみつき (4 秒で ${bites} 回・HP ${dealt} 削る)・耐久は使わない`);
+      // 装甲を無視する: 鉄鉱石 (装甲 ${G.MAT_AR[G.MAT_ID.iron]}) にも威力のまま入る
+      const fe = firstCell(G.MAT_ID.iron, i => G.LAYER[i] === 0), fh = G.HP[fe], [fx, fy] = cellXY(fe);
+      G.cutCircle(fx, fy, 2, 1, dmg, t, {}, fx, fy, G.REX_POP);
+      check(fh - G.HP[fe] === Math.min(dmg, fh) && G.blockDmg(dmg, G.MAT_ID.iron) < dmg && G.FOSSILS.every(f => E[f.bot].fossil === f.key && !E[f.bot].awake && G.weaponMaxLv(E[f.bot]) === 10),
+        `ティラノは装甲を無視してかむ (鉄鉱石に ${fh - G.HP[fe]}。ふつうなら ${G.blockDmg(dmg, G.MAT_ID.iron)})・化石ボットは 4 種類とも覚醒しない (10 段)`);
+      // 3 体同時でも重くない・描いても壊れない
+      G.unequipSlot("bot"); G.equipItem("bot_trilo", "bot"); G.equipItem("bot_ammo", "bot2"); G.equipItem("bot_rex", "bot3"); hp0();
+      for (const k of ["bot_trilo", "bot_ammo", "bot_rex"]) W[k] = 10;
+      S.fosWoke = true;
+      park(firstCell(G.MAT_ID.coal, i => G.LIGHT[i] === 1));
+      const ms0 = performance.now(); run(5); const ms = (performance.now() - ms0) / 300;
+      const c0 = B.calls.n; G.setZoom(1.2); G.draw(t); p.x = G.BASE_X; p.y = G.BASE_Y + 200; G.draw(t + 20);
+      check(ms < 0.3 && B.calls.n > c0 && !B.calls.bad.length, `化石ボット 3 体 (Lv10・太古の目覚め) の更新 ${ms.toFixed(3)}ms / フレーム・描く (博物館とソナーの印も)`);
+      for (const s of G.SLOT_KEYS) G.unequipSlot(s);
+      S.fosWoke = false;
+    }
+    for (const k in store) delete store[k];
+    Object.assign(store, snap);   // (このあとの点検は、ここまでのセーブのまま)
+    audio.media = media0; audio.els = els0;
   }
 
   /* ----- サブ機: フラグメントで買う (4 機まで)・装備を分け合う・自分で 採掘 → 帰還 → 修復 をくり返す (game/sub.js) -----
@@ -2122,7 +2358,7 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
   { let y = -6000; while (G.locationAt(0, y).depth < depthAt) y += 12; p.x = 0; p.y = y; }
   check(G.locationAt(p.x, p.y).depth >= depthAt, `計測地点: 地下 ${Math.floor(G.locationAt(p.x, p.y).depth)}m`);
   // 移動と掘削の処理時間 (全部の武器を付けて、下に押し当てて掘り続ける)
-  for (const k in G.EQUIPS){ G.state.owned[k] = true; G.equipItem(k); }
+  for (const k in G.EQUIPS){ if (G.EQUIPS[k].fossil) continue; G.state.owned[k] = true; G.equipItem(k); }   // (化石ボットは別に見る)
   for (const k of ["drill_starter", "blade_leaf", "bomb_soil"]) G.equipItem(k);   // もとの 4 つの武器で計る (足した武器は下で別に)
   G.state.hp = 1e6;   // 計測中に耐久が尽きないように
   key("s", true);
@@ -2586,7 +2822,7 @@ head("8. 音 (焼く・鳴らす・音量バランス)");
     if (soft) break;
   }
   for (let gy = G.w2g(p.y) - 3; gy <= G.w2g(p.y) + 1; gy++) for (let gx = G.w2g(p.x) - 1; gx <= G.w2g(p.x) + 1; gx++) G.destroyCell(gy * G.D + gx);   // 自機が入る小さな穴
-  for (const k in G.EQUIPS){ G.state.owned[k] = true; G.equipItem(k); }
+  for (const k in G.EQUIPS){ if (G.EQUIPS[k].fossil) continue; G.state.owned[k] = true; G.equipItem(k); }   // (化石ボットは別に見る)
   ["bot_cloud", "bot_flower", ""].forEach((k, q) => { G.state.equip[G.BOT_SLOTS[q]] = k; });   // ボットも、もとの 2 体 (3 体とも埋まっていると、付け直しで外れる)
   for (const k of ["drill_starter", "blade_leaf", "bomb_soil"]) G.equipItem(k);   // ドリルのモーターを聞くので、もとの武器に (足した武器の音は「どの音も鳴らせる」で)
   G.state.hp = 1e6;   // 計測中に耐久が尽きないように
@@ -2756,7 +2992,7 @@ head("9. アセット図鑑");
 const EST_CLEAR = 0.96;
 const EST_SUB_SAVE = 2;   // 見積もりで、覚醒より先に貯めて買うサブ機の数 (1 機目 1,000・2 機目 10,000。解放できる数 subLimit() まで)
 function estimateCore(G, maxSubs){
-  const NM = G.MATS.length, E = G.EQUIPS, F = G.FACILITIES, FK = G.FRAG_KEY, NL = G.LAYERS.length, wk = Object.keys(E);
+  const NM = G.MATS.length, E = G.EQUIPS, F = G.FACILITIES, FK = G.FRAG_KEY, NL = G.LAYERS.length, wk = Object.keys(E).filter(k => !E[k].fossil);   // (化石ボットは図鑑しだいなので見積もらない)
   const cnt = [...Array(NL)].map(() => new Float64Array(NM)), hps = [...Array(NL)].map(() => new Float64Array(NM)), tot = new Float64Array(NL), mulS = new Float64Array(NL), depS = new Float64Array(NL);
   for (let i = 0; i < G.NCELL; i++){
     const m = G.GEN[i]; if (!m) continue;
@@ -2765,7 +3001,7 @@ function estimateCore(G, maxSubs){
   }
   const lv = {};
   for (const k of wk) lv[k] = E[k].cost ? 0 : 1;
-  const S = { hull: 1, cargo: 1, coat: 1, dock: 1, lv: 1, xp: 0, xpAll: 0, frag: 0, subs: 0, t: 0, items: 0, dig: 0 }, inv = new Float64Array(NM), subAt = [], phase = [];
+  const S = { hull: 1, cargo: 1, coat: 1, dock: 1, boost: 1, lv: 1, xp: 0, xpAll: 0, frag: 0, subs: 0, t: 0, items: 0, dig: 0 }, inv = new Float64Array(NM), subAt = [], phase = [];
   const maxHp = () => G.HULL_BASE + G.HULL_PER_LV * (S.lv - 1) + G.HULL[S.hull - 1].hp;
   // 地層 k の平均のブロックを壊すのに当てる回数 (地圧は 0 になったあと)
   const hitsOf = (k, dmg, pierce) => { let h = 0; for (let x = 1; x < NM; x++) if (cnt[k][x]) h += cnt[k][x] * Math.ceil(hps[k][x] / cnt[k][x] / (pierce ? dmg : G.blockDmg(dmg, x))); return h / tot[k]; };
@@ -2795,7 +3031,10 @@ function estimateCore(G, maxSubs){
     for (const w of list) r += rateOf(w, k);
     if (r <= 0) return 0;
     const sec = 1 / r + 1 / top, mul = 1 + (mulS[k] / tot[k] - 1) * (1 - G.COAT[S.coat - 1].pct / 100), dep = depS[k] / tot[k], en = sec * (G.ENERGY_WORK + G.ENERGY_TIME) * mul;
-    const travel = boost ? 20 + dep * 0.2 : 45 + dep * 0.3, tripEn = travel * G.ENERGY_TIME * (1 + mul) / 2 + (boost ? (90 + dep) / 28 * G.ENERGY_BOOST : 0);
+    // 行き帰り: ふつうの速さで 45 + 深さ × 0.3 秒・高速移動 ×10 で 20 + 深さ × 0.2 秒 (その間は = 一定の分 + 速さに反比例する分)。
+    //   ブースター (data/ship.js の BOOST) の段の倍率で。高速移動の耐久は倍率に比例するので、同じ道のりなら倍率によらず同じ
+    const bm = boost ? G.BOOST_MULS[S.boost - 1] : 1, slow = 45 + dep * 0.3, fast = 20 + dep * 0.2, bk = (slow - fast) / 0.9;
+    const travel = slow - bk + bk / bm, tripEn = travel * G.ENERGY_TIME * (1 + mul) / 2 + (boost ? (90 + dep) / 28 * G.ENERGY_BOOST : 0);
     const trips = Math.max(en / Math.max(hp * 0.1, hp - tripEn), 1 / cap);
     return 1 / (sec + trips * travel + (en + trips * tripEn) / F.dock.val[S.dock - 1]);
   }
@@ -2828,6 +3067,7 @@ function estimateCore(G, maxSubs){
       if (S.hull < G.HULL.length) see(G.HULL[S.hull].cost, () => { S.hull++; });
       if (S.cargo < G.CARGO.length) see(G.CARGO[S.cargo].cost, () => { S.cargo++; });
       if (S.coat < G.COAT.length) see(G.COAT[S.coat].cost, () => { S.coat++; });
+      if (S.boost < G.BOOST.length) see(G.BOOST[S.boost].cost, () => { S.boost++; });
       if (S.dock < F.dock.val.length) see(F.dock.up[S.dock - 1], () => { S.dock++; });
       if (best){ for (const c in best.cost) inv[G.MAT_ID[c]] -= best.cost[c]; best.fn(); continue; }
       // フラグメント: はじめの EST_SUB_SAVE 機のサブ機は貯めて先に買う。そのあとのサブ機は買えたら買う
@@ -2889,10 +3129,12 @@ head("10. バランス (星核までの道のり)");
   G.HULL.forEach(h => add(h.cost));
   G.CARGO.forEach(c => add(c.cost));
   G.COAT.forEach(c => add(c.cost));
+  G.BOOST.forEach(c => add(c.cost));
+  for (let k = 0; k < G.OUT_NAMES.length; k++) G.OUT_COST.forEach(add);   // 増設基地 3 つ
   for (const f of Object.values(G.FACILITIES)) f.up.forEach(add);
   const shares = Object.keys(need).map(m => [m, need[m] / (supply[m] || 0)]).sort((a, b) => b[1] - a[1]);
   const name = m => G.MATS[G.MAT_ID[m]].name, over = shares.filter(([, r]) => !(r <= BUDGET.costShare));
-  check(!over.length, over.length ? `使う素材が星にある量の ${BUDGET.costShare * 100}% を超える: ${over.map(([m, r]) => `${name(m)} ${(r * 100).toFixed(0)}%`).join("・")}`
+  check(!over.length, over.length ? `使う素材が星にある量の ${BUDGET.costShare * 100}% を超える: ${over.map(([m, r]) => `${name(m)} ${(r * 100).toFixed(0)}% (使う ${need[m].toLocaleString()} / 星 ${(supply[m] || 0).toLocaleString()})`).join("・")}`
     : `制作と強化に使う素材は、星にある量の ${BUDGET.costShare * 100}% 以内 (多いもの: ${shares.map(([m, r]) => `${name(m)} ${(r * 100).toFixed(0)}%`).join("・")})`);
   // 10-2. 星核までの時間の見積もり (地層を上から順に掘りつくす)
   const t0 = performance.now(), est = estimateCore(G, G.subLimit()), solo = estimateCore(G, 0), ms = performance.now() - t0;
@@ -2917,7 +3159,7 @@ head("10. バランス (星核までの道のり)");
   }
   // 10-3. 少しずつ強くなるか (見積もりの出撃ごとの記録 est.trace で見る)
   {
-    const tr = est.trace, keys = Object.keys(G.EQUIPS).filter(k => G.EQUIPS[k].dmg), nm = k => G.EQUIPS[k].name;
+    const tr = est.trace, keys = Object.keys(G.EQUIPS).filter(k => G.EQUIPS[k].dmg && !G.EQUIPS[k].fossil), nm = k => G.EQUIPS[k].name;
     let most = [0, "", 0], me = [0, 0], behind = [0, "", 0];
     for (let i = 0, j = 0; i < tr.length; i++){
       while (tr[i].t - tr[j].t > 1) j++;   // tr[j] 〜 tr[i] = 1 時間

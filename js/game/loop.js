@@ -5,7 +5,7 @@
 
 let started = false;
 // タイトル画面・設定・装備モーダル・積み荷の画面・アップデート情報を開いている間はゲームを止める
-const isPaused = () => !started || settingsOpen || equipOpen || cargoOpen || newsOpen;
+const isPaused = () => !started || settingsOpen || equipOpen || cargoOpen || newsOpen || museumOpen;
 
 // オーバーレイが出ている間はスマホの操作系を隠す (css/mobile.css の body.ui-open)
 function syncUiOpen(){ document.body.classList.toggle("ui-open", isPaused()); }
@@ -50,6 +50,7 @@ function frame(now){
       updatePlayer(g, now);
       updateBase(g, now);    // 宇宙基地 (入港・修復・耐久の知らせ)
       updateCargo(g, now);   // 積み荷 (帰還の集計・救難・残骸)
+      updateOutposts(g, now);   // 増設基地の輸送便 (game/outpost.js)
       updateTrip(g, now);    // 帰りに要る耐久・節目の知らせ
       updateDrill(g, now);   // メインウェポン
       updateBlade(g, now);   // サブウェポン

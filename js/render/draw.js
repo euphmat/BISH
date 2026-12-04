@@ -130,13 +130,15 @@ function drawEdgeArrow(wx, wy, color, now, art, fast){
   ctx.beginPath(); ctx.moveTo(o + 10, 0); ctx.lineTo(o, -8); ctx.lineTo(o + 3, 0); ctx.lineTo(o, 8); ctx.closePath(); ctx.fill();
   uaEnd(); ctx.globalAlpha = 1; ctx.lineWidth = 1;
 }
-// 宇宙基地 (そろそろ帰る頃・満載のとき) と残骸 (あるとき) の方向
+// いちばん近い港 (宇宙基地か増設基地。そろそろ帰る頃・満載のとき) と残骸 (あるとき) の方向
 let edgeBaseArt = null, edgeWreckArt = null;
 function drawEdgeArrows(now){
   if (rescue.on) return;
   const risk = riskLevel();
-  if (!base.docked && (risk >= 1 || cargoFull()))
-    drawEdgeArrow(BASE_X, BASE_Y, risk >= 2 ? "#ff6a5a" : risk ? "#ffc83d" : "#ffd60a", now, edgeBaseArt || (edgeBaseArt = svgBake("ui/base", 3)), risk >= 2);
+  if (!base.docked && (risk >= 1 || cargoFull())){
+    const P = nearestPort(player.x, player.y);   // (満載のときは、格納庫が満杯でない港を選ぶまでは見ない: 近い港を指す)
+    drawEdgeArrow(P.x, P.y, risk >= 2 ? "#ff6a5a" : risk ? "#ffc83d" : "#ffd60a", now, edgeBaseArt || (edgeBaseArt = svgBake("ui/base", 3)), risk >= 2);
+  }
   if (hasWreck()) drawEdgeArrow(state.wreckX, state.wreckY, "#ff8a7a", now, edgeWreckArt || (edgeWreckArt = svgBake("ui/cargo", 3)), false);
 }
 
@@ -234,6 +236,9 @@ function draw(now){
   drawGrid();
   drawPlanet(now);
   drawBase(now);      // 宇宙基地 (render/base.js)
+  drawOutposts(now);  // 増設基地と輸送便 (render/outpost.js)
+  drawMuseum(now);    // 化石の博物館 (宇宙基地の上: render/museum.js)
+  drawSonar(now);     // 三葉虫のソナーの輪と、見つけた鉱石の印 (render/museum.js)
   drawWreck(now);
   drawDrops(now);     // 飛び散った素材 (render/drops.js)
   drawWorldEdge();
@@ -243,6 +248,7 @@ function draw(now){
   drawPlayerShip(now);
   drawHitFx(now);     // 砕けたブロックの光 (game/hitstop.js)
   drawFx(now);
+  drawFossilFx(now);  // 化石の部位を見つけた所に浮かぶ骨 (render/museum.js)
   drawCrystalGlint(now);   // 大水晶を削る接点の光 (render/crystal-fx.js)
   if (player.boosting && !state.fxLow) drawSpeedLines(now);
   drawDmgPops(now);   // 与ダメージの数字 (render/dmg-pop.js)

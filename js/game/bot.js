@@ -66,6 +66,8 @@ const botMake = k => ({
   worm: false, wx: new Float32Array(WORM_MAX + 1), wy: new Float32Array(WORM_MAX + 1), wa: 0, wph: k * 2, wn: 0, dig: 0, bites: 0,   // ワームボットの頭と節の位置・向き・くねり・節の数・もぐっている強さ (game/worm.js)
   drop: -1, dropT: 0,      // フラワーボットが取りに行っている落とし物 (drops の番号。-1 = なし) と、その秒
   aw: new Float64Array(3), // 覚醒の大技を次に出せる時刻 (ms) など (game/awake.js)
+  ek: "",                  // いま付いているボットの装備のキー (付け替えたら狙い・間かくを初めから)
+  fos: 0, fosN: 0, fosTo: 0, fosM: 0,   // 翼竜の運び屋: 0 = 待つ / 1 = 港へ運ぶ / 2 = 戻る・つかんだ数・行き先の港・つかんだ素材の絵 (game/fossil-bot.js)
 });
 const bots = BOT_SLOTS.map((s, k) => botMake(k));
 const bot = bots[0];       // 1体目 (点検用の呼び名)
@@ -104,7 +106,7 @@ function updateBot(dt, now){
     hitOwn = c.id;   // 持ち主の船 (ヒットストップは自機だけ: game/hitstop.js)
     for (let k = 0; k < c.bots.length; k++){
       const b = c.bots[k];
-      if (on) updateOneBot(b, c, dt, now); else { b.active = false; b.target = -1; b.drop = -1; }
+      if (on) updateOneBot(b, c, dt, now); else { b.active = false; b.target = -1; b.drop = -1; b.fos = 0; }
     }
   }
   hitOwn = 0;
@@ -113,10 +115,12 @@ function updateBot(dt, now){
 // 船 c のボット b
 function updateOneBot(b, c, dt, now){
   const e = equipOf(c.eq(), b.slot), o = c.body, live = c.live();
-  if (!e || e.kind !== "bot"){ b.active = false; b.target = -1; b.drop = -1; b.worm = false; return; }
+  if (!e || e.kind !== "bot"){ b.active = false; b.target = -1; b.drop = -1; b.worm = false; b.fos = 0; return; }
+  if (b.ek !== e.key){ b.ek = e.key; b.target = -1; b.drop = -1; b.seekT = 0; b.hitT = 0; b.fos = 0; }   // 付け替えた: 前のボットの狙い・間かく (三葉虫のソナーの 5 秒など) を持ち越さない
   if (b.worm && !e.worm) b.worm = false;   // (ほかのボットに付け替えた)
   if (!b.active){ b.active = true; botPlace(b, o); }
   let dp = Math.hypot(b.x - o.x, b.y - o.y);
+  if (e.fossil){ fossilBotStep(b, c, e, o, live, dp, dt, now); return; }   // 化石ボット (game/fossil-bot.js)
   const warp = e.grab ? Math.max(BOT_WARP, grabRange(e) * 1.5) : BOT_WARP;   // (フラワーボットは回収範囲の外まで取りに行くことがある)
   if (dp > warp){ b.worm = false; botPlace(b, o); dp = Math.hypot(b.x - o.x, b.y - o.y); }
   if (e.grab){ flowerStep(b, c, e, o, dp, dt, now); return; }

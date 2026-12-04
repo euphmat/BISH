@@ -6,7 +6,7 @@
    - 自機が基地の壁の内側 (insideBase) に入ると「入港」: 耐久 (エネルギー) がゆっくり回復する
      (1 秒に repairRate() ずつ = 修復ドックの段。上限が大きいほど時間がかかる。満タンになったら知らせる。data/station.js)
      入港した瞬間に「帰還の集計」: 積み荷が倉庫へ移り、経験値が入る (game/cargo.js・ui/bank.js)
-   - 基地の外では、時間・掘っている間・高速移動で耐久が減る (ENERGY_TIME / ENERGY_WORK / ENERGY_BOOST。深いほど早い: energyMul。data/ship.js)。尽きたら救難 (game/cargo.js)
+   - 基地の外では、時間・掘っている間・高速移動で耐久が減る (ENERGY_TIME / ENERGY_WORK / boostEnergy。深いほど早い: energyMul。data/ship.js)。尽きたら救難 (game/cargo.js)
    - 入港している間だけ、右パネルで装備の制作・強化と船体・積載量・施設の強化ができる (atBase)
    - そろそろ帰る頃 (riskLevel) の知らせは game/trip.js。基地の方向の矢印は render/draw.js の drawEdgeArrows
    - 外壁に囲まれた広い要塞で、左右の翼は倉庫 (倉庫の素材がアイコンの山で積み上がる)。外壁・四隅の塔・門柱・司令塔の大水晶には当たり判定がある (出入りは下の門から。resolveBaseWalls)。描画は render/base.js
@@ -79,14 +79,15 @@ function resolveBaseWalls(ent, rad){
 }
 
 const base = {
-  docked: false,   // いま入港しているか
+  docked: false,   // いま入港しているか (宇宙基地か増設基地のどちらか)
+  port: 0,         // 入港している港: 0 = 宇宙基地 / k + 1 = 増設基地 k (game/outpost.js)
   ready: false,    // 最初の判定をしたか (起動したときは知らせない)
   spin: 0,         // リングの回転 (rad)
   dockAt: -1e9,    // 入港した時刻 (発着台の光の演出)
   charging: false, // 入港して回復している途中か (満タンで知らせる)
   emptyT: 0,       // 「尽きた」の知らせの間隔
 };
-const atBase = () => base.docked;
+const atBase = () => base.docked && base.port === 0;   // 制作・強化・購入ができるのは宇宙基地だけ (増設基地は修復と荷下ろし)
 const baseDist = () => Math.hypot(player.x - BASE_X, player.y - BASE_Y);
 
 // 新しいゲームの出撃地点: 発着台の上、惑星の方を向く
@@ -95,17 +96,18 @@ const baseSpawn = () => ({ x: BASE_X, y: BASE_Y, angle: Math.PI / 2 });
 function updateBase(dt, now){
   base.spin = (base.spin + dt * 0.12) % (Math.PI * 2);
   base.emptyT -= dt;
-  const inside = insideBase(player.x, player.y);
-  if (!base.ready){ base.ready = true; base.docked = inside; }
+  const port = portAt(player.x, player.y), inside = port >= 0;   // 宇宙基地か、建てた増設基地 (game/outpost.js)
+  if (!base.ready){ base.ready = true; base.docked = inside; base.port = Math.max(0, port); }
   if (inside !== base.docked){
     base.docked = inside;
     panelDirty = true;
-    if (inside) baseDock(now);
-    else { base.charging = false; bankFlush(now); bankLeave(); sfx("boost/on", 0.6); }
+    if (inside){ base.port = port; baseDock(now); }
+    else { base.charging = false; if (!base.port) bankFlush(now); bankLeave(); sfx("boost/on", 0.6); }
   }
   const max = shipMaxHp();
   if (base.docked){
-    if (state.hp < max){ base.charging = true; fillEnergy(repairRate() * dt); }
+    // 修復: 増設基地は宇宙基地の outRep % の速さ (data/outpost.js)
+    if (state.hp < max){ base.charging = true; fillEnergy(repairRate() * (base.port ? outRep(base.port - 1) / 100 : 1) * dt); }
     if (base.charging && state.hp >= max){
       base.charging = false;
       sfx("charged");
@@ -117,7 +119,7 @@ function updateBase(dt, now){
   const work = energy.work > 0 ? ENERGY_WORK : 0;
   if (work) energy.work -= dt;
   // 深いほど早く減る (energyMul)
-  energy.rate = (ENERGY_TIME + work + (player.boosting ? ENERGY_BOOST : 0)) * energyMul(player.x, player.y);
+  energy.rate = (ENERGY_TIME + work + (player.boosting ? boostEnergy() : 0)) * energyMul(player.x, player.y);
   energy.load = player.boosting ? 3 : work ? 2 : 1;
   drainEnergy(energy.rate * dt);
 }
@@ -127,7 +129,7 @@ function baseDock(now){
   energy.debt = 0;
   base.dockAt = now;
   base.charging = state.hp < shipMaxHp();
-  const sum = bankCargo(now);   // game/cargo.js
+  const sum = base.port ? outBank(base.port - 1, now) : bankCargo(now);   // 増設基地は格納庫へ (game/outpost.js) / 宇宙基地は倉庫へ (game/cargo.js)
   if (sum) showBank(sum);       // ui/bank.js
   sfx("dock"); sndMusicDuck(1.2);
   saveState();

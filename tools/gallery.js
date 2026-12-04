@@ -1,7 +1,7 @@
 "use strict";
 /* =========================================================
    tools/gallery.js - アセット図鑑の中身
-   素材 (アイコン + ブロックのテクスチャの明るさ4段と奥の壁) / 自機と装備 (メインウェポン・サブウェポン・ボット・ボム) / 覚醒の段 (覚醒 3・6・最大の絵と追加効果の絵) / 宇宙基地 / UI アイコン / 全アセットの一覧 (大きさ)
+   素材 (アイコン + ブロックのテクスチャの明るさ4段と奥の壁) / 自機と装備 (メインウェポン・サブウェポン・ボット・ボム) / 覚醒の段 (覚醒 3・6・最大の絵と追加効果の絵) / 宇宙基地 / 増設基地 / 化石 (博物館・標本・化石ボット) / UI アイコン / 全アセットの一覧 (大きさ)
    ========================================================= */
 
 (() => {
@@ -30,7 +30,7 @@
   html += `<div class="card">${shipComposite({ animate: true, equip: full })}<div class="lbl">全スロットに装備</div></div>`;
   for (const [k, e] of Object.entries(EQUIPS)){
     const cost = e.cost ? " ・ 制作: " + Object.entries(e.cost).map(([m, n]) => `${esc(MATS[MAT_ID[m]].name)} ${n}`).join(" + ") : "";
-    html += `<div class="card">${svgInline(e.art, "", { anim: true })}<div class="lbl">${esc(e.name)} <code>${e.art}</code> ・ ${SLOTS[e.slot].name} ・ ${e.dmg ? `威力 ${e.dmg.join(" → ")} (強化 ${e.dmg.length} 段) × ${e.hz}回/秒` : `回収範囲 ${e.grab[0]} → ${e.grab[e.grab.length - 1]} (強化 ${e.grab.length} 段)`}${cost}</div></div>`;
+    html += `<div class="card">${svgInline(e.art, "", { anim: true })}<div class="lbl">${esc(e.name)} <code>${e.art}</code> ・ ${SLOTS[e.slot].name} ・ ${e.dmg ? `威力 ${e.dmg.join(" → ")} (強化 ${e.dmg.length} 段) × ${e.hz}回/秒` : e.grab ? `回収範囲 ${e.grab[0]} → ${e.grab[e.grab.length - 1]} (強化 ${e.grab.length} 段)` : `${esc(e.stat)} ${e.pow[0]} → ${e.pow[e.pow.length - 1]}${esc(e.unit || "")} (強化 ${e.pow.length} 段)`}${cost}</div></div>`;
     if (e.icon) html += `<div class="card">${svgInline(e.icon, "")}<div class="lbl">一覧のアイコン <code>${e.icon}</code></div></div>`;
   }
   for (const n of ["ship/flame", "ship/ghost", "ship/shadow", "ship/pod", "equip/drill_heat", "equip/bomb_rack", "equip/soil_ball", "fx/soil_burst",
@@ -88,6 +88,29 @@
   }
   for (const n of ["base/floor", "base/wall", "base/tower", "base/gatepost", "base/bridge", "base/crystal", "base/crystal_broken", "base/shard", "base/glint", "base/runway", "base/bay", "base/ring", "base/hub", "base/panel"]) html += `<div class="card">${svgInline(n, "")}<div class="lbl"><code>${n}</code></div></div>`;
   html += `<div class="card">${svgCompose([-48, -48, 96, 76], [{ name: "base/crystal" }, { name: "base/crystal_crack", args: { k: 6 } }])}<div class="lbl"><code>base/crystal_crack</code> ひびの段 6 (いちばん削れた)</div></div>`;
+  html += `</div>`;
+
+  // ---- 増設基地 (js/svg/outpost.js。惑星の外を向くように回して描く: render/outpost.js) ----
+  html += `<h2 id="sec-out">増設基地 <small>out/* ・ 西 (緑)・東 (橙)・南 (青) ・ 左のサイロの窓に格納庫の量のバー ・ 屋根に輸送便</small></h2><div class="big">`;
+  OUT_COLORS.forEach((c, k) => { html += `<div class="card">${svgCompose([-160, -156, 320, 236], [{ name: "out/station", args: { c } }, { name: "out/shuttle", args: { c }, transform: `translate(0 ${OUT_SHUTTLE_Y})` }])}<div class="lbl"><code>out/station</code> + <code>out/shuttle</code> 基地 ${k}</div></div>`; });
+  html += `<div class="card">${svgInline("out/site", "")}<div class="lbl"><code>out/site</code> まだ建てていない場所</div></div>`;
+  html += `<div class="card">${svgInline("out/shuttle", "", { c: OUT_COLORS[0] })}<div class="lbl"><code>out/shuttle</code> 輸送便</div></div>`;
+  html += `</div>`;
+
+  // ---- 化石 (js/svg/fossil.js。博物館は宇宙基地の上に浮かぶ: render/museum.js) ----
+  html += `<h2 id="sec-fos">化石 <small>fos/* ・ 標本は見つけた部位だけ骨 (ほかは青写真) ・ 博物館と太古の卵 ・ 化石ボット (よみがえった古代の相棒) のコマ</small></h2><div class="big">`;
+  {
+    const parts = [{ name: "fos/museum" }];
+    MUS_CASE_X.forEach((x, k) => { const key = Object.keys(FOS_ART)[k]; parts.push({ name: "fos/" + key, args: { have: [15, 5, 1, 0][k] }, transform: `translate(${x} ${MUS_CASE_Y}) scale(${MUS_SPEC_S})` }, { name: "fos/glass", transform: `translate(${x} ${MUS_CASE_Y})` }); });
+    parts.push({ name: "fos/egg", transform: `translate(0 ${MUS_EGG_Y})` });
+    html += `<div class="card" style="width:100%">${svgCompose([-290, -170, 580, 240], parts, "", "width:100%;height:auto;max-width:1000px")}<div class="lbl">化石の博物館 (標本は見本: 4 / 2 / 1 / 0 部位)</div></div>`;
+    html += `<div class="card" style="width:100%">${svgCompose([-290, -170, 580, 240], [{ name: "fos/museum", args: { on: true } }].concat(MUS_CASE_X.flatMap((x, k) => [{ name: "fos/" + Object.keys(FOS_ART)[k], args: { have: 15, glow: true }, transform: `translate(${x} ${MUS_CASE_Y}) scale(${MUS_SPEC_S})` }, { name: "fos/glass", transform: `translate(${x} ${MUS_CASE_Y})` }]), [{ name: "fos/egg", args: { on: true }, transform: `translate(0 ${MUS_EGG_Y})` }]), "", "width:100%;height:auto;max-width:1000px")}<div class="lbl">太古の目覚めのあと</div></div>`;
+  }
+  for (const k of Object.keys(FOS_ART)) for (const have of [15, 0]) html += `<div class="card">${svgInline("fos/" + k, "", { have })}<div class="lbl"><code>fos/${k}</code> ${have ? "全部" : "まだ"}</div></div>`;
+  for (const on of [false, true]) html += `<div class="card">${svgInline("fos/egg", "", { on })}<div class="lbl"><code>fos/egg</code> ${on ? "かえった" : ""}</div></div>`;
+  for (const [n, fs] of [["equip/bot_trilo", [0, 1]], ["equip/bot_ammo", [0, 1]], ["equip/bot_ptera", [0, 1, 2]], ["equip/bot_rex", [0, 1]]])
+    for (const f of fs) html += `<div class="card">${svgInline(n, "", { f })}<div class="lbl"><code>${n}</code> コマ ${f}</div></div>`;
+  html += `<div class="card">${svgInline("equip/bot_rex_jaw", "")}<div class="lbl"><code>equip/bot_rex_jaw</code> 下あご</div></div>`;
   html += `</div>`;
 
   // ---- UI アイコン ----

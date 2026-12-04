@@ -16,7 +16,9 @@
    - 削れる数 (共鳴 ÷ FRAG_COST) と残りの HP は、大水晶の上の表示板にいつも出す (render/crystal-panel.js。右パネルには出さない)
    - 削る手ごたえ (ユーザーの指示: 爽快に。見た目と音だけ。出る数は変えない):
      勢い (crystal.flow) … 削り続けると CRYSTAL_FLOW_SEC 秒で満ち、止めると CRYSTAL_REST_MS で途切れる。かけら・光・音の高さが上がる
-     一片 … CRYSTAL_CHIP_N 回削るごとに (どんなに速くても CRYSTAL_CHIP_MS に1回まで) 大きく割れる。武器が強くても騒がしくならない
+     一片 … CRYSTAL_CHIP_N 回削るごとに (どんなに速くても CRYSTAL_CHIP_MS に1回まで) 大きく割れる。武器が強くても騒がしくならない。
+            割れるとき、共鳴をさらに CRYSTAL_BURST 回分まで使って、フラグメントがまとめてはじけ出る (ユーザーの指示: 一気に削れる爽快さ)。
+            フラグメント 1 つに共鳴 FRAG_COST は変わらない (出る数の合計は同じ。早く削れるだけ)。共鳴を使い切ったら削りきりの締め
      削りきり … CRYSTAL_END_N 回以上続けて削って共鳴を使い切ったら、締めの一撃
    - 音は武器の種類や数によらず「キン」と、一片が割れる音・削りきった音だけ (game/sound.js の sndCrystal。素材の水晶の削る音・擦れる音は鳴らさない)
    - 展望 (まだ作らない): 星核の武器で大水晶を壊すと、次のステージへ進める。壊れたときは crystalBreak が呼ばれる
@@ -26,6 +28,7 @@
 const CRYSTAL_CELL = -2;   // 大水晶に当たっているときの contactI (ブロックのセルの代わり。音を分けるため)
 const CRYSTAL_FLOW_SEC = 4, CRYSTAL_REST_MS = 1200;                          // 勢いが満ちるまでの秒・これだけ間があくと途切れる
 const CRYSTAL_CHIP_N = 6, CRYSTAL_CHIP_MS = 800, CRYSTAL_END_N = 15;         // 一片が割れるまでの回数と間隔・削りきりになる回数
+const CRYSTAL_BURST = 10;                                                    // 一片が割れたとき、まとめてはじけ出るフラグメントの数 (共鳴があるだけ)
 const crystal = {
   flow: 0,         // 勢い (0〜1)
   run: 0,          // 続けて削った回数 (削りきり)
@@ -39,6 +42,7 @@ const crystal = {
   total: 0,        // 当てた回数 (点検用)
   fragAt: -1e9,    // 最後にフラグメントが出た時刻 (表示板のバーが光る)
   fragN: 0,        // 出たフラグメントの数 (飛び散った数。点検用)
+  burstN: 0,       // 一片が割れてまとめて出たフラグメントの数 (点検用)
 };
 // 帰還の集計で、持ち帰った素材 n 個の分だけ共鳴を溜める (上限まで。game/cargo.js の bankCargo・game/sub.js)
 function fragChargeAdd(n){ state.fragCharge = Math.min(FRAG_CHARGE_MAX, (state.fragCharge | 0) + Math.max(0, n | 0)); }
@@ -70,32 +74,39 @@ function crystalHit(x, y, n, dmg, now, o, e){
   // 削れるのは共鳴が足りる回数だけ (当てた 1 回につき共鳴 FRAG_COST で、フラグメントが 1 つ出る)
   const f = Math.min(n, fragReady());
   if (f <= 0){ crystal.denyAt = now; crystal.denied += n; sndCrystal(false, o.contactX, o.contactY, now); return; }   // 共鳴が無い: ダメージは入らない (鈍い「コッ」)
-  const d = Math.min(state.crystalHp, f * crystalDmg(dmg));
+  const b = crystalFeel(o.contactX, o.contactY, f, now), t = f + b;   // b = 一片が割れて、まとめてはじけ出る数
+  const d = Math.min(state.crystalHp, t * crystalDmg(dmg));
   state.crystalHp -= d;
-  crystalFeel(o.contactX, o.contactY, f, now);
-  crystal.hitAt = now; crystal.total += f;
+  crystal.hitAt = now; crystal.total += t;
   const kill = state.crystalHp <= 0;
-  state.fragCharge -= f * FRAG_COST; crystal.fragAt = now; crystal.fragN += f;
+  state.fragCharge -= t * FRAG_COST; crystal.fragAt = now; crystal.fragN += t;
   spawnFragDrop(o.contactX, o.contactY, CRYSTAL_X, CRYSTAL_Y, f, now);   // 素材と同じように飛び散る。拾うと state.frag へ (game/drops.js)
+  for (let k = 0; k < b; k++) spawnFragDrop(o.contactX, o.contactY, CRYSTAL_X, CRYSTAL_Y, 1, now, 1.7);   // 1 つずつ、広く速くはじける
+  crystal.burstN += b;
   spawnDmgPopAt(o.contactX, o.contactY, d, e ? e.popKind || e.kind : "", kill, now);
   if (kill) crystalBreak(now);
 }
 
-// 削れた手ごたえ (勢い・一片が割れる・削りきり)。crystal.hitAt はまだ前に削れた時刻
+// 削れた手ごたえ (勢い・一片が割れる・削りきり)。crystal.hitAt はまだ前に削れた時刻。
+// 返す値 = 一片が割れて、まとめてはじけ出るフラグメントの数 (共鳴はまだ引いていない。引くのは crystalHit)
 function crystalFeel(x, y, f, now){
   const C = crystal, gap = now - C.hitAt, rest = !(gap >= 0 && gap < CRYSTAL_REST_MS);
   if (rest){ C.flow = 0; C.run = 0; C.chipN = 0; }
   else C.flow = Math.min(1, C.flow + Math.min(gap, 400) / 1000 / CRYSTAL_FLOW_SEC);   // 武器の速さによらず、削り続けた時間で満ちる
   C.run += f; C.chipN += f;
   crystalFxHit(x, y, C.flow, now);
-  const end = C.run >= CRYSTAL_END_N && state.fragCharge - f * FRAG_COST < FRAG_COST;
+  const left = fragReady() - f;   // この 1 回のあとに残る、削れる数
+  let end = C.run >= CRYSTAL_END_N && left <= 0, b = 0;
   if (end || (C.chipN >= CRYSTAL_CHIP_N && !(now >= C.chipAt && now - C.chipAt < CRYSTAL_CHIP_MS))){
     C.chipN = 0; C.chipAt = now; C.chips++;
+    b = Math.max(0, Math.min(CRYSTAL_BURST, left));
+    if (b > 0 && b >= left) end = true;   // まとめて出して共鳴を使い切った: 削りきりの締め
     crystalFxChip(x, y, end ? 2 : 1, now);
     sndCrystalChip(end, x, y, now);
     if (end){ C.run = 0; C.flow = 0; }
   }
   else sndCrystal(true, x, y, now);   // 「キン」 (game/sound.js)
+  return b;
 }
 
 // 壊れた: 破片を飛ばして知らせる。次のステージへ進むのはまだ作らない (展望: CLAUDE.md「大水晶と次のステージ」)

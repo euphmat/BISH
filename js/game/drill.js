@@ -119,6 +119,7 @@ function breakBlock(i, now){
     hitPunch(cx, cy, 0.6);   // はじめての素材は手ごたえも大きく
     panelDirty = true;
   }
+  if (m === MAT_ID.fossil) fossilFound(i, cx, cy, now);   // 化石の図鑑 (game/fossil.js)
   spawnBreakFx(cx, cy, m, now);
   sndBreak(m, cx, cy);   // 壊す音 (このフレームの分をまとめて鳴らす: game/sound.js)
   if (planetBroken >= PLANET_TOTAL) sndClear();

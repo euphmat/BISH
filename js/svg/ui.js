@@ -42,6 +42,10 @@ defSVG("ui/coat", [0, 0, 24, 24], `<path d="M12 2.6 19.6 5.4V11.6C19.6 16.4 16.4
 defSVG("ui/dock", [0, 0, 24, 24], `<g fill="none" stroke="#7df9ff" stroke-width="2" stroke-linecap="round"><path d="M19.1 9.4A7.6 7.6 0 0 0 4.9 9.4"/><path d="M4.9 14.6A7.6 7.6 0 0 0 19.1 14.6"/></g>
     <g fill="#7df9ff"><path d="M4.1 12.2 2.6 8.4 7 9.2z"/><path d="M19.9 11.8l1.5 3.8-4.4-.8z"/></g>
     <path d="M13.4 6.4 8.8 12.8h3l-1.2 4.8 4.8-6.6h-3z" fill="#57e39a" stroke="#e2fff0" stroke-width=".8" stroke-linejoin="round"/>`, { dom: true });
+// ブースター: 石炭を燃やして噴く炎と、速さの山形 (高速移動の速さ。機体の枠)
+defSVG("ui/boost", [0, 0, 24, 24], `<path d="M1.6 12Q5 8.2 9.4 9.6L9.4 14.4Q5 15.8 1.6 12Z" fill="#ff9f43"/><path d="M4.4 12Q6.4 10.4 9.4 11v2Q6.4 13.6 4.4 12Z" fill="#fff2b0"/>
+    <path d="M9 8.6l3.4-1.4v9.6L9 15.4z" fill="#2b2f36" stroke="#9fb6c8" stroke-width=".9" stroke-linejoin="round"/>
+    <g fill="none" stroke="#7df9ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 7.4l4.4 4.6-4.4 4.6"/><path d="M18 7.4l4.4 4.6-4.4 4.6" opacity=".55"/></g>`, { dom: true });
 // 救難ビーコン: 赤い灯と電波 (救難の SOS)
 defSVG("ui/beacon", [0, 0, 24, 24], `<path d="M9 21.4h6l-1.5-9.4h-3z" fill="#3e6a90" stroke="#dce7f1" stroke-width="1" stroke-linejoin="round"/>
     <path d="M7.6 5.4a6.6 6.6 0 0 0 0 8M16.4 5.4a6.6 6.6 0 0 1 0 8M4.6 3a10.4 10.4 0 0 0 0 12.8M19.4 3a10.4 10.4 0 0 1 0 12.8" fill="none" stroke="#ff8a7a" stroke-width="1.6" stroke-linecap="round"/>

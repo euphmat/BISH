@@ -176,7 +176,7 @@ body.rescuing #riskEdge { opacity:1; background:radial-gradient(ellipse at cente
 .co-t { font-size:25px; font-weight:900; letter-spacing:.2em; margin-right:-.1em; white-space:nowrap; text-shadow:0 0 16px var(--cc), 0 2px 4px #000; }
 .co-n { font-size:25px; font-weight:900; font-variant-numeric:tabular-nums; color:var(--cc); text-shadow:0 2px 4px #000; }
 .co-n[hidden] { display:none; }
-.co-card.k-crit { --cc:#ff5a4d; } .co-card.k-near { --cc:#e8a64a; } .co-card.k-full { --cc:#ffd60a; }
+.co-card.k-crit { --cc:#ff5a4d; } .co-card.k-near { --cc:#e8a64a; } .co-card.k-full { --cc:#ffd60a; } .co-card.k-fossil { --cc:#e9d9b0; } .co-card.k-wake { --cc:#ffd27a; }
 .co-card.k-near { padding-top:5px; padding-bottom:5px; } .co-card.k-near .co-t, .co-card.k-near .co-n { font-size:18px; } .co-card.k-near .co-svg { width:24px; height:24px; }
 @keyframes coA { 0% { opacity:0; transform:scaleX(1.35); } 9% { opacity:1; transform:none; } 78% { opacity:1; } 100% { opacity:0; transform:translateY(-8px); } }
 @keyframes coB { 0% { opacity:0; transform:scaleX(1.35); } 9% { opacity:1; transform:none; } 78% { opacity:1; } 100% { opacity:0; transform:translateY(-8px); } }
@@ -759,3 +759,31 @@ body.rescuing #riskEdge { opacity:1; background:radial-gradient(ellipse at cente
 .eqw.on { color:#fff; background:rgba(125,249,255,.14); box-shadow:inset 0 0 0 1px rgba(125,249,255,.35); }
 .eqw.on:not([data-who="main"]) { background:rgba(199,155,255,.18); box-shadow:inset 0 0 0 1px rgba(199,155,255,.55); }
 .eqw-svg { width:26px; height:26px; display:block; }
+
+/* ---------- 化石の図鑑 (ui/museum.js。中身は data/fossil.js) ---------- */
+#museumOverlay { position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.72); z-index:60; }
+#museumOverlay.open { display:flex; }
+#museumBtn { position:relative; }
+.mu-btn-svg { width:18px; height:18px; display:block; }
+.museum-card { width:560px; max-width:92%; max-height:88%; display:flex; flex-direction:column; padding:18px 22px 16px; }
+#museumTitle b { margin-left:8px; font-size:13px; color:#e9d9b0; font-variant-numeric:tabular-nums; }
+.mu-list { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:6px; }
+.mu-card { position:relative; display:flex; flex-direction:column; gap:6px; padding:10px; border-radius:10px; background:linear-gradient(180deg, rgba(42,36,24,.85), rgba(14,18,26,.9)); border:1px solid rgba(233,217,176,.18); }
+.mu-card.done { border-color:rgba(255,210,122,.6); box-shadow:0 0 14px rgba(255,210,122,.18) inset; }
+.mu-spec { aspect-ratio:84 / 66; border-radius:6px; background:radial-gradient(ellipse at 50% 40%, #1d2a3a, #0b111a 75%); }
+.mu-svg { width:100%; height:100%; display:block; }
+.mu-name { display:flex; justify-content:space-between; align-items:baseline; font-size:14px; font-weight:700; letter-spacing:.04em; color:#f3ead2; }
+.mu-name b { font-size:12px; color:#e9d9b0; font-variant-numeric:tabular-nums; }
+.mu-parts { display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; }
+.mu-part { font-size:11px; line-height:20px; text-align:center; border-radius:4px; color:#5aa9ff; border:1px dashed rgba(90,169,255,.55); }
+.mu-part.on { color:#2a2418; background:linear-gradient(180deg, #fbf5e4, #d8c79e); border:1px solid #a8946a; font-weight:700; }
+.mu-bot { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--dim); }
+.mu-bot .mu-bsvg { width:30px; height:30px; flex:none; opacity:.35; filter:grayscale(1); }
+.mu-bot.ready { color:#ffd27a; } .mu-bot.ready .mu-bsvg { opacity:.9; filter:none; }
+.mu-bot.own { color:var(--hp); } .mu-bot.own .mu-bsvg { opacity:1; filter:none; }
+.mu-wake { grid-column:1 / -1; display:flex; align-items:center; gap:12px; padding:8px 12px; border-radius:10px; background:rgba(42,36,24,.6); border:1px solid rgba(233,217,176,.15); }
+.mu-wake.on { border-color:rgba(255,210,122,.7); background:radial-gradient(ellipse at 15% 50%, rgba(255,210,122,.25), rgba(42,36,24,.6) 60%); }
+.mu-egg { width:44px; height:52px; flex:none; }
+.mu-wt { display:flex; flex:1; justify-content:space-between; align-items:baseline; font-size:14px; font-weight:700; letter-spacing:.06em; color:#f3ead2; }
+.mu-wt b { color:#ffd27a; font-variant-numeric:tabular-nums; }
+@media (max-width: 560px){ .mu-list { grid-template-columns:1fr; } }

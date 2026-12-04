@@ -3,6 +3,7 @@
    ui/minimap.js - ミニマップ
    惑星を中心に大きく映し (掘った跡も見える)、自機が惑星から離れたら宙域全体まで引く。
    宇宙基地はシアンの四角 (入港中は明るく)、残骸 (落とした積み荷) は点滅する赤い菱形、サブ機は紫の三角 (4 機まで。game/sub.js)
+   増設基地は基地の色の四角 (建てていない場所は点線の枠)・輸送便は点、三葉虫のソナーで見つけた鉱石は光る点 (game/fossil-bot.js)
 
    動かない部分 (宙域の縁・大気・惑星・宇宙基地) は別の画像 (mmBg) に描いておき、毎フレームはそれを貼って、
    動く印 (自機・サブ機・残骸・映っている範囲) だけを描く。描き直すのは、惑星の見た目が変わったとき (planetVer。
@@ -69,6 +70,21 @@ function drawMinimap(){
   const f = B.range / mmRange, bs = size * f;
   mm.imageSmoothingEnabled = true;
   mm.drawImage(B.cv, c - bs / 2, c - bs / 2, bs, bs);
+
+  // 増設基地 (game/outpost.js): 建てた基地は基地の色の四角 (入港中は明るく)・建てていない場所は点線の枠・飛んでいる輸送便は点
+  for (let q = 0; q < OUT_N; q++){
+    const ox = c + OUT_X[q] * k, oy = c + OUT_Y[q] * k, h = Math.max(3, OUT_HALF_W * k);
+    if (!outBuilt(q)){
+      mm.strokeStyle = "rgba(90,169,255,.55)"; mm.lineWidth = 1; mm.setLineDash([2, 2]);
+      mm.strokeRect(ox - h, oy - h, h * 2, h * 2); mm.setLineDash([]);
+      continue;
+    }
+    mm.fillStyle = OUT_COLORS[q]; mm.globalAlpha = base.docked && base.port === q + 1 ? 1 : 0.75;
+    mm.fillRect(ox - h, oy - h, h * 2, h * 2);
+    mm.globalAlpha = 1; mm.strokeStyle = "rgba(255,255,255,.75)"; mm.lineWidth = 1; mm.strokeRect(ox - h - 0.5, oy - h - 0.5, h * 2 + 1, h * 2 + 1);
+    if (state.out[q].fly){ const P = outFlyAt(q, state.out[q].p); mm.fillStyle = OUT_COLORS[q]; mm.fillRect(c + P.x * k - 1.5, c + P.y * k - 1.5, 3, 3); }
+  }
+  sonarMinimap(mm, c, k, now);   // 三葉虫のソナーで見つけた鉱石 (game/fossil-bot.js)
 
   // 残骸 (耐久切れで落とした積み荷): 点滅する赤い菱形
   if (hasWreck()){

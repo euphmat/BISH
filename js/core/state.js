@@ -19,6 +19,11 @@ function defaultState(){
     hullLv: 1,             // 船体の強化の段 (data/ship.js の HULL)
     cargoLv: 1,            // 積載量の強化の段 (data/ship.js の CARGO)
     coatLv: 1,             // 耐圧コートの段 (data/ship.js の COAT)
+    boostLv: 1,            // ブースター (高速移動の速さ) の段 (data/ship.js の BOOST。石炭で強化)
+    out: [],               // 増設基地 (西・東・南): 段・格納庫・輸送便 (data/outpost.js が形を整える)
+    fos: {},               // 化石の図鑑: 種類 → 見つけた部位のビット (data/fossil.js)
+    fosDig: {},            // 化石の図鑑: 種類 → その地方で掘った化石の数
+    fosWoke: false,        // 太古の目覚め (化石の種類が全部そろった) が起きたか
     fac: { dock: 1 },      // 宇宙基地の施設の段 (data/station.js の FACILITIES)
     crystalHp: NaN,        // 司令塔の大水晶の残りの HP (整数。NaN = 無傷。0 = 壊した。game/crystal.js)
     frag: 0,               // フラグメント (大水晶を削ると手に入る通貨。整数。data/station.js)

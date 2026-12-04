@@ -130,6 +130,11 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 4h11L21.5 9.5 12 20.5 2.5 9.5z"/><path d="M2.5 9.5h19M9 4 7.5 9.5 12 20.5l4.5-11L15 4"/></svg>
         <span>強化</span>
       </button>
+      <button id="mMenuMuseum" class="mmbtn" aria-label="化石の図鑑を開く">
+        <i class="nw-dot" id="mMuseumDot" hidden></i>
+        <span class="mm-ico" id="mMuseumIco"></span>
+        <span>図鑑</span>
+      </button>
       <button id="mMenuNews" class="mmbtn" aria-label="アップデート情報を開く">
         <i class="nw-dot" id="mNewsDot" hidden></i>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h8.5L18.5 7.5V20.5H6z"/><path d="M14.5 3.5v4h4"/><path d="M9 11.5h6.5M9 14.5h6.5M9 17.5h4"/></svg>
@@ -159,6 +164,10 @@
           <div class="ph-k">PLANET</div>
           <div class="ph-name" id="planetName"></div>
         </div>
+        <button id="museumBtn" class="icon-btn" title="化石の図鑑 (Z)" aria-label="化石の図鑑">
+          <span id="museumIco"></span>
+          <i class="nw-dot" id="museumDot" hidden></i>
+        </button>
         <button id="newsBtn" class="icon-btn" title="アップデート情報" aria-label="アップデート情報">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h8.5L18.5 7.5V20.5H6z"/><path d="M14.5 3.5v4h4"/><path d="M9 11.5h6.5M9 14.5h6.5M9 17.5h4"/></svg>
           <i class="nw-dot" id="newsDot" hidden></i>
@@ -223,6 +232,17 @@
         <span class="cgm-hico" id="cgmHatchIco"></span><b>捨てる</b>
         <button id="cgmUndo" class="cgm-undo" hidden></button>
       </div>
+    </div>
+  </div>
+
+  <!-- ================= 化石の図鑑 (ui/museum.js。中身は data/fossil.js) ================= -->
+  <div id="museumOverlay">
+    <div class="museum-card plate" role="dialog" aria-modal="true" aria-labelledby="museumTitle">
+      <div class="settings-head">
+        <h3 id="museumTitle">化石の図鑑 <b id="museumCount"></b></h3>
+        <button id="museumClose" class="icon-btn" aria-label="閉じる">×</button>
+      </div>
+      <div class="mu-list" id="museumList"></div>
     </div>
   </div>
 
@@ -300,11 +320,15 @@
 <script src="js/svg/materials.js"></script>
 <script src="js/svg/ui.js"></script>
 <script src="js/svg/base.js"></script>
+<script src="js/svg/outpost.js"></script>
+<script src="js/svg/fossil.js"></script>
 <script src="js/data/materials.js"></script>
 <script src="js/data/planet.js"></script>
 <script src="js/data/equipment.js"></script>
 <script src="js/data/ship.js"></script>
 <script src="js/data/station.js"></script>
+<script src="js/data/outpost.js"></script>
+<script src="js/data/fossil.js"></script>
 <script src="js/data/news.js"></script>
 <script src="js/sound/synth.js"></script>
 <script src="js/sound/sfx.js"></script>
@@ -316,6 +340,7 @@
 <script src="js/game/base.js"></script>
 <script src="js/game/cargo.js"></script>
 <script src="js/game/trip.js"></script>
+<script src="js/game/outpost.js"></script>
 <script src="js/game/player.js"></script>
 <script src="js/game/drill.js"></script>
 <script src="js/game/hitstop.js"></script>
@@ -327,6 +352,8 @@
 <script src="js/game/frost.js"></script>
 <script src="js/game/throw.js"></script>
 <script src="js/game/worm.js"></script>
+<script src="js/game/fossil.js"></script>
+<script src="js/game/fossil-bot.js"></script>
 <script src="js/game/awake.js"></script>
 <script src="js/game/sub.js"></script>
 <script src="js/game/drops.js"></script>
@@ -342,6 +369,8 @@
 <script src="js/render/dmg-pop.js"></script>
 <script src="js/render/drops.js"></script>
 <script src="js/render/base.js"></script>
+<script src="js/render/outpost.js"></script>
+<script src="js/render/museum.js"></script>
 <script src="js/render/crystal-fx.js"></script>
 <script src="js/render/crystal-panel.js"></script>
 <script src="js/render/sub.js"></script>
@@ -355,6 +384,7 @@
 <script src="js/ui/minimap.js"></script>
 <script src="js/ui/settings.js"></script>
 <script src="js/ui/news.js"></script>
+<script src="js/ui/museum.js"></script>
 <script src="js/ui/devhud.js"></script>
 <script src="js/ui/equip-modal.js"></script>
 <script src="js/ui/cargo-modal.js"></script>

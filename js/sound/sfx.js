@@ -287,6 +287,62 @@ sfxDef("discover", { bus: "ui", gain: 0.34, jit: 0, pri: 3 }, rnd => {
   dspGrains(o, rnd, { t: 0.1, len: 1.2, n: 26, notes: [33, 57], g: 0.05, amp: 0.15, kind: "tone", fall: 0.3 });
   return o;
 });
+/* ---------- 化石 (game/fossil.js・game/fossil-bot.js) ---------- */
+// 化石の部位を見つけた: 骨の「コトン」と、古い木琴のような 3 音
+sfxDef("fossil/find", { bus: "ui", gain: 0.3, jit: 0, pri: 3 }, rnd => {
+  const o = dspNew(1.6);
+  dspModes(o, rnd, { t: 0, amp: 0.5, modes: [[NOTE(-12), 0.09, 1], [NOTE(-12) * 3.93, 0.05, 0.5], [NOTE(-12) * 9.1, 0.03, 0.25]], jitter: 0.01 });
+  dspModes(o, rnd, { t: MUS_32, amp: 0.4, modes: [[NOTE(-5), 0.08, 1], [NOTE(-5) * 3.93, 0.04, 0.4]], jitter: 0.01 });
+  [7, 12, 16].forEach((n, i) => sfxBell(o, rnd, MUS_32 * (2 + i), n, 0.22, 0.32, 0.9));
+  dspTone(o, rnd, { t: MUS_32 * 2, len: 1.1, f: [NOTE(-12)], wave: "tri", a: 0.04, d: 0.35, amp: 0.12, vib: [5, 0.004] });
+  return o;
+});
+// 種類がそろった (復元できる): 骨が組み上がる「コトコトコト」→ 明るい和音
+sfxDef("fossil/done", { bus: "ui", gain: 0.36, jit: 0, pri: 3 }, rnd => {
+  const o = dspNew(2.4);
+  for (let i = 0; i < 6; i++) dspModes(o, rnd, { t: i * MUS_32 * 0.5, amp: 0.3, modes: [[NOTE(-12 + i * 2), 0.07, 1], [NOTE(-12 + i * 2) * 3.93, 0.04, 0.4]], jitter: 0.01 });
+  const t = MUS_32 * 3.5;
+  [0, 4, 7, 12, 16].forEach((n, i) => sfxBell(o, rnd, t + i * MUS_32 * 0.5, n + 12, 0.3, 0.36, 1.2));
+  [0, 7, 12, 16].forEach(n => dspTone(o, rnd, { t, len: 1.6, f: [NOTE(n)], wave: "tri", a: 0.05, d: 0.45, amp: 0.13, vib: [5.5, 0.004] }));
+  return o;
+});
+// 太古の目覚め: 地の底から響く低い音 → 卵が割れる → 金の和音が高く昇る
+sfxDef("fossil/wake", { bus: "ui", gain: 0.46, jit: 0, pri: 3 }, rnd => {
+  const o = dspNew(4.2);
+  dspTone(o, rnd, { len: 1.6, f: [NOTE(-36), NOTE(-31)], glide: 1.2, wave: "saw", a: 0.5, d: 0.5, amp: 0.16 });
+  dspNoise(o, rnd, { len: 1.4, type: "lp", f: [180, 600], a: 0.6, d: 0.4, amp: 0.25 });
+  const t = MUS_32 * 6;
+  [0, 1, 2].forEach(i => dspModes(o, rnd, { t: t + i * 0.05, amp: 0.35, modes: [[900 + i * 300, 0.05, 1], [2400 + i * 500, 0.03, 0.5]], jitter: 0.03 }));
+  [0, 4, 7, 12, 16, 19, 24, 28].forEach((n, i) => sfxBell(o, rnd, t + 0.1 + i * MUS_32 * 0.6, n + 12, 0.45, 0.32, 1.4));
+  [0, 7, 12, 16, 19].forEach(n => dspTone(o, rnd, { t: t + 0.1, len: 2.8, f: [NOTE(n)], wave: "tri", a: 0.3, hold: 0.5, d: 0.8, amp: 0.11, vib: [5, 0.005] }));
+  dspGrains(o, rnd, { t: t + 0.1, len: 2, n: 48, notes: [31, 60], g: 0.06, amp: 0.15, kind: "tone", fall: 0.3 });
+  return o;
+});
+// 三葉虫のソナー: やわらかい「ポーン」と、遅れて返る小さなこだま
+sfxDef("fossil/sonar", { bus: "sfx", gain: 0.14, jit: 0.02, pri: 1 }, rnd => {
+  const o = dspNew(1.4);
+  dspTone(o, rnd, { len: 0.9, f: [NOTE(12), NOTE(7)], glide: 0.5, a: 0.004, d: 0.3, amp: 0.7, vib: [7, 0.004] });
+  dspTone(o, rnd, { t: 0.32, len: 0.6, f: [NOTE(7)], a: 0.01, d: 0.18, amp: 0.22 });
+  dspTone(o, rnd, { t: 0.58, len: 0.5, f: [NOTE(7)], a: 0.01, d: 0.14, amp: 0.1 });
+  return o;
+});
+// 翼竜の羽ばたき: 2 回の「バサッ」
+sfxDef("fossil/flap", { bus: "sfx", gain: 0.2, jit: 0.05, pri: 1 }, rnd => {
+  const o = dspNew(0.6);
+  sfxWhoosh(o, rnd, 0, 0.16, 500, 1400, 0.8, 0.9);
+  sfxWhoosh(o, rnd, 0.2, 0.16, 450, 1300, 0.6, 0.9);
+  dspTone(o, rnd, { len: 0.12, f: [140, 80], glide: 0.05, a: 0.003, d: 0.04, amp: 0.25 });
+  return o;
+});
+// ティラノのかみつき: 骨の歯が合わさる「ガチッ」と、砕ける音
+sfxDef("fossil/bite", { bus: "sfx", gain: 0.26, vars: 3, jit: 0.04, pri: 2 }, rnd => {
+  const o = dspNew(0.7);
+  dspModes(o, rnd, { t: 0, amp: 0.55, modes: [[620, 0.035, 1], [620 * 2.7, 0.02, 0.6], [620 * 5.3, 0.015, 0.35]], jitter: 0.03 });
+  dspNoise(o, rnd, { t: 0.01, len: 0.18, type: "bp", f: [1800, 700], q: 0.9, a: 0.001, d: 0.05, amp: 0.45 });
+  dspTone(o, rnd, { len: 0.2, f: [120, 55], glide: 0.06, a: 0.002, d: 0.06, amp: 0.6 });
+  return o;
+});
+
 // 素材のかけらが自機に届いた「チン」(G5。続けて取ると5音を上がる)
 sfxDef("pickup", { bus: "sfx", gain: 0.11, jit: 0, pri: 1 }, rnd => {
   const o = dspNew(0.4);

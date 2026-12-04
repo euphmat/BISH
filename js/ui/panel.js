@@ -32,16 +32,16 @@ const PANEL_GROUPS = [
   { key: "sub",  name: "サブ",   slot: "wing" },
   { key: "bot",  name: "ボット", slot: "bot" },
   { key: "bomb", name: "ボム",   slot: "bomb" },
-  { key: "hull", name: "機体", items: ["hull", "cargo", "coat", "subs"] },
-  { key: "base", name: "基地", items: FAC_KEYS },
+  { key: "hull", name: "機体", items: ["hull", "cargo", "coat", "boost", "subs"] },
+  { key: "base", name: "基地", items: FAC_KEYS.concat(OUT_NAMES.map((_, k) => "out" + k)) },   // 修復ドック・増設基地 (西・東・南: data/outpost.js)
 ];
 // タイルに出す短い名前 (装備は絵でわかるので出さない)
-const PANEL_SHORT = { hull: "船体", cargo: "積載量", coat: "コート", subs: "サブ機", dock: "修復" };
-// 強化できるもの: キー → { key, kind, g (枠) }。kind = equip / hull / cargo / subs / fac
+const PANEL_SHORT = { hull: "船体", cargo: "積載量", coat: "コート", boost: "ブースト", subs: "サブ機", dock: "修復", out0: "西", out1: "東", out2: "南" };
+// 強化できるもの: キー → { key, kind, g (枠) }。kind = equip / hull / cargo / coat / boost / subs / fac / out (増設基地。n = 番号)
 const PANEL_ITEMS = {};
 for (const g of PANEL_GROUPS){
   if (g.slot) g.items = equipsOfSlot(g.slot);
-  for (const k of g.items) PANEL_ITEMS[k] = { key: k, g, kind: EQUIPS[k] ? "equip" : FACILITIES[k] ? "fac" : k };
+  for (const k of g.items) PANEL_ITEMS[k] = { key: k, g, kind: EQUIPS[k] ? "equip" : FACILITIES[k] ? "fac" : /^out\d$/.test(k) ? "out" : k, n: +k.slice(3) || 0 };
 }
 const SUB_COST_MAPS = SUB_COSTS.map(n => ({ [FRAG_KEY]: n }));   // サブ機の値段を費用の表の形で
 // いま選んでいるもの (古いセーブのタブなど、無いものなら最初のもの)
@@ -55,6 +55,8 @@ function itemLv(t){
     case "hull": return hullLv();
     case "cargo": return cargoLv();
     case "coat": return coatLv();
+    case "boost": return boostLv();
+    case "out": return outLv(t.n);   // 0 = まだ建てていない
     case "subs": return subCount();
     default: return facLv(t.key);
   }
@@ -66,6 +68,8 @@ function itemCostAt(t, lv){
     case "hull": return lv < HULL.length ? HULL[lv].cost : null;
     case "cargo": return lv < CARGO.length ? CARGO[lv].cost : null;
     case "coat": return lv < COAT.length ? COAT[lv].cost : null;
+    case "boost": return lv < BOOST.length ? BOOST[lv].cost : null;
+    case "out": return lv < OUT_CAP.length ? OUT_COST[lv] : null;
     case "subs": return lv < subLimit() ? SUB_COST_MAPS[lv] : null;
     default: return lv < facMaxLv(t.key) ? FACILITIES[t.key].up[lv - 1] : null;
   }
@@ -77,11 +81,16 @@ function itemBuy(t){
     case "hull": return hullUpgrade();
     case "cargo": return cargoUpgrade();
     case "coat": return coatUpgrade();
+    case "boost": return boostUpgrade();
+    case "out": return outUpgrade(t.n);
     case "subs": return subBuy();
     default: return facUpgrade(t.key);
   }
 }
-const itemName = t => t.kind === "equip" ? EQUIPS[t.key].name : t.kind === "fac" ? FACILITIES[t.key].name : t.kind === "coat" ? "耐圧コート" : PANEL_SHORT[t.key];
+const itemName = t => t.kind === "equip" ? EQUIPS[t.key].name : t.kind === "fac" ? FACILITIES[t.key].name : t.kind === "coat" ? "耐圧コート"
+  : t.kind === "boost" ? "ブースター" : t.kind === "out" ? OUT_NAMES[t.n] : PANEL_SHORT[t.key];
+// まだ持っていない (制作・建設の前): 作っていない装備と、建てていない増設基地
+const itemNone = t => (t.kind === "equip" || t.kind === "out") && !itemLv(t);
 function itemArt(t, cls){
   if (t.kind === "equip") return svgUse(equipIcon(EQUIPS[t.key]), cls);   // 覚醒の段の絵
   return t.kind === "subs" ? svgUse("ship/sub", cls) : uiIcon(t.kind === "fac" ? FACILITIES[t.key].icon : t.key, cls);
@@ -91,7 +100,9 @@ const costReady = c => !c ? 0 : hasMats(c) ? 2 : hasMatsSoon(c) ? 1 : 0;
 /* 覚醒の段に要る掘り進み (data/equipment.js の AWAKE_DIG。地層の番号 + 割合。覚醒の段でなければ 0) と、まだ足りないか。
    足りない間は素材 (フラグメント) がそろっていても強化できない (▲ も出さない) */
 const itemDig = t => t.kind === "equip" && state.owned[t.key] ? awakeDig(EQUIPS[t.key], itemLv(t)) : 0;
-const itemLocked = t => { const v = itemDig(t); return v > 0 && !digAt(v); };
+// 化石ボットの復元は、図鑑でその種類の部位がそろってから (data/fossil.js)
+const itemFossil = t => t.kind === "equip" && !state.owned[t.key] && EQUIPS[t.key].fossil ? EQUIPS[t.key].fossil : "";
+const itemLocked = t => { const v = itemDig(t), f = itemFossil(t); return (v > 0 && !digAt(v)) || (!!f && !fosDone(f)); };
 const itemReady = t => itemLocked(t) ? 0 : costReady(itemCost(t));
 function panelReadyMap(){
   const r = {};
@@ -107,7 +118,7 @@ function costFrac(c, carry){
 }
 // まとめて: いまの素材で続けて上げられる段の数。フラグメントを払う段 (覚醒・サブ機) の手前で止まる
 function bulkCount(t){
-  if (t.kind === "subs" || (t.kind === "equip" && !state.owned[t.key])) return 0;
+  if (t.kind === "subs" || itemNone(t)) return 0;
   const sum = {};
   let lv = itemLv(t), n = 0;
   for (;; n++, lv++){
@@ -159,8 +170,8 @@ function renderTiles(){
   panelEl.tiles = Object.keys(PANEL_ITEMS).map(k => ({ t: PANEL_ITEMS[k], bar: $("utb-" + k), car: $("utc-" + k) }));
 }
 function tileHTML(t, sel, ready){
-  const lv = itemLv(t), cost = itemCostAt(t, lv), eq = t.kind === "equip", own = !eq || lv > 0, sn = eq && own ? onSub(t.key) : 0;
-  const lvText = t.kind === "subs" ? `${lv}/${subLimit()}` : !own ? "制作" : cost ? "Lv" + lv : "MAX";
+  const lv = itemLv(t), cost = itemCostAt(t, lv), eq = t.kind === "equip", own = !itemNone(t), sn = eq && own ? onSub(t.key) : 0;
+  const lvText = t.kind === "subs" ? `${lv}/${subLimit()}` : !own ? t.kind === "out" ? "建設" : itemFossil(t) ? "復元" : "制作" : cost ? "Lv" + lv : "MAX";
   return `<button class="ptab${sel ? " on" : ""}${own ? "" : " none"}${ready ? ready > 1 ? " now" : " soon" : ""}${cost ? "" : " max"}" role="tab" aria-selected="${sel}" data-tab="${t.key}" aria-label="${itemName(t)}">`
     + (eq && own ? isEquipped(t.key) ? `<i class="ut-eq"></i>` : sn ? `<i class="ut-eq sub">${sn}</i>` : "" : "")
     + `<span class="pt-ico">${itemArt(t, "pt-svg")}</span>`
@@ -194,10 +205,17 @@ function digChip(v){
   return `<div class="mchip dig${digAt(v) ? " ok" : ""}" id="chip-dig">${uiIcon("depth", "mc-ico")}<span class="mc-name">${LAYERS[k].name}</span>`
     + `<span class="mc-n"><b id="dig-n"></b>/${need}%</span><span class="mc-bar"><i id="digbar"></i></span></div>`;
 }
+// 図鑑の札 (まだ復元できない化石ボット): 図鑑のアイコン・種類の名前・見つけた部位 / 4・バー。そろったら緑
+function fosChip(k){
+  const n = fosCount(k);
+  return `<div class="mchip dig${n >= FOS_PARTS ? " ok" : ""}">${uiIcon("fossil", "mc-ico")}<span class="mc-name">${FOS_BY_KEY[k].name}</span>`
+    + `<span class="mc-n"><b>${n}</b>/${FOS_PARTS}</span><span class="mc-bar"><i style="width:${(n / FOS_PARTS * 100).toFixed(0)}%"></i></span></div>`;
+}
 // 効果の行: 「耐久の上限 120 → 125」。次が無い (いちばん上・まだ作っていない) ときは、いまの値だけ
 const effLine = (k, v, nv, cls) => `<div class="uc-eff${cls || ""}">${k} <b>${v}</b>${nv !== "" && nv !== undefined ? `<i class="ue-arr"></i><b class="ue-nx">${nv}</b>` : ""}</div>`;
 // 武器のいちばん大事な効果: 威力 (回収の装備 = フラワーボットは回収範囲。ブロックの数で)。nlv = 次の段 (0 = 出さない)
 function mainEff(e, nlv){
+  if (e.pow) return effLine(e.stat, fosPowText(e), nlv ? fosPowText(e, nlv) : "");   // 化石ボット (data/fossil.js)
   if (e.grab){ const g = lv => (grabRange(e, lv) / BS).toFixed(1); return effLine("回収範囲", g(), nlv ? g(nlv) : ""); }
   return effLine("威力", fmt(weaponDmg(e)), nlv ? fmt(weaponDmg(e, nlv)) : "");
 }
@@ -215,7 +233,7 @@ function awakeMeter(e, lv){
 // 詳細 (選んだもの 1 つ)
 function renderDetail(){
   panelEl.cost = []; panelEl.subs = null; panelEl.dig = null;
-  const t = panelItem(), lv = itemLv(t), cost = itemCostAt(t, lv), ready = itemReady(t), eq = t.kind === "equip", own = !eq || lv > 0, dig = itemDig(t);
+  const t = panelItem(), lv = itemLv(t), cost = itemCostAt(t, lv), ready = itemReady(t), eq = t.kind === "equip", own = !itemNone(t), dig = itemDig(t);
   const e = eq ? EQUIPS[t.key] : null;
   // 次の強化で覚醒する: 覚醒の効果も いま → 次 で出す
   const awk = eq && own && !!e.awake, wake = awk && !!cost && weaponAwake(e, lv + 1) > weaponAwake(e, lv);
@@ -228,6 +246,8 @@ function renderDetail(){
   } else if (t.kind === "hull") eff = effLine("耐久の上限", fmt(shipMaxHp()), cost ? fmt(shipMaxHp(state.lv, lv + 1)) : "");
   else if (t.kind === "cargo") eff = effLine("積み荷の上限", fmt(cargoCap()), cost ? fmt(cargoCap(lv + 1)) : "");
   else if (t.kind === "coat") eff = effLine("深い所の消費", "−" + coatPct() + "%", cost ? "−" + coatPct(lv + 1) + "%" : "");
+  else if (t.kind === "boost") eff = effLine("高速移動", "×" + boostMul(), cost ? "×" + boostMul(lv + 1) : "");
+  else if (t.kind === "out") eff = effLine("格納庫", fmt(outCap(t.n)), cost ? fmt(outCap(t.n, lv + 1)) : "");
   else if (t.kind === "fac"){ const f = FACILITIES[t.key], u = v => (f.pre || "") + v + f.unit; eff = effLine(f.stat, u(facVal(t.key)), cost ? u(facVal(t.key, lv + 1)) : ""); }
   else extra = `<div class="ud-subs">${state.subs.map((S, k) => subRowHTML(k)).join("")}</div>`;
   panelEl.bulk = bulkCount(t);
@@ -235,10 +255,10 @@ function renderDetail(){
   setHTML($("tabBody"), `<div class="up-card${own ? " own" : ""}${ready > 1 ? " ready" : ""}${wake ? " wake" : ""}${panelEl.awoke === t.key ? " awoke" : ""} k-${t.kind}" id="udCard">
     <div class="ud-head"><div class="uc-art">${itemArt(t, "uc-svg")}</div>
       <div class="uc-main"><div class="uc-name">${itemName(t)}${lvTag ? `<em class="uc-lv">${lvTag}</em>` : ""}</div>${eff}</div></div>
-    ${extra}${eq && own ? whoRow(t.key) : ""}${cost ? costChips(t.key, cost, dig ? digChip(dig) : "") : ""}</div>`);
+    ${extra}${eq && own ? whoRow(t.key) : ""}${cost ? costChips(t.key, cost, dig ? digChip(dig) : itemFossil(t) ? fosChip(itemFossil(t)) : "") : ""}</div>`);
   // ボタンは作り直さない (押しっぱなしの指が外れない・押している途中で消えない)
   const multi = own && t.kind !== "subs", dock = atBase();
-  setText(udBtn.text, t.kind === "subs" ? "購入" : own ? "強化" : "制作");
+  setText(udBtn.text, t.kind === "subs" ? "購入" : own ? "強化" : t.kind === "out" ? "建設" : itemFossil(t) ? "復元" : "制作");
   udBtn.buy.disabled = !(ready > 1 && dock);
   setHidden(udBtn.buy, !cost);
   setHidden(udBtn.max, !!cost);

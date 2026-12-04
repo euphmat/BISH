@@ -187,8 +187,13 @@ function wreckTouch(){
 }
 
 /* ---------- 危なさ ---------- */
-// 基地へ帰るのに要る耐久の見積もり (まっすぐ・ふつうの速さで × 1.5 = 洞窟の曲がりの分 + 2。深いほど早く減る分も)
-const returnCost = () => base.docked ? 0 : Math.ceil(baseDist() / BASE_SPEED * ENERGY_TIME * 1.5 * energyMulPath(player.x, player.y, BASE_X, BASE_Y)) + 2;
+// 基地へ帰るのに要る耐久の見積もり (まっすぐ・ふつうの速さで × 1.5 = 洞窟の曲がりの分 + 2。深いほど早く減る分も)。
+// いちばん近い港 (宇宙基地か、建てた増設基地: game/outpost.js の nearestPort) までで見る
+function returnCost(){
+  if (base.docked) return 0;
+  const P = nearestPort(player.x, player.y);
+  return Math.ceil(P.d / BASE_SPEED * ENERGY_TIME * 1.5 * energyMulPath(player.x, player.y, P.x, P.y)) + 2;
+}
 // 0 = 平気 / 1 = そろそろ帰る (耐久 25% か、帰りの 2 倍を切った) / 2 = 危ない (10% か、帰りの 1.25 倍を切った)
 function riskLevel(){
   if (base.docked || rescue.on) return 0;
@@ -210,6 +215,6 @@ function updateCargo(dt, now){
   if (!base.docked && state.hp <= 0){ startRescue(now); return; }
   if (hasWreck()) wreckTouch();
   if (!base.docked) return;
-  if (cargo.n){ const s = bankCargo(now); if (s) showBank(s); }   // 入港したまま積んだ分 (基地の近くの残骸) も集計する
-  if (state.cargoXp > 0) bankXpStep(dt, now);
+  if (cargo.n){ const s = base.port ? outBank(base.port - 1, now) : bankCargo(now); if (s) showBank(s); }   // 入港したまま積んだ分 (基地の近くの残骸) も集計する
+  if (state.cargoXp > 0 && !base.port) bankXpStep(dt, now);   // (増設基地では下ろした分の経験値を outBank がすぐ入れる。残りは積み荷の分)
 }

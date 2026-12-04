@@ -5,7 +5,8 @@
    - 前作と同じく慣性なし: 入力した方向へ一定速度で進み、離すと止まる
    - 進む向きは入力の方向そのまま (すぐ曲がる。旋回の途中で別の向きへ流れない = ユーザーの指示: 無駄な旋回で操作しにくかった)
      機首の向き (見た目とドリルの向き) だけを入力の方へなめらかに回す。キーを離しても回りきる (player.turnTo)
-   - 高速移動 (ブースト): 手動で動かしている間だけ ×BOOST_MUL。耐久を使う (尽きたらできない。減り方は data/ship.js)
+   - 高速移動 (ブースト): 手動で動かしている間だけ ×boostMul() (ブースターの段。はじめは ×2 と遅く、石炭で強化して速く: data/ship.js)。
+     耐久を使う (尽きたらできない。減り方は data/ship.js の boostEnergy)
    - ブロックは通り抜けられない (掘った穴は通れる)。宙域は半径 WORLD_R の円
    - 新しいゲームは宇宙基地の発着台から始まる (game/base.js の baseSpawn)。
      惑星が新品になった (生成を変えてセーブの惑星が読めない) ときも基地から (前の場所はブロックに埋まっているかもしれない)
@@ -14,7 +15,6 @@
 const WORLD_R = 9000;      // 宙域の半径 (ワールド単位)。惑星の半径は約 4,300
 const PLAYER_R = 10;       // 自機の当たり半径
 const BASE_SPEED = 270;    // 通常の移動速度 (ワールド単位 / 秒)
-const BOOST_MUL = 10;      // 高速移動の倍率
 // 機首はなめらかに回す (キーボードもスティックも)。進む向きは待たない
 const TURN_K = 16;         // 残りの角度に比例して回る速さ (1/秒)。180° でも 0.2 秒ほどでほぼ向く
 const TURN_MIN = 7;        // 最後まで回りきるための最低の回る速さ (ラジアン / 秒)
@@ -46,7 +46,7 @@ function updatePlayer(dt, now){
   player.boosting = wantBoost && state.hp > 0;   // 高速移動は耐久を使う (尽きたらふつうの速さ)
   if (wantBoost && !player.boosting) noteEmpty();
   if (inp){
-    const sp = BASE_SPEED * inp.mag * (player.boosting ? BOOST_MUL : 1);
+    const sp = BASE_SPEED * inp.mag * (player.boosting ? boostMul() : 1);
     player.turnTo = Math.atan2(inp.y, inp.x);   // 壁に当たっていても入力の方を向く (= ドリルを押し当てる)
     player.vx = inp.x * sp; player.vy = inp.y * sp;   // 進むのは入力の方向へ、すぐ
   } else {

@@ -9,6 +9,7 @@ function setSettings(open){
   if (open && equipOpen) setEquipModal(false);   // 設定と装備モーダルは同時に開かない
   if (open && cargoOpen) setCargoModal(false);   // 積み荷の画面も
   if (open && newsOpen) setNews(false);          // アップデート情報も
+  if (open && museumOpen) setMuseum(false);      // 化石の図鑑も
   if (open !== settingsOpen) sfx(open ? "ui/open" : "ui/close");
   settingsOpen = open;
   $("settingsOverlay").classList.toggle("open", open);

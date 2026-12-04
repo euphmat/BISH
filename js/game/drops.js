@@ -203,9 +203,10 @@ function spawnDrop(x, y, m, now, n){
 }
 
 // (x0, y0) から (x, y) へ向かって、フラグメントが n 個 飛び散る (大水晶の接点から外へ: game/crystal.js)
-function spawnFragDrop(x, y, x0, y0, n, now){
+// k = 勢い (一片が割れてまとめて出るときは 1.7: 広く・速くはじける)
+function spawnFragDrop(x, y, x0, y0, n, now, k = 1){
   const i = spawnDrop(x, y, DROP_FRAG, now, n), D_ = drops;
-  const len = Math.hypot(x - x0, y - y0) || 1, a = Math.atan2(y - y0, x - x0) + (Math.random() - 0.5) * 2.2, sp = 90 + Math.random() * 170;
+  const len = Math.hypot(x - x0, y - y0) || 1, a = Math.atan2(y - y0, x - x0) + (Math.random() - 0.5) * 2.2 * Math.min(k, 1.4), sp = (90 + Math.random() * 170) * k;
   D_.x[i] = x + (x - x0) / len * 4; D_.y[i] = y + (y - y0) / len * 4;
   D_.vx[i] = Math.cos(a) * sp; D_.vy[i] = Math.sin(a) * sp;
   return i;

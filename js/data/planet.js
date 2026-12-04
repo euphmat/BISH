@@ -6,8 +6,10 @@
      花の草原 / 大樹の森 / 雪の山脈 / ヒカリダケの湿原 / さんごの海 / 木もれ日の林
    地表からは大樹が宇宙へ枝を伸ばし、空には雲のブロックが浮かぶ。
    地中には曲がりくねった洞窟 (苔むした壁・水晶・キノコ)、石炭の筋、鉱石、化石。洞窟はすべて水で満ちている (ユーザーの指示)。
+   地面のところどころに岩の露頭 (石・石炭の筋・鉄・銅・化石。ブースター・増設基地・化石の図鑑に使う: ユーザーの指示で足した)。
    中心には光る「星核」があり、水晶と岩盤がそれを包む。
-   真上 (花の草原) のすぐ上に宇宙基地が浮かぶ (BASE_Y。まわりの木は生やさない)
+   真上 (花の草原) のすぐ上に宇宙基地が浮かぶ (BASE_Y。まわりの木は生やさない)。その上に化石の博物館 (svg/fossil.js の MUS_*)。
+   左・右・下には増設基地を建てられる (OUT_ANGS。まわりの木は生やさない)
 
    - 形と素材は座標から決まる (シード固定)。セーブには「壊したセル」のビットマップだけを持つ
    - 小さい惑星なので全セルの素材・HP・明るさを配列でそのまま持つ
@@ -19,7 +21,7 @@
 const BS = 24;               // ブロック1辺 (ワールド単位)
 const PLANET_NAME = "はじまりの星";
 const PLANET_SEED = 7;
-const PLANET_VER = 10;       // 生成の中身・保存の形を変えたら上げる (古い破壊ビットマップを読まない)
+const PLANET_VER = 11;       // 生成の中身・保存の形を変えたら上げる (古い破壊ビットマップを読まない)
 const SEA = 178;             // 海面の半径 (ブロック数)。地方ごとの地形はこれを基準に上下する
 const GC = 234;              // 格子の中心 (惑星の中心のセル)
 const D = GC * 2 + 1;        // 格子の幅
@@ -116,9 +118,13 @@ const BIG_FLOWER_GAP = 3.2;    // 大輪の花 (草原と林) の間かく (ブ�
 const BLOSSOM = 0.8;           // 草原と林の木の茂みの外側に咲く花の割合 (花の咲く木。葉は減らさない)
 const CAVE_SHROOM = 0.42;       // 浅い洞窟の石の壁に生えるキノコ (ハッシュがこれより上。小さいほど多い)
 const FRUIT_RING = 0.9;         // 大樹の森と林の木を縁どる果実の多さ (フルーツボムの強化に使う)
-const ICE_SPIRE = 0.62;         // 雪の山脈に立つ氷の柱の多さ (フロストレイの強化に使う)
+const ICE_SPIRE = 0.67;         // 雪の山脈に立つ氷の柱の多さ (フロストレイの強化に使う)
 const OCEAN_SAND = 0.36;      // 海の下の石の層の中の砂の溜まり (ノイズがこれより上。小さいほど多い)
 const PEBBLE = 0.6;             // 草原と林の草の中の砂利の溜まり (ノイズがこれより上。小さいほど多い。ドリルの強化に使う)
+const COAL_SEAM = 0.0075;      // 土の層を横切る石炭の筋の太さ (浅い層。ブースターの強化に使う。大きいほど多い)
+const CLAY_IRON = 0.95;        // 粘土 (赤土) の中の鉄鉱石の塊 (ハッシュがこれより上。小さいほど多い。増設基地に使う)
+const SOIL_FOSSIL = 0.975;     // 土の中の化石 (ハッシュがこれより上。小さいほど多い。化石の図鑑と化石ボット)
+const OUTCROP_GAP = 9;         // 岩の露頭の間かく (ブロック。小さいほど多い)
 const angIdx = th => ((Math.floor((th + Math.PI) / (Math.PI * 2) * ANG_N) % ANG_N) + ANG_N) % ANG_N;
 const ANG_H = new Float32Array(ANG_N), ANG_B = new Uint8Array(ANG_N), ANG_SEAW = new Float32Array(ANG_N);
 (function buildAngles(){
@@ -156,6 +162,26 @@ const BASE_Y = (() => {
 const BASE_CLEAR_ANG = (BASE_HALF_W + 24 * BS) / (SEA * BS);   // この角度の内は木やキノコを生やさない
 const nearBase = th => Math.abs(wrapAng(th + Math.PI / 2)) < BASE_CLEAR_ANG;
 
+/* ---------- 増設基地の場所 (ユーザーの指示: 上にしか基地が無くて不便なので、惑星の左・右・下に基地を増やせる。上の宇宙基地はそのまま) ----------
+   西 (左) / 東 (右) / 南 (下) の 3 か所。どれも地面 (海なら海面) のすぐ上に、惑星の外を向いて浮かぶ (大きさは svg/outpost.js)。
+   基地の幅の中でいちばん高い地面から OUT_GAP ブロック上に、いちばん下 (反重力の脚) が来る (OUT_R = 発着台の中心の、惑星の中心からの距離)。
+   まわり (OUT_CLEAR_ANG) には木や岩を生やさず、重なる空の飾り (雲など) は消す。建てるのは宇宙基地で (game/outpost.js) */
+const OUT_ANGS = [Math.PI, 0, Math.PI / 2];
+const OUT_GAP = 1.5;
+const OUT_R = OUT_ANGS.map(th => {
+  let top = 0;   // 基地の幅の中で、いちばん高い地面の半径 (ワールド単位)
+  for (let s = -OUT_HALF_W - 40; s <= OUT_HALF_W + 40; s += BS / 4) top = Math.max(top, (Math.max(surfaceR(th + s / (SEA * BS)), SEA) + 1) * BS);
+  return Math.round(top + OUT_GAP * BS + OUT_BOT);
+});
+const OUT_CLEAR_ANG = (OUT_HALF_W + 2 * BS) / (SEA * BS);   // (広くすると木・氷の柱・キノコが減り、強化の素材が足りなくなる)
+const nearOut = th => { for (let k = 0; k < OUT_ANGS.length; k++) if (Math.abs(wrapAng(th - OUT_ANGS[k])) < OUT_CLEAR_ANG) return true; return false; };
+// (x, y) が増設基地 k の箱 (+ 余白 pad) の中か。基地の座標 (lx = 横・ly = 惑星の側が +) にして見る
+function outBoxHas(k, x, y, pad){
+  const th = OUT_ANGS[k], ux = Math.cos(th), uy = Math.sin(th), cx = ux * OUT_R[k], cy = uy * OUT_R[k];
+  const dx = x - cx, dy = y - cy, ly = -(dx * ux + dy * uy), lx = dx * -uy + dy * ux;
+  return Math.abs(lx) < OUT_HALF_W + pad && ly > OUT_TOP - pad && ly < OUT_BOT + pad;
+}
+
 /* ---------- 地中の素材 ---------- */
 const M = MAT_ID;
 function underground(gx, gy, d){
@@ -166,17 +192,18 @@ function underground(gx, gy, d){
     const ore = hash2(gx >> 1, gy >> 1, S + 92);                                        // 鉱石は 2x2 の塊
     if (d > 45 && ore > 0.988) return M.iron;
     if (d > 16 && ore < 0.014) return M.copper;
-    if (d > 40 && hash2(gx >> 1, gy >> 1, S + 93) > 0.9965) return M.fossil;
+    if (d > 40 && hash2(gx >> 1, gy >> 1, S + 93) > 0.988) return M.fossil;
     if (fbm(gx / 12, gy / 12, S + 51) > 0.66) return M.clay;
     if (vnoise(gx / 5, gy / 5, S + 41) > 0.65) return M.gravel;   // 石の層の中の砂利の溜まり (ドリルの強化に使う)
     if (fbm(gx / 14, gy / 14, S + 71) < 0.55) return M.soil;   // 石の層の中の土の溜まり (土は船体とボムの強化に使う)
     return M.stone;
   }
-  if (fbm(gx / 11, gy / 11, S + 51) > 0.59) return M.clay;
+  if (d > SURFACE_D + 1 && Math.abs(fbm(gx / 10, gy / 10, S + 91) - 0.5) < COAL_SEAM) return M.coal;   // 土の層を横切る石炭の筋 (ブースターの強化に使う)
+  if (fbm(gx / 11, gy / 11, S + 51) > 0.59) return d > 12 && hash2(gx >> 1, gy >> 1, S + 95) > CLAY_IRON ? M.iron : M.clay;   // 赤土の中の鉄の塊 (増設基地に使う)
   const p = vnoise(gx / 6, gy / 6, S + 41);
   if (p > 0.66) return M.gravel;   // 砂利 (ドリルの強化に使う。浅い所に多めに)
   if (p < 0.13) return M.sand;
-  if (d > 8 && hash2(gx >> 1, gy >> 1, S + 94) > 0.997) return M.fossil;
+  if (d > 8 && hash2(gx >> 1, gy >> 1, S + 94) > SOIL_FOSSIL) return M.fossil;
   return M.soil;
 }
 // 地形の中のセル。d = 地表からの深さ、r = 中心からの距離 (どちらもブロック)
@@ -230,6 +257,8 @@ function caveAt(gx, gy, r, d){
 
 /* ---------- 生成 ---------- */
 const isEmpty = i => ORIG[i] === 0 && BACK[i] === 0;   // 何もない宇宙 (洞窟の空洞ではない)
+const ROCKABLE = new Set(["soil", "clay"]);   // (草・雪・砂利・腐葉土・泥・砂は強化に使い切りそうなので減らさない)
+const isRockable = i => isEmpty(i) || (ORIG[i] !== 0 && ROCKABLE.has(MATS[ORIG[i]].key));   // 岩の露頭が置きかえてよいセル (空と、地面のやわらかい素材)
 const cellAt = (bx, by) => { const gx = Math.floor(bx) + GC, gy = Math.floor(by) + GC; return gx < 0 || gy < 0 || gx >= D || gy >= D ? -1 : gy * D + gx; };
 function setIf(bx, by, m, test){ const i = cellAt(bx, by); if (i >= 0 && test(i)) ORIG[i] = m; }
 
@@ -329,10 +358,10 @@ function setIf(bx, by, m, test){ const i = cellAt(bx, by); if (i >= 0 && test(i)
   const step = (spacing, a) => Math.max(1, Math.round(spacing / (ANG_H[a] * Math.PI * 2) * ANG_N));
   for (let a = 0; a < ANG_N;){
     const th = (a + 0.5) / ANG_N * Math.PI * 2 - Math.PI, b = BIOMES[ANG_B[a]].key, j = rnd(a, 40);
-    if (nearBase(th)) a += step(6, a);   // 宇宙基地の下は広場 (木が基地に刺さらないように)
+    if (nearBase(th) || nearOut(th)) a += step(6, a);   // 宇宙基地と増設基地の下は広場 (木が基地に刺さらないように)
     else if (b === "forest"){ tree(th, true, a); a += step(3 + j * 2.2, a); }
     else if (b === "grove"){ tree(th, j < 0.35, a); a += step(3.8 + j * 2.6, a); }
-    else if (b === "meadow"){ if (j < 0.6) tree(th, false, a); a += step(6.5 + j * 6, a); }
+    else if (b === "meadow"){ if (j < 0.95) tree(th, false, a); a += step(6.5 + j * 6, a); }   // (草原の木を多めに: 増設基地の下の広場で減った葉をここで足す)
     else if (b === "swamp"){ mushroom(th, a); a += step(3.6 + j * 3, a); }
     else if (b === "ocean"){ if (ANG_H[a] < SEA - 3 && j < 0.7) coral(th, a); a += step(1.3 + j * 1.5, a); }
     else a += step(6, a);
@@ -349,7 +378,7 @@ function setIf(bx, by, m, test){ const i = cellAt(bx, by); if (i >= 0 && test(i)
   }
   for (let a = 0; a < ANG_N;){
     const th = (a + 0.5) / ANG_N * Math.PI * 2 - Math.PI, b = BIOMES[ANG_B[a]].key, j = rnd(a, 60);
-    if ((b === "meadow" || b === "grove") && !nearBase(th) && ANG_H[a] >= SEA + 0.5){ bigFlower(th, a); a += step(BIG_FLOWER_GAP + j * 3, a); }
+    if ((b === "meadow" || b === "grove") && !nearBase(th) && !nearOut(th) && ANG_H[a] >= SEA + 0.5){ bigFlower(th, a); a += step(BIG_FLOWER_GAP + j * 3, a); }
     else a += step(2, a);
   }
   // 花: 草原 (と林) の地面の上に、まとまって咲く花畑 (2〜4 段の茂み。フラワーボットの制作と強化に使う)。宇宙基地の下は 1 段だけ
@@ -357,7 +386,7 @@ function setIf(bx, by, m, test){ const i = cellAt(bx, by); if (i >= 0 && test(i)
     const th = (a + 0.5) / ANG_N * Math.PI * 2 - Math.PI, b = BIOMES[ANG_B[a]].key;
     if (b !== "meadow" && b !== "grove") continue;
     if (angNoise(th, 40, 41) < (b === "meadow" ? FLOWER_MEADOW : FLOWER_GROVE) || rnd(a, 42) > 0.92) continue;
-    const h = nearBase(th) ? 1 : 2 + Math.floor(angNoise(th, 90, 43) * 3 * 0.999);
+    const h = nearBase(th) || nearOut(th) ? 1 : 2 + Math.floor(angNoise(th, 90, 43) * 3 * 0.999);
     for (let k = 0; k < h; k++){
       const rr = ANG_H[a] + 0.55 + k;
       setIf(Math.cos(th) * rr, Math.sin(th) * rr, M.flower, surfaceTest);
@@ -379,7 +408,7 @@ function setIf(bx, by, m, test){ const i = cellAt(bx, by); if (i >= 0 && test(i)
   // 氷の柱: 雪の山脈の地面から、先の細い柱が 2〜3 本ずつ束になって立つ (フロストレイの制作と強化に使う)
   for (let a = 0; a < ANG_N;){
     const th = (a + 0.5) / ANG_N * Math.PI * 2 - Math.PI, j = rnd(a, 70);
-    if (BIOMES[ANG_B[a]].key === "snow" && j < ICE_SPIRE){
+    if (BIOMES[ANG_B[a]].key === "snow" && j < ICE_SPIRE && !nearOut(th)){
       for (let k = 0; k < 3; k++){
         const t2 = th + (k - 1) * 1.6 / ANG_H[a], h2 = surfaceR(t2), L = (k === 1 ? 4 : 2) + rnd(a, 71 + k) * 4, lean = (k - 1) * 0.18;
         const ux = Math.cos(t2), uy = Math.sin(t2), px = -uy, py = ux;
@@ -390,6 +419,29 @@ function setIf(bx, by, m, test){ const i = cellAt(bx, by); if (i >= 0 && test(i)
       }
     }
     a += step(4 + j * 4, a);
+  }
+  // 岩の露頭: 草原・林・森・雪の山脈・湿原の地面から、石の岩が顔を出す (地面の上の半分だけ。中に石炭の筋・鉄・銅・化石)。
+  //   ユーザーの指示で足した: 石炭 = ブースター / 石・鉄 = 増設基地 / 化石 = 化石の図鑑と化石ボット。地表なので、はじめから少しずつ集められる
+  function outcropMat(x, y){
+    if (Math.abs(fbm(x / 3, y / 3, S + 84) - 0.5) < 0.085) return M.coal;   // 黒い筋
+    const v = hash2(x, y, S + 83);
+    return v > 0.9 ? M.iron : v < 0.03 ? M.copper : v > 0.83 ? M.fossil : M.stone;
+  }
+  function outcrop(th, a){
+    const h = ANG_H[a], ux = Math.cos(th), uy = Math.sin(th), rr = 2.6 + rnd(a, 81) * 2.6, lift = h + rr * 0.35, cx = ux * lift, cy = uy * lift;   // (地面から盛り上がる)
+    for (let y = Math.floor(cy - rr - 1); y <= cy + rr + 1; y++) for (let x = Math.floor(cx - rr - 1); x <= cx + rr + 1; x++){
+      const ex = x + 0.5 - cx, ey = y + 0.5 - cy;
+      if (Math.hypot(ex, ey) > rr * (0.82 + 0.32 * vnoise(x * 0.8, y * 0.8, S + 82))) continue;
+      const i = cellAt(x, y);
+      if (i < 0 || !isRockable(i)) continue;   // 地面の上は岩が顔を出し、地面の中は土や草を岩に置きかえる
+      ORIG[i] = outcropMat(x, y);
+      if (BACK[i]) BACK[i] = ORIG[i];
+    }
+  }
+  for (let a = 0; a < ANG_N;){
+    const th = (a + 0.5) / ANG_N * Math.PI * 2 - Math.PI, b = BIOMES[ANG_B[a]].key, j = rnd(a, 80);
+    if (b !== "ocean" && !nearBase(th) && !nearOut(th) && ANG_H[a] >= SEA + 0.5){ outcrop(th, a); a += step(OUTCROP_GAP + j * 10, a); }
+    else a += step(3, a);
   }
   // 4. 空に浮かぶ雲
   for (let k = 0; k < 150; k++){   // 雲 (ボットの強化に使う)
@@ -415,10 +467,17 @@ function setIf(bx, by, m, test){ const i = cellAt(bx, by); if (i >= 0 && test(i)
     }
     for (const i of fr) ORIG[i] = M.fruit;
   }
-  // 5. 宇宙基地に重なる空の飾り (雲・葉など。地中ではないもの) を消す
-  const bx0 = w2g(BASE_X - BASE_HALF_W - 40) - 1, bx1 = w2g(BASE_X + BASE_HALF_W + 40) + 1;
-  const by0 = w2g(BASE_Y + BASE_TOP - 40) - 1, by1 = w2g(BASE_Y + BASE_LOW) + 1;
+  // 5. 宇宙基地 (とその上の化石の博物館: svg/fossil.js) と増設基地に重なる空の飾り (雲・葉など。地中ではないもの) を消す
+  const bx0 = w2g(BASE_X - Math.max(BASE_HALF_W, MUS_HALF_W) - 40) - 1, bx1 = w2g(BASE_X + Math.max(BASE_HALF_W, MUS_HALF_W) + 40) + 1;
+  const by0 = w2g(BASE_Y + MUS_DY + MUS_TOP - 40) - 1, by1 = w2g(BASE_Y + BASE_LOW) + 1;
   for (let gy = by0; gy <= by1; gy++) for (let gx = bx0; gx <= bx1; gx++){ const i = gy * D + gx; if (!BACK[i]) ORIG[i] = 0; }
+  for (let k = 0; k < OUT_ANGS.length; k++){
+    const cx = Math.cos(OUT_ANGS[k]) * OUT_R[k], cy = Math.sin(OUT_ANGS[k]) * OUT_R[k], R = Math.hypot(OUT_HALF_W, OUT_TOP) + 48;
+    for (let gy = w2g(cy - R); gy <= w2g(cy + R); gy++) for (let gx = w2g(cx - R); gx <= w2g(cx + R); gx++){
+      const i = gy * D + gx;
+      if (!BACK[i] && ORIG[i] !== M.water && outBoxHas(k, g2w(gx) + BS / 2, g2w(gy) + BS / 2, 30)) ORIG[i] = 0;
+    }
+  }
   // 6. HP と総数
   GEN.set(ORIG);
   for (let i = 0; i < NCELL; i++){

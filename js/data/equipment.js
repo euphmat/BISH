@@ -289,11 +289,52 @@ const EQUIPS = {
     cost: { fruit: 270 },
     up: rampCost(99, { fruit: [2, 4] }),   // 果実だけ (大樹の森と林の木)
   },
+
+  /* ---------- 化石ボット (ユーザーの指示: 化石を十分集めると、古代の生き物がボットとしてよみがえる。見た目にこだわり、ボットごとにユニークな機能) ----------
+     図鑑 (data/fossil.js の FOSSILS) でその種類の部位を 4 つそろえると、化石で復元 (= 制作) できる (canCraft)。強化は化石だけで 10 段。
+     fossil = 図鑑の種類。pow = 段ごとのいちばん大事な性能 (stat の名前・unit の単位で右パネルに出す)。覚醒はしない (awake を持たない)。
+     ボットなので耐久は使わない。動きは game/fossil-bot.js、絵は svg/fossil.js。太古の目覚めで性能が FOS_WAKE_MUL 倍 (fosPow) */
+  // 三葉虫: ソナーで鉱石を探す。every 秒ごとに持ち主のまわり pow ブロックへ音の輪を出し、めずらしい素材のブロックに印 (keep 秒。画面とミニマップ)
+  bot_trilo: {
+    slot: "bot", kind: "bot", art: "equip/bot_trilo", fossil: "trilo",
+    name: "三葉虫",
+    desc: "よみがえった三葉虫。ソナーで地中の鉱石や化石を見つけて、印をつける。",
+    pow: [10, 12, 14, 16, 18, 20, 22, 25, 28, 32], stat: "ソナー", unit: "ブロック", every: 5, keep: 30, speed: 220,
+    cost: { fossil: 25 },
+    up: rampCost(9, { fossil: [5, 18] }),
+  },
+  // アンモナイト: 水を飲む。持ち主から range 以内の水のブロックへ泳いで行き、1 秒に pow 個飲みほす (水の素材になって飛び散る)
+  bot_ammo: {
+    slot: "bot", kind: "bot", art: "equip/bot_ammo", fossil: "ammo",
+    name: "アンモナイト",
+    desc: "よみがえったアンモナイト。水のブロックを飲みほして、洞窟の水を抜く。",
+    pow: [1, 1.3, 1.6, 2, 2.4, 2.8, 3.3, 3.8, 4.4, 5], stat: "水を飲む", unit: "/秒", range: 200, speed: 240,
+    cost: { fossil: 25 },
+    up: rampCost(9, { fossil: [5, 18] }),
+  },
+  // 翼竜: 運び屋。持ち主の積み荷が take 割を超えると、pow 個をつかんでいちばん近い港 (宇宙基地か増設基地) へ運び、戻ってくる
+  bot_ptera: {
+    slot: "bot", kind: "bot", art: "equip/bot_ptera", fossil: "ptera",
+    name: "翼竜",
+    desc: "よみがえった翼竜。積み荷をつかんで基地へ運び、また戻ってくる。",
+    pow: [10, 14, 18, 23, 28, 34, 40, 47, 55, 64], stat: "1 回で運ぶ", unit: "個", take: 0.3, speed: 1100,
+    cost: { fossil: 35 },
+    up: rampCost(9, { fossil: [5, 18] }),
+  },
+  // ティラノ: 大あご。range 以内のいちばんめずらしいブロックへ突進し、半径 biteR を 1 秒に hz 回かみ砕く (装甲を無視する。地圧は無視できない)
+  bot_rex: {
+    slot: "bot", kind: "bot", art: "equip/bot_rex", fossil: "rex",
+    name: "ティラノ",
+    desc: "よみがえったティラノ。めずらしい鉱石めがけて突進し、硬い装甲ごとかみ砕く。",
+    dmg: [36, 46, 58, 72, 88, 106, 126, 148, 172, 200], hz: 0.7, range: 170, speed: 260, biteR: 20, stat: "かむ力",
+    cost: { fossil: 40 },
+    up: rampCost(9, { fossil: [5, 18] }),
+  },
 };
 for (const k in EQUIPS) EQUIPS[k].key = k;
 
 // 強化の段 (Lv 1〜)。持っていない装備は Lv 1 として扱う。段の数は威力の表 (回収の装備は回収範囲の表) の長さ
-const weaponMaxLv = e => (e.dmg || e.grab).length;
+const weaponMaxLv = e => (e.dmg || e.grab || e.pow).length;   // (化石ボットは pow の表)
 const weaponLv = e => clamp(Math.floor(state.wlv[e.key]) || 1, 1, weaponMaxLv(e));
 // 1回の威力 (1 以上の整数)。lv を省くといまの段。攻撃しない装備 (フラワーボット) は 0
 const weaponDmg = (e, lv) => e.dmg ? e.dmg[(lv || weaponLv(e)) - 1] : 0;
@@ -479,7 +520,7 @@ const payMats = cost => { for (const m in cost){ if (m === FRAG_KEY) state.frag 
 // 素材が足りているか (基地の外でも見る: 右パネルの「作れる」の印)
 function canCraft(key){
   const e = EQUIPS[key];
-  return !!e && !!e.cost && !state.owned[key] && hasMats(e.cost);
+  return !!e && !!e.cost && !state.owned[key] && hasMats(e.cost) && (!e.fossil || fosDone(e.fossil));   // 化石ボットは図鑑でその種類がそろってから (data/fossil.js)
 }
 // 作ったら、そのスロットが空いていればすぐ付ける
 function craftItem(key){

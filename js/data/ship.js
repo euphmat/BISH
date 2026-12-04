@@ -7,7 +7,7 @@
      - 掘る: 武器 (ドリル・ブレード・ボム) がブロックに当てている間、さらに ENERGY_WORK ずつ (1 秒で 2)
              装備をいくつ付けても・強化しても速さは同じ (ユーザーの指示: 装備するほど・強くするほど減りが速いのはストレス)。
              だから強くするほど、同じ耐久でたくさん掘れる。ボットの攻撃は数えない (耐久を使わない)
-     - 高速移動: その間さらに ENERGY_BOOST ずつ (1 秒で 3)
+     - 高速移動: その間さらに boostEnergy() ずつ (ブースターの倍率に比例。×10 のとき ENERGY_BOOST = 1 秒で 3。同じ距離なら倍率によらず同じだけ使う)
    **深いほど早く減る** (ユーザーの指示): 3 つの合計に energyMul (惑星の中心に近いほど大きい倍率。海面の高さまでは 1、DEEP_PER ブロック深いごとに +1、
      中心で約 12) を掛ける。だから最初は惑星の表面のまわりしか動けず、船体を強化するほど深くへ行ける。サブ機も同じ (game/sub.js)
    端数は energy.debt にためて、1 たまるごとに耐久を 1 減らす。
@@ -18,7 +18,7 @@
    耐久の上限 = 基本値 + 自機のレベルの分 + 船体の強化の分 (shipMaxHp)。すべて整数
      自機のレベルが上がっても武器の威力は上がらない。そのかわり耐久の上限が上がり、長く掘っていられる
    積載量 (CARGO) = 積み荷の上限。掘った素材はまず積み荷に入り、宇宙基地に入港すると倉庫へ移る。満杯になると拾えない
-   船体と積載量の強化は宇宙基地でだけできる (右パネルの「機体」の枠)。船体 = 土・粘土 / 積載量 = 木材 / 耐圧コート = 泥 (ユーザーの指示: 1 つの強化に 1〜2 の素材)
+   船体と積載量の強化は宇宙基地でだけできる (右パネルの「機体」の枠)。船体 = 土・粘土 / 積載量 = 木材 / 耐圧コート = 泥 / ブースター = 石炭 (ユーザーの指示: 1 つの強化に 1〜2 の素材)
    ========================================================= */
 
 const HULL_BASE = 100;      // 自機 Lv 1・船体 Lv 1 の耐久 (掘り続けて 40 秒ほど)
@@ -26,7 +26,7 @@ const HULL_PER_LV = 20;     // 自機のレベル1つごとに増える耐久 (�
 const ENERGY_TIME = 0.5;    // 基地の外で、何もしなくても 1 秒に減る耐久 (2 秒で 1)
 const ENERGY_WORK = 2;      // 武器がブロックに当てている間、さらに 1 秒に減る耐久 (武器の数・強さによらない)
 const WORK_HOLD = 0.25;     // 当ててからこの秒の間は「掘っている」とみなす (ボムの爆発のような、とぎれとぎれの当たり)
-const ENERGY_BOOST = 3;     // 高速移動の間、さらに 1 秒に減る耐久
+const ENERGY_BOOST = 3;     // 高速移動の間、さらに 1 秒に減る耐久 (ブースターが ×10 のとき。倍率に比例する: boostEnergy)
 const DEEP_PER = 16;        // 海面の高さからこのブロック数だけ深いごとに、耐久の減る速さが +1 倍 (地表 1 → 中心 約 12)
 const REPAIR_RATE = 5;      // 宇宙基地で 1 秒に回復する耐久 (修復ドック Lv 1。耐久 100 なら空から満タンまで 20 秒。data/station.js)
 
@@ -90,6 +90,26 @@ function coatUpgrade(){
 let coatK = 1;
 function coatApply(){ coatK = (100 - coatPct()) / 100; }
 coatApply();
+
+/* ---------- ブースター (高速移動の速さ。ユーザーの指示: 最初は著しく遅く、石炭で強化してどんどん速く) ----------
+   mul = 高速移動の倍率 (ふつうの速さ BASE_SPEED の何倍か)。Lv 1 は ×2 (前は いつも ×10)、いちばん上で ×12.5 (前の ×10 を越える)。
+   石炭は地表の岩の露頭と、浅い層の土を横切る石炭の筋で手に入る (data/planet.js)。深い所ほど多い。
+   高速移動で減る耐久は倍率に比例 (boostEnergy): 同じ距離を進むのに使う耐久は倍率によらず同じ (遅いうちに耐久ばかり減る、にしない) */
+const BOOST_MULS = [2, 2.4, 2.8, 3.2, 3.6, 4, 4.5, 5, 5.5, 6, 6.6, 7.2, 7.8, 8.4, 9, 9.7, 10.4, 11.1, 11.8, 12.5];
+const BOOST_COST = rampCost(BOOST_MULS.length - 1, { coal: [6, 64] });   // 石炭だけ (はじめは露頭の分で数段・あとは深い所の石炭で)
+const BOOST = BOOST_MULS.map((mul, i) => i ? { mul, cost: BOOST_COST[i - 1] } : { mul });
+const boostLv = () => clamp(Math.floor(state.boostLv) || 1, 1, BOOST.length);
+const boostMul = lv => BOOST[(lv || boostLv()) - 1].mul;
+// 高速移動の間に、さらに 1 秒に減る耐久 (倍率に比例。×10 で ENERGY_BOOST)
+const boostEnergy = lv => ENERGY_BOOST * boostMul(lv) / 10;
+const boostCost = () => boostLv() < BOOST.length ? BOOST[boostLv()].cost : null;
+const canBoostUp = () => { const c = boostCost(); return !!c && hasMats(c); };
+function boostUpgrade(){
+  if (!atBase() || !canBoostUp()) return false;
+  payMats(boostCost());
+  state.boostLv = boostLv() + 1;
+  return true;
+}
 
 // 場所 (x, y) の耐久の減る速さの倍率 (地表より上は 1。深いほど大きい)。毎フレーム呼んでよい
 const energyMulR = r => r < SEA ? 1 + (SEA - r) / DEEP_PER * coatK : 1;   // r = 中心からの距離 (ブロック)

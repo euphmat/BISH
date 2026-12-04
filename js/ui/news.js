@@ -37,6 +37,7 @@ function setNews(open){
     if (settingsOpen) setSettings(false);
     if (equipOpen) setEquipModal(false);
     if (cargoOpen) setCargoModal(false);
+    if (museumOpen) setMuseum(false);
     if (typeof setSheet === "function") setSheet(false);   // スマホ: 右パネル (下から出るシート) も閉じる
     clearInput(); if (window.mobileStickReset) mobileStickReset();
     const list = $("newsList");
