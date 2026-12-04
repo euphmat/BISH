@@ -252,7 +252,7 @@ function boot(){
     FOSSILS, FOS_BY_KEY, FOS_HOME, FOS_PARTS, FOS_FULL, FOS_EVERY, FOS_WAKE_MUL, fosMask, fosCount, fosDone, fosAllDone, fosMul, fosPow, fossil, fossilFound, fossilWake, biomeAt,
     sonar, SONAR_MAX, fosBot, MUS_DY, setMuseum, get museumOpen(){ return museumOpen; }, renderMuseum,
     NEWS, NEWS_TAGS, setNews, setSettings, get newsOpen(){ return newsOpen; }, get settingsOpen(){ return settingsOpen; },
-    upFx, upgradeFx, spawnUpgradeFx, panelShown, panelEl, SHEET_MQ, setSheet, updateHUD, SUB_SKILLS, SKILL_KEYS, PRIO_N, PRIO_VAL, PRIO_RETRY, MAT_LEFT, subSkillBuy, canBuySkill, subSkillCount, subPrioSet, subPrioReady, subTakes, setSkillModal, renderSkillModal, get skillOpen(){ return skillOpen; } };})()`,
+    upFx, upgradeFx, spawnUpgradeFx, panelShown, panelEl, PANEL_GROUPS, PANEL_ITEMS, PANEL_BRIEF, SHEET_MQ, setSheet, updateHUD, SUB_SKILLS, SKILL_KEYS, PRIO_N, PRIO_VAL, PRIO_RETRY, MAT_LEFT, subSkillBuy, canBuySkill, subSkillCount, subPrioSet, subPrioReady, subTakes, setSkillModal, renderSkillModal, get skillOpen(){ return skillOpen; } };})()`,
     context, { filename: "bish-bundle.js" });
   let t = 0;
   // ms = 画面のリフレッシュの間隔 (省くと 60Hz)
@@ -1018,8 +1018,23 @@ if (!QUICK){
   // タイルに「そろった」の印 (▲) があるか (now = いま強化できる / soon = 帰ればできる)
   const tabDot = (attr, k) => /\b(now|soon)\b/.test(tileCls(k));
   const TILES = Object.keys(G.EQUIPS).concat("hull", "cargo", "coat", "boost", "subs", G.SKILL_KEYS.map(k => "sk_" + k), G.FAC_KEYS, "out0", "out1", "out2");
-  check(TILES.every(tabOf) && (tabs.match(/class="ptab[ "]/g) || []).length === TILES.length && ["メイン", "サブ", "ボット", "ボム", "機体", "基地"].every(n => tabs.includes(`ug-name">${n}<`)) && !tabs.includes("倉庫"),
-    `右パネルの強化に、強化できるもの全部のタイルが並ぶ (${TILES.length} 枚・6 つの枠)。倉庫は無い`);
+  // タブ: Ready と 6 つのジャンル。ジャンルのタブを押すと、そのジャンルのタイルだけが並ぶ
+  const filter = f => B.fire("panelFilter", "click", { target: fakeEl("[data-filter]", { filter: f }) });
+  const tabKeys = () => [...(B.els.panelTabs._html || "").matchAll(/data-tab="([^"]+)"/g)].map(m => m[1]);
+  {
+    const fh = B.els.panelFilter._html || "", seen = [], wrong = [];
+    for (const g of G.PANEL_GROUPS){
+      filter("g:" + g.key);
+      const ks = tabKeys(), on = new RegExp(`class="pf on"[^>]*data-filter="g:${g.key}"`).test(B.els.panelFilter._html || "");
+      if (!on || !ks.length || ks.some(k => G.PANEL_ITEMS[k].g !== g) || G.PANEL_ITEMS[G.state.tab].g !== g) wrong.push(g.key);
+      seen.push(...ks);
+    }
+    check(!wrong.length && G.PANEL_GROUPS.length === 6 && ["Ready", "メイン", "サブ", "ボット", "ボム", "機体", "基地"].every(n => fh.includes(`>${n}<`))
+      && TILES.every(k => seen.includes(k)) && seen.length === TILES.length && !fh.includes("倉庫") && !tabs.includes("倉庫"),
+      `右パネルの強化はジャンルのタブ (Ready + 6 つ)。タブを押すとそのジャンルのタイルだけが並ぶ (全部で ${TILES.length} 枚)。倉庫は無い${wrong.length ? ` (おかしい: ${wrong.join(" ")})` : ""}`);
+    const nob = Object.keys(G.PANEL_ITEMS).filter(k => !G.PANEL_BRIEF[k] || G.PANEL_BRIEF[k].length > 20 || /\d/.test(G.PANEL_BRIEF[k].replace("2 倍", "")));
+    check(!nob.length, `強化できるもの全部に、ごく短い説明 (20 字まで・数字は書かない) がある${nob.length ? ` (無い・長い: ${nob.join(" ")})` : ""}`);
+  }
   const tab = k => { G.state.tab = "_"; B.fire("panelTabs", "click", { target: fakeEl("[data-tab]", { tab: k }) }); };
   const buy = k => { tab(k); B.fire("udBuy", "click", {}); };   // タイルを選んで大きなボタンを押す
   const craft = buy, upgrade = buy, buyOff = () => B.els.udBuy.disabled;
@@ -1027,7 +1042,8 @@ if (!QUICK){
   tab("mats");
   check(G.state.tab === "mats" && (B.els.tabBody._html || "").includes("スターター・ドリル"), "無いもの (古いセーブのタブ) なら最初の装備が選ばれる");
   tab("drill_starter");
-  check((B.els.tabBody._html || "").includes("スターター・ドリル") && (B.els.tabBody._html || "").includes("装備中") && B.els.udBuyText._text === "強化", "タイルを選ぶと詳細が出る (スターター・ドリル・装備中・強化)");
+  check((B.els.tabBody._html || "").includes("スターター・ドリル") && (B.els.tabBody._html || "").includes("装備中") && B.els.udBuyText._text === "強化"
+    && B.els.udDesc._text === G.PANEL_BRIEF.drill_starter, "タイルを選ぶと詳細が出る (スターター・ドリル・ひとことの説明・装備中・強化)");
   // 詳細から付け替え: 装備中を押すと外れ、付けるを押すと付く (どこでも)
   who("drill_starter", "main");
   check(G.state.equip.nose === "" && (B.els.tabBody._html || "").includes("付ける"), "詳細の「装備中」を押すと外れる");
@@ -1090,22 +1106,24 @@ if (!QUICK){
     goBase();
     G.state.wlv.blade_leaf = lv0; G.state.frag = frag0; G.state.mats.leaves = 0; B.step(15);
   }
-  // 強化の一覧の絞り込み: すべて / 強化できる / 装備中
+  // 強化のタブ: ジャンルは選んでいるもののジャンル (ほかの画面から飛んでも合う)・前に選んでいたものに戻る / Ready (強化できる)
   {
-    const filter = f => B.fire("panelFilter", "click", { target: fakeEl("[data-filter]", { filter: f }) });
-    const shown = () => ((B.els.panelTabs._html || "").match(/data-tab="/g) || []).length;
-    const all = shown(), noName = Object.keys(G.EQUIPS).filter(k => !(B.els.panelTabs._html || "").includes(`title="${G.EQUIPS[k].name}"`));
-    check(!noName.length && !(B.els.panelTabs._html || "").includes(">undefined<"), `一覧のタイルに装備が全部並び、短い名前がある${noName.length ? ` (無い: ${noName.join(" ")})` : ""}`);
-    tab("hull"); filter("equip");   // 一覧に無いものを選んでいたら、いちばん上を選び直す
-    const eq = shown(), eqOk = tabOf("drill_starter") && !tabOf("hull") && G.state.tab === "drill_starter";
+    const shown = () => tabKeys().length;
+    const noName = Object.keys(G.EQUIPS).filter(k => { tab(k); return !(B.els.panelTabs._html || "").includes(`title="${G.EQUIPS[k].name}"`); });
+    check(!noName.length && !(B.els.panelTabs._html || "").includes(">undefined<"), `タイルに装備が全部並び、短い名前がある${noName.length ? ` (無い: ${noName.join(" ")})` : ""}`);
+    tab("hull");
+    const fh = B.els.panelFilter._html || "", follow = /class="pf on"[^>]*data-filter="g:hull"/.test(fh) && tabOf("hull") && !tabOf("drill_starter");
+    tab("gun_water"); filter("g:bomb"); const bomb = G.PANEL_ITEMS[G.state.tab].g.key === "bomb"; filter("g:main");
+    check(follow && bomb && G.state.tab === "gun_water" && tabOf("gun_water") && !tabOf("hull"),
+      "選んだもののジャンルのタブが開く・タブを押すとそのジャンルに切り替わり、前に選んでいたもの (水鉄砲) に戻る");
     filter("ready");
     const rd = B.els.panelTabs._html || "";
-    check(eq > 0 && eq < all && eqOk && shown() > 0 && shown() < all && rd.includes("もうすぐ") && rd.includes(`data-tab="${G.state.tab}"`),
-      `絞り込み: すべて ${all} → 装備中 ${eq} → 強化できる ${shown()} (選んでいるものは一覧の中)`);
+    check(/class="pf on"[^>]*data-filter="ready"/.test(B.els.panelFilter._html || "") && shown() > 0 && shown() < TILES.length && rd.includes("もうすぐ") && rd.includes(`data-tab="${G.state.tab}"`),
+      `Ready のタブ: 強化できる ${shown()} 枚 (選んでいるものは一覧の中)`);
     tab("bot_rex");   // まだ復元できない化石ボット (強化できるにも、もうすぐにも入らない)
-    check(tabOf("bot_rex") && G.state.tab === "bot_rex", "「強化できる」でも、選んでいるものは一覧から消えない (押しっぱなしの間にずれない)");
-    filter("all");
-    check(shown() === all, "「すべて」で全部に戻る");
+    check(tabOf("bot_rex") && G.state.tab === "bot_rex", "Ready でも、選んでいるものは一覧から消えない (押しっぱなしの間にずれない)");
+    filter("g:main");
+    check(G.state.pfilter === "all" && tabOf("drill_starter") && !tabOf("bot_rex"), "ジャンルのタブに戻る");
   }
   // 強化の画面の軽さ: 強化しても一覧を作り直さない (タイルはその場で書き換える)・バーは transform で動く・機体カードは止まった絵・
   // スマホでシートを閉じている間は書き換えない

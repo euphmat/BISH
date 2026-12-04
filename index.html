@@ -182,10 +182,10 @@
       </div>
     </header>
 
-    <!-- 強化 (ui/panel.js): 機体カード → 絞り込み → 強化できるもの全部のタイル → 選んだものの詳細 (いつも下に固定) -->
+    <!-- 強化 (ui/panel.js): 機体カード → タブ (Ready・ジャンル) → そのタブのタイル → 選んだものの詳細 (いつも下に固定) -->
     <div id="panels">
       <button id="shipCard" class="ship-card" aria-label="装備を変更する"></button>
-      <div id="panelFilter" class="pfilter" role="group" aria-label="絞り込み"></div>
+      <div id="panelFilter" class="pfilter" role="tablist" aria-label="ジャンル"></div>
       <div id="panelTabs" class="ugrid" role="tablist" aria-label="強化"></div>
     </div>
     <!-- 詳細: 部品は置いたまま、変わった部品だけ書き換える (強化の演出が組み直しで途切れない) -->
@@ -195,6 +195,7 @@
           <div class="uc-art" id="udArt"></div>
           <div class="uc-main">
             <div class="uc-title"><b class="uc-name" id="udName"></b><span class="uc-lv" id="udLv"></span></div>
+            <div class="uc-desc" id="udDesc"></div>
             <div class="uc-effs" id="udEff"></div>
           </div>
         </div>

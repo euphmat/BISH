@@ -342,7 +342,7 @@ body.rescuing #riskEdge { opacity:1; background:radial-gradient(ellipse at cente
 .ph-label b { color:#fff; margin-left:2px; }
 .ph-label em { font-style:normal; }
 
-/* 右パネルの中: 機体カード (細い帯。一覧と一緒に送られる) → 絞り込み (上に残る) → タイル → 詳細 (いつも下に固定。強化のボタンの位置が動かない) */
+/* 右パネルの中: 機体カード (細い帯。一覧と一緒に送られる) → タブ (上に残る) → タイル → 詳細 (いつも下に固定。強化のボタンの位置が動かない) */
 #panels { flex:1 1 auto; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding:10px 12px 14px; scrollbar-width:thin; scrollbar-color:#2a4050 transparent; }
 
 /* 機体カード (押すと装備モーダル): 一覧を広く使えるように、横長の細い帯。
@@ -587,17 +587,17 @@ body.rescuing #riskEdge { opacity:1; background:radial-gradient(ellipse at cente
 
 /* ---------- 強化 (ui/panel.js。強化したときの演出は ui/upgrade-fx.js) ----------
    色の意味: シアン = 選んでいる / 金 = いま強化できる・レベル / 薄い金 = 帰れば強化できる / 紫 = フラグメント・サブ機
-   絞り込み: すべて / 強化できる / 装備中 (一覧を送っても上に残る)
+   タブ: Ready / メイン / サブ / ボット / ボム / 機体 / 基地 (一覧を送っても上に残る)。数の札はタブの右上の角
    タイル: 4 列。絵・短い名前・Lv・覚醒の数 (◆)。左上 = 付けている機体 / 右上 = ▲ か足りないものの絵 / 下の縁 = 次の強化までのバー
-     枠の見出しに、その枠で強化できる数 (▲N)。覚醒の段 (t1 = 覚醒 3〜・t2 = 6〜・t3 = 最大) で枠の内側の線の色が変わる
+     Ready の枠の見出しに並んでいる数。覚醒の段 (t1 = 覚醒 3〜・t2 = 6〜・t3 = 最大) で枠の内側の線の色が変わる
    重さ: ずっと続く動き (無限のアニメーション) はパネルに置かない・バーは transform で動かす (幅を変えない)・タイルの絵に filter を付けない (影は背景のグラデ) */
-.pfilter { position:sticky; top:-10px; z-index:3; flex:none; display:grid; grid-template-columns:1fr 1.35fr 1fr; gap:3px; padding:3px; margin:-3px 0; border-radius:11px;
+.pfilter { position:sticky; top:-10px; z-index:3; flex:none; display:grid; grid-template-columns:1.3fr repeat(6, minmax(0, 1fr)); gap:2px; padding:3px; margin:-3px 0; border-radius:11px;
   border:1px solid rgba(125,249,255,.2); background:#050d14; box-shadow:0 8px 12px rgba(3,7,11,.9); }
-.pf { display:flex; align-items:center; justify-content:center; gap:5px; min-width:0; height:30px; cursor:pointer; border:0; border-radius:8px; background:none; color:var(--dim);
-  font-size:11.5px; font-weight:700; letter-spacing:.04em; white-space:nowrap; transition:color .12s, background-color .12s; }
+.pf { position:relative; display:flex; align-items:center; justify-content:center; min-width:0; padding:0 2px; height:30px; cursor:pointer; border:0; border-radius:8px; background:none; color:var(--dim);
+  font-size:11px; font-weight:700; letter-spacing:.02em; white-space:nowrap; overflow:visible; transition:color .12s, background-color .12s; }
 .pf:hover { color:#fff; background:rgba(125,249,255,.06); }
 .pf.on { color:#04222b; background:linear-gradient(180deg, #c6fcff, #4fd0e6); box-shadow:0 2px 8px rgba(79,208,230,.28); }
-.pf-n { min-width:16px; height:16px; padding:0 4px; border-radius:8px; font-size:10px; line-height:16px; text-align:center; color:var(--warn); background:rgba(60,44,8,.95); font-variant-numeric:tabular-nums; }
+.pf-n { position:absolute; top:-2px; right:-1px; z-index:1; min-width:14px; height:14px; padding:0 3px; border-radius:7px; font-size:9px; line-height:14px; pointer-events:none; text-align:center; color:var(--warn); background:rgba(60,44,8,.95); font-variant-numeric:tabular-nums; }
 .pf-n.now { color:#241800; background:var(--gold); box-shadow:0 0 8px rgba(255,214,10,.6); }
 
 /* 枠: 見出し (名前 ──── ▲N) とタイルの 4 列。枠はいつも 1 行ぶんの幅 */
@@ -706,6 +706,8 @@ body.rescuing #riskEdge { opacity:1; background:radial-gradient(ellipse at cente
 .up-card.ready .lv-nx { color:var(--gold); text-shadow:0 0 8px rgba(255,214,10,.45); }
 .lv-max { padding:2px 5px 1px; border-radius:4px; font-size:9.5px; letter-spacing:.14em; color:#2a1a00; background:linear-gradient(180deg, #ffe680, #e0a21c); }
 /* 効果: 名前は小さく、いまの値は白・次の値は黄で大きく */
+.uc-desc { margin-top:1px; font-size:11px; line-height:1.35; color:#9fb6c8; }   /* ひとことの説明 */
+.uc-desc:empty { display:none; }
 .uc-effs { margin-top:2px; }
 .uc-eff { display:flex; align-items:baseline; flex-wrap:wrap; gap:0 3px; font-size:11px; color:var(--dim); white-space:nowrap; }
 .uc-eff b { display:inline-block; font-size:19px; line-height:1.18; font-weight:800; color:#fff; margin-left:3px; font-variant-numeric:tabular-nums; }

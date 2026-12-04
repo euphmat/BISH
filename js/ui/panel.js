@@ -3,14 +3,16 @@
    ui/panel.js - 右パネル (スマホではボトムシート)。強化の画面
    ヘッダー: 惑星の名前と破壊率
    機体カード: 自機と装備の絵 (止まった絵) + 掘る力。押すと装備モーダル (ui/equip-modal.js) が開く
-   絞り込み: すべて | 強化できる (いま → 帰れば → もうすぐ) | 装備中。選んでいるものは state.pfilter。一覧を送っても上に残る
-   タイル:   強化できるもの全部を 4 列に並べる (入れ子にしない)。種類ごとの枠: メイン | サブ | ボット | ボム | 機体 | 基地。枠の見出しに強化できる数 (▲N)
+   タブ:     Ready (いま → 帰れば → もうすぐ) | メイン | サブ | ボット | ボム | 機体 | 基地 (ユーザーの指示: ジャンルごとにタブで分ける)。一覧を送っても上に残る
+               ジャンルのタブは選んでいるもののジャンル (ほかの画面から飛んできたら、そのジャンルが開く)。タブには そのジャンルで強化できる数 (▲N)
+               state.pfilter = "ready" (Ready) / それ以外 (ジャンル)。タブを押すと、そのジャンルで前に選んでいたもの (無ければ先頭) を選ぶ
+   タイル:   選んだタブのものを 4 列に並べる (入れ子にしない)。付けている装備が先
                絵・短い名前・Lv・覚醒の数 (◆)・次の強化までのバー (倉庫 = 実線 + 積み荷 = 斜線)。次の強化で覚醒するものはバーが金の斜め線
                右上: そろったら ▲ (金 = いま強化できる / 薄い = 積み荷と合わせればそろう)。まだなら、いちばん足りない素材 (か開く条件) の絵
                左上: 付けている機体 (自機 = シアンの点 / サブ機 = 紫の番号)。覚醒の段 (覚醒 3・6・最大) で枠の内側の色が変わる
              「強化できる」の枠の中は、使っているもの (付けている装備・機体・基地) が先
    詳細:     選んだもの 1 つ。パネルの下にいつも固定 (強化のボタンの位置が動かない)。部品は index.html に置いたまま、変わった部品だけ書き換える
-               [絵] 名前 Lv12 ▸ 13 / 効果 いま → 次 (黄)
+               [絵] 名前 Lv12 ▸ 13 / ひとことの説明 (PANEL_BRIEF。ユーザーの指示: どんな強化か、ごく短く) / 効果 いま → 次 (黄)
                覚醒メーター (武器。次の強化で覚醒するときは覚醒の効果も いま → 次 で出す) / 付ける機体 / 素材のバー
                [強化] 押しっぱなしで続けて強化 (覚醒の手前で止まる) ・ [まとめて ×N] 倉庫の素材で上げられるだけ一度に (フラグメントは使わない)
              サブ機のタイルは、持っている機体の様子 (押すとその装備) と次の 1 機
@@ -21,20 +23,21 @@
    制作と強化のボタンは、宇宙基地に入港している間だけ押せる (game/base.js の atBase)
    強化したときの演出 (素材が吸い込まれて光がはじける・Lv がめくれる・覚醒の金の光) は ui/upgrade-fx.js
    軽さ (ユーザーの指示: 負荷も軽く):
-   - タイルは並び (絞り込み・「強化できる」の顔ぶれ) が変わったときだけ組み直す。ふだんはタイルごとに変わった所だけ書き換える (setCls / setText)
+   - タイルは並び (タブ・Ready の顔ぶれ) が変わったときだけ組み直す。ふだんはタイルごとに変わった所だけ書き換える (setCls / setText)
    - バーは幅ではなく transform で動かす (setBar。レイアウトをやり直さない)
    - 機体カードの絵は動かさない (いつも見えている右パネルで SVG のアニメーションが毎フレーム描き直されるため)。ずっと続く動きはパネルに置かない
    - スマホでシートを閉じている間は、左下の「強化」の印のほかは何もしない (開くときに組み直す: ui/mobile.js の setSheet)
    ========================================================= */
 
 let panelDirty = true;   // 構造が変わったら (装備の付け替え・制作・強化・入港・新素材・レベルアップ) 組み直す
-/* tiles: 並んでいるタイル (要素と、前に書いた値) / heads: 枠の見出しの ▲N / layout: タイルの並びの目印 / ready: そろったか (キー → 0〜2)
-   cost: 詳細の素材のバー / subs: サブ機の様子 / ship: 機体カードの中身の目印 / bulk: まとめて上げられる段の数 / dig: 掘り進みの札 */
-const panelEl = { tiles: [], heads: [], layout: "", ready: {}, cost: [], subs: null, ship: "", bulk: 0, dig: null };
+/* tiles: 並んでいるタイル (要素と、前に書いた値) / layout: タイルの並びの目印 / ready: そろったか (キー → 0〜2)
+   cost: 詳細の素材のバー / subs: サブ機の様子 / ship: 機体カードの中身の目印 / bulk: まとめて上げられる段の数 / dig: 掘り進みの札
+   last: ジャンルごとに前に選んでいたもの (ジャンルのキー → 項目のキー。タブを押したときに戻す) */
+const panelEl = { tiles: [], layout: "", ready: {}, cost: [], subs: null, ship: "", bulk: 0, dig: null, last: {} };
 // 詳細の下のボタン (index.html に置いたまま使い回す): 強化 (制作・購入) / まとめて / 最大の札
 const udBtn = { buy: $("udBuy"), text: $("udBuyText"), bulk: $("udBulk"), bulkN: $("udBulkN"), max: $("udMax") };
 // 詳細の部品 (index.html に置いたまま。変わった部品だけ書き換える)
-const udEl = { card: $("tabBody"), art: $("udArt"), name: $("udName"), lv: $("udLv"), eff: $("udEff"), extra: $("udExtra"), who: $("udWho"), mats: $("udMats") };
+const udEl = { card: $("tabBody"), art: $("udArt"), name: $("udName"), lv: $("udLv"), desc: $("udDesc"), eff: $("udEff"), extra: $("udExtra"), who: $("udWho"), mats: $("udMats") };
 // サブ機の様子の名前 (game/sub.js の subStatus)
 const SUB_ST_NAME = { dock: "修復", idle: "待機", go: "採掘", hunt: "優先", sweep: "回収", home: "帰還", sos: "救難" };
 // 優先採掘で追いかけている素材の絵 (HUD と右パネルのサブ機の行。追いかけていなければ空)
@@ -55,6 +58,18 @@ const PANEL_SHORT = { drill_starter: "ドリル", gun_water: "水鉄砲", ray_ic
   bot_cloud: "クラウド", bot_flower: "フラワー", bot_worm: "ワーム", bot_trilo: "三葉虫", bot_ammo: "アンモ", bot_ptera: "翼竜", bot_rex: "ティラノ",
   bomb_soil: "土爆弾", bomb_mushroom: "キノコ", bomb_fruit: "フルーツ", hull: "船体", cargo: "積載量", coat: "コート", boost: "ブースト", subs: "サブ機", dock: "修復", out0: "西", out1: "東", out2: "南" };
 for (const k of SKILL_KEYS) PANEL_SHORT["sk_" + k] = SUB_SKILLS[k].name;
+/* 詳細に出すひとことの説明 (ユーザーの指示: 非常に簡潔に、どんな強化か)。数字は書かない (効果の行に出る)。装備・強化を足すときはここにも (check.js が見る) */
+const PANEL_BRIEF = {
+  drill_starter: "機首で触れたブロックを削る", gun_water: "水の弾を前へ撃つ。少し離れても届く", ray_ice: "ブロックを貫いて凍らせる光線",
+  blade_leaf: "両翼の刃で触れたブロックを切る", gun_sand: "両翼から砂の弾。はじけて広く当たる", boom_coral: "突き抜けて戻る。帰りは威力 2 倍",
+  gun_snow: "転がるほど大きくなる雪玉",
+  bot_cloud: "まわりを飛び、ブロックに雷を落とす", bot_flower: "散らばった素材を集めて届ける", bot_worm: "ブロックにもぐってかじり進む",
+  bot_trilo: "ソナーでめずらしい素材に印", bot_ammo: "まわりの水を飲みほす", bot_ptera: "積み荷を港へ運ぶ", bot_rex: "めずらしい素材を装甲ごとかむ",
+  bomb_soil: "後ろにまき、落ちた所を吹き飛ばす", bomb_mushroom: "爆発のあと毒の雲が残る", bomb_fruit: "はじけた種も次々にはじける",
+  hull: "耐久の上限が増える", cargo: "一度に持ち帰れる量が増える", coat: "深い所で耐久が減りにくくなる", boost: "高速移動が速くなる",
+  subs: "自分で掘って帰ってくる僚機", sk_prio: "サブ機が選んだ素材を優先して掘る",
+  dock: "宇宙基地での修復が速くなる", out0: "西の港。積み荷を下ろし、修復できる", out1: "東の港。積み荷を下ろし、修復できる", out2: "南の港。積み荷を下ろし、修復できる",
+};
 // 強化できるもの: キー → { key, kind, g (枠) }。kind = equip / hull / cargo / coat / boost / subs / fac / out (増設基地。n = 番号) / skill (サブ機のスキル。sk = スキルのキー)
 const PANEL_ITEMS = {};
 for (const g of PANEL_GROUPS){
@@ -201,11 +216,11 @@ function renderShipCard(){
     </span>`;
 }
 
-/* 絞り込み: すべて (種類の枠) / 強化できる (いま → 帰れば → もうすぐ) / 装備中 (どれかの機体に付いている装備)
-   どの絞り込みでも、同じ形のタイルが 1 枚の一覧に並ぶ (入れ子にしない) */
-const PANEL_FILTERS = [["all", "All"], ["ready", "Ready"], ["equip", "Equipped"]];   // 名前は英語 (ユーザーの指示)
+/* タブ: Ready (いま → 帰れば → もうすぐ) / ジャンル (PANEL_GROUPS。選んでいるもののジャンル)
+   どのタブでも、同じ形のタイルが 1 枚の一覧に並ぶ (入れ子にしない) */
 const PANEL_NEXT_N = 4;   // 「もうすぐ」に出す数
-const panelFilter = () => PANEL_FILTERS.some(f => f[0] === state.pfilter) ? state.pfilter : "all";
+// "ready" (Ready のタブ) / "all" (ジャンルのタブ。古いセーブの "equip" もこれ)
+const panelFilter = () => state.pfilter === "ready" ? "ready" : "all";
 const itemEquipped = t => t.kind === "equip" && !!state.owned[t.key] && (isEquipped(t.key) || !!onSub(t.key));
 // もうすぐ: まだそろっていないうち、次の強化にいちばん近いもの (積み荷の分も数える。掘り進みなどで開いていないものは出さない)
 function panelNext(r){
@@ -215,7 +230,7 @@ function panelNext(r){
 }
 // 使っているもの (付けている装備・機体と基地の強化) が先、付けていない装備があと。同じ順位なら種類の枠の順のまま
 const inUseFirst = list => list.filter(t => t.kind !== "equip" || itemEquipped(t)).concat(list.filter(t => t.kind === "equip" && !itemEquipped(t)));
-/* いまの絞り込みの枠: [{ key, name, items: [項目] }] (空の枠は出さない)
+/* いまのタブの枠: [{ key, name, items: [項目] }] (空の枠は出さない。ジャンルのタブは選んでいるもののジャンル 1 つ)
    「強化できる」では、選んでいるものを一覧から消さない (押しっぱなしで強化している間に、タイルが消えて詳細とずれないように。無ければ「もうすぐ」の先頭へ) */
 function panelSections(f, r){
   const all = Object.values(PANEL_ITEMS);
@@ -223,31 +238,38 @@ function panelSections(f, r){
       { key: "now", name: "いま強化できる", items: inUseFirst(all.filter(t => r[t.key] === 2)) },
       { key: "soon", name: "帰れば強化できる", items: inUseFirst(all.filter(t => r[t.key] === 1)) },
       { key: "next", name: "もうすぐ", items: panelNext(r) },
-    ] : PANEL_GROUPS.map(g => ({ key: g.key, name: g.name, items: g.items.map(k => PANEL_ITEMS[k]).filter(t => f === "all" || itemEquipped(t)) }));
+    ] : [groupSection(panelItem().g)];
   const cur = PANEL_ITEMS[state.tab];
   if (f === "ready" && cur && !secs.some(s => s.items.includes(cur))) secs[2].items.unshift(cur);
   return secs.filter(s => s.items.length);
 }
-// 一覧に出ているか (絞り込みの中)
+const groupSection = g => ({ key: g.key, name: g.name, items: inUseFirst(g.items.map(k => PANEL_ITEMS[k])) });
+// 一覧に出ているか (いまのタブの中)
 const panelShows = t => panelSections(panelFilter(), panelReadyMap()).some(s => s.items.includes(t));
-const PANEL_EMPTY = { all: "", ready: "強化できるものはありません", equip: "付けている装備はありません" };
+const PANEL_EMPTY = { all: "", ready: "強化できるものはありません" };
+// タブの数の札: ジャンルで強化できる数 (金 = いま強化できるものがある)
+function readyBadge(keys, r){
+  let n = 0, now = false;
+  for (const k of keys){ const v = r[k]; if (v){ n++; if (v > 1) now = true; } }
+  return n ? `<b class="pf-n${now ? " now" : ""}">${n}</b>` : "";
+}
+const tabBtn = (v, on, name, badge) => `<button class="pf${on ? " on" : ""}" role="tab" aria-selected="${on}" data-filter="${v}">${name}${badge}</button>`;
 
 /* タイル: 並び (どのタイルがどの枠に並ぶか) が変わったときだけ組み直す。中身 (Lv・印・バー) は updateTiles が変わった所だけ書く */
 function renderTiles(){
-  const r = panelEl.ready, f = panelFilter(), secs = panelSections(f, r), byGroup = f !== "ready";
-  let nReady = 0, nNow = 0;
-  for (const k in r) if (r[k]){ nReady++; if (r[k] > 1) nNow++; }
-  setHTML($("panelFilter"), PANEL_FILTERS.map(([k, name]) => `<button class="pf${k === f ? " on" : ""}" aria-pressed="${k === f}" data-filter="${k}">${name}`
-    + (k === "ready" && nReady ? `<b class="pf-n${nNow ? " now" : ""}">${nReady}</b>` : "") + `</button>`).join(""));
+  const r = panelEl.ready, f = panelFilter(), secs = panelSections(f, r), cur = panelItem();
+  panelEl.last[cur.g.key] = cur.key;   // ジャンルのタブに戻ったときに選び直す
+  // タブ: Ready (強化できる数の合計) と ジャンル (そのジャンルで強化できる数)。数が変わると組み直しになる (renderPanel) ので、ここで書けば足りる
+  setHTML($("panelFilter"), tabBtn("ready", f === "ready", "Ready", readyBadge(Object.keys(r), r))
+    + PANEL_GROUPS.map(g => tabBtn("g:" + g.key, f !== "ready" && cur.g === g, g.name, readyBadge(g.items, r))).join(""));
   const layout = f + "|" + secs.map(g => g.key + ":" + g.items.map(t => t.key).join(",")).join("|");
   if (layout === panelEl.layout) return;
   panelEl.layout = layout;
-  // 種類の枠の見出しには、強化できる数 (updateHeads)。「強化できる」の枠は並んでいる数
-  setHTML($("panelTabs"), secs.map(g => `<div class="ug g-${g.key}"><span class="ug-name">${g.name}<b class="ug-n${g.key === "now" ? " now" : ""}" id="ugn-${g.key}">${byGroup ? "" : g.items.length}</b></span>`
+  // Ready の枠には見出し (いま強化できる・帰れば・もうすぐ) と並んでいる数。ジャンルのタブは見出しなし (タブが名前)
+  setHTML($("panelTabs"), secs.map(g => `<div class="ug g-${g.key}">${f === "ready" ? `<span class="ug-name">${g.name}<b class="ug-n${g.key === "now" ? " now" : ""}">${g.items.length}</b></span>` : ""}`
     + `<div class="ug-row">${g.items.map(tileHTML).join("")}</div></div>`).join("") || `<div class="ug-empty">${PANEL_EMPTY[f]}</div>`);
   panelEl.tiles = secs.flatMap(g => g.items).map(t => ({ t, el: $("ut-" + t.key), ico: $("uti-" + t.key), eq: $("ute-" + t.key), lv: $("utl-" + t.key), awk: $("uta-" + t.key),
     need: $("utn-" + t.key), bar: $("utb-" + t.key), car: $("utc-" + t.key), art: itemArtKey(t), nk: null, sel: null }));
-  panelEl.heads = byGroup ? secs.map(g => ({ items: g.items, el: $("ugn-" + g.key) })) : [];
 }
 // タイルの絵の目印 (装備は覚醒の段で絵が変わる)
 const itemArtKey = t => t.kind === "equip" ? equipIcon(EQUIPS[t.key]) : t.key;
@@ -281,28 +303,29 @@ function updateTile(u){
   const nk = cost ? tileNeed(t, cost) : "";
   if (nk !== u.nk){ u.nk = nk; setHTML(u.need, tileNeedArt(nk)); }
 }
-// 種類の枠の見出し: その枠で強化できる数 (▲N。金 = いま強化できるものがある)
-function updateHeads(){
-  for (const h of panelEl.heads){
-    let n = 0, now = false;
-    for (const t of h.items){ const v = panelEl.ready[t.key]; if (v){ n++; if (v > 1) now = true; } }
-    setText(h.el, n ? "▲" + n : "");
-    setCls(h.el, "ug-n" + (now ? " now" : ""));
-  }
-}
 // 選んでいるタイルを見える所へ (ほかの画面から飛んできたとき)
 function panelReveal(){
   const el = $("ut-" + state.tab);
   if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest" });
 }
-// 絞り込みを変える。選んでいるものが一覧に無ければ、いちばん上を選ぶ (詳細と一覧をそろえる)
-function setPanelFilter(f){
-  state.pfilter = f;
-  const items = panelSections(panelFilter(), panelReadyMap()).flatMap(g => g.items);
-  if (items.length && !items.includes(PANEL_ITEMS[state.tab])) state.tab = items[0].key;
+/* タブを変える: v = "ready" / "g:<ジャンル>"。ジャンルは、そこで前に選んでいたもの (無ければ先頭 = 付けている装備が先) を選ぶ。
+   Ready で選んでいるものが一覧に無ければ、いちばん上を選ぶ (詳細と一覧をそろえる) */
+function setPanelFilter(v){
+  const g = PANEL_GROUPS.find(x => "g:" + x.key === v);
+  if (g){
+    state.pfilter = "all";
+    const k = panelEl.last[g.key];
+    state.tab = PANEL_ITEMS[k] && PANEL_ITEMS[k].g === g ? k : groupSection(g).items[0].key;
+  } else {
+    state.pfilter = "ready";
+    const items = panelSections("ready", panelReadyMap()).flatMap(s => s.items);
+    if (items.length && !items.includes(PANEL_ITEMS[state.tab])) state.tab = items[0].key;
+  }
   panelDirty = true; updatePanel();
   $("panels").scrollTop = 0;
 }
+// いま開いているタブ (目印: "ready" / "g:<ジャンル>")
+const panelTabNow = () => panelFilter() === "ready" ? "ready" : "g:" + panelItem().g.key;
 /* タイルの右上の「足りないもの」: 開く条件 (掘り進み・図鑑・サブ機) か、いちばん足りない素材。そろっていれば空 (▲ が出る)
    返すのは目印のキー ("" / "ui:アイコン" / 素材のキー)。絵は変わったときだけ組む (tileNeedArt) */
 function tileNeed(t, c){
@@ -399,6 +422,7 @@ function renderDetail(){
   setHTML(udEl.art, itemArt(t, "uc-svg"));
   setHTML(udEl.name, itemName(t));
   setHTML(udEl.lv, lvTagHTML(t, lv, cost, own));
+  setText(udEl.desc, PANEL_BRIEF[t.key] || "");
   setHTML(udEl.eff, eff);
   setHTML(udEl.extra, extra);
   setHTML(udEl.who, eq && own ? whoRow(t.key) : "");
@@ -505,7 +529,7 @@ function panelGo(key){
 function updatePanel(){
   const r = panelReadyMap();
   let any = 0;
-  for (const k in r) if (r[k] > any) any = r[k];   // 絞り込みで隠れているものも数える
+  for (const k in r) if (r[k] > any) any = r[k];   // ほかのタブのものも数える
   // スマホの左下の「強化」の印 (そろったものがある)
   setHidden($("mPanelDot"), !any);
   setCls($("mPanelDot"), "pt-dot " + (any > 1 ? "now" : "soon"));
@@ -526,7 +550,6 @@ function panelTick(){
   setText($("layerName"), LAYERS[lk].name);
   setText($("layerPct"), pctText(Math.max(0, layers.total[lk] - layers.left[lk]), layers.total[lk]));
   for (const u of panelEl.tiles) updateTile(u);
-  updateHeads();
   if (panelEl.subs) updateSubCards();
   for (const c of panelEl.cost){
     const have = costHave(c.m);
@@ -561,9 +584,11 @@ $("panelTabs").addEventListener("click", e => {
 });
 $("panelFilter").addEventListener("click", e => {
   const b = e.target.closest("[data-filter]");
-  if (!b || b.dataset.filter === panelFilter()) return;
-  sfx("ui/tab", 1, dspSemi(PANEL_FILTERS.findIndex(f => f[0] === b.dataset.filter) * 4));
+  if (!b || b.dataset.filter === panelTabNow()) return;
+  // Ready / メイン … 基地 で D6 から上へ
+  sfx("ui/tab", 1, dspSemi([0, 2, 4, 5, 7, 9, 12][PANEL_GROUPS.findIndex(g => "g:" + g.key === b.dataset.filter) + 1] || 0));
   setPanelFilter(b.dataset.filter);
+  panelPickFx();
 });
 /* 強化のボタンの押しっぱなし: しばらく押すと続けて強化する (だんだん速く)。素材が切れたら・覚醒の手前で止まる */
 const UP_HOLD_WAIT = 380, UP_HOLD_STEP = 170, UP_HOLD_MIN = 70;   // ミリ秒

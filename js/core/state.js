@@ -52,7 +52,7 @@ function defaultState(){
     maxDepth: 0,     // 最も深く潜った深さ (ブロック)
     // --- 画面 / 設定 ---
     tab: "",               // 右パネルの強化で選んでいるもの (ui/panel.js の PANEL_ITEMS のキー: 装備のキー / hull / cargo / subs / 施設のキー)
-    pfilter: "all",        // 強化の一覧の絞り込み (ui/panel.js の PANEL_FILTERS: all / ready / equip)
+    pfilter: "all",        // 強化の一覧のタブ (ui/panel.js: "ready" = Ready / それ以外 = ジャンル。ジャンルは選んでいるもの state.tab のジャンル)
     zoom: 1.1,
     fxLow: false,
     powerSave: TOUCH_UI,   // スマホは最初から省電力
