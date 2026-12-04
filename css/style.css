@@ -587,17 +587,22 @@ body.rescuing #riskEdge { opacity:1; background:radial-gradient(ellipse at cente
 
 /* ---------- 強化 (ui/panel.js。強化したときの演出は ui/upgrade-fx.js) ----------
    色の意味: シアン = 選んでいる / 金 = いま強化できる・レベル / 薄い金 = 帰れば強化できる / 紫 = フラグメント・サブ機
-   タブ: Ready / メイン / サブ / ボット / ボム / 機体 / 基地 (一覧を送っても上に残る)。数の札はタブの右上の角
+   タブ: メイン / サブ / ボット / ボム / 機体 / 基地 のアイコン (ui/g_*) と小さな名前 (一覧を送っても上に残る)。数の札はタブの右上の角
    タイル: 4 列。絵・短い名前・Lv・覚醒の数 (◆)。左上 = 付けている機体 / 右上 = ▲ か足りないものの絵 / 下の縁 = 次の強化までのバー
-     Ready の枠の見出しに並んでいる数。覚醒の段 (t1 = 覚醒 3〜・t2 = 6〜・t3 = 最大) で枠の内側の線の色が変わる
+     覚醒の段 (t1 = 覚醒 3〜・t2 = 6〜・t3 = 最大) で枠の内側の線の色が変わる
    重さ: ずっと続く動き (無限のアニメーション) はパネルに置かない・バーは transform で動かす (幅を変えない)・タイルの絵に filter を付けない (影は背景のグラデ) */
-.pfilter { position:sticky; top:-10px; z-index:3; flex:none; display:grid; grid-template-columns:1.3fr repeat(6, minmax(0, 1fr)); gap:2px; padding:3px; margin:-3px 0; border-radius:11px;
+.pfilter { position:sticky; top:-10px; z-index:3; flex:none; display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:3px; padding:3px; margin:-3px 0; border-radius:12px;
   border:1px solid rgba(125,249,255,.2); background:#050d14; box-shadow:0 8px 12px rgba(3,7,11,.9); }
-.pf { position:relative; display:flex; align-items:center; justify-content:center; min-width:0; padding:0 2px; height:30px; cursor:pointer; border:0; border-radius:8px; background:none; color:var(--dim);
-  font-size:11px; font-weight:700; letter-spacing:.02em; white-space:nowrap; overflow:visible; transition:color .12s, background-color .12s; }
-.pf:hover { color:#fff; background:rgba(125,249,255,.06); }
+/* タブ 1 つ: アイコン (主役) と小さな名前。開いているタブはシアンの地・アイコンが少し大きく */
+.pf { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; min-width:0; height:44px; padding:0; cursor:pointer; border:0; border-radius:9px;
+  background:none; color:var(--dim); transition:color .12s, background-color .12s; }
+.pf-svg { width:22px; height:22px; flex:none; opacity:.62; transition:opacity .12s, transform .12s; }
+.pf-name { font-size:9.5px; font-weight:800; letter-spacing:.04em; line-height:1; white-space:nowrap; }
+.pf:hover { color:#fff; background:rgba(125,249,255,.07); }
+.pf:hover .pf-svg { opacity:1; }
 .pf.on { color:#04222b; background:linear-gradient(180deg, #c6fcff, #4fd0e6); box-shadow:0 2px 8px rgba(79,208,230,.28); }
-.pf-n { position:absolute; top:-2px; right:-1px; z-index:1; min-width:14px; height:14px; padding:0 3px; border-radius:7px; font-size:9px; line-height:14px; pointer-events:none; text-align:center; color:var(--warn); background:rgba(60,44,8,.95); font-variant-numeric:tabular-nums; }
+.pf.on .pf-svg { opacity:1; transform:scale(1.12); }
+.pf-n { position:absolute; top:2px; right:3px; z-index:1; min-width:14px; height:14px; padding:0 3px; border-radius:7px; font-size:9px; font-weight:800; line-height:14px; pointer-events:none; text-align:center; color:var(--warn); background:rgba(60,44,8,.95); font-variant-numeric:tabular-nums; }
 .pf-n.now { color:#241800; background:var(--gold); box-shadow:0 0 8px rgba(255,214,10,.6); }
 
 /* 枠: 見出し (名前 ──── ▲N) とタイルの 4 列。枠はいつも 1 行ぶんの幅 */

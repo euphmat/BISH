@@ -81,6 +81,35 @@ defSVG("ui/prio", [0, 0, 24, 24], `<circle cx="12" cy="12" r="7.6" fill="#1c1236
     <path d="M12 7.4 15.8 12 12 16.6 8.2 12z" fill="#e0a800" stroke="#fff2b0" stroke-width=".8" stroke-linejoin="round"/>
     <path d="M12 7.4 8.2 12h3.8z" fill="#fff2b0"/><path d="M12 7.4 15.8 12H12z" fill="#ffd60a"/>`, { dom: true });
 
+/* ---------- 強化の画面のジャンルのタブ (ui/panel.js の PANEL_GROUPS。名前: ui/g_<ジャンル>) ----------
+   小さなタブで見分けやすいように、形はくっきり・色はジャンルごとに 1 つ。選んでいるタブはシアンの地に乗る (暗い縁で地から浮かせる) */
+// メイン: 機首のドリル (右向きの円すい・らせんの溝・金の根元)
+defSVG("ui/g_main", [0, 0, 24, 24], `<path d="M2.6 7.4h5.2v9.2H2.6z" fill="#3e6a90" stroke="#0b1622" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M7.4 5.6 22 12 7.4 18.4z" fill="#ffc83d" stroke="#3a2600" stroke-width="1.3" stroke-linejoin="round"/>
+    <path d="M7.4 5.6 22 12H7.4z" fill="#ffe9a0"/>
+    <path d="M10.6 7.2 9.6 16.8M14.2 8.8l-1 6.4M17.6 10.3l-.6 3.4" stroke="#8a5a00" stroke-width="1.3" stroke-linecap="round"/>`, { dom: true });
+// サブ: 両翼の刃 (上下に 2 枚の緑の葉の刃と、まん中の機体の芯)
+defSVG("ui/g_sub", [0, 0, 24, 24], `<g stroke="#0e2a12" stroke-width="1.2" stroke-linejoin="round">
+    <path d="M6 9.6C8 4.2 14.4 1.6 21.4 2.6 19.4 7.6 13.8 10.2 6 9.6z" fill="#57c46a"/>
+    <path d="M6 14.4C8 19.8 14.4 22.4 21.4 21.4 19.4 16.4 13.8 13.8 6 14.4z" fill="#57c46a"/></g>
+    <path d="M7.6 8.8C11 6 15.6 4.4 20 3.8M7.6 15.2C11 18 15.6 19.6 20 20.2" stroke="#c8ffcf" stroke-width="1" stroke-linecap="round" fill="none"/>
+    <rect x="2.4" y="9.6" width="12" height="4.8" rx="2.4" fill="#dce7f1" stroke="#0b1622" stroke-width="1.1"/>`, { dom: true });
+// ボット: 飛び回る丸いボット (シアンの目・アンテナ・小さなはね)
+defSVG("ui/g_bot", [0, 0, 24, 24], `<path d="M12 2.4v3.4" stroke="#dce7f1" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="2.6" r="1.6" fill="#ffc83d"/>
+    <g fill="#9fb6c8" stroke="#0b1622" stroke-width="1"><path d="M3.6 10.4 1.4 8.2v7.6l2.2-2.2z"/><path d="M20.4 10.4l2.2-2.2v7.6l-2.2-2.2z"/></g>
+    <rect x="3.6" y="5.6" width="16.8" height="14.4" rx="5.6" fill="#dce7f1" stroke="#0b1622" stroke-width="1.3"/>
+    <rect x="6.4" y="9.2" width="11.2" height="6.4" rx="3.2" fill="#0b1622"/>
+    <circle cx="9.6" cy="12.4" r="1.6" fill="#7df9ff"/><circle cx="14.4" cy="12.4" r="1.6" fill="#7df9ff"/>`, { dom: true });
+// ボム: 丸い爆弾と、火花の散る導火線
+defSVG("ui/g_bomb", [0, 0, 24, 24], `<circle cx="10.4" cy="14.2" r="7.6" fill="#4a3424" stroke="#0b0806" stroke-width="1.3"/>
+    <path d="M5.6 11.6a5.4 5.4 0 0 1 4-3.6" stroke="#c9935a" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+    <path d="M14 6.4 15.6 4.8" stroke="#9fb6c8" stroke-width="2.4" stroke-linecap="round"/><path d="M15.6 4.8Q17 3 18.6 4" stroke="#c9935a" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+    <path d="M20 4.6 18.6 4M19.6 2 18.8 3.4M21.8 5.8 19.8 5" stroke="#ff9f43" stroke-width="1.4" stroke-linecap="round"/><circle cx="18.8" cy="4.2" r="1.3" fill="#ffd60a"/>`, { dom: true });
+// 機体: 上から見た自機 (シアンの灯。サブ機の ui/sub と同じ形で色だけ自機)
+defSVG("ui/g_ship", [0, 0, 24, 24], `<path d="M21 12 16.4 9.6 11 9.2 6.6 3.6 3.8 3 4.8 9.2 2.6 10.4V13.6L4.8 14.8 3.8 21 6.6 20.4 11 14.8 16.4 14.4z" fill="#1b3350" stroke="#dce7f1" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M20.4 12 16 10.2H6.4L4.6 12 6.4 13.8H16z" fill="#dce7f1"/><ellipse cx="13" cy="12" rx="2.6" ry="1.4" fill="#7df9ff"/>
+    <path d="M2.6 11.2H1M2.6 12.8H1" stroke="#ff9f43" stroke-width="1.2" stroke-linecap="round"/>`, { dom: true });
+
 // 使いやすい呼び名 (DOM 用。共有シンボルを <use> で置く)
 const uiIcon = (key, cls) => svgUse("ui/" + key, cls || "ui-ico");
 const matIcon = (key, cls) => svgUse("mat/" + key, cls || "mat-ico");
