@@ -996,6 +996,7 @@ if (!QUICK){
   // 右パネルの強化: 強化できるもの全部のタイル (入れ子にしない) と、選んだ 1 つの詳細
   const tabs = B.els.panelTabs._html || "";
   const tabOf = k => new RegExp(`class="ptab[^"]*"[^>]*data-tab="${k}"`).test(B.els.panelTabs._html || "");
+  const tileCls = k => ((B.els.panelTabs._html || "").match(new RegExp(`class="(ptab[^"]*)"[^>]*data-tab="${k}"`)) || [])[1] || "";
   // タイルに「そろった」の印 (▲) があるか
   const tabDot = (attr, k) => new RegExp(`class="ptab[^"]*"[^>]*${attr}="${k}"[^>]*>(?:(?!</button>)[\\s\\S])*pt-dot`).test(B.els.panelTabs._html || "");
   const TILES = Object.keys(G.EQUIPS).concat("hull", "cargo", "coat", "boost", "subs", G.SKILL_KEYS.map(k => "sk_" + k), G.FAC_KEYS, "out0", "out1", "out2");
@@ -1051,11 +1052,15 @@ if (!QUICK){
     check(n3 === "×3" && on3 && G.weaponLv(e) === 5 && G.state.mats.leaves === 1 && B.els.udBulk.disabled, "「まとめて ×3」で、素材の分だけ一度に強化できる (Lv2 → 5)");
     G.state.mats.leaves = 999999; G.state.frag = 999999; B.step(15);
     B.fire("udBulk", "click", {});
+    const cls9 = tileCls("blade_leaf");
     check(G.weaponLv(e) === 9 && G.state.frag === 999999 && !buyOff() && B.els.udBulk.disabled, "「まとめて」は覚醒の手前 (Lv9) で止まり、フラグメントは使わない");
+    check(/\bpop\b/.test(cls9) && /\bwake\b/.test(cls9), `強化したタイルが光り、次の強化で覚醒する (1 回目も) タイルに覚醒の印 (${cls9})`);
     // 押しっぱなし: 続けて強化する。離したあとの click は数えない。覚醒の手前で止まる
     G.state.wlv.blade_leaf = 2; B.step(15); tab("blade_leaf");
     B.fire("udBuy", "pointerdown", { pointerId: 7 }); B.runTimer(); B.runTimer(); B.runTimer();
+    const holding = B.els.udBuy.classList.contains("hold");
     B.fire("window", "pointerup", { pointerId: 7 }); const run1 = B.runTimer(); B.fire("udBuy", "click", {});
+    check(holding && !B.els.udBuy.classList.contains("hold"), "押しっぱなしで強化している間だけ、ボタンに光が流れる");
     const hold5 = G.weaponLv(e);
     B.fire("udBuy", "pointerdown", { pointerId: 7 }); let hn = 0; while (B.runTimer() && hn < 50) hn++;
     B.fire("window", "pointerup", { pointerId: 7 }); B.fire("udBuy", "click", {});
@@ -1077,6 +1082,8 @@ if (!QUICK){
     const rd = B.els.panelTabs._html || "";
     check(eq > 0 && eq < all && eqOk && shown() > 0 && shown() < all && rd.includes("もうすぐ") && rd.includes(`data-tab="${G.state.tab}"`),
       `絞り込み: すべて ${all} → 装備中 ${eq} → 強化できる ${shown()} (選んでいるものは一覧の中)`);
+    tab("bot_rex");   // まだ復元できない化石ボット (強化できるにも、もうすぐにも入らない)
+    check(tabOf("bot_rex") && G.state.tab === "bot_rex", "「強化できる」でも、選んでいるものは一覧から消えない (押しっぱなしの間にずれない)");
     filter("all");
     check(shown() === all, "「すべて」で全部に戻る");
   }
