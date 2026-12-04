@@ -65,6 +65,7 @@ const GEN = new Uint8Array(NCELL);       // 生まれたときの素材 (書き�
 const BACK = new Uint8Array(NCELL);      // 地形の素材 (地中のセル。生成で「地中か」を見るのに使う。描かない)。0 = 地中ではない
 const DEAD = new Uint8Array(NCELL);      // 1 = 破壊済み
 const FROZEN = new Uint16Array(NCELL);   // 凍っているブロック (0 = 凍っていない。game/frost.js の番号 + 1)
+const WEAK = new Uint8Array(NCELL);       // 弱点看破の印が付いたブロック (装甲が消える。三葉虫の進化: game/fossil-bot.js。セーブしない)
 const LAYER = new Uint8Array(NCELL);     // 地層の番号 (0 = 地表 〜 3 = 地底。下の LAYERS)
 const LIGHT = new Uint8Array(NCELL);     // 0 = 空気。ブロックは空気までの距離 1〜4 (1 = 空気に面している)
 const HP = new Float32Array(NCELL);      // 残り HP (いつも整数。ダメージも整数なので)
@@ -126,7 +127,7 @@ function layerNow(){ let k = 0; while (k < LAYERS.length - 1 && layers.left[k] <
 const layerDug = k => layers.total[k] ? 1 - layers.left[k] / layers.total[k] : 1;   // 地層 k の掘った割合 (0〜1)
 const digAt = v => { const k = Math.floor(v); return layerDug(k) >= v - k - 1e-9; };   // v まで掘ったか
 // いまの武器 (威力 dmg) を止める硬さ = 素材の装甲 + 地圧。毎フレーム呼んでよい
-const cellAr = i => MAT_AR[ORIG[i]] + layers.press[LAYER[i]];
+const cellAr = i => (WEAK[i] ? 0 : MAT_AR[ORIG[i]]) + layers.press[LAYER[i]];
 // 威力 dmg で セル i に入るダメージ (1 以上の整数)。pierce = 装甲を無視する (毒。地圧は無視できない)
 // 凍っているブロック (フロストレイ) には 1.5 倍 (整数に切り捨て。威力が装甲に届かない 1 は 1 のまま)
 // SHIP_POW = 船ごと (SHIPS の番号) の武器の威力の倍率。苔の灯の覚醒「光合成」の中にいる間だけ 1 より大きい (game/moss.js)。だれの攻撃かは hitOwn (game/hitstop.js)

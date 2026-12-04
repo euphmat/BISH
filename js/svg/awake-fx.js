@@ -10,6 +10,8 @@
      飛ぶもの (+x が進む向き。半径 4 ≒ 弾の半径): awk_aqua (アクアキャノン) / awk_leaf (木の葉手裏剣) / awk_slash (大輪斬) / awk_pearl (真珠) /
        awk_icicle (つらら) / awk_acid (酸の唾) / awk_rock (破片) / awk_pod (胞子袋)
      awk_goldfruit = 黄金の実のボムの後ろの光
+     化石ボットの進化: awk_sonic (共鳴音波) / awk_trilo (カンブリア爆発の三葉虫。+x が進む向き) / awk_bubble・awk_pop (泡ぶく) / awk_gulp (一気飲み) /
+       awk_shell (殻の砲弾) / awk_snatch (つかみ取り) / awk_wind (追い風) / awk_frenzy (狩りの昂り) / awk_stomp (地鳴りの足音) / awk_roar (暴君の咆哮)
    ========================================================= */
 
 // 円の上の n 個の点に、同じ形 (str(x, y, k)) を並べる
@@ -197,3 +199,64 @@ defSVG("fx/awk_sprout", FXB, () => `<defs>${SV.radBox("g", [[0, "#f4ffb0", 0.8],
 defSVG("fx/awk_swing", FXB, () => `<defs>${SV.radBox("g", [[0.7, "#c4b8d8", 0], [0.9, "#c4b8d8", 0.35], [1, "#c4b8d8", 0]])}</defs>
   <circle r="16" fill="url(#$g)"/>
   <g fill="none" stroke-linecap="round">${avRing(3, 0, (x, y, k, a) => `<path d="M${npt(a, 15)}A15 15 0 0 1 ${npt(a + 80, 15)}" stroke="#efe8ff" stroke-width="1.6" opacity=".75"/><path d="M${npt(a + 10, 13)}A13 13 0 0 1 ${npt(a + 60, 13)}" stroke="#a49cbc" stroke-width=".8" opacity=".6"/>`, 0)}</g>`, { canvas: true });
+
+/* ---------- 化石ボットの進化 (game/fossil-bot.js。三葉虫・アンモナイト・翼竜・ティラノ) ---------- */
+// ギザギザの輪 (咆哮の音の波)
+const afZig = (r, n, amp) => { let d = ""; for (let k = 0; k < n; k++) d += (k ? "L" : "M") + npt(k * 360 / n, r + (k % 2 ? amp : -amp)); return d + "Z"; };
+// 共鳴音波: シアンの音の輪がはじける (ソナーの印のブロック)
+defSVG("fx/awk_sonic", FXB, () => `<defs>${SV.radBox("g", [[0, "#ffffff", 0.9], [0.25, "#bffcff", 0.6], [0.6, "#7df9ff", 0.25], [1, "#7df9ff", 0]])}</defs>
+  <circle r="16" fill="url(#$g)"/>
+  <g fill="none" stroke="#7df9ff"><circle r="6" stroke-width="1.2" opacity=".9"/><circle r="10.5" stroke-width=".9" opacity=".6"/><circle r="14.5" stroke-width=".6" opacity=".35"/></g>
+  <path d="M0 -4L4 0L0 4L-4 0Z" fill="#ffffff" opacity=".85"/>
+  <g stroke="#e9ffff" stroke-width=".6" stroke-linecap="round">${avRing(8, 0, (x, y, k, a) => `<path d="M${npt(a, 7.5)}L${npt(a, 9.5)}"/>`, 22.5)}</g>`, { canvas: true });
+// カンブリア爆発: 泳いでいく小さな琥珀の三葉虫 (+x が進む向き。シアンの尾を引く)
+defSVG("fx/awk_trilo", [-6.4, -4.4, 11.4, 8.8], () => `<defs>${SV.lin("t", -6.4, 0, -1, 0, [[0, "#7df9ff", 0], [1, "#7df9ff", 0.6]])}${SV.lin("b", 0, -3, 0, 3, [[0, "#fff3d0"], [0.5, "#ffcf6a"], [1, "#b07a2a"]])}</defs>
+  <path d="M-6.4 0L-1 -2.2L-1 2.2Z" fill="url(#$t)"/>
+  <path d="M1.6 -2.4L2 -3.6M0 -2.6L.2 -3.8M-1.6 -2.4L-1.6 -3.6M1.6 2.4L2 3.6M0 2.6L.2 3.8M-1.6 2.4L-1.6 3.6" stroke="#5a4320" stroke-width=".4" stroke-linecap="round"/>
+  <path d="M4.4 0C4.4 -2 3.4 -3 1.6 -3L-2.4 -2.6C-3.6 -2.2 -4 -1 -4 0C-4 1 -3.6 2.2 -2.4 2.6L1.6 3C3.4 3 4.4 2 4.4 0Z" fill="url(#$b)" stroke="#5a4320" stroke-width=".4"/>
+  <path d="M1.4 -2.6Q1 0 1.4 2.6M-.4 -2.6Q-.8 0 -.4 2.6M-2 -2.4Q-2.4 0 -2 2.4" stroke="#7a5a28" stroke-width=".3" fill="none"/>
+  <path d="M3.6 0H-3.4" stroke="#7df9ff" stroke-width=".55"/>
+  <circle cx="2.8" cy="-1.3" r=".55" fill="#7df9ff"/><circle cx="2.8" cy="1.3" r=".55" fill="#7df9ff"/>`, { canvas: true });
+// 泡ぶく: のぼっていく泡 (半径 4)
+defSVG("fx/awk_bubble", [-5, -5, 10, 10], () => `<defs>${SV.rad("g", -1.2, -1.4, 4.8, [[0, "#ffffff", 0.9], [0.35, "#cfeeff", 0.35], [0.8, "#5aa9ff", 0.25], [1, "#2a6ad8", 0.7]])}</defs>
+  <circle r="4" fill="url(#$g)" stroke="#bfe6ff" stroke-width=".35"/>
+  <path d="M-2.4 -1.2A2.8 2.8 0 0 1 -.6 -2.8" stroke="#ffffff" stroke-width=".7" fill="none" stroke-linecap="round"/>
+  <circle cx="1.6" cy="1.8" r=".5" fill="#ffffff" opacity=".6"/>`, { canvas: true });
+// 泡がはじける・殻の砲弾がはじける: 白い輪としずく
+defSVG("fx/awk_pop", FXB, () => `<defs>${SV.radBox("g", [[0, "#e9f6ff", 0], [0.55, "#9fd4ff", 0.25], [0.8, "#5aa9ff", 0.45], [1, "#5aa9ff", 0]])}</defs>
+  <circle r="16" fill="url(#$g)"/><circle r="12" fill="none" stroke="#ffffff" stroke-width="1" opacity=".7"/>
+  <g fill="#cfeeff" stroke="#3f8ad8" stroke-width=".3">${avRing(10, 14, (x, y, k) => `<circle cx="${nf(x)}" cy="${nf(y)}" r="${nf(0.9 + (k % 3) * 0.45)}"/>`, 9)}</g>
+  <g fill="#ffffff">${avRing(6, 8, (x, y) => `<circle cx="${nf(x)}" cy="${nf(y)}" r=".6"/>`, 30)}</g>`, { canvas: true });
+// 一気飲み: 水が渦を巻いて吸い込まれる (内へ縮む: render/awake-fx.js)
+defSVG("fx/awk_gulp", FXB, () => `<defs>${SV.radBox("g", [[0, "#0a2a66", 0.9], [0.35, "#2a6ad8", 0.6], [0.75, "#5aa9ff", 0.3], [1, "#5aa9ff", 0]])}</defs>
+  <circle r="16" fill="url(#$g)"/>
+  <g fill="none" stroke-linecap="round">${[0, 120, 240].map(a => `<path d="${avSpiral(1.5, 15, 1.1, a)}" stroke="#cfeeff" stroke-width=".9" opacity=".7"/>`).join("")}</g>
+  <g fill="#e9f6ff">${avRing(8, 11, (x, y, k) => `<circle cx="${nf(x)}" cy="${nf(y)}" r="${nf(0.5 + (k % 2) * 0.4)}"/>`, 15)}</g>`, { canvas: true });
+// 殻の砲弾: 回るアンモナイトの殻 (半径 4。シアンの光の縁)
+defSVG("fx/awk_shell", [-5.2, -5.2, 10.4, 10.4], () => `<defs>${SV.rad("s", -1.2, -1.2, 5, [[0, "#fffbea"], [0.5, "#f2d79a"], [1, "#9c7a3c"]])}${SV.radBox("a", [[0.6, "#7df9ff", 0], [0.85, "#7df9ff", 0.5], [1, "#7df9ff", 0]])}</defs>
+  <circle r="5.2" fill="url(#$a)"/>
+  <circle r="4" fill="url(#$s)" stroke="#5a4320" stroke-width=".35"/>
+  <path d="${avSpiral(0.3, 3.6, 2, 0)}" stroke="#7a5a28" stroke-width=".4" fill="none"/>
+  <g stroke="#b8924a" stroke-width=".25">${avRing(10, 0, (x, y, k, a) => `<path d="M${npt(a, 2.6)}L${npt(a, 3.9)}"/>`, 0)}</g>
+  <circle r=".7" fill="#ffb347"/>`, { canvas: true });
+// つかみ取り: かぎ爪の 3 本の筋
+defSVG("fx/awk_snatch", FXB, () => `<defs>${SV.radBox("g", [[0, "#fff6c8", 0.55], [0.5, "#ffd27a", 0.2], [1, "#ffd27a", 0]])}</defs>
+  <circle r="14" fill="url(#$g)"/>
+  <g fill="none" stroke-linecap="round">${[-5, 0, 5].map(o => { const d = `M${nf(-11 + o * 0.3)} ${-9 + o}Q0 ${-2 + o} ${nf(11 + o * 0.3)} ${7 + o}`; return `<path d="${d}" stroke="#ffd27a" stroke-width="2.4" opacity=".45"/><path d="${d}" stroke="#ffffff" stroke-width=".9"/>`; }).join("")}</g>`, { canvas: true });
+// 追い風: 船のまわりを吹く風の筋
+defSVG("fx/awk_wind", FXB, () => `<defs>${SV.radBox("g", [[0.5, "#e9fbff", 0], [0.85, "#bfe9ff", 0.18], [1, "#bfe9ff", 0]])}</defs>
+  <circle r="16" fill="url(#$g)"/>
+  <g fill="none" stroke-linecap="round">${avRing(4, 0, (x, y, k, a) => `<path d="M${npt(a, 15)}A15 15 0 0 1 ${npt(a + 55, 15)}" stroke="#ffffff" stroke-width="1.1" opacity=".7"/><path d="M${npt(a + 20, 11)}A11 11 0 0 1 ${npt(a + 60, 11)}" stroke="#bfe9ff" stroke-width=".7" opacity=".6"/>`, 0)}</g>`, { canvas: true });
+// 狩りの昂り: ティラノのまわりに燃え立つ赤い気
+defSVG("fx/awk_frenzy", FXB, () => `<defs>${SV.radBox("g", [[0, "#ffcf8a", 0], [0.45, "#ff7a3a", 0.35], [0.8, "#ff3a2a", 0.25], [1, "#ff3a2a", 0]])}</defs>
+  <circle r="16" fill="url(#$g)"/>
+  <g fill="#ffb347" opacity=".75">${avRing(9, 0, (x, y, k, a) => `<path d="M${npt(a - 6, 10)}L${npt(a, 15.5 - (k % 2) * 2)}L${npt(a + 6, 10)}Z"/>`, 0)}</g>`, { canvas: true });
+// 地鳴りの足音: 土ぼこりの輪と、割れ目と、はねる石
+defSVG("fx/awk_stomp", FXB, () => `<defs>${SV.radBox("g", [[0, "#e8d8b2", 0], [0.55, "#b49a6a", 0.3], [0.85, "#8a6a44", 0.45], [1, "#8a6a44", 0]])}</defs>
+  <circle r="16" fill="url(#$g)"/>
+  <g stroke="#5a4320" stroke-width=".8" stroke-linecap="round" stroke-linejoin="round" fill="none">${avRing(6, 0, (x, y, k, a) => `<path d="M${npt(a, 2)}L${npt(a + 8, 7)}L${npt(a - 4, 11)}"/>`, 15)}</g>
+  <g fill="#7a6a54" stroke="#2a2418" stroke-width=".3">${avRing(8, 14, (x, y) => `<path d="M${nf(x - 1)} ${nf(y)}L${nf(x)} ${nf(y - 1.2)}L${nf(x + 1.1)} ${nf(y + 0.3)}L${nf(x)} ${nf(y + 1)}Z"/>`, 10)}</g>`, { canvas: true });
+// 暴君の咆哮: ギザギザの音の波が 3 重に広がる
+defSVG("fx/awk_roar", FXB, () => `<defs>${SV.radBox("g", [[0, "#fff0b0", 0], [0.6, "#ffb347", 0.2], [0.9, "#ff7a3a", 0.35], [1, "#ff7a3a", 0]])}</defs>
+  <circle r="16" fill="url(#$g)"/>
+  <g fill="none" stroke-linejoin="round">${[7, 11, 15].map((r, q) => `<path d="${afZig(r, 28 + q * 8, 0.8)}" stroke="${q ? "#ffd27a" : "#ffffff"}" stroke-width="${nf(1.4 - q * 0.3)}" opacity="${nf(0.9 - q * 0.2)}"/>`).join("")}</g>`, { canvas: true });

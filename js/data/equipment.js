@@ -116,6 +116,9 @@ function rampCost(n, spec){
 }
 // 威力の表: Lv1 = a から Lv100 = z まで、段ごとに同じだけ (整数に丸める。1 段で 1 以上上がるように z − a ≥ 99)
 const lvTable = (a, z) => Array.from({ length: 100 }, (_, i) => Math.round(a + (z - a) * i / 99));
+// 化石ボットの段の表 (FOS_LV 段): Lv1 = a から Lv30 = z まで、段ごとに同じだけ。dec = 小数の桁 (省くと整数)
+const FOS_LV = 30;
+const fosTable = (a, z, dec) => { const p = Math.pow(10, dec || 0); return Array.from({ length: FOS_LV }, (_, i) => Math.round((a + (z - a) * i / (FOS_LV - 1)) * p) / p); };
 
 const EQUIPS = {
   /* ドリル: 飛び道具ではなく、機首の先で触れたブロックを削る
@@ -297,44 +300,51 @@ const EQUIPS = {
   },
 
   /* ---------- 化石ボット (ユーザーの指示: 化石を十分集めると、古代の生き物がボットとしてよみがえる。見た目にこだわり、ボットごとにユニークな機能) ----------
-     図鑑 (data/fossil.js の FOSSILS) でその種類の部位を 4 つそろえると、化石で復元 (= 制作) できる (canCraft)。強化は化石だけで 10 段。
-     fossil = 図鑑の種類。pow = 段ごとのいちばん大事な性能 (stat の名前・unit の単位で右パネルに出す)。覚醒はしない (awake を持たない)。
-     ボットなので耐久は使わない。動きは game/fossil-bot.js、絵は svg/fossil.js。太古の目覚めで性能が FOS_WAKE_MUL 倍 (fosPow) */
-  // 三葉虫: ソナーで鉱石を探す。every 秒ごとに持ち主のまわり pow ブロックへ音の輪を出し、めずらしい素材のブロックに印 (keep 秒。画面とミニマップ)
+     図鑑 (data/fossil.js の FOSSILS) でその種類の部位を 4 つそろえると、化石で復元 (= 制作) できる (canCraft)。強化は化石だけで FOS_LV (30) 段。
+     fossil = 図鑑の種類。pow = 段ごとのいちばん大事な性能 (stat の名前・unit の単位で右パネルに出す)。fxDmg = 進化の追加効果の威力の表。
+     **進化** (ユーザーの指示: はじまりの星の装備は全部 3 段階に進化・化石も): Lv10・20・30 が進化 (武器の覚醒と同じしくみ。tiers = [1, 2, 3] で
+     進化するたびに見た目の段が 1 つ上がる)。進化する段の強化はフラグメントだけ (FOS_EVO_FRAG)・武器の見た目が変わる段と同じ深さで開く (FOS_EVO_DIG)。
+     進化ごとに awake の性能が上がり、段ごとのユニークな追加効果 (AWK) が付く。
+     ボットなので耐久は使わない。動きと追加効果は game/fossil-bot.js、絵は svg/fossil.js・svg/awake-fossil.js。太古の目覚めで性能が FOS_WAKE_MUL 倍 (fosPow・fosFx) */
+  // 三葉虫: ソナーで鉱石を探す。1 分に ping 回、持ち主のまわり pow ブロックへ音の輪を出し、めずらしい素材のブロックに印 (keep 秒。画面とミニマップ)
   bot_trilo: {
     slot: "bot", kind: "bot", art: "equip/bot_trilo", fossil: "trilo",
     name: "三葉虫",
     desc: "よみがえった三葉虫。ソナーで地中の鉱石や化石を見つけて、印をつける。",
-    pow: [10, 12, 14, 16, 18, 20, 22, 25, 28, 32], stat: "ソナー", unit: "ブロック", every: 5, keep: 30, speed: 220,
+    pow: fosTable(10, 40, 1), stat: "ソナー", unit: "ブロック", fxDmg: fosTable(24, 300), ping: 12, keep: 30, speed: 220,
+    awake: { name: "探知の速さ", key: "ping", per: 4, unit: "回/分" },   // 進化 3 で 1 分に 24 回 (5 秒 → 2.5 秒ごと)
     cost: { fossil: 25 },
-    up: rampCost(9, { fossil: [5, 18] }),
+    up: rampCost(FOS_LV - 1, { fossil: [2, 9] }),
   },
   // アンモナイト: 水を飲む。持ち主から range 以内の水のブロックへ泳いで行き、1 秒に pow 個飲みほす (水の素材になって飛び散る)
   bot_ammo: {
     slot: "bot", kind: "bot", art: "equip/bot_ammo", fossil: "ammo",
     name: "アンモナイト",
     desc: "よみがえったアンモナイト。水のブロックを飲みほして、洞窟の水を抜く。",
-    pow: [1, 1.3, 1.6, 2, 2.4, 2.8, 3.3, 3.8, 4.4, 5], stat: "水を飲む", unit: "/秒", range: 200, speed: 240,
+    pow: fosTable(1, 6, 1), stat: "水を飲む", unit: "/秒", fxDmg: fosTable(24, 300), range: 200, speed: 240,
+    awake: { name: "泳ぐ範囲", key: "range", per: 60, pct: true },   // 進化 3 で 190%
     cost: { fossil: 25 },
-    up: rampCost(9, { fossil: [5, 18] }),
+    up: rampCost(FOS_LV - 1, { fossil: [2, 9] }),
   },
   // 翼竜: 運び屋。持ち主の積み荷が take 割を超えると、pow 個をつかんでいちばん近い港 (宇宙基地か増設基地) へ運び、戻ってくる
   bot_ptera: {
     slot: "bot", kind: "bot", art: "equip/bot_ptera", fossil: "ptera",
     name: "翼竜",
     desc: "よみがえった翼竜。積み荷をつかんで基地へ運び、また戻ってくる。",
-    pow: [10, 14, 18, 23, 28, 34, 40, 47, 55, 64], stat: "1 回で運ぶ", unit: "個", take: 0.3, speed: 1100,
+    pow: fosTable(10, 100), stat: "1 回で運ぶ", unit: "個", fxDmg: fosTable(30, 420), take: 0.3, speed: 1100,
+    awake: { name: "飛ぶ速さ", key: "speed", per: 300, pct: true },   // 進化 3 で 182%
     cost: { fossil: 35 },
-    up: rampCost(9, { fossil: [5, 18] }),
+    up: rampCost(FOS_LV - 1, { fossil: [2, 9] }),
   },
   // ティラノ: 大あご。range 以内のいちばんめずらしいブロックへ突進し、半径 biteR を 1 秒に hz 回かみ砕く (装甲を無視する。地圧は無視できない)
   bot_rex: {
     slot: "bot", kind: "bot", art: "equip/bot_rex", fossil: "rex",
     name: "ティラノ",
     desc: "よみがえったティラノ。めずらしい鉱石めがけて突進し、硬い装甲ごとかみ砕く。",
-    dmg: [36, 46, 58, 72, 88, 106, 126, 148, 172, 200], hz: 0.7, range: 170, speed: 260, biteR: 20, stat: "かむ力",
+    dmg: fosTable(36, 240), hz: 0.7, range: 170, speed: 260, biteR: 20, stat: "かむ力",
+    awake: { name: "あごの大きさ", key: "biteR", per: 4, pct: true },   // 進化 3 で 160%
     cost: { fossil: 40 },
-    up: rampCost(9, { fossil: [5, 18] }),
+    up: rampCost(FOS_LV - 1, { fossil: [2, 9] }),
   },
 
   /* ---------- 掘り進んだ先の素材の武器 (ユーザーの指示: 使い道の無かった 銅鉱石・水晶・苔石・岩盤) ----------
@@ -412,20 +422,37 @@ const FRAG_KEY = "frag";
    フラグメントは星核までに 約 8 万しか出ないので、全部の武器は覚醒しきれない (よく使う武器を選んで覚醒する)。
    あとの覚醒をあまり高くすると、深い所 (フラグメントが少ししか出ない) で強化が止まる。check.js の「10. バランス」で見る */
 const AWAKE_FRAG = [800, 1000, 1200, 1500, 1800, 2200, 2600, 3000, 3500, 4000];
-for (const k in EQUIPS){
-  const e = EQUIPS[k];
-  if (e.awake) for (let a = 1; a * AWAKE_EVERY <= weaponMaxLv(e); a++) e.up[a * AWAKE_EVERY - 2] = { [FRAG_KEY]: AWAKE_FRAG[a - 1] };
-}
+/* 覚醒は深く掘り進むほど先まで開く (ユーザーの声「連続して超強化はしづらく・星核にたどり着くころに、ようやく最大の覚醒ができるように」)。
+   覚醒 n 回目には、惑星を AWAKE_DIG[n − 1] まで掘っていること (data/planet.js の digAt。地層の番号 + その地層を掘った割合: 2.6 = 深い層を 60%)。
+   地表で 覚醒 3 まで (地表を 70%・90% 掘ると 2・3。70% = はじまりの星でサブ機が 1 機になって余るフラグメントで、作ったばかりの武器が一気に上がらないように) → 浅い層を 30% ずつで 6 まで → 深い層で 9 まで → 深い層を 90% 掘る (地底 = 星核の地層の手前) と 10。
+   フラグメントは柔らかい地表でいちばん早く集まるので、値段だけでは 1 つの武器へ注いで一気に覚醒しきれてしまう (これで止める) */
+const AWAKE_DIG = [0, 0.7, 0.9, 1.3, 1.6, 1.9, 2.3, 2.6, 2.8, 2.9];
 /* ---------- 覚醒の段 (ユーザーの指示: 覚醒 3 回目・6 回目・最大の覚醒で、見た目が大きく変わり、攻撃の追加効果が付く) ----------
    awakeTier(e) = 0 (覚醒 0〜2) / 1 (覚醒 3〜5) / 2 (覚醒 6〜9) / 3 (最大の覚醒)。毎フレーム呼んでよい (何も作らない)
-   絵は段ごとに別のアセット "<art>_a1" / "_a2" / "_a3" (js/svg/awake-equip.js・awake-nature.js)。equipArt / equipIcon が段の名前を返す
+   絵は段ごとに別のアセット "<art>_a1" / "_a2" / "_a3" (js/svg/awake-equip.js・awake-nature.js・awake-fossil.js)。equipArt / equipIcon が段の名前を返す
    追加効果は装備の awk[段 − 1] = { name: 効果の名前, …数字 }。段が上がっても、前の段の効果はそのまま残る (足していく)。効果は game/awake.js
    mul = 武器の威力の何倍か (整数に丸めて 1 以上) / r = 半径 / cd = 何秒ごとか (ワールド単位・秒) */
 const AWAKE_TIERS = [3, 6, 10];
+/* 化石ボットの進化 (ユーザーの指示: はじまりの星の装備は全部 3 段階に進化・化石も): 30 段のうち Lv10・20・30 が進化 (覚醒 1・2・3 回目が そのまま段 1・2・3)。
+   進化の値段 (フラグメント) と、開く深さ (武器の見た目が変わる覚醒 3・6・最大と同じ深さ) */
+const FOS_TIERS = [1, 2, 3];
+const FOS_EVO_FRAG = [2500, 4500, 7000];
+const FOS_EVO_DIG = AWAKE_TIERS.map(n => AWAKE_DIG[n - 1]);
+for (const k in EQUIPS) if (EQUIPS[k].fossil) Object.assign(EQUIPS[k], { tiers: FOS_TIERS, awakeFrag: FOS_EVO_FRAG, awakeDig: FOS_EVO_DIG });
+// 装備ごとの覚醒のしくみ (化石ボットは進化の表。ほかは武器の表): 見た目が変わる覚醒の数 / 覚醒 n 回目の値段 / 開く深さ
+const awakeTiers = e => e.tiers || AWAKE_TIERS;
+const awakeFragAt = (e, n) => (e.awakeFrag || AWAKE_FRAG)[n - 1];
+const awakeDigAt = (e, n) => (e.awakeDig || AWAKE_DIG)[n - 1];
+// 画面の言葉: 武器は「覚醒」、化石ボットは「進化」
+const awakeWord = e => e.fossil ? "進化" : "覚醒";
+for (const k in EQUIPS){
+  const e = EQUIPS[k];
+  if (e.awake) for (let a = 1; a * AWAKE_EVERY <= weaponMaxLv(e); a++) e.up[a * AWAKE_EVERY - 2] = { [FRAG_KEY]: awakeFragAt(e, a) };
+}
 function awakeTier(e, lv){
   if (!e || !e.awk) return 0;
-  const a = weaponAwake(e, lv);
-  return a >= AWAKE_TIERS[2] ? 3 : a >= AWAKE_TIERS[1] ? 2 : a >= AWAKE_TIERS[0] ? 1 : 0;
+  const a = weaponAwake(e, lv), T = awakeTiers(e);
+  return a >= T[2] ? 3 : a >= T[1] ? 2 : a >= T[0] ? 1 : 0;
 }
 const equipArt = (e, lv) => e.art + AWK_SUFFIX[awakeTier(e, lv)];
 const equipIcon = (e, lv) => (e.icon || e.art) + AWK_SUFFIX[awakeTier(e, lv)];
@@ -482,24 +509,34 @@ const AWK = {
   hammer_bedrock: [{ name: "大振り", cd: 2.4, sec: 0.8, k: 1.7 },                         // ときどき鎖を伸ばして大きく振り回す (輪 × k)
     { name: "流星落とし", cd: 3, speed: 420, range: 260, pierce: 6, r: 10, mul: 2.5, endR: 26 },   // ハンマーを星の中心へ投げ落とし、6 つ貫いて大きくはじける
     { name: "星の環", n: 6, k: 1.9, r: 5, mul: 0.6, spin: -1.6 }],                       // 外側に 6 つの小さな岩盤の星が逆向きに回る
+  // 化石ボットの進化 (game/fossil-bot.js。威力は fosFx = 進化の追加効果の威力の表 fxDmg × 太古の目覚め。ティラノはかむ力)。ボットなので耐久は使わない
+  bot_trilo: [{ name: "共鳴音波", max: 30, mul: 1 },                                     // ソナーの輪が、見つけためずらしい素材を max 個まで揺さぶる (装甲を無視)
+    { name: "弱点看破", sec: 30 },                                                        // 印の付いたブロックは装甲が消える (どの船のどの武器でも)
+    { name: "カンブリア爆発", cd: 4, n: 8, speed: 300, range: 460, r: 4, pierce: 3, endR: 14, mul: 1.2 }],   // 小さな三葉虫の群れが、印の付いたブロックへ泳いでいく
+  bot_ammo: [{ name: "泡ぶく", n: 3, speed: 90, range: 220, r: 4, endR: 13, mul: 1 },   // 水を飲むたびに泡が空の側へのぼり、ブロックに当たってはじける
+    { name: "一気飲み", cd: 3, r: 4, max: 28 },                                           // ときどき、まわり r ブロックの水を一気に飲みほす
+    { name: "殻の砲弾", cd: 3.5, speed: 520, range: 340, r: 12, pierce: 8, endR: 26, mul: 2.5 }],   // 殻を回しながら撃ち出し、8 つ貫いて大きくはじける
+  bot_ptera: [{ name: "つかみ取り", cd: 1.4, range: 170, mul: 1 },                       // 持ち主のまわりのブロックへ急降下して、かぎ爪でつかみ取る
+    { name: "追い風", mul: 1.25 },                                                         // 持ち主の船の速さ × 1.25
+    { name: "翼竜の群れ", n: 2 }],                                                         // 2 羽の仲間といっしょに運ぶ (1 回で運ぶ数 × 3)
+  bot_rex: [{ name: "狩りの昂り", per: 0.25, max: 6, keep: 3 },                          // かみ砕くたびに昂り、かむのが速くなる (最大 × 2.5)
+    { name: "地鳴りの足音", step: 26, r: 13, mul: 0.6 },                                  // 突進する足音で、まわりのブロックが揺れて割れる
+    { name: "暴君の咆哮", cd: 4, rows: 3, step: 24, ang: 0.45, r: 14, mul: 1.5 }],        // 咆哮が扇に広がり、前のブロックを次々に砕く
 };
 for (const k in AWK) EQUIPS[k].awk = AWK[k];
 // 段ごとの効果の数字 (いまの段までの効果だけ。無ければ null)
 const awkOf = (e, t) => e.awk && awakeTier(e) >= t ? e.awk[t - 1] : null;
 // 威力の mul 倍 (整数。1 以上)
 const awkDmg = (dmg, mul) => Math.max(1, Math.round(dmg * mul));
+// 化石ボットの進化の追加効果の威力 (段の表 fxDmg か かむ力 × 太古の目覚め。整数・1 以上)。data/fossil.js の fosMul は関数の中から呼ぶ
+const fosFx = (e, lv) => Math.max(1, Math.round((e.fxDmg ? e.fxDmg[(lv || weaponLv(e)) - 1] : weaponDmg(e, lv)) * fosMul()));
 // 覚醒の段の効果で、掘る速さがおよそ何倍になるか (見積もり用: tools/check.js の「10. バランス」)
 const AWK_GAIN = [1, 1.1, 1.25, 1.45];
 
 // 覚醒の段か (lv → lv + 1 の強化で覚醒する)
 const awakeStep = (e, lv) => !!e.awake && (lv + 1) % AWAKE_EVERY === 0;
-/* 覚醒は深く掘り進むほど先まで開く (ユーザーの声「連続して超強化はしづらく・星核にたどり着くころに、ようやく最大の覚醒ができるように」)。
-   覚醒 n 回目には、惑星を AWAKE_DIG[n − 1] まで掘っていること (data/planet.js の digAt。地層の番号 + その地層を掘った割合: 2.6 = 深い層を 60%)。
-   地表で 覚醒 3 まで (地表を 70%・90% 掘ると 2・3。70% = はじまりの星でサブ機が 1 機になって余るフラグメントで、作ったばかりの武器が一気に上がらないように) → 浅い層を 30% ずつで 6 まで → 深い層で 9 まで → 深い層を 90% 掘る (地底 = 星核の地層の手前) と 10。
-   フラグメントは柔らかい地表でいちばん早く集まるので、値段だけでは 1 つの武器へ注いで一気に覚醒しきれてしまう (これで止める) */
-const AWAKE_DIG = [0, 0.7, 0.9, 1.3, 1.6, 1.9, 2.3, 2.6, 2.8, 2.9];
 // 覚醒の段 (lv → lv + 1) に要る掘り進み (覚醒の段でなければ 0) / まだ掘りたりないか
-const awakeDig = (e, lv) => awakeStep(e, lv) ? AWAKE_DIG[(lv + 1) / AWAKE_EVERY - 1] : 0;
+const awakeDig = (e, lv) => awakeStep(e, lv) ? awakeDigAt(e, (lv + 1) / AWAKE_EVERY) : 0;
 const awakeLocked = (e, lv) => !digAt(awakeDig(e, lv));
 // 性能 (覚醒で強くなる性能なら、その分を足す。2 つ目の性能 key2 も)。毎フレーム呼んでよい (何も作らない)
 function weaponStat(e, key, lv){

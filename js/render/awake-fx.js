@@ -17,6 +17,9 @@ const AWK_FX_ART = [
   ["fx/awk_pod", 3.2, 0, 0], ["fx/awk_petal", 16, 0, 0], ["fx/awk_acidhit", 14, 0, 0], ["fx/sand_puff", 9, 0, 0],
   ["fx/awk_volt", 16, 0, 1], ["fx/awk_prism", 16, 0, 1], ["fx/awk_afterglow", 16, 0, 1], ["fx/awk_meteor", 4, 1, 0], ["fx/awk_crater", 16, 0, 0],
   ["fx/awk_sprout", 16, 0, 0], ["fx/awk_swing", 16, 0, 1],
+  ["fx/awk_sonic", 16, 0, 1], ["fx/awk_trilo", 4, 1, 0], ["fx/awk_bubble", 4, 0, 0], ["fx/awk_pop", 16, 0, 0], ["fx/awk_gulp", 16, 0, 0],   // 化石ボットの進化
+  ["fx/awk_shell", 4, 0, 0], ["fx/awk_snatch", 16, 0, 1], ["fx/awk_wind", 16, 0, 0], ["fx/awk_frenzy", 16, 0, 1], ["fx/awk_stomp", 16, 0, 0],
+  ["fx/awk_roar", 16, 0, 1],
 ];
 const awkFxBaked = new Array(AWK_FX_ART.length).fill(null);
 // 番号 f の焼いた絵 (はじめて使うときに焼く。小さい絵ほど高い倍率で)
@@ -46,10 +49,10 @@ function drawAwake(now){
     const x = toScreenX(F.x[k]), y = toScreenY(F.y[k]), R = F.r[k] * z * 1.3;
     if (x < -R - m || y < -R - m || x > CW + R + m || y > CH + R + m) continue;
     const f = F.fx[k], D = AWK_FX_ART[f], ease = 1 - (1 - age) * (1 - age);
-    const grow = f === AWK_FX.petal ? 1.25 - 0.55 * ease : f === AWK_FX.drum ? 0.9 + 0.15 * ease : 0.55 + 0.6 * ease;
+    const grow = f === AWK_FX.petal || f === AWK_FX.gulp ? 1.25 - 0.55 * ease : f === AWK_FX.drum ? 0.9 + 0.15 * ease : f === AWK_FX.roar ? 0.3 + 0.8 * ease : 0.55 + 0.6 * ease;
     if (D[3]) ctx.globalCompositeOperation = "lighter";
     ctx.globalAlpha = 1 - age * age;
-    uaXf(x, y, F.a[k] + (f === AWK_FX.petal || f === AWK_FX.whirl ? age * 4 : age * 0.4));
+    uaXf(x, y, F.a[k] + (f === AWK_FX.petal || f === AWK_FX.whirl || f === AWK_FX.gulp || f === AWK_FX.wind ? age * 4 : age * 0.4));
     uaImg(awkFxImg(f), 0, 0, z * F.r[k] / D[1] * grow);
     if (D[3]) ctx.globalCompositeOperation = "source-over";
   }

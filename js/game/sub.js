@@ -685,7 +685,7 @@ function subMoveToward(s, tx, ty, speed, dt, face){
   const dx = tx - s.x, dy = ty - s.y, d = Math.hypot(dx, dy);
   if (face && d > 2) s.angle = turnToward(s.angle, Math.atan2(dy, dx), dt);
   if (d < 0.5) return;
-  const step = Math.min(speed * dt, d);
+  const step = Math.min(speed * shipWind(s.k + 1) * dt, d);   // (翼竜の進化「追い風」: game/fossil-bot.js)
   moveWithCollision(s, dx / d * step, dy / d * step, SUB_R);
   clampToWorld(s);
   s.moving = true;

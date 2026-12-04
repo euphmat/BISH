@@ -46,7 +46,7 @@ function updatePlayer(dt, now){
   player.boosting = wantBoost && state.hp > 0;   // 高速移動は耐久を使う (尽きたらふつうの速さ)
   if (wantBoost && !player.boosting) noteEmpty();
   if (inp){
-    const sp = BASE_SPEED * inp.mag * (player.boosting ? boostMul() : 1);
+    const sp = BASE_SPEED * inp.mag * (player.boosting ? boostMul() : 1) * shipWind(0);   // (翼竜の進化「追い風」: game/fossil-bot.js)
     player.turnTo = Math.atan2(inp.y, inp.x);   // 壁に当たっていても入力の方を向く (= ドリルを押し当てる)
     player.vx = inp.x * sp; player.vy = inp.y * sp;   // 進むのは入力の方向へ、すぐ
   } else {

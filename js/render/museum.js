@@ -94,24 +94,25 @@ function sonarMinimap(g, c, k, now){
 Object.assign(EQUIP_ART, {
   /* 三葉虫: 進む向きに体を向け、足を動かす。ソナーの音の輪は drawSonar */
   bot_trilo: {
-    f: [svgBake("equip/bot_trilo", 6, { f: 0 }), svgBake("equip/bot_trilo", 6, { f: 1 })],
+    f: [svgBake("equip/bot_trilo", 6, { f: 0 }), svgBake("equip/bot_trilo", 6, { f: 1 })], L: [[], []],
     drawBot(now, b){
       const S = shipPx(), x = toScreenX(b.x), y = toScreenY(b.y) + Math.sin(now / 400 + b.k * 2) * S;
-      uaXf(x, y, b.wa); uaImg(this.f[(b.spin * 2 | 0) & 1], 0, 0, S); uaEnd();
+      const t = awakeTier(EQUIPS.bot_trilo), fi = (b.spin * 2 | 0) & 1;   // (進化の段の絵: svg/awake-fossil.js)
+      uaXf(x, y, b.wa); uaImg(t ? tierArt(this.L[fi], t, "equip/bot_trilo", 6, { f: fi }, "f" + fi) : this.f[fi], 0, 0, S); uaEnd();
     },
   },
   /* アンモナイト: 腕をゆらし、殻は少し傾く。飲んでいる間は水のしずくが渦を巻いて口へ吸い込まれ、まわりが青く光る */
   bot_ammo: {
-    f: [svgBake("equip/bot_ammo", 6, { f: 0 }), svgBake("equip/bot_ammo", 6, { f: 1 })],
+    f: [svgBake("equip/bot_ammo", 6, { f: 0 }), svgBake("equip/bot_ammo", 6, { f: 1 })], L: [[], []],
     drawBot(now, b){
       const S = shipPx(), x = toScreenX(b.x), y = toScreenY(b.y) + Math.sin(now / 450 + b.k * 2) * 1.2 * S;
-      const t = (now - b.zapAt) / 420;
-      if (t >= 0 && t < 1){   // 吸い込まれる水
+      const sw0 = (now - b.zapAt) / 420;
+      if (sw0 >= 0 && sw0 < 1){   // 吸い込まれる水
         const cx = toScreenX(b.bolt[0]), cy = toScreenY(b.bolt[1]);
         for (let j = 0; j < 7; j++){
-          const p = (t * 1.6 + j * 0.13) % 1, q = 1 - p, sw = Math.sin(p * 9 + j) * 6 * S * q;
+          const p = (sw0 * 1.6 + j * 0.13) % 1, q = 1 - p, sw = Math.sin(p * 9 + j) * 6 * S * q;
           const px = cx + (x - cx) * p + (y - cy) / (Math.hypot(x - cx, y - cy) || 1) * sw, py = cy + (y - cy) * p - (x - cx) / (Math.hypot(x - cx, y - cy) || 1) * sw;
-          ctx.globalAlpha = 0.85 * (1 - t); ctx.fillStyle = j % 3 ? "#5aa9ff" : "#e9f6ff";
+          ctx.globalAlpha = 0.85 * (1 - sw0); ctx.fillStyle = j % 3 ? "#5aa9ff" : "#e9f6ff";
           ctx.beginPath(); ctx.arc(px, py, Math.max(1.2, (1.6 - p) * S), 0, Math.PI * 2); ctx.fill();
         }
         ctx.globalAlpha = 1;
@@ -122,13 +123,14 @@ Object.assign(EQUIP_ART, {
         ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
       }
       uaXf(x, y, clamp(b.vx * 0.001, -0.25, 0.25) + Math.sin(b.spin) * 0.08, b.face, 1);
-      uaImg(this.f[(now / (b.pull > 0.3 ? 110 : 260) | 0) & 1], 0, 0, S);
+      const t = awakeTier(EQUIPS.bot_ammo), fi = (now / (b.pull > 0.3 ? 110 : 260) | 0) & 1;
+      uaImg(t ? tierArt(this.L[fi], t, "equip/bot_ammo", 6, { f: fi }, "f" + fi) : this.f[fi], 0, 0, S);
       uaEnd();
     },
   },
   /* 翼竜: 羽ばたく (上 → 横 → 下 → 横)。運んでいる間は足に素材をつかみ、速く羽ばたく */
   bot_ptera: {
-    f: [0, 1, 2].map(f => svgBake("equip/bot_ptera", 6, { f })),
+    f: [0, 1, 2].map(f => svgBake("equip/bot_ptera", 6, { f })), L: [[], [], []],
     drawBot(now, b){
       const S = shipPx(), x = toScreenX(b.x), y = toScreenY(b.y);
       uaXf(x, y, clamp(b.vy * 0.0007, -0.35, 0.35) * b.face, b.face, 1);
@@ -136,14 +138,15 @@ Object.assign(EQUIP_ART, {
         const A = dropArt[b.fosM] || (dropArt[b.fosM] = svgBake("mat/" + MATS[b.fosM].key, 2.5)), s = S * 0.2;
         uaImg(A, -24 * s - 1 * S, 4 * S, s);
       }
-      uaImg(this.f[[0, 1, 2, 1][(b.spin | 0) & 3]], 0, 0, S);
+      const t = awakeTier(EQUIPS.bot_ptera), fi = [0, 1, 2, 1][(b.spin | 0) & 3];
+      uaImg(t ? tierArt(this.L[fi], t, "equip/bot_ptera", 6, { f: fi }, "f" + fi) : this.f[fi], 0, 0, S);
       uaEnd();
     },
   },
   /* ティラノ: 足を動かし、かむ前にあごを大きく開いて、かむ瞬間に閉じる (かんだ所に白い光)。足の下にシアンの噴射 (よみがえりの技術) */
   bot_rex: {
     f: [svgBake("equip/bot_rex", 6, { f: 0 }), svgBake("equip/bot_rex", 6, { f: 1 })],
-    jaw: svgBake("equip/bot_rex_jaw", 7),
+    jaw: svgBake("equip/bot_rex_jaw", 7), L: [[], []], J: [],
     drawBot(now, b){
       const S = shipPx(), x = toScreenX(b.x), y = toScreenY(b.y) + Math.sin(now / 380 + b.k * 2) * S;
       const bit = (now - b.zapAt) / 180;
@@ -160,11 +163,12 @@ Object.assign(EQUIP_ART, {
       const run = Math.hypot(b.vx, b.vy) > 30 ? (now / 140 | 0) & 1 : 0;
       const open = b.target >= 0 ? clamp((0.3 - b.hitT) / 0.3, 0, 1) : 0.08 + 0.06 * Math.sin(now / 600);
       uaXf(x, y, b.pull * 0.12 * b.face, b.face, 1);
-      uaImg(this.f[run], 0, 0, S);
+      const t = awakeTier(EQUIPS.bot_rex);
+      uaImg(t ? tierArt(this.L[run], t, "equip/bot_rex", 6, { f: run }, "f" + run) : this.f[run], 0, 0, S);
       uaEnd();
       // 下あご (付け根で回して開く)
       const hx = x + 7.6 * S * b.face, hy = y - 4.6 * S + b.pull * 0;
-      uaXf(hx, hy, open * 0.75 * b.face, b.face, 1); uaImg(this.jaw, 0, 0, S); uaEnd();
+      uaXf(hx, hy, open * 0.75 * b.face, b.face, 1); uaImg(t ? tierArt(this.J, t, "equip/bot_rex_jaw", 7) : this.jaw, 0, 0, S); uaEnd();
     },
   },
 });

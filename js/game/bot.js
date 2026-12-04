@@ -65,7 +65,7 @@ const botMake = k => ({
   spin: k * 1.1, pull: 0,  // フラワーボットの花びらの回転 (rad) と、吸い込んでいる強さ (0〜1。描画用)
   worm: false, wx: new Float32Array(WORM_MAX + 1), wy: new Float32Array(WORM_MAX + 1), wa: 0, wph: k * 2, wn: 0, dig: 0, bites: 0,   // ワームボットの頭と節の位置・向き・くねり・節の数・もぐっている強さ (game/worm.js)
   drop: -1, dropT: 0,      // フラワーボットが取りに行っている落とし物 (drops の番号。-1 = なし) と、その秒
-  aw: new Float64Array(3), // 覚醒の大技を次に出せる時刻 (ms) など (game/awake.js)
+  aw: new Float64Array(4), // 覚醒の大技を次に出せる時刻 (ms) など (game/awake.js・化石ボットの進化 game/fossil-bot.js)
   ek: "",                  // いま付いているボットの装備のキー (付け替えたら狙い・間かくを初めから)
   fos: 0, fosN: 0, fosTo: 0, fosM: 0,   // 翼竜の運び屋: 0 = 待つ / 1 = 港へ運ぶ / 2 = 戻る・つかんだ数・行き先の港・つかんだ素材の絵 (game/fossil-bot.js)
 });
@@ -111,12 +111,13 @@ function updateBot(dt, now){
   }
   hitOwn = 0;
   flowerFlyStep(now);
+  sonarSweep(now);   // 三葉虫のソナーの消えた印を外す (game/fossil-bot.js)
 }
 // 船 c のボット b
 function updateOneBot(b, c, dt, now){
   const e = equipOf(c.eq(), b.slot), o = c.body, live = c.live();
   if (!e || e.kind !== "bot"){ b.active = false; b.target = -1; b.drop = -1; b.worm = false; b.fos = 0; return; }
-  if (b.ek !== e.key){ b.ek = e.key; b.target = -1; b.drop = -1; b.seekT = 0; b.hitT = 0; b.fos = 0; }   // 付け替えた: 前のボットの狙い・間かく (三葉虫のソナーの 5 秒など) を持ち越さない
+  if (b.ek !== e.key){ b.ek = e.key; b.target = -1; b.drop = -1; b.seekT = 0; b.hitT = 0; b.fos = 0; b.aw.fill(0); }   // 付け替えた: 前のボットの狙い・間かく (三葉虫のソナーの 5 秒など) を持ち越さない
   if (b.worm && !e.worm) b.worm = false;   // (ほかのボットに付け替えた)
   if (!b.active){ b.active = true; botPlace(b, o); }
   let dp = Math.hypot(b.x - o.x, b.y - o.y);

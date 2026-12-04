@@ -18,6 +18,9 @@
      掘り進んだ先の素材の武器は、それぞれのファイルにある (ここのリングを使う):
        導線ドリル 飛び火 / 過電流 / 超伝導 (game/volt.js)        プリズム砲 虹の欠片 / 残光 / ミラーボール (game/prism.js)
        苔の灯 苔の芽吹き / 光合成 / 苔の楽園 (game/moss.js)      岩盤ハンマー 大振り / 流星落とし / 星の環 (game/hammer.js)
+     化石ボットの進化も game/fossil-bot.js にある (ここのリングを使う):
+       三葉虫 共鳴音波 / 弱点看破 / カンブリア爆発      アンモナイト 泡ぶく / 一気飲み / 殻の砲弾
+       翼竜 つかみ取り / 追い風 / 翼竜の群れ            ティラノ 狩りの昂り / 地鳴りの足音 / 暴君の咆哮
    きまりは武器と同じ: 当てるのは cutCircle / damageBlock (装甲・地圧・凍ったブロックの 1.5 倍はそこで)。撃った船の耐久が尽きていたら当てない。
    当たったら撃った船を「掘っている」にする (c.work。耐久の減る速さは変わらない)。**ボットの効果は耐久を使わない** (work しない)
    飛ぶもの (awkShots)・しばらく残るもの (awkZones)・少しあとの爆発 (awkLater)・見た目 (awkFx・awkArcs) は型付き配列のリング (あふれたら古いものを上書き)。
@@ -32,6 +35,7 @@ const AWK_FX = {
   shock: 0, splash: 1, aqua: 2, h2: 3, chill: 4, nova: 5, leaf: 6, whirl: 7, slash: 8, grit: 9, storm: 10, dune: 11, pearl: 12, pool: 13,
   icicle: 14, blizzard: 15, rain: 16, drum: 17, acid: 18, quake: 19, rock: 20, crack: 21, juice: 22, gold: 23, goldfruit: 24, pod: 25, petal: 26, acidhit: 27, sandhit: 28,
   volt: 29, prism: 30, afterglow: 31, meteor: 32, crater: 33, sprout: 34, swing: 35,   // 掘り進んだ先の素材の武器 (過電流・虹の欠片・残光・流星落とし・芽吹き・大振り)
+  sonic: 36, trilo: 37, bubble: 38, pop: 39, gulp: 40, shell: 41, snatch: 42, wind: 43, frenzy: 44, stomp: 45, roar: 46,   // 化石ボットの進化 (game/fossil-bot.js)
 };
 const AWK_SHOT_MAX = 192, AWK_ZONE_MAX = 40, AWK_LATER_MAX = 96, AWK_FX_MAX = 96, AWK_ARC_MAX = 48;
 const AWK_END = { none: 0, blast: 1, spore: 2, ice: 3 };   // 飛ぶものが止まったとき (はじける・毒の雲・はじけて凍らせる)
