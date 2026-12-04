@@ -21,7 +21,7 @@
             フラグメント 1 つに共鳴 FRAG_COST は変わらない (出る数の合計は同じ。早く削れるだけ)。共鳴を使い切ったら削りきりの締め
      削りきり … CRYSTAL_END_N 回以上続けて削って共鳴を使い切ったら、締めの一撃
    - 音は武器の種類や数によらず「キン」と、一片が割れる音・削りきった音だけ (game/sound.js の sndCrystal。素材の水晶の削る音・擦れる音は鳴らさない)
-   - 展望 (まだ作らない): 星核の武器で大水晶を壊すと、次のステージへ進める。壊れたときは crystalBreak が呼ばれる
+   - 星核砲 (game/cannon.js) で大水晶を砕くと、次の星へ旅立てる。壊れたときは crystalBreak → cannonCrystalBroke (旅立ちの画面)
    描画は render/base.js の drawCrystalArt と render/crystal-fx.js (かけら・光・波) (絵は svg/base.js の base/crystal・base/crystal_crack・base/crystal_broken)
    ========================================================= */
 
@@ -109,7 +109,7 @@ function crystalFeel(x, y, f, now){
   return b;
 }
 
-// 壊れた: 破片を飛ばして知らせる。次のステージへ進むのはまだ作らない (展望: CLAUDE.md「大水晶と次のステージ」)
+// 壊れた: 破片を飛ばして知らせ、少しあとに旅立ちの画面 (game/cannon.js)
 function crystalBreak(now){
   state.crystalHp = 0;
   crystal.brokeAt = now;
@@ -121,6 +121,7 @@ function crystalBreak(now){
   }
   crystalFxChip(CRYSTAL_X, CRYSTAL_Y + 1, 2, now);
   sndBreak(m, CRYSTAL_X, CRYSTAL_Y);
-  sndDiscover();   // 次のステージができたら、そちらの演出に
+  sndDiscover();
   saveState();
+  cannonCrystalBroke(now);
 }

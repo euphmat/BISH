@@ -252,7 +252,10 @@ function boot(){
     FOSSILS, FOS_BY_KEY, FOS_HOME, FOS_PARTS, FOS_FULL, FOS_EVERY, FOS_WAKE_MUL, fosMask, fosCount, fosDone, fosAllDone, fosMul, fosPow, fossil, fossilFound, fossilWake, biomeAt,
     sonar, SONAR_MAX, fosBot, MUS_DY, setMuseum, get museumOpen(){ return museumOpen; }, renderMuseum,
     NEWS, NEWS_TAGS, setNews, setSettings, get newsOpen(){ return newsOpen; }, get settingsOpen(){ return settingsOpen; },
-    upFx, upgradeFx, spawnUpgradeFx, panelShown, panelEl, panelGo, PANEL_GROUPS, PANEL_ITEMS, PANEL_BRIEF, SHEET_MQ, setSheet, updateHUD, SUB_SKILLS, SKILL_KEYS, PRIO_N, PRIO_VAL, PRIO_RETRY, MAT_LEFT, subSkillBuy, canBuySkill, subSkillCount, subPrioSet, subPrioReady, subTakes, setSkillModal, renderSkillModal, get skillOpen(){ return skillOpen; } };})()`,
+    upFx, upgradeFx, spawnUpgradeFx, panelShown, panelEl, panelGo, PANEL_GROUPS, PANEL_ITEMS, PANEL_BRIEF, SHEET_MQ, setSheet, updateHUD, SUB_SKILLS, SKILL_KEYS, PRIO_N, PRIO_VAL, PRIO_RETRY, MAT_LEFT, subSkillBuy, canBuySkill, subSkillCount, subPrioSet, subPrioReady, subTakes, setSkillModal, renderSkillModal, get skillOpen(){ return skillOpen; },
+    volt, voltArcs, prism, mirrors, moss, mossFly, updateMoss, mossClear, mirrorsClear, SHIP_POW, hammer, hammerR, hammerHead, MOSS_MAX,
+    cannon, cannonLv, cannonDone, cannonCost, cannonBuild, cannonFire, updateCannon, cannonArmed, starTravel, starNext, STAGE, STARS, STAR, CYBER, PLANET_NAME, PLANET_KEY,
+    CANNON_COST, CANNON_CHARGE, CANNON_DMG, CANNON_CD, CANNON_X, CANNON_Y, crystalAlive, crystalBreak, fragReady, setTravel, get travelOpen(){ return travelOpen; }, drawCannon, cyberPx, BIOMES };})()`,
     context, { filename: "bish-bundle.js" });
   let t = 0;
   // ms = 画面のリフレッシュの間隔 (省くと 60Hz)
@@ -355,7 +358,7 @@ const hpNotInt = () => { let n = 0; for (let i = 0; i < G.NCELL; i++) if (G.ORIG
       if (typeof e[ak] !== "number" || !isFinite(v) || (!["radius", "roll"].includes(ak) && !Number.isInteger(ak === "hz" ? v * 2 : v)) || v < e[ak]){ bad.push(`${k} Lv${lv}: 覚醒の ${ak} = ${v}`); break; }
     }
     // 飛び道具: 銃口と弾の性能がある
-    if (e.shot && !(Array.isArray(e.muzzles) && e.muzzles.length && (e.shot.speed > 0 || ["ray", "boom"].includes(e.shot.mode)) && G.SFX[e.shot.snd] && e.shot.range > 0 && e.shot.r > 0 && Number.isInteger(e.count))) bad.push(`${k}: 飛び道具の muzzles / shot / count`);
+    if (e.shot && !(Array.isArray(e.muzzles) && e.muzzles.length && (e.shot.speed > 0 || ["ray", "boom", "prism"].includes(e.shot.mode)) && G.SFX[e.shot.snd] && e.shot.range > 0 && e.shot.r > 0 && Number.isInteger(e.count))) bad.push(`${k}: 飛び道具の muzzles / shot / count`);
     if ("enHits" in e) bad.push(`${k}: 耐久は装備ごとに使わない (enHits は廃止。掘っている間の ENERGY_WORK だけ: data/ship.js)`);
     (e.dmg || []).forEach((d, i) => {
       if (!Number.isInteger(d) || d < 1) bad.push(`${k} Lv${i + 1}: 威力 ${d}`);
@@ -772,6 +775,10 @@ if (!QUICK){
       p.x = G.CRYSTAL_X; p.y = G.CRYSTAL_Y; B.step(2);
       check(st === 3 && broke && Math.hypot(p.x - G.CRYSTAL_X, p.y - G.CRYSTAL_Y) < 1, `削った割合でひびが増え (${(G.CRYSTAL_CRACKS[2] * 100).toFixed(0)}% で ${st} 本)、HP が 0 になると壊れて通り抜けられる`);
       const goneP = G.cpanel.shown;
+      // 砕けると少しあとに旅立ちの画面が出る (ここでは閉じて、大水晶をもとに戻す。旅立ちは「星核砲と次の星」で)
+      const toTravel = G.cannon.broke && G.cannon.travelAt > 0;
+      G.cannon.travelAt = 0; G.cannon.broke = false; G.setTravel(false);
+      check(toTravel, "大水晶が砕けると、少しあとに次の星への旅立ちの画面が出る");
       G.state.crystalHp = hp0 - d; G.state.fragCharge = 0;
       // 表示板: 武器を当てていなくても、基地が見えている間はいつも出る (削れる数 0 でも)。数が変わると焼き直す。壊れたら出さない
       p.x = G.BASE_X; p.y = G.BASE_Y - 60; B.step(30);
@@ -1017,7 +1024,7 @@ if (!QUICK){
   const tileCls = k => (B.els["ut-" + k] || {}).className || "";
   // タイルに「そろった」の印 (▲) があるか (now = いま強化できる / soon = 帰ればできる)
   const tabDot = (attr, k) => /\b(now|soon)\b/.test(tileCls(k));
-  const TILES = Object.keys(G.EQUIPS).concat("hull", "cargo", "coat", "boost", "subs", G.SKILL_KEYS.map(k => "sk_" + k), G.FAC_KEYS, "out0", "out1", "out2");
+  const TILES = Object.keys(G.EQUIPS).concat("hull", "cargo", "coat", "boost", "subs", G.SKILL_KEYS.map(k => "sk_" + k), G.FAC_KEYS, "out0", "out1", "out2", "cannon");
   // タブ: 6 つのジャンル (アイコンと名前)。タブを押すと、そのジャンルのタイルだけが並ぶ
   const genre = k => B.fire("panelGenre", "click", { target: fakeEl("[data-genre]", { genre: k }) });
   const genreOn = k => new RegExp(`class="pf g-${k} on"[^>]*data-genre="${k}"`).test(B.els.panelGenre._html || "");
@@ -1565,7 +1572,7 @@ if (!QUICK){
     const W = G.state.wlv, w0 = Object.assign({}, W), eq0 = Object.assign({}, G.state.equip), own0 = Object.assign({}, G.state.owned), mats0 = Object.assign({}, G.state.mats);
     const tab0 = G.state.tab, px0 = p.x, py0 = p.y, ang0 = p.angle;
     goBase();
-    for (const k of ["gun_water", "gun_sand", "bomb_mushroom", "ray_ice", "boom_coral", "gun_snow", "bot_worm", "bomb_fruit"]){
+    for (const k of ["gun_water", "gun_sand", "bomb_mushroom", "ray_ice", "boom_coral", "gun_snow", "bot_worm", "bomb_fruit", "drill_copper", "ray_prism", "bomb_moss", "hammer_bedrock"]){
       const e = E[k], m = Object.keys(e.cost)[0];
       G.state.mats[m] = e.cost[m]; tab(k);
       const listed = (B.els.tabBody._html || "").includes(e.name) && B.els.udBuyText._text === "制作" && !buyOff();
@@ -2286,11 +2293,11 @@ if (!QUICK){
       const st = runSub(60 * 3);
       check(sumMats() > m0 && sub.rescues === r0 && sub.warps === w0_ && st.maxOv < 0.5, `ブレードだけのサブ機も、翼を向けて掘って帰る (3 分で ${sumMats() - m0} 個)`);
     }
-    // 3b) 飛び道具だけ (ユーザーの指示で足した武器): 水鉄砲 → サンドガン。機首を向けて、前のブロックを撃って掘る
+    // 3b) 飛び道具だけ (ユーザーの指示で足した武器): 水鉄砲 → サンドガン …・掘り進んだ先の素材の武器 (導線ドリル・プリズム砲・岩盤ハンマー)。機首を向けて、前のブロックを撃って掘る
     G.unequipSlot("wing", Sb.equip);
-    for (const [k, slot] of [["gun_water", "nose"], ["gun_sand", "wing"], ["ray_ice", "nose"], ["boom_coral", "wing"], ["gun_snow", "wing"]]){
+    for (const [k, slot] of [["gun_water", "nose"], ["gun_sand", "wing"], ["ray_ice", "nose"], ["boom_coral", "wing"], ["gun_snow", "wing"], ["drill_copper", "nose"], ["ray_prism", "nose"], ["hammer_bedrock", "wing"]]){
       S.owned[k] = true; W[k] = 20; G.equipItem(k, slot, Sb.equip);
-      const shotN = () => G.shots.fired + G.frost.hits + G.rang.thrown + G.snowB.thrown, m0 = sumMats(), r0 = sub.rescues, w0_ = sub.warps, f0 = shotN();
+      const shotN = () => G.shots.fired + G.frost.hits + G.rang.thrown + G.snowB.thrown + G.volt.fired + G.prism.fired + G.hammer.hits, m0 = sumMats(), r0 = sub.rescues, w0_ = sub.warps, f0 = shotN();
       const st = runSub(60 * 3);
       check(sumMats() > m0 && shotN() > f0 && sub.rescues === r0 && sub.warps === w0_ && st.maxOv < 0.5,
         `${G.EQUIPS[k].name}だけのサブ機も、前のブロックを撃って掘って帰る (3 分で ${sumMats() - m0} 個・${(shotN() - f0).toLocaleString()} 発)`);
@@ -2552,6 +2559,86 @@ if (!QUICK){
   }
 }
 
+/* 星核砲と次の星 (ユーザーの指示: 星核で組み上げ・大水晶を撃ち抜く・基地ごと次の星へ。次の星はサイバーパンク)。
+   新しいゲームを別に起こして、組み上げ → 撃つ → 砕く → 旅立つ → 次の星で起動する、まで */
+{
+  const snap = Object.assign({}, store), log0 = consoleLog.length;
+  for (const k in store) delete store[k];
+  const B1 = boot(), G1 = B1.G, S = G1.state;
+  B1.fire("startBtn", "click", {}); B1.step(2);
+  // 組み上げ: 宇宙基地でだけ・星核で 1 段ずつ
+  const core = G1.CANNON_COST.reduce((a, c) => a + (c.core || 0), 0);
+  S.mats.core = core;
+  G1.base.docked = false; const outside = !G1.cannonBuild(); G1.base.docked = true;
+  let n = 0;
+  while (n < 20 && G1.cannonBuild()) n++;
+  check(outside && n === G1.CANNON_COST.length && G1.cannonDone() && !S.mats.core && G1.cannonCost() === null && G1.CANNON_COST.every(c => Object.keys(c).join() === "core"),
+    `星核砲: 宇宙基地でだけ・星核 ${core} 個で ${n} 段組み上がる (基地の外では組めない)`);
+  // 撃つ: 入港中に共鳴が CANNON_CHARGE あれば CANNON_CD 秒ためて 1 発 (大水晶に 威力 − 装甲・同じ数のフラグメント)
+  const rest = 5;
+  S.fragCharge = G1.CANNON_CHARGE * G1.FRAG_COST + rest;
+  const hp0 = G1.crystalAlive() ? S.crystalHp : G1.CRYSTAL_HP, fn0 = G1.crystal.fragN, c0 = B1.calls.n;
+  B1.step(Math.ceil(G1.CANNON_CD * 60) + 40);
+  G1.drawCannon(B1.now());
+  const shot = hp0 - S.crystalHp;
+  check(G1.cannon.shots === 1 && shot === G1.crystalDmg(G1.CANNON_DMG) && S.fragCharge === rest && G1.crystal.fragN - fn0 === G1.CANNON_CHARGE && B1.calls.n > c0 && !B1.calls.bad.length,
+    `星核砲を撃つ: ${G1.CANNON_CD} 秒ためて大水晶に ${shot.toLocaleString()} (共鳴 ${G1.CANNON_CHARGE} → フラグメント ${G1.CANNON_CHARGE})・足りなくなると止まる (大水晶 ${Math.ceil(G1.CRYSTAL_HP / shot)} 発分)`);
+  // 砕く → 旅立ちの画面 → 次の星へ (積み荷は倉庫へ・星核砲と大水晶は新しく)
+  S.crystalHp = 100; S.fragCharge = G1.CANNON_CHARGE * G1.FRAG_COST;
+  S.cargo = { stone: 7 }; S.mats.stone = 3; S.lv = 9; S.frag = 1234;
+  B1.step(Math.ceil(G1.CANNON_CD * 60) + 40);
+  const broke = !G1.crystalAlive() && G1.cannon.broke;
+  B1.step(60 * 3);
+  const opened = G1.travelOpen;
+  let reloaded = 0;
+  const went = G1.starTravel(() => { reloaded++; }), sv = JSON.parse(store[G1.SAVE_KEY] || "{}");
+  check(broke && opened && went && reloaded === 1 && sv.stage === 1 && sv.cannon === 0 && sv.crystalHp === null && sv.mats.stone === 10 && !Object.keys(sv.cargo).length && sv.lv === 9 && sv.frag >= 1234 && !store[G1.PLANET_KEY],
+    "大水晶が砕けると旅立ちの画面・次の星へ: 積み荷は倉庫へ、レベル・フラグメントはそのまま、星核砲と大水晶と惑星は新しく"
+    + (broke && opened && went ? "" : ` (砕けた ${broke}・画面 ${opened}・旅立ち ${went})`));
+  // 次の星 (ネオンの星) で起動: 地形が違う・しくみ (ブロック数・洞窟の水・基地のすきま) は同じ・サブ機は 2 機まで
+  const B2 = boot(), G2 = B2.G;
+  B2.fire("startBtn", "click", {}); B2.step(3);
+  let air = 0, wet = 0, diff = 0, top = Infinity, inside = 0;
+  for (let i = 0; i < G2.NCELL; i++){
+    if (G2.BACK[i] && !G2.ORIG[i]) air++;
+    if (G2.BACK[i] && G2.ORIG[i] === G2.MAT_ID.water) wet++;
+    if (G2.ORIG[i] !== G.GEN[i]) diff++;
+  }
+  {
+    const x0 = G2.w2g(G2.BASE_X - G2.BASE_HALF_W - 40), x1 = G2.w2g(G2.BASE_X + G2.BASE_HALF_W + 40), y0 = G2.w2g(G2.BASE_Y + G2.BASE_TOP - 40), y1 = G2.w2g(G2.BASE_Y + G2.BASE_LOW + 8 * G2.BS);
+    for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++){
+      if (!G2.blockAlive(gx, gy)) continue;
+      top = Math.min(top, G2.g2w(gy));
+      if (G2.g2w(gy) < G2.BASE_Y + G2.BASE_LOW) inside++;
+    }
+  }
+  const gap = (top - (G2.BASE_Y + G2.BASE_LOW)) / G2.BS;
+  check(G2.STAGE === 1 && G2.CYBER && G2.PLANET_NAME !== G.PLANET_NAME && G2.BIOMES[0].name !== G.BIOMES[0].name && G2.state.mats.stone === 10 && G2.state.lv === 9 && G2.state.frag >= 1234 && G2.crystalAlive() && G2.state.crystalHp === G2.CRYSTAL_HP && !G2.cannonLv() && G2.atBase() && G2.subLimit() === 2 && !G2.starNext(),
+    `${G2.PLANET_NAME}: 宇宙基地から始まる・倉庫とレベルはそのまま・大水晶は無傷・サブ機は ${G2.subLimit()} 機まで (次の星はまだ無い)`);
+  check(G2.PLANET_TOTAL >= BUDGET.planetBlocks[0] && G2.PLANET_TOTAL <= BUDGET.planetBlocks[1] && diff > G2.NCELL * 0.05 && !air && wet > 1000 && G2.water.len === 0 && !inside && gap >= 0.5 && gap <= 4,
+    `${G2.PLANET_NAME}の地形: ブロック ${G2.PLANET_TOTAL.toLocaleString()}・はじまりの星と ${(diff / G2.NCELL * 100).toFixed(0)}% 違う・洞窟は水で満ちて流れない (${wet.toLocaleString()})・基地と地面のすきま ${gap.toFixed(1)} ブロック`);
+  // サイバーパンクの見た目: 全部の素材の回路の板の色が正しい・ネオンの色がある・描いても NaN が無い
+  let badPx = 0, mats = 0;
+  for (let m = 1; m < G2.MATS.length; m++){
+    const M = G2.MATS[m]; if (!M) continue;
+    mats++;
+    if (!M.cyN || !M.cyD || !M.cyHi) { badPx++; continue; }
+    const fn = G2.cyberPx(m);
+    for (let f = 0; f < (M.key === "water" ? 4 : 1); f++) for (let y = 0; y < 128; y += 3) for (let x = 0; x < 128; x += 3){
+      const c = fn(x, y, f);
+      if (!(c.length === 3 && c.every(v => Number.isFinite(v) && v >= 0 && v <= 255.5))) badPx++;
+    }
+  }
+  G2.setZoom(1.1);
+  const d0 = B2.calls.n; G2.draw(B2.now() + 16); const dn = B2.calls.n - d0;
+  G2.setZoom(0.08); G2.draw(B2.now() + 32);
+  const warns = consoleLog.slice(log0).filter(([l]) => l !== "log");
+  check(!badPx && mats === G2.MAT_LIST.length && dn > 50 && !B2.calls.bad.length && !warns.length,
+    `${G2.PLANET_NAME}はネオンの回路の板: 素材 ${mats} 種の色はどれも正しい・描画命令 ${dn.toLocaleString()} 回で NaN なし${warns.length ? ` (警告: ${warns.map(w => w[1]).join(" | ")})` : ""}`);
+  for (const k in store) delete store[k];
+  Object.assign(store, snap);
+}
+
 /* ===== 7. 重さ ===== */
 head("7. 重さ (いちばん描くものが多い「地中」で計る)");
 {
@@ -2656,6 +2743,31 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
       G.shotsClear(); G.throwsClear(); G.frostClear();
     }
     G.state.wlv = wlvKeep; Object.assign(G.state.equip, eqKeep); p.x = px; p.y = py;
+  }
+  // 掘り進んだ先の素材の武器 (導線ドリル + 岩盤ハンマー + 苔の灯 / プリズム砲) を最大の段で: 電気・跳ね返る光線・苔の灯・回るハンマー。描画も
+  {
+    const px = p.x, py = p.y, wlvKeep = Object.assign({}, G.state.wlv), eqKeep = Object.assign({}, G.state.equip), ownKeep = Object.assign({}, G.state.owned);
+    const v0 = G.volt.cells, h0 = G.hammer.hits, m0 = G.moss.planted, r0 = G.prism.bounces;
+    let t = 130000, mostM = 0, worst = 0, dworst = 0, dnMax = 0;
+    for (const [nose, x, M] of [["drill_copper", -900, 600], ["ray_prism", 900, 600]]){
+      { let y = 6000; while (G.locationAt(x, y).depth < depthAt) y -= 12; p.x = x; p.y = y; }   // (惑星の下の側: 地表の上の側で計る落とし物の点検の地形を変えない)
+      for (const k of [nose, "hammer_bedrock", "bomb_moss"]){ G.state.owned[k] = true; G.state.wlv[k] = G.weaponMaxLv(G.EQUIPS[k]); G.equipItem(k); }
+      key("w", true);
+      const t1 = performance.now();
+      for (let i = 0; i < M; i++, t += 16.7){
+        G.updatePlayer(1 / 60, t); G.updateBase(1 / 60, t); G.updateCargo(1 / 60, t); G.updateDrill(1 / 60, t); G.updateBlade(1 / 60, t); G.updateGun(1 / 60, t); G.updateBot(1 / 60, t); G.updateBomb(1 / 60, t); G.updateMoss(1 / 60, t); G.updateDrops(1 / 60, t);
+        mostM = Math.max(mostM, G.moss.n + G.mossFly.n);
+        G.state.hp = 1e6;   // (苔の灯の回復は耐久の上限までにするので、計測用の大きな耐久を毎回戻す)
+      }
+      key("w", false);
+      worst = Math.max(worst, (performance.now() - t1) / M);
+      G.draw(t);
+      const c0 = B.calls.n, t2 = performance.now(); G.draw(t + 16); dworst = Math.max(dworst, performance.now() - t2); dnMax = Math.max(dnMax, B.calls.n - c0);
+    }
+    check(worst < BUDGET.updateMs && G.volt.cells > v0 && G.hammer.hits > h0 && G.moss.planted > m0 && G.prism.bounces > r0 && mostM <= G.MOSS_MAX + 128 && dnMax < BUDGET.drawCallsDetail && dworst < 8,
+      `掘り進んだ先の素材の武器 (最大の段: 電気が走った ${(G.volt.cells - v0).toLocaleString()}・ハンマー ${(G.hammer.hits - h0).toLocaleString()} 回・苔の灯 ${G.moss.planted - m0}・光線の反射 ${(G.prism.bounces - r0).toLocaleString()}) ${worst.toFixed(3)}ms / フレーム・描画命令 ${dnMax.toLocaleString()} 回・JS ${dworst.toFixed(2)}ms`);
+    G.state.wlv = wlvKeep; Object.assign(G.state.equip, eqKeep); for (const k in G.state.owned) if (!(k in ownKeep)) delete G.state.owned[k];
+    p.x = px; p.y = py; G.shotsClear(); G.bombsClear(); G.throwsClear(); G.frostClear(); G.mossClear(); G.mirrorsClear();
   }
   // 覚醒の追加効果 (ユーザーの指示: 覚醒 3・6・最大で攻撃の追加効果): 上の 4 つの計測 (全部の武器を最大の段) で、どの武器も 3 段の効果がどれも出たか
   {
@@ -3352,6 +3464,7 @@ head("10. バランス (星核までの道のり)");
   G.BOOST.forEach(c => add(c.cost));
   for (let k = 0; k < G.OUT_NAMES.length; k++) G.OUT_COST.forEach(add);   // 増設基地 3 つ
   for (const f of Object.values(G.FACILITIES)) f.up.forEach(add);
+  G.CANNON_COST.forEach(add);   // 星核砲 (星核)
   const shares = Object.keys(need).map(m => [m, need[m] / (supply[m] || 0)]).sort((a, b) => b[1] - a[1]);
   const name = m => G.MATS[G.MAT_ID[m]].name, over = shares.filter(([, r]) => !(r <= BUDGET.costShare));
   check(!over.length, over.length ? `使う素材が星にある量の ${BUDGET.costShare * 100}% を超える: ${over.map(([m, r]) => `${name(m)} ${(r * 100).toFixed(0)}% (使う ${need[m].toLocaleString()} / 星 ${(supply[m] || 0).toLocaleString()})`).join("・")}`

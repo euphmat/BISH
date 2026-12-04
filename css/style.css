@@ -730,6 +730,8 @@ body.rescuing #riskEdge { opacity:1; background:radial-gradient(ellipse at cente
 .uw-svg { width:26px; height:20px; display:block; flex:none; }
 /* サブ機 (持っている機体の様子。押すとその装備) */
 .ud-subs { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
+.ud-travel { width:100%; height:38px; border-radius:8px; border:1px solid #ff4fd8; color:#ffe6fb; font-weight:800; letter-spacing:.14em; cursor:pointer;
+  background:linear-gradient(90deg, rgba(255,79,216,.28), rgba(0,240,255,.22)); box-shadow:0 0 14px rgba(255,79,216,.35); }
 .ud-subs:empty { display:none; }
 .ud-subs .sub-row { min-height:34px; padding:4px 8px 4px 5px; text-align:left; }
 /* サブ機のスキル (優先採掘): サブ機ごとの行 = 番号・優先の素材 3 つ・設定。押すと設定の画面 (ui/sub-skill.js) */
@@ -896,6 +898,27 @@ svg.unk { filter:brightness(0) drop-shadow(0 0 1.4px rgba(199,155,255,.95)); }
 .nw-dot { position:absolute; top:-2px; right:-2px; width:9px; height:9px; border-radius:50%; background:var(--cyan); box-shadow:0 0 8px var(--cyan); pointer-events:none; }
 .nw-dot[hidden] { display:none; }
 
+/* ---------- 旅立ち (ui/travel.js。星核砲で大水晶を砕いたあと) ---------- */
+#travelOverlay { position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:radial-gradient(ellipse at 50% 40%, rgba(40,10,60,.55), rgba(0,0,0,.86) 70%); z-index:61; }
+#travelOverlay.open { display:flex; }
+.travel-card { width:360px; max-width:90%; display:flex; flex-direction:column; align-items:center; padding:22px 24px 18px; text-align:center; }
+.tv-art { width:180px; height:180px; margin:-4px 0 6px; }
+.tv-star { width:100%; height:100%; display:block; }
+#travelOverlay.open .tv-star { animation:tvSpin 40s linear infinite; }
+.tv-from { font-size:12px; letter-spacing:.12em; color:var(--dim); }
+.tv-arrow { width:2px; height:18px; margin:6px 0; background:linear-gradient(var(--dim), var(--cyan)); }
+.tv-name { font-size:22px; font-weight:800; letter-spacing:.16em; color:var(--cyan); text-shadow:0 0 14px rgba(125,249,255,.55); margin-bottom:16px; }
+.travel-card.cyber .tv-name { color:#ff4fd8; text-shadow:0 0 6px #ff4fd8, 0 0 22px rgba(255,79,216,.6), 2px 0 0 rgba(0,240,255,.7); }
+.travel-card.cyber .tv-arrow { background:linear-gradient(var(--dim), #ff4fd8); }
+.tv-btns { display:flex; gap:10px; width:100%; }
+.tv-btn { flex:1; height:42px; border-radius:8px; border:1px solid var(--line-2); background:rgba(125,249,255,.06); font-size:14px; font-weight:700; letter-spacing:.1em; cursor:pointer; }
+.tv-btn.go { border-color:var(--gold); color:#1a1200; background:linear-gradient(#ffe36a, #ffb81f); box-shadow:0 0 18px rgba(255,214,10,.35); }
+.tv-btn.go[hidden] { display:none; }
+.tv-btn:hover { filter:brightness(1.12); }
+.travel-card.go { animation:tvGo .9s ease-in forwards; }
+@keyframes tvSpin { to { transform:rotate(360deg); } }
+@keyframes tvGo { to { transform:scale(.2); opacity:0; filter:brightness(3); } }
+
 /* ===== サブ機・フラグメント (game/sub.js・game/crystal.js) ===== */
 /* HUD のサブ機の行 (4 機まで。2 列に並べる。1 機だけなら 1 列): 番号・様子・耐久 (緑)・積み荷 (金) */
 .sub-rows { display:grid; grid-template-columns:1fr 1fr; gap:3px; }
@@ -961,8 +984,9 @@ svg.unk { filter:brightness(0) drop-shadow(0 0 1.4px rgba(199,155,255,.95)); }
 .mu-wt { display:flex; flex:1; justify-content:space-between; align-items:baseline; font-size:14px; font-weight:700; letter-spacing:.06em; color:#f3ead2; }
 .mu-wt b { color:#ffd27a; font-variant-numeric:tabular-nums; }
 @media (max-width: 560px){ .mu-list { grid-template-columns:1fr; } }
-/* 動きを減らす設定 (OS): 強化の画面の流れる・はねる動きを止める (強化の演出は ui/upgrade-fx.js が自分で控えめにする) */
+/* 動きを減らす設定 (OS): 強化の画面の流れる・はねる動き・旅立ちの星の回転を止める (強化の演出は ui/upgrade-fx.js が自分で控えめにする) */
 @media (prefers-reduced-motion: reduce){
   .uc-btn.big.hold, #mPanelDot.now { animation:none; }
   .ptab, .ptab:active, .sc-ship, .ship-card:hover .sc-ship { transition:none; transform:none; }
+  #travelOverlay.open .tv-star { animation:none; }
 }

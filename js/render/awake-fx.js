@@ -15,6 +15,8 @@ const AWK_FX_ART = [
   ["fx/awk_blizzard", 16, 0, 0], ["fx/awk_rain", 16, 2, 0], ["fx/awk_drum", 16, 0, 1], ["fx/awk_acid", 2.2, 1, 0], ["fx/awk_quake", 16, 0, 0],
   ["fx/awk_rock", 3.8, 0, 0], ["fx/awk_crack", 16, 0, 1], ["fx/awk_juice", 16, 0, 0], ["fx/awk_gold", 16, 0, 1], ["fx/awk_goldfruit", 10, 0, 1],
   ["fx/awk_pod", 3.2, 0, 0], ["fx/awk_petal", 16, 0, 0], ["fx/awk_acidhit", 14, 0, 0], ["fx/sand_puff", 9, 0, 0],
+  ["fx/awk_volt", 16, 0, 1], ["fx/awk_prism", 16, 0, 1], ["fx/awk_afterglow", 16, 0, 1], ["fx/awk_meteor", 4, 1, 0], ["fx/awk_crater", 16, 0, 0],
+  ["fx/awk_sprout", 16, 0, 0], ["fx/awk_swing", 16, 0, 1],
 ];
 const awkFxBaked = new Array(AWK_FX_ART.length).fill(null);
 // 番号 f の焼いた絵 (はじめて使うときに焼く。小さい絵ほど高い倍率で)

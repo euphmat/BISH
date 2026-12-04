@@ -8,6 +8,7 @@
    - 装着中は刃が常に回り、切っている間は速く回る。描画は render/art.js の EQUIP_ART.blade_leaf
    - はじめは遅く、覚醒すると刃が大きく (当たりの円の半径 = weaponStat(e, "radius")。絵も blade.size 倍で描く)、速く (weaponStat(e, "hz")) なる。刃の回る速さも合わせる
    - 船 (自機 / サブ機: game/sub.js) ごとに刃の状態を持つ (bladeStep。自機は blade)
+   - 岩盤ハンマー (kind hammer) も同じ受け口・同じ入れ物で、game/hammer.js の hammerStep が動かす
    ========================================================= */
 
 // 船ごとに1つ (自機は blade、サブ機は game/sub.js が bladeMake で作る)
@@ -19,6 +20,7 @@ const bladeMake = () => ({
   contactX: 0, contactY: 0, contactMat: 0, contactI: -1,   // 切っている点 (火花を出す場所・削る音)
   sparkT: 0,
   hitN: 0,                   // このフレームに当てた回数 (音)
+  big: 0, reach: 1,          // 岩盤ハンマー: 大振りの残りの秒と、いまの輪の倍率 (game/hammer.js)
 });
 const blade = bladeMake();
 
@@ -26,6 +28,7 @@ const blade = bladeMake();
 function bladeStep(c, dt, now, sound){
   const e = equipOf(c.eq(), "wing"), w = c.blade, b = c.body;
   w.on = false; w.hitN = 0;
+  if (e && e.kind === "hammer"){ hammerStep(c, e, dt, now, sound); return; }   // 岩盤ハンマー (同じ入れ物を使う: game/hammer.js)
   if (e && e.kind === "blade"){
     const live = c.live(), dmg = weaponDmg(e), hz = weaponStat(e, "hz"), n0 = hitCount(w, hz, dt), n = live ? n0 : 0, rad = weaponStat(e, "radius");
     w.size = rad / e.radius;

@@ -289,6 +289,20 @@
     </div>
   </div>
 
+  <!-- ================= 旅立ち (ui/travel.js。星核砲で大水晶を砕いたあと) ================= -->
+  <div id="travelOverlay">
+    <div class="travel-card plate" id="travelCard" role="dialog" aria-modal="true" aria-labelledby="travelName">
+      <div class="tv-art" id="travelArt"></div>
+      <div class="tv-from" id="travelFrom"></div>
+      <div class="tv-arrow" aria-hidden="true"></div>
+      <h3 class="tv-name" id="travelName"></h3>
+      <div class="tv-btns">
+        <button id="travelLater" class="tv-btn sub">あとで</button>
+        <button id="travelGo" class="tv-btn go">旅立つ</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ================= SETTINGS POPUP ================= -->
   <div id="settingsOverlay">
     <div class="settings-card plate" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
@@ -349,11 +363,13 @@
 <script src="js/svg/awake-equip.js"></script>
 <script src="js/svg/awake-nature.js"></script>
 <script src="js/svg/awake-fx.js"></script>
+<script src="js/svg/equip-deep.js"></script>
 <script src="js/svg/materials.js"></script>
 <script src="js/svg/ui.js"></script>
 <script src="js/svg/base.js"></script>
 <script src="js/svg/outpost.js"></script>
 <script src="js/svg/fossil.js"></script>
+<script src="js/svg/cannon.js"></script>
 <script src="js/data/materials.js"></script>
 <script src="js/data/planet.js"></script>
 <script src="js/data/equipment.js"></script>
@@ -388,12 +404,18 @@
 <script src="js/game/fossil.js"></script>
 <script src="js/game/fossil-bot.js"></script>
 <script src="js/game/awake.js"></script>
+<script src="js/game/volt.js"></script>
+<script src="js/game/prism.js"></script>
+<script src="js/game/moss.js"></script>
+<script src="js/game/hammer.js"></script>
+<script src="js/game/cannon.js"></script>
 <script src="js/game/sub.js"></script>
 <script src="js/game/drops.js"></script>
 <script src="js/game/water.js"></script>
 <script src="js/game/sound.js"></script>
 <script src="js/render/art.js"></script>
 <script src="js/render/art-nature.js"></script>
+<script src="js/render/art-deep.js"></script>
 <script src="js/render/awake-fx.js"></script>
 <script src="js/render/block-tex.js"></script>
 <script src="js/render/blocks.js"></script>
@@ -404,6 +426,7 @@
 <script src="js/render/base.js"></script>
 <script src="js/render/outpost.js"></script>
 <script src="js/render/museum.js"></script>
+<script src="js/render/cannon.js"></script>
 <script src="js/render/crystal-fx.js"></script>
 <script src="js/render/crystal-panel.js"></script>
 <script src="js/render/sub.js"></script>
@@ -423,6 +446,7 @@
 <script src="js/ui/equip-modal.js"></script>
 <script src="js/ui/cargo-modal.js"></script>
 <script src="js/ui/sub-skill.js"></script>
+<script src="js/ui/travel.js"></script>
 <script src="js/ui/ui-sound.js"></script>
 <script src="js/ui/mobile.js"></script>
 <script src="js/game/loop.js"></script>

@@ -19,8 +19,41 @@
    ========================================================= */
 
 const BS = 24;               // ブロック1辺 (ワールド単位)
-const PLANET_NAME = "はじまりの星";
-const PLANET_SEED = 7;
+/* 星 (ステージ。ユーザーの指示: 星核砲で大水晶を砕くと、基地ごと次の星へ旅立つ。game/cannon.js の starTravel)
+   いまの星は state.stage (0 = はじまりの星)。しくみ (素材・地方・地層) は同じで、地形 (シード) と見た目 (theme) が変わる
+     theme "cyber" = サイバーパンク (ユーザーの指示: かなり変えて・デザイン性を): ブロックはネオンの回路の板 (render/block-tex.js の cyberPx)、
+                     縁はネオンの線 (render/blocks.js)、空は紫の宙域とネオンの格子 (render/draw.js)、大気はマゼンタとシアン
+     biomes = 地方の名前 (省くと BIOMES の名前のまま) */
+const STARS = [
+  { key: "origin", name: "はじまりの星", seed: 7, theme: "" },
+  { key: "neon", name: "ネオンの星", seed: 23, theme: "cyber",
+    biomes: ["ネオン街の広場", "ケーブルの森", "冷却塔の山脈", "廃液の湿原", "データの海", "ホログラムの林"] },
+];
+const STAGE = clamp(Math.floor(state.stage) || 0, 0, STARS.length - 1);
+const STAR = STARS[STAGE];
+const CYBER = STAR.theme === "cyber";
+const PLANET_NAME = STAR.name;
+const PLANET_SEED = STAR.seed;
+/* サイバーの星の素材の色 (CYBER のときだけ作る): cyN = 回路の光 (素材の色相のまま鮮やかに明るく。灰色・白・黒の素材は明るさでシアン → 青 → 紫) /
+   cyD = 板の地 (暗い紺に素材の色を少し) / cyRgb = 縮小画像の色 / cyHi・cyLo = 空気に面した辺のネオンの線 (render/blocks.js) */
+function cyNeon(c){
+  const r = c[0] / 255, g = c[1] / 255, b = c[2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, l = (mx + mn) / 2;
+  let h, s;
+  if (d < 0.12){ h = l > 0.66 ? 186 : l > 0.36 ? 214 : 272; s = 0.7; }
+  else {
+    h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h *= 60; s = 1;
+  }
+  const L = 0.62, C = (1 - Math.abs(2 * L - 1)) * s, X = C * (1 - Math.abs((h / 60) % 2 - 1)), m0 = L - C / 2;
+  const k = Math.floor(h / 60) % 6, rgb = [[C, X, 0], [X, C, 0], [0, C, X], [0, X, C], [X, 0, C], [C, 0, X]][k];
+  return [Math.round((rgb[0] + m0) * 255), Math.round((rgb[1] + m0) * 255), Math.round((rgb[2] + m0) * 255)];
+}
+function cyColors(M){
+  M.cyN = cyNeon(M.rgb); M.cyD = mixRgb([12, 8, 30], M.rgb, 0.2);
+  M.cyRgb = mixRgb(M.cyD, M.cyN, 0.4);
+  M.cyHi = rgbStr(M.cyN, 0.9); M.cyLo = rgbStr(M.cyN, 0.35);
+}
+if (CYBER) MATS.forEach(M => { if (M) cyColors(M); });   // (図鑑はネオンの星の見本を出すときに作る: tools/gallery.js)
 const PLANET_VER = 11;       // 生成の中身・保存の形を変えたら上げる (古い破壊ビットマップを読まない)
 const SEA = 178;             // 海面の半径 (ブロック数)。地方ごとの地形はこれを基準に上下する
 const GC = 234;              // 格子の中心 (惑星の中心のセル)
@@ -96,7 +129,10 @@ const digAt = v => { const k = Math.floor(v); return layerDug(k) >= v - k - 1e-9
 const cellAr = i => MAT_AR[ORIG[i]] + layers.press[LAYER[i]];
 // 威力 dmg で セル i に入るダメージ (1 以上の整数)。pierce = 装甲を無視する (毒。地圧は無視できない)
 // 凍っているブロック (フロストレイ) には 1.5 倍 (整数に切り捨て。威力が装甲に届かない 1 は 1 のまま)
+// SHIP_POW = 船ごと (SHIPS の番号) の武器の威力の倍率。苔の灯の覚醒「光合成」の中にいる間だけ 1 より大きい (game/moss.js)。だれの攻撃かは hitOwn (game/hitstop.js)
+const SHIP_POW = new Float32Array(5).fill(1);
 const cellDmg = (dmg, i, pierce) => {
+  if (SHIP_POW[hitOwn] !== 1) dmg = Math.round(dmg * SHIP_POW[hitOwn]);
   const d = dmg - (pierce ? layers.press[LAYER[i]] : cellAr(i));
   return d > 1 ? (FROZEN[i] ? d + (d >> 1) : d) : 1;
 };
@@ -112,6 +148,7 @@ const BIOMES = [
   { key: "ocean",  name: "さんごの海",       c: 2.35,   w: 1.15, h: th => -15 + 6 * angNoise(th, 5, 5) },
   { key: "grove",  name: "木もれ日の林",     c: -2.5,   w: 0.8,  h: th => 3 + 3 * angNoise(th, 6, 6) },
 ];
+if (STAR.biomes) BIOMES.forEach((b, i) => { b.name = STAR.biomes[i]; });   // 星ごとの地方の名前 (しくみはそのまま)
 const BIO = {}; BIOMES.forEach((b, i) => { BIO[b.key] = i; });
 
 // 方角ごとの地形を前計算 (地形の高さ・地方・海の近さ)
@@ -586,7 +623,7 @@ planetCv.width = planetCv.height = D;
 const planetCtx = planetCv.getContext("2d");
 function cellRgb(i){
   const m = ORIG[i];
-  return m && !DEAD[i] ? shade(MATS[m].rgb, LIGHT_K[lightLevel(i)] * (0.92 + hash2(i, 7, 99) * 0.16)) : null;
+  return m && !DEAD[i] ? shade(CYBER ? MATS[m].cyRgb : MATS[m].rgb, LIGHT_K[lightLevel(i)] * (0.92 + hash2(i, 7, 99) * 0.16)) : null;
 }
 function paintPlanet(){
   const img = planetCtx.createImageData(D, D), px = img.data;
@@ -621,7 +658,7 @@ function destroyCell(i){
 /* ---------- セーブ: 生まれたとき (GEN) との差のビットマップ 2 枚 (base64) ----------
    1 枚目 = 生まれたときは水以外のブロックで、いまは無いセル (壊した。水が流れ込んでいても立てる)
    2 枚目 = いま水があるセル (水は流れるので、いまの場所をそのまま持つ) */
-const PLANET_KEY = "bish-planet-v" + PLANET_VER;
+const PLANET_KEY = "bish-planet-v" + PLANET_VER + (STAGE ? "-s" + STAGE : "");   // (星ごとに分ける。はじまりの星は前の名前のまま)
 const PLANET_BYTES = Math.ceil(NCELL / 8);
 function savePlanet(force){
   if (!planetDirty && !force) return;

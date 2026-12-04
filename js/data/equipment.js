@@ -3,9 +3,9 @@
    data/equipment.js - 装備 (メインウェポン / サブウェポン / ボット / ボム) と、制作・付け替え
 
    装備は自機のスロットに付ける。スロットの種類 (type) が装備の種類 (右パネルの枠) を決める:
-     nose = メインウェポン (機首)       スターター・ドリル / 水鉄砲 (飛び道具) / フロストレイ (光線)
-     wing = サブウェポン   (両翼)       リーフブレード / サンドガン (飛び道具) / コーラルブーメラン / スノーボール (投げる)。左右の翼に1組で付く
-     bomb = ボム           (エンジンの間) 土爆弾 / マッシュルームボム (毒) / フルーツボム (種)。機体の後ろ (2つのエンジンの間) の台から、定期的にボムを後ろへまく
+     nose = メインウェポン (機首)       スターター・ドリル / 水鉄砲 (飛び道具) / フロストレイ (光線) / 導線ドリル (鉱脈に電気) / プリズム砲 (跳ね返る光線)
+     wing = サブウェポン   (両翼)       リーフブレード / サンドガン (飛び道具) / コーラルブーメラン / スノーボール (投げる) / 岩盤ハンマー (まわりを回る)。左右の翼に1組で付く
+     bomb = ボム           (エンジンの間) 土爆弾 / マッシュルームボム (毒) / フルーツボム (種) / 苔の灯 (耐久が戻る灯)。機体の後ろ (2つのエンジンの間) の台から、定期的にボムを後ろへまく
      bot  = ボット         (随伴 × 3)   クラウドボット / フラワーボット (回収) / ワームボット (もぐる)。機体には付かず、自機のまわりを飛び回る。
                                         受け口は bot / bot2 / bot3 の 3 つ (同じ装備は1つにしか付かない。種類が増えたら最大3体)
    EQUIPS の slot はスロットの「種類」。SLOTS のキーは受け口 (bot2 などは type で種類を持つ。省くとキーが種類)
@@ -22,7 +22,7 @@
           (data/ship.js の ENERGY_WORK。付ける数・強化の段によらない = 強くするほど同じ耐久でたくさん掘れる)。ボットは数えない
      up:  強化に使う素材。up[n - 1] = Lv n → n + 1 (dmg より1つ少ない)
           どれも 1 つの素材だけで強くする (下の rampCost。ドリル = 砂利 / ブレード = 葉 / ボット = 雲 / ボム = 土 /
-          水鉄砲 = 水 / サンドガン = 砂 / マッシュルームボム = キノコ)
+          水鉄砲 = 水 / サンドガン = 砂 / マッシュルームボム = キノコ … 導線ドリル = 銅鉱石 / プリズム砲 = 水晶 / 苔の灯 = 苔石 / 岩盤ハンマー = 岩盤)
      飛び道具 (shot がある装備: 水鉄砲・サンドガン) は game/gun.js。muzzles = 銃口 [前, 横] (ワールド単位。機体の中心から)、
           count = 1 度に 1 つの銃口から撃つ数。前の shot.range 以内にブロック (か大水晶) があるときだけ撃つ
    制作と強化は宇宙基地に入港している間だけ (game/base.js の atBase)
@@ -34,6 +34,7 @@
        ドリル = 攻撃速度 (hz) / ブレード = 刃の大きさ (radius) と攻撃速度 (hz) / ボット = 雷の本数 (bolts) / ボム = 1 度にまくボムの数 (count)
        フロストレイ = 貫通 (pierce) / コーラルブーメラン = 大きさと射程 (radius・reach) / スノーボール = 大きさと時間 (radius・roll) / ワームボット = 体の節 (segs) / フルーツボム = 種 (seeds)
        水鉄砲・サンドガン = 発射数 (count) / マッシュルームボム = 毒 (poison) と範囲 (radius) / フラワーボット = 回収範囲 (grabMul)
+       導線ドリル = 電気が走る数 (volt) / プリズム砲 = 反射 (bounce) / 苔の灯 = 胞子の数 (spread) / 岩盤ハンマー = 回る輪と大きさ (orbit・radius)
      覚醒する段の強化は、素材ではなくフラグメントだけで払う (AWAKE_FRAG。ユーザーの指示)。
      覚醒は惑星を深く掘り進むほど先まで開く (AWAKE_DIG。最大の覚醒は星核の手前。ユーザーの声「星核にたどり着くころに、ようやく最大の覚醒」)
 
@@ -80,6 +81,11 @@ const EQUIP_KINDS = {
   snow:  { name: "スノーボール", pop: ["#ffffff", "#c3d8f2", "#1f3350"] },
   worm:  { name: "ワームボット", pop: ["#fff0e2", "#f0a884", "#3a1a0c"] },   // (数字の色だけ。装備の種類はボット)
   fruit: { name: "フルーツボムの種", pop: ["#fff6d8", "#ff6d78", "#4a0712"] },   // (数字の色だけ)
+  // 掘り進んだ先の素材の武器 (ユーザーの指示: 銅・水晶・苔石・岩盤)
+  copper: { name: "導線ドリル", pop: ["#fff4e2", "#ffa65a", "#3d1606"] },
+  prism:  { name: "プリズム砲", pop: ["#ffffff", "#e6a8ff", "#2a0d4a"] },
+  moss:   { name: "苔の灯", pop: ["#f2ffe2", "#8fe07a", "#0f2e0a"] },
+  hammer: { name: "岩盤ハンマー", pop: ["#f1ecff", "#a99cc8", "#1c1530"] },
 };
 
 /* 強化の費用は「1 つの装備に 1 つの素材」(ユーザーの指示。たまに 2 つ)。どれも宇宙基地のまわりの地表ですぐ手に入る素材で、
@@ -330,6 +336,62 @@ const EQUIPS = {
     cost: { fossil: 40 },
     up: rampCost(9, { fossil: [5, 18] }),
   },
+
+  /* ---------- 掘り進んだ先の素材の武器 (ユーザーの指示: 使い道の無かった 銅鉱石・水晶・苔石・岩盤) ----------
+     どれも地中の深い所 (おもに地底) の素材で作る。はじまりの星の終わりに作り、次の星で本領を発揮する武器 (ユーザーの指示)
+     効果は全部ちがう: 鉱脈に電気が走る / 壁で跳ね返る光線 / 苔の灯で耐久が回復する / 機体のまわりを回るハンマー */
+  /* 導線ドリル (メインウェポン。銅): スターター・ドリルと同じように機首で削り (kind drill: game/drill.js)、voltEvery 回当てるごとに
+     削っているブロックから **同じ素材のつながったブロック** へ電気が走り、volt 個まで 威力 × voltPct % を 1 回ずつ当てる (game/volt.js)。
+     鉱脈の端をたたくと、鉱脈がまとめてはじける。覚醒で電気が走る数 (volt) が増える。強化は銅鉱石だけ */
+  drill_copper: {
+    slot: "nose", kind: "drill", popKind: "copper", art: "equip/drill_copper",
+    name: "導線ドリル",
+    desc: "銅の導線を巻いたドリル。削ったブロックから、つながった同じ素材へ電気が走り、鉱脈ごとはじけ飛ぶ。",
+    dmg: lvTable(4, 150), hz: 4, reach: 22, radius: 9,
+    volt: 8, voltEvery: 3, voltPct: 60,
+    awake: { name: "導線の長さ", key: "volt", per: 4, unit: "個" },   // 覚醒 10 で 48 個
+    cost: { copper: 180 },
+    up: rampCost(99, { copper: [2, 4] }),   // 銅鉱石だけ (石の層の奥と地底)
+  },
+  /* プリズム砲 (メインウェポン。水晶): 機首の水晶から光線を撃つ。光線は最初に当たったブロックで止まらずに **跳ね返り**、
+     bounce 回まで壁から壁へ跳ねて、跳ねるたびに当てる (1 回の光線で bounce + 1 個。game/prism.js)。跳ねるごとに虹の 7 色が変わる。
+     覚醒で跳ね返る数 (bounce) が増える。強化は水晶だけ */
+  ray_prism: {
+    slot: "nose", kind: "prism", art: "equip/ray_prism",
+    name: "プリズム砲",
+    desc: "水晶のレンズに集めた光を撃つ。光線は壁で跳ね返り、虹の色を変えながら穴の中を跳ね回る。",
+    dmg: lvTable(3, 140), hz: 3, count: 1, bounce: 3,
+    shot: { mode: "prism", range: 240, r: 3, snd: "gun/prism" },   // range = 最初の光線の長さ (跳ねるごとに PRISM_LEG ずつ足す)
+    muzzles: [[27, 0]],
+    awake: { name: "反射", key: "bounce", per: 1, unit: "回" },   // 覚醒 10 で 13 回
+    cost: { crystal: 160 },
+    up: rampCost(99, { crystal: [2, 4] }),   // 水晶だけ (地底の水晶)
+  },
+  /* 苔のボム (ボム。苔石): 土爆弾と同じようにまき (game/bomb.js)、はじけると苔の胞子を spread 個、まわりへ広く振りまく (game/moss.js)。
+     胞子はブロックに付くと小さく当てて **苔の灯** (半径 mossR・mossSec 秒) になる。苔の灯の中にいる船は耐久が回復する
+     (1 秒に heal × その場所の深さの倍率。深い所ほど早く減る分を、同じだけ打ち消す)。覚醒で胞子の数が増える。強化は苔石だけ */
+  bomb_moss: {
+    slot: "bomb", kind: "bomb", popKind: "moss", art: "equip/bomb_moss",
+    name: "苔の灯",
+    desc: "苔石を砕いて丸めたボム。はじけると苔の胞子を広く振りまき、付いた所に光る苔の灯がともる。灯の中では耐久が回復する。",
+    dmg: lvTable(2, 150), hz: 1, radius: 20, throwV: 90, range: 480, count: 1,
+    spread: 5, sporePct: 50, sporeR: 10, sporeRange: 320, mossR: 46, mossSec: 30, heal: 1.2,
+    awake: { name: "胞子の数", key: "spread", per: 1, unit: "個" },   // 覚醒 10 で 15 個
+    cost: { moss: 200 },
+    up: rampCost(99, { moss: [2, 5] }),   // 苔石だけ (洞窟の壁)
+  },
+  /* 岩盤ハンマー (サブウェポン。岩盤): 両翼の鎖の先の岩盤のハンマー count 個が、機体のまわり (半径 orbit) を回り続ける (game/hammer.js)。
+     ハンマー (半径 radius) に触れたブロックを、1 秒に hz 回たたく (前だけでなく、まわりの全部)。当てると回る速さが落ちて、ずしんと揺れる。
+     覚醒で回る輪と、ハンマーが大きくなる。強化は岩盤だけ */
+  hammer_bedrock: {
+    slot: "wing", kind: "hammer", art: "equip/hammer_bedrock", icon: "equip/hammer_bedrock_one",
+    name: "岩盤ハンマー",
+    desc: "星核をつつむ岩盤を削り出したハンマー。鎖でつないで機体のまわりを振り回し、触れたブロックをたたき割る。",
+    dmg: lvTable(6, 200), hz: 2, count: 2, orbit: 34, radius: 8, spin: 2.6,
+    awake: { name: "軌道・大きさ", key: "orbit", per: 2, pct: true, key2: "radius", per2: 0.5, pct2: true },   // 覚醒 10 で 輪 159%・ハンマー 163%
+    cost: { bedrock: 400 },
+    up: rampCost(99, { bedrock: [4, 10] }),   // 岩盤だけ (星核のまわりの輪)
+  },
 };
 for (const k in EQUIPS) EQUIPS[k].key = k;
 
@@ -407,6 +469,19 @@ const AWK = {
   bomb_fruit: [{ name: "果汁", rk: 1, sec: 2, hz: 2, mul: 0.5 },                         // はじけた所に果汁がしばらく残る
     { name: "二度はじけ", n: 2, pct: 60 },                                                // 種がもう 1 度はじけて、小さな種を飛ばす
     { name: "黄金の実", every: 3, rk: 1.6, mul: 3 }],                                     // 3 つに 1 つが黄金の実 (大きく強くはじける)
+  // 掘り進んだ先の素材の武器 (game/volt.js・prism.js・moss.js・hammer.js)
+  drill_copper: [{ name: "飛び火", jump: 1, k: 0.5 },                                     // 電気が鉱脈の端から、となりの別の素材の鉱脈へ飛び移る (volt × k 個まで)
+    { name: "過電流", delay: 0.35, r: 13, mul: 0.6, max: 10 },                           // 電気が走ったブロックが、少しあとに小さくはじける (max 個まで)
+    { name: "超伝導", mul: 2 }],                                                          // 当てるたびに電気が走り、電気の威力 × 2
+  ray_prism: [{ name: "虹の欠片", r: 12, mul: 0.6 },                                      // 跳ね返った所で虹のかけらがはじける
+    { name: "残光", sec: 1.2, hz: 4, r: 6, mul: 0.4, max: 4 },                           // 光線の通った所に光がしばらく残る (跳ねた所 max 個まで)
+    { name: "ミラーボール", cd: 3, sec: 2.4, n: 6, len: 70, hz: 4, mul: 1 }],            // 光線の先に回る水晶の玉。6 本の光をまわりへ放つ
+  bomb_moss: [{ name: "苔の芽吹き", every: 6, gen: 2 },                                  // 苔の灯が every 秒ごとに、となりへ新しい苔の灯を芽吹かせる (gen 代まで)
+    { name: "光合成", pow: 1.5 },                                                        // 苔の灯の中にいる船の武器の威力 × 1.5
+    { name: "苔の楽園", rk: 2.2, heal: 3, sec: 2 }],                                     // ボムのはじけた所に大きな苔の灯 (半径 × rk・回復 × heal・長さ × sec)
+  hammer_bedrock: [{ name: "大振り", cd: 2.4, sec: 0.8, k: 1.7 },                         // ときどき鎖を伸ばして大きく振り回す (輪 × k)
+    { name: "流星落とし", cd: 3, speed: 420, range: 260, pierce: 6, r: 10, mul: 2.5, endR: 26 },   // ハンマーを星の中心へ投げ落とし、6 つ貫いて大きくはじける
+    { name: "星の環", n: 6, k: 1.9, r: 5, mul: 0.6, spin: -1.6 }],                       // 外側に 6 つの小さな岩盤の星が逆向きに回る
 };
 for (const k in AWK) EQUIPS[k].awk = AWK[k];
 // 段ごとの効果の数字 (いまの段までの効果だけ。無ければ null)
@@ -441,11 +516,11 @@ const grabRange = (e, lv) => Math.round(e.grab[(lv || weaponLv(e)) - 1] * weapon
 // ボットのまわりの吸い込む範囲 (ワールド単位。回収の装備だけ)。覚醒で広がる
 const grabSuck = (e, lv) => Math.round(e.suck * weaponStat(e, "grabMul", lv) / 100);
 // 1 回に撃つ弾の数 (飛び道具 = 1 つの銃口の数 × 銃口の数。光線は貫く数、投げる武器 (ブーメラン・雪玉) は 1 つで何回も当たる分 hits も。ほかは 1)
-const weaponShots = (e, lv) => !e.shot ? 1 : weaponStat(e, "count", lv) * e.muzzles.length * (e.shot.mode === "ray" ? weaponStat(e, "pierce", lv) : e.shot.hits || 1);
+const weaponShots = (e, lv) => !e.shot ? (e.kind === "hammer" ? e.count : 1) : weaponStat(e, "count", lv) * e.muzzles.length * (e.shot.mode === "ray" ? weaponStat(e, "pierce", lv) : e.shot.mode === "prism" ? weaponStat(e, "bounce", lv) + 1 : e.shot.hits || 1);
 // 毎秒の威力 (整数。装甲は引く前)
 const weaponDps = (e, lv) => e.dmg ? weaponDmg(e, lv) * weaponStat(e, "hz", lv) * weaponShots(e, lv) : 0;
 // 1 つのブロックに 1 秒に当てる回数の目安 (サブ機の道さがし。飛び道具の扇は広がるので、1 つのブロックには 2 発まで数える)
-const weaponHitHz = (e, lv) => weaponStat(e, "hz", lv) * (e.shot && e.shot.mode === "ray" ? 1 : Math.min(2, weaponShots(e, lv)));
+const weaponHitHz = (e, lv) => weaponStat(e, "hz", lv) * (e.shot && (e.shot.mode === "ray" || e.shot.mode === "prism") ? 1 : Math.min(2, weaponShots(e, lv)));
 // 飛び道具の届く距離 (覚醒で伸びる reach があれば、それ)
 const gunRange = e => e.reach && e.shot ? weaponStat(e, "reach") : e.shot.range;
 

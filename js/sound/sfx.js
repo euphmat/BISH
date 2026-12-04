@@ -545,6 +545,56 @@ sfxDef("bomb/seed", { bus: "sfx", gain: 0.13, vars: 4, jit: 0.08, pri: 0 }, rnd 
   dspNoise(o, rnd, { len: 0.07, type: "bp", f: [2800, 1500], q: 1, a: 0.0006, d: 0.014, amp: 0.7 });
   return o;
 });
+// 導線ドリルの電気が鉱脈を走った: 「バチバチッ」(はじける電気の粒 + 唸る短い音 + 金属の鳴り)
+sfxDef("volt/zap", { bus: "sfx", gain: 0.11, vars: 3, jit: 0.06, pri: 0 }, rnd => {
+  const o = dspNew(0.26);
+  dspTone(o, rnd, { len: 0.12, f: [NOTE(19), NOTE(7)], glide: 0.04, wave: "saw", a: 0.001, d: 0.035, amp: 0.3 });
+  dspNoise(o, rnd, { len: 0.16, type: "bp", f: [5200, 2600], q: 1.4, a: 0.001, d: 0.04, amp: 0.5, rough: [90, 0.85] });
+  dspGrains(o, rnd, { len: 0.2, n: 18, f: [3000, 9000], g: 0.002, amp: 0.45, kind: "noise", fall: 0.25 });
+  return o;
+});
+// プリズム砲を撃った: 澄んだ光の「キラン」(水晶の高い鳴り + 跳ね返る小さな鈴)
+sfxDef("gun/prism", { bus: "sfx", gain: 0.08, vars: 3, jit: 0.04, pri: 0 }, rnd => {
+  const o = dspNew(0.3);
+  dspModes(o, rnd, { amp: 0.32, modes: [[NOTE(26), 0.07, 1], [NOTE(26) * 2.01, 0.05, 0.45], [NOTE(33), 0.04, 0.35]], jitter: 0.004 });
+  dspModes(o, rnd, { t: 0.05, amp: 0.16, modes: [[NOTE(31), 0.04, 1], [NOTE(38), 0.03, 0.5]], jitter: 0.004 });
+  dspNoise(o, rnd, { len: 0.08, type: "hp", f: [7000], q: 0.7, a: 0.001, d: 0.02, amp: 0.25 });
+  return o;
+});
+// 岩盤ハンマーがたたいた: 重く低い「ゴンッ」(岩の胴鳴り + 低い衝撃 + 砕けるかけら)
+sfxDef("hammer/hit", { bus: "sfx", gain: 0.17, vars: 3, jit: 0.05, pri: 1 }, rnd => {
+  const o = dspNew(0.34);
+  dspTone(o, rnd, { len: 0.24, f: [NOTE(-17), NOTE(-26)], glide: 0.05, a: 0.001, d: 0.08, amp: 0.9 });
+  dspModes(o, rnd, { amp: 0.28, modes: [[NOTE(-5), 0.09, 1], [NOTE(-5) * 2.63, 0.05, 0.5], [NOTE(-5) * 4.1, 0.03, 0.3]], jitter: 0.006 });
+  dspNoise(o, rnd, { len: 0.12, type: "lp", f: [1600, 300], q: 0.8, a: 0.001, d: 0.03, amp: 0.6, brown: 0.5 });
+  dspGrains(o, rnd, { t: 0.02, len: 0.2, n: 9, f: [800, 3000], g: 0.006, amp: 0.3, kind: "noise", fall: 0.35 });
+  return o;
+});
+// 苔の灯がはじけた: やわらかい「ポフッ」と、胞子が舞う「シャララ」(明るい和音)
+sfxDef("bomb/moss", { bus: "sfx", gain: 0.24, vars: 2, jit: 0.05, pri: 1 }, rnd => {
+  const o = dspNew(0.62);
+  dspTone(o, rnd, { len: 0.26, f: [140, 60], glide: 0.08, a: 0.002, d: 0.09, amp: 0.7 });
+  dspNoise(o, rnd, { len: 0.28, type: "lp", f: [1300, 260], q: 0.7, a: 0.002, d: 0.08, amp: 0.6, brown: 0.5 });
+  dspModes(o, rnd, { t: 0.06, amp: 0.13, modes: [[NOTE(19), 0.16, 1], [NOTE(23), 0.16, 0.8], [NOTE(26), 0.16, 0.7]], jitter: 0.004 });
+  dspGrains(o, rnd, { t: 0.08, len: 0.45, n: 16, f: [3000, 8000], g: 0.004, amp: 0.2, kind: "tone", fall: 0.5 });
+  return o;
+});
+// 星核砲が力をためはじめた: 上がっていく唸り (2 秒の間に高くなる)
+sfxDef("cannon/charge", { bus: "sfx", gain: 0.16, vars: 1, jit: 0, pri: 2 }, rnd => {
+  const o = dspNew(2.3);
+  dspTone(o, rnd, { len: 2.3, f: [NOTE(-12), NOTE(12)], glide: 0.9, wave: "tri", a: 0.4, hold: 1.4, d: 0.15, amp: 0.45, vib: [9, 0.01] });
+  dspTone(o, rnd, { len: 2.3, f: [NOTE(-5), NOTE(19)], glide: 0.9, a: 0.6, hold: 1.2, d: 0.15, amp: 0.25 });
+  dspNoise(o, rnd, { len: 2.3, type: "bp", f: [400, 3200], q: 2, a: 0.8, hold: 1, d: 0.2, amp: 0.2 });
+  return o;
+});
+// 星核砲を撃った: 大きな「ドォン」と、光の「キィィン」(低い爆発 + 金のベル)
+sfxDef("cannon/fire", { bus: "sfx", gain: 0.4, vars: 1, jit: 0, pri: 3 }, rnd => {
+  const o = dspNew(1.3);
+  dspTone(o, rnd, { len: 0.8, f: [110, 30], glide: 0.2, a: 0.002, d: 0.3, amp: 1 });
+  dspNoise(o, rnd, { len: 0.9, type: "lp", f: [2600, 140], q: 0.7, a: 0.002, d: 0.22, amp: 0.9, brown: 0.5, rough: [30, 0.4] });
+  [0, 7, 12, 16].forEach((n, i) => sfxBell(o, rnd, 0.02 + i * 0.03, n + 12, 0.9, 0.22, 1.2));
+  return o;
+});
 // ワームボットがかじった: 「モグッ」(歯車の噛む音 + 土のこぼれ)
 sfxDef("bot/munch", { bus: "sfx", gain: 0.13, vars: 4, jit: 0.07, pri: 0 }, rnd => {
   const o = dspNew(0.2);

@@ -9,6 +9,7 @@
    - 明るさ 4段 (空気からの距離) の版を前もって焼く (掘った跡には何も描かないので、奥の壁の版は無い)
    - 水は 4コマ (波が流れる)
    - 素材のシートは初めて画面に出たときに作る (起動を軽くする)
+   - サイバーの星 (CYBER) では、どの素材もネオンの回路の板にする (cyberPx)
    ========================================================= */
 
 const SHEET = 128, TILE = 32, TILES = SHEET / TILE;
@@ -224,6 +225,68 @@ const TEX_PIXEL = {
   },
 };
 
+/* ---------- サイバーの星 (CYBER。data/planet.js) のブロック: ネオンの回路の板 ----------
+   ユーザーの指示「次はサイバーパンクな感じで、デザイン性を」。どの素材も同じ作り (素材の見分けは色と、もとの模様の陰影):
+   - 板の地 = 素材のもとの模様 (TEX_PIXEL) の明るさを、暗い板の色 (cyD) の濃淡にして残す
+   - ブロックの継ぎ目 (32px ごと): 左上に光の線・右下に影 (板を並べた見た目)
+   - 回路 = 8px の格子の点を、素材ごとの乱数でつなぐ線 (光る線と消えている線)・行き止まりはビアの輪・まわりにうっすら光
+   - ブロックの 3 割ほどに IC チップ (黒い板に足)
+   - 水 (データの海) は回路の代わりに、流れ落ちるデータの粒 (4 コマで 32px 動く = つながってくり返す)
+   周期は 128 (シートの端がつながる) */
+function cyberPx(m){
+  const M = MATS[m], src = TEX_PIXEL[M.key], N = M.cyN, B = M.cyD, s = 500 + m * 37;
+  const hEdge = (cx, cy) => hash2(cx & 15, cy & 15, s) < 0.34;       // (cx, cy) → (cx + 1, cy) の線
+  const vEdge = (cx, cy) => hash2(cx & 15, cy & 15, s + 1) < 0.34;   // (cx, cy) → (cx, cy + 1) の線
+  const lit = (cx, cy, k) => hash2(cx & 15, cy & 15, s + 2 + k) < 0.55;   // その線が光っているか
+  // (x, y) が回路の線の上なら明るさ (0〜1)、そうでなければ -1
+  function trace(x, y){
+    x &= 127; y &= 127;
+    const cx = x >> 3, cy = y >> 3, lx = x & 7, ly = y & 7;
+    if (ly === 3){
+      if (lx >= 3 && hEdge(cx, cy)) return lit(cx, cy, 0) ? 1 : 0.32;
+      if (lx <= 3 && hEdge(cx - 1, cy)) return lit(cx - 1, cy, 0) ? 1 : 0.32;
+    }
+    if (lx === 3){
+      if (ly >= 3 && vEdge(cx, cy)) return lit(cx, cy, 1) ? 1 : 0.32;
+      if (ly <= 3 && vEdge(cx, cy - 1)) return lit(cx, cy - 1, 1) ? 1 : 0.32;
+    }
+    return -1;
+  }
+  // 点の線の数 (行き止まり = 1 はビアの輪にする)
+  const degree = (cx, cy) => hEdge(cx, cy) + hEdge(cx - 1, cy) + vEdge(cx, cy) + vEdge(cx, cy - 1);
+  const water = M.key === "water";
+  return (x, y, f) => {
+    const o = src(x, y, f), L = (o[0] * 0.3 + o[1] * 0.55 + o[2] * 0.15) / 255;
+    let c = shade(B, 0.62 + L * 0.95);
+    if (water){
+      // データの海: もとの波の明るさをネオンの濃淡に・流れ落ちるデータの粒
+      c = mixRgb(B, N, clamp(L * 0.55 - 0.08, 0, 0.45));
+      const col = x >> 1;
+      if (hash2(col & 63, 0, s + 9) > 0.72 && ((y - f * 8 + Math.floor(hash2(col & 63, 1, s + 9) * 32)) & 31) < 4) c = mixRgb(c, [230, 255, 255], 0.75);
+      return c;
+    }
+    const bx = x & 31, by = y & 31;
+    // IC チップ (ブロックの真ん中に。3 割ほど)
+    if (hash2(x >> 5, y >> 5, s + 5) < 0.3 && bx >= 9 && bx <= 22 && by >= 10 && by <= 21){
+      if ((by === 10 || by === 21) && (bx & 1)) return shade(N, 0.75);           // 足
+      if (bx === 9 || bx === 22 || by === 11 || by === 20) return shade(B, 0.5);
+      if (bx === 10 && by === 12) return N;                                       // 1 番ピンの印
+      return shade(B, 0.28 + L * 0.12);
+    }
+    const t = trace(x, y);
+    if (t >= 0) return mixRgb(c, N, 0.35 + 0.65 * t);
+    // ビア (行き止まりの点の輪)
+    const lx = x & 7, ly = y & 7, cx = x >> 3, cy = y >> 3, dx = lx - 3, dy = ly - 3, r2 = dx * dx + dy * dy;
+    if (r2 <= 5 && degree(cx, cy) === 1) return r2 <= 1 ? shade(B, 0.3) : mixRgb(c, N, 0.8);
+    // 線のまわりの光
+    if (trace(x + 1, y) > 0.5 || trace(x - 1, y) > 0.5 || trace(x, y + 1) > 0.5 || trace(x, y - 1) > 0.5) c = mixRgb(c, N, 0.16);
+    // 板の継ぎ目 (左上は光・右下は影)
+    if (bx === 31 || by === 31) return shade(c, 0.42);
+    if (bx === 0 || by === 0) return mixRgb(c, N, 0.22);
+    return c;
+  };
+}
+
 /* ---------- シートを焼く ---------- */
 const newCanvas = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h || w; return c; };
 function bakeSheet(fn, f){
@@ -249,7 +312,7 @@ function texSheet(m){
   let t = texCache[m];
   if (t) return t;
   const t0 = performance.now();
-  const fn = TEX_PIXEL[MATS[m].key];
+  const fn = CYBER ? cyberPx(m) : TEX_PIXEL[MATS[m].key];
   const make = f => { const base = bakeSheet(fn, f); return { lv: LIGHT_K.map((k, i) => i ? dimmed(base, k) : base) }; };
   t = MATS[m].key === "water" ? { frames: Array.from({ length: WATER_FRAMES }, (_, f) => make(f)) } : make(0);
   texCache[m] = t;

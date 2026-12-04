@@ -16,6 +16,7 @@
      雲は poisonSec 秒のあいだ、1 秒に poisonHz 回、半径に触れたブロック全部に 毒の威力 = max(1, 威力 × 毒 % ÷ 100) を1回当てる (cutCircle。毒は装甲を無視する)。
      当たったら投げた船を「掘っている」にする (耐久の減る速さは変わらない)。投げた船の耐久が尽きていたら当てない。
      覚醒すると 毒 (poison) と範囲 (radius。爆発も雲も) が上がる (weaponStat)。毒の数字は黄緑 (EQUIP_KINDS.poison)
+   - 苔の灯 (EQUIPS の spread: ユーザーの指示で足したボム) は、はじけると苔の胞子を振りまく (game/moss.js の mossScatter)
    - フルーツボム (EQUIPS の seeds: ユーザーの指示で足したボム) は、はじけると種を seeds 個、空の側へ扇に飛び散らせる (bombSeeds)。
      種も同じ並びのボム (seed = 1) で、落ちてブロックに当たるとすぐはじけ、半径 seedR に 威力 × seedPct % を 1 回。覚醒で種が増える
    ボムと雲は型付き配列に入れて使い回す (BOMB_MAX 個・SPORE_MAX 個まで。毎フレーム配列やオブジェクトを作らない)
@@ -78,7 +79,7 @@ const spores = {
 // 毒の 1 回の威力 (整数。1 以上)
 const poisonDmg = (e, lv) => Math.max(1, Math.floor(weaponDmg(e, lv) * weaponStat(e, "poison", lv) / 100));
 
-function bombsClear(){ bomb.st.fill(0); bomb.n = 0; spores.left.fill(0); spores.n = 0; }
+function bombsClear(){ bomb.st.fill(0); bomb.n = 0; spores.left.fill(0); spores.n = 0; mossClear(); }   // (苔の灯も: game/moss.js)
 
 function sporeAdd(x, y, r, dmg, own, e, vx, vy){
   const P = spores, i = P.head;
@@ -161,8 +162,9 @@ function bombBoom(i, now){
   if (poi) sporeAdd(x, y, bomb.rad[i], poi, bomb.own[i], e, -x * drift, -y * drift);   // (覚醒の漂う毒霧: 星の奥へ漂う)
   if (n) awkBoom(i, c, e, x, y, now);   // 覚醒: 破片・余震・大地割り / 胞子増殖・キノコの森 / 果汁・二度はじけ・黄金の実 (game/awake.js)
   if (bomb.seed[i]){ sfxAt("bomb/seed", x, y, (hit ? 1 : 0.6) * (c.id ? 0.6 : 1)); return; }
+  if (e.spread && n) mossScatter(x, y, bomb.own[i], e, bomb.dmg[i], bomb.tier[i]);   // 苔の灯: 胞子を振りまく (game/moss.js)
   if (e.seeds) sfxAt("bomb/fruit", x, y, (hit ? 1 : 0.6) * (c.id ? 0.6 : 1));
-  else sfxAt(poi ? "bomb/spore" : "bomb/boom", x, y, (hit ? 1 : 0.6) * (c.id ? 0.6 : 1));
+  else sfxAt(poi ? "bomb/spore" : e.spread ? "bomb/moss" : "bomb/boom", x, y, (hit ? 1 : 0.6) * (c.id ? 0.6 : 1));
   if (e.seeds) bombSeeds(x, y, bomb.own[i], bomb.typ[i], bomb.dmg[i], weaponStat(e, "seeds"), 1, bomb.tier[i]);
 }
 

@@ -15,6 +15,9 @@
      フラワーボット 花の香り / 花吹雪 (ときどき一気に吸い込む) / 花畑 (持ち主の吸引範囲) … 攻撃はしない (回収の装備)
      ワームボット  酸の唾 / 地響き / 竜の顎
      土爆弾        破片 / 余震 / 大地割り      マッシュルームボム 胞子増殖 / 漂う毒霧 / キノコの森      フルーツボム 果汁 / 二度はじけ / 黄金の実
+     掘り進んだ先の素材の武器は、それぞれのファイルにある (ここのリングを使う):
+       導線ドリル 飛び火 / 過電流 / 超伝導 (game/volt.js)        プリズム砲 虹の欠片 / 残光 / ミラーボール (game/prism.js)
+       苔の灯 苔の芽吹き / 光合成 / 苔の楽園 (game/moss.js)      岩盤ハンマー 大振り / 流星落とし / 星の環 (game/hammer.js)
    きまりは武器と同じ: 当てるのは cutCircle / damageBlock (装甲・地圧・凍ったブロックの 1.5 倍はそこで)。撃った船の耐久が尽きていたら当てない。
    当たったら撃った船を「掘っている」にする (c.work。耐久の減る速さは変わらない)。**ボットの効果は耐久を使わない** (work しない)
    飛ぶもの (awkShots)・しばらく残るもの (awkZones)・少しあとの爆発 (awkLater)・見た目 (awkFx・awkArcs) は型付き配列のリング (あふれたら古いものを上書き)。
@@ -28,6 +31,7 @@ for (let k = 0; k < AWK_KEYS.length; k++) EQUIPS[AWK_KEYS[k]].awkI = k;
 const AWK_FX = {
   shock: 0, splash: 1, aqua: 2, h2: 3, chill: 4, nova: 5, leaf: 6, whirl: 7, slash: 8, grit: 9, storm: 10, dune: 11, pearl: 12, pool: 13,
   icicle: 14, blizzard: 15, rain: 16, drum: 17, acid: 18, quake: 19, rock: 20, crack: 21, juice: 22, gold: 23, goldfruit: 24, pod: 25, petal: 26, acidhit: 27, sandhit: 28,
+  volt: 29, prism: 30, afterglow: 31, meteor: 32, crater: 33, sprout: 34, swing: 35,   // 掘り進んだ先の素材の武器 (過電流・虹の欠片・残光・流星落とし・芽吹き・大振り)
 };
 const AWK_SHOT_MAX = 192, AWK_ZONE_MAX = 40, AWK_LATER_MAX = 96, AWK_FX_MAX = 96, AWK_ARC_MAX = 48;
 const AWK_END = { none: 0, blast: 1, spore: 2, ice: 3 };   // 飛ぶものが止まったとき (はじける・毒の雲・はじけて凍らせる)
@@ -66,11 +70,11 @@ const awkCount = (e, t) => { awk.fired[e.awkI * 3 + t - 1]++; };
 
 // 船ごとの覚醒の状態 (game/sub.js の船が持つ c.awk)。受け口ごとに番号を分ける: 機首 0〜2 / 両翼 3〜5 / ボム 6〜7 (次に出せる時刻 ms か、数)
 const awkMake = () => new Float64Array(8);
-const AWK_Q = { shock: 0, aqua: 1, h2: 2, nova: 1, leaf: 3, whirl: 4, slash: 5, storm: 3, dune: 4, bliz: 3, gold: 6 };
+const AWK_Q = { shock: 0, aqua: 1, h2: 2, nova: 1, mirror: 2, leaf: 3, whirl: 4, slash: 5, storm: 3, dune: 4, bliz: 3, swing: 3, meteor: 4, gold: 6 };
 
 // 全部消す (飛ぶもの・残るもの・少しあとの爆発と、船とボットの「次に出せる時刻」。時刻を巻き戻したとき = 点検で、大技が出なくならないように)
 function awkClear(){
-  awkShots.live.fill(0); awkShots.n = 0; awkZones.left.fill(0); awkZones.n = 0; awkLater.left.fill(0); awkLater.n = 0;
+  awkShots.live.fill(0); awkShots.n = 0; awkZones.left.fill(0); awkZones.n = 0; awkLater.left.fill(0); awkLater.n = 0; mirrorsClear();
   for (const c of SHIPS){ c.awk.fill(0); for (const b of c.bots) b.aw.fill(0); }
 }
 
@@ -228,7 +232,7 @@ const awkUp = (x, y) => Math.atan2(y, x);
 /* ドリル: ツインドリル・トライドリルの当たりの円 (段 2〜)。どれかに触れていたら true */
 function awkDrillBits(c, e, n, dmg, now){
   const t = awakeTier(e);
-  if (t < 2) return false;
+  if (t < 2 || !e.awk[t - 1].bits) return false;   // (導線ドリルの覚醒は電気: game/volt.js)
   const B = e.awk[t - 1].bits, w = c.drill, b = c.body;
   let hit = false;
   for (let k = 0; k < B.length; k++){
@@ -241,7 +245,7 @@ function awkDrillBits(c, e, n, dmg, now){
 // ドリル: 衝撃波 (段 1〜)。当てた回数を数え、every 回ごとに削っている所から輪
 function awkDrillShock(c, e, n, dmg, now){
   const A = awkOf(e, 1);
-  if (!A) return;
+  if (!A || !A.every) return;
   const q = c.awk, w = c.drill;
   q[AWK_Q.shock] += n;
   if (q[AWK_Q.shock] < A.every) return;

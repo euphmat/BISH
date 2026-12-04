@@ -1,7 +1,7 @@
 "use strict";
 /* =========================================================
    render/draw.js - 1フレームの描画
-   奥から: 星 (視差) → 宙域の格子 → 惑星 → 宇宙基地 (render/base.js) → 残骸 → 飛び散った素材 → 宙域の縁 → 高速移動の演出 → サブ機 → ボット・ボム → 自機と装備 → 採掘の演出
+   奥から: 星 (視差) → (サイバーの星はネオンの太陽) → 宙域の格子 → 惑星 → 宇宙基地 (render/base.js) → 残骸 → 飛び散った素材 → 宙域の縁 → 高速移動の演出 → サブ機 → ボット・ボム → 自機と装備 → 採掘の演出
            → スピードライン → 与ダメージの数字 → 自機のまわりの計器 (render/ship-gauge.js) → 救難の演出 → 画面の端の印 (宇宙基地: そろそろ帰る頃・満載 / 残骸)
    ========================================================= */
 
@@ -15,9 +15,12 @@ const STAR_LAYERS = [
   L.stars = Array.from({ length: L.n }, (_, k) => ({ u: hash2(k, li, 1) * STAR_TILE, v: hash2(k, li, 2) * STAR_TILE, a: 0.5 + hash2(k, li, 3) * 0.5 }));
   return L;
 });
+const STAR_CY_COLS = ["#b48cff", "#ff5fd2", "#7df9ff"];   // サイバーの星: 層ごとに紫・マゼンタ・シアン
 function drawStars(){
   ctx.fillStyle = "#fff";
-  for (const L of STAR_LAYERS){
+  for (let li = 0; li < STAR_LAYERS.length; li++){
+    const L = STAR_LAYERS[li];
+    if (CYBER) ctx.fillStyle = STAR_CY_COLS[li];
     const offX = ((-player.x * L.f) % STAR_TILE + STAR_TILE) % STAR_TILE;
     const offY = ((-player.y * L.f) % STAR_TILE + STAR_TILE) % STAR_TILE;
     for (const s of L.stars){
@@ -28,6 +31,30 @@ function drawStars(){
     }
   }
   ctx.globalAlpha = 1;
+}
+
+/* ---------- サイバーの星の空: 遠くのネオンの太陽 (横縞の切れ込み) ----------
+   初めて描くときに 1 枚の画像へ焼き、毎フレームは貼るだけ。惑星の北の左上の遠く (光は左上から) に、星より少し強い視差で */
+const CY_SUN_X = -6000, CY_SUN_Y = -9000, CY_SUN_F = 0.06, CY_SUN_PX = 410;
+let cySun = null;
+function bakeCySun(){
+  const c = newCanvas(512), g = c.getContext("2d"), R = 170;
+  const lg = g.createLinearGradient(0, 256 - R, 0, 256 + R);
+  lg.addColorStop(0, "#ffe27a"); lg.addColorStop(0.45, "#ff7a59"); lg.addColorStop(0.75, "#ff2e93"); lg.addColorStop(1, "#8a2cff");
+  g.fillStyle = lg; g.beginPath(); g.arc(256, 256, R, 0, Math.PI * 2); g.fill();
+  g.globalCompositeOperation = "destination-out";   // 下半分の横縞 (下へ行くほど太く)
+  for (let k = 0; k < 8; k++) g.fillRect(0, 262 + k * 21 + k * k * 0.6, 512, 2 + k * 1.7);
+  g.globalCompositeOperation = "destination-over";  // 外側の光 (縞の後ろ)
+  const rg = g.createRadialGradient(256, 256, R * 0.8, 256, 256, 256);
+  rg.addColorStop(0, "rgba(255,70,170,.38)"); rg.addColorStop(0.5, "rgba(170,60,255,.12)"); rg.addColorStop(1, "rgba(120,60,255,0)");
+  g.fillStyle = rg; g.fillRect(0, 0, 512, 512);
+  return c;
+}
+function drawCyberSky(){
+  const sx = CW / 2 + (CY_SUN_X - player.x - camX) * CY_SUN_F, sy = CH / 2 + (CY_SUN_Y - player.y - camY) * CY_SUN_F, h = CY_SUN_PX / 2;
+  if (sx + h < 0 || sx - h > CW || sy + h < 0 || sy - h > CH) return;
+  if (!cySun) cySun = bakeCySun();
+  ctx.drawImage(cySun, sx - h, sy - h, CY_SUN_PX, CY_SUN_PX);
 }
 
 // ---------- 宙域の格子 (宇宙を移動している感覚の目安。惑星の下に隠れる) ----------
@@ -43,7 +70,7 @@ function drawGrid(){
   ctx.lineWidth = 1;
   for (let pass = 0; pass < 2; pass++){
     const major = pass === 1;
-    ctx.strokeStyle = major ? "rgba(125,249,255,.07)" : "rgba(255,255,255,.03)";
+    ctx.strokeStyle = CYBER ? (major ? "rgba(125,249,255,.16)" : "rgba(255,70,200,.07)") : major ? "rgba(125,249,255,.07)" : "rgba(255,255,255,.03)";
     ctx.beginPath();
     for (let gx = Math.floor(left / step) * step; gx <= right; gx += step){
       if ((Math.round(gx / step) % 5 === 0) !== major) continue;
@@ -206,6 +233,11 @@ function drawEquipWorld(now){
   drawShots(now);     // 飛び道具の弾としぶき (render/art.js)
   drawThrows(now);    // ブーメランと雪玉 (render/art-nature.js)
   drawRays(now);      // フロストレイの光線 (render/art-nature.js)
+  drawMoss(now);      // 苔の灯・飛ぶ胞子 (render/art-deep.js)
+  drawHammers(now);   // 機体のまわりを回る岩盤ハンマー (render/art-deep.js)
+  drawVolt(now);      // 導線ドリルの電気 (render/art-deep.js)
+  drawPrisms(now);    // プリズム砲の跳ね返る光線 (render/art-deep.js)
+  drawMirrors(now);   // ミラーボール (render/art-deep.js)
   drawAwake(now);     // 覚醒の追加効果: 飛ぶもの・残るもの・爆発・連鎖雷 (render/awake-fx.js)
   drawThunder(now);   // 覚醒したボットの大きな雷 (render/art.js)
   drawFlowerFly(now); // フラワーボットが吸い込んで、持ち主の船へ送る素材 (render/art.js)
@@ -231,13 +263,15 @@ function drawSpeedLines(now){
 function draw(now){
   uaEnd();
   hitCam(now);   // 画面の揺れ (game/hitstop.js)
-  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, CW, CH);
+  ctx.fillStyle = CYBER ? "#07021a" : "#000"; ctx.fillRect(0, 0, CW, CH);
   drawStars();
+  if (CYBER) drawCyberSky();   // サイバーの星の遠くのネオンの太陽
   drawGrid();
   drawPlanet(now);
   drawBase(now);      // 宇宙基地 (render/base.js)
   drawOutposts(now);  // 増設基地と輸送便 (render/outpost.js)
   drawMuseum(now);    // 化石の博物館 (宇宙基地の上: render/museum.js)
+  drawCannon(now);    // 星核砲 (宇宙基地と博物館の間: render/cannon.js)
   drawSonar(now);     // 三葉虫のソナーの輪と、見つけた鉱石の印 (render/museum.js)
   drawWreck(now);
   drawDrops(now);     // 飛び散った素材 (render/drops.js)

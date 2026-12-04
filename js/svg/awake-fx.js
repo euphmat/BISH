@@ -161,3 +161,39 @@ defSVG("fx/awk_pod", [-4.4, -4.4, 8.8, 8.8], () => `<defs>${SV.rad("p", -1, -1, 
 defSVG("fx/awk_petal", FXB, () => `<defs>${SV.radBox("g", [[0, "#ffd0e6", 0.6], [0.6, "#f07aa8", 0.2], [1, "#f07aa8", 0]])}</defs>
   <circle r="16" fill="url(#$g)"/><path d="${avSpiral(3, 15.5, 1, 0)}" stroke="#ffe0ee" stroke-width=".8" fill="none" opacity=".75"/>
   <g fill="#ff9cc6" stroke="#c24a7c" stroke-width=".25">${avRing(12, 0, (x, y, k, a) => { const r = 5 + k * 0.9, [px, py] = npt(a + k * 9, r).split(" "); return `<path d="M0 -1.2Q1 -.2 0 1.2Q-1 -.2 0 -1.2Z" transform="translate(${px} ${py}) rotate(${nf(a + 40)})"/>`; }, 0)}</g>`, { canvas: true });
+
+/* ---------- 掘り進んだ先の素材の武器 (導線ドリル・プリズム砲・苔の灯・岩盤ハンマー) ---------- */
+// 過電流: 青白い電気がはじける (稲妻の筋が外へ)
+defSVG("fx/awk_volt", FXB, () => `<defs>${SV.radBox("g", [[0, "#ffffff", 0.95], [0.3, "#c8fbff", 0.75], [0.7, "#3fdcff", 0.3], [1, "#3fdcff", 0]])}</defs>
+  <circle r="12" fill="url(#$g)"/>
+  <g fill="none" stroke-linejoin="round">${avRing(7, 0, (x, y, k, a) => { const d = dpZig(+npt(a, 3).split(" ")[0], +npt(a, 3).split(" ")[1], +npt(a + 8, 15.5).split(" ")[0], +npt(a + 8, 15.5).split(" ")[1], 4, 1.4, k); return `<path d="${d}" stroke="#7df9ff" stroke-width="1.6" opacity=".45"/><path d="${d}" stroke="#ffffff" stroke-width=".55"/>`; }, 10)}</g>
+  ${natGlint(0, 0, 5, 1)}`, { canvas: true });
+// 虹の欠片: 7 色の三角のかけらが外へ
+defSVG("fx/awk_prism", FXB, () => `<defs>${SV.radBox("g", [[0, "#ffffff", 0.9], [0.4, "#efe6ff", 0.45], [1, "#b99aff", 0]])}</defs>
+  <circle r="10" fill="url(#$g)"/>
+  ${DP_RAINBOW.map((c, k) => { const a = k / 7 * 360 + 12; return `<path d="M${npt(a - 7, 7)}L${npt(a, 15.5)}L${npt(a + 7, 7)}Z" fill="${c}" stroke="#ffffff" stroke-width=".35" opacity=".9"/>`; }).join("")}
+  ${natGlint(0, 0, 5.4, 1)}`, { canvas: true });
+// 残光: 光が残る (虹の輪が重なる、やわらかい光)
+defSVG("fx/awk_afterglow", FXB, () => `<defs>${SV.radBox("g", [[0, "#ffffff", 0.75], [0.35, "#f3ecff", 0.4], [1, "#c6b2ff", 0]])}</defs>
+  <circle r="16" fill="url(#$g)"/>${DP_RAINBOW.map((c, k) => `<circle r="${nf(7 + k * 1.1)}" fill="none" stroke="${c}" stroke-width=".55" opacity=".45"/>`).join("")}
+  ${natGlint(0, 0, 3.4, 0.9)}`, { canvas: true });
+// 流星落とし: 尾を引いて落ちる岩盤 (+x が進む向き)
+defSVG("fx/awk_meteor", [-14, -6, 20, 12], () => `<defs>${SV.lin("t", -14, 0, 2, 0, [[0, "#ff5a1a", 0], [0.6, "#ff9a3a", 0.55], [1, "#fff0b0", 0.9]])}${SV.lin("r", 0, -4, 0, 4, DP_ROCK)}</defs>
+  <path d="M-13.6 0C-8 -2.4 -3 -4.2 1.4 -4.2V4.2C-3 4.2 -8 2.4 -13.6 0Z" fill="url(#$t)"/>
+  <path d="${natBlob([[0, 4], [60, 3.4], [120, 3.8], [180, 3.2], [240, 3.8], [300, 3.4]]).replace(/(-?\d+\.\d+) (-?\d+\.\d+)/g, (m, x, y) => `${nf(+x + 1.6)} ${y}`)}" fill="url(#$r)" stroke="#0e0c14" stroke-width=".4"/>
+  <path d="M.4 -1.6L2 0L1 1.6" stroke="#ffb347" stroke-width=".5" fill="none"/>`, { canvas: true });
+// 流星が落ちた所: 岩と土ぼこりの輪
+defSVG("fx/awk_crater", FXB, () => `<defs>${SV.radBox("g", [[0, "#fff0b0", 0.8], [0.3, "#ff9a3a", 0.5], [0.65, "#6a5a7a", 0.4], [1, "#2a2438", 0]])}</defs>
+  <circle r="16" fill="url(#$g)"/><circle r="13" fill="none" stroke="#c4b8d8" stroke-width="1.4" opacity=".5"/>
+  <g fill="#4a4558" stroke="#15131c" stroke-width=".35">${avRing(9, 13.5, (x, y, k) => `<path d="M${nf(x - 1.3)} ${nf(y)}L${nf(x)} ${nf(y - 1.4 - (k % 2) * 0.6)}L${nf(x + 1.3)} ${nf(y + 0.4)}L${nf(x + 0.2)} ${nf(y + 1.3)}Z"/>`, 7)}</g>`, { canvas: true });
+// 苔の芽吹き: 双葉がぱっと開き、胞子が舞う
+defSVG("fx/awk_sprout", FXB, () => `<defs>${SV.radBox("g", [[0, "#f4ffb0", 0.8], [0.5, "#9aff5a", 0.35], [1, "#3fd17a", 0]])}${SV.lin("l", 0, -12, 0, 0, [[0, "#d8ff8a"], [1, "#3f8a24"]])}</defs>
+  <circle r="14" fill="url(#$g)"/>
+  <path d="M0 2Q.6 -3 0 -6" stroke="#4f9a2a" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+  <path d="M0 -6C-3 -10 -8 -9 -9 -6C-6 -4.4 -2.6 -4.6 0 -6Z" fill="url(#$l)" stroke="#2a5a14" stroke-width=".4"/>
+  <path d="M0 -6C3 -10 8 -9 9 -6C6 -4.4 2.6 -4.6 0 -6Z" fill="url(#$l)" stroke="#2a5a14" stroke-width=".4"/>
+  <g fill="#f4ff9a">${avRing(8, 11, (x, y, k) => `<circle cx="${nf(x)}" cy="${nf(y)}" r="${0.6 + (k % 3) * 0.3}"/>`, 20)}</g>`, { canvas: true });
+// 大振り: 鎖を伸ばした大きな輪の風切り
+defSVG("fx/awk_swing", FXB, () => `<defs>${SV.radBox("g", [[0.7, "#c4b8d8", 0], [0.9, "#c4b8d8", 0.35], [1, "#c4b8d8", 0]])}</defs>
+  <circle r="16" fill="url(#$g)"/>
+  <g fill="none" stroke-linecap="round">${avRing(3, 0, (x, y, k, a) => `<path d="M${npt(a, 15)}A15 15 0 0 1 ${npt(a + 80, 15)}" stroke="#efe8ff" stroke-width="1.6" opacity=".75"/><path d="M${npt(a + 10, 13)}A13 13 0 0 1 ${npt(a + 60, 13)}" stroke="#a49cbc" stroke-width=".8" opacity=".6"/>`, 0)}</g>`, { canvas: true });

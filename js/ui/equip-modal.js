@@ -41,6 +41,7 @@ function setEquipModal(open, who){
   if (open && cargoOpen) setCargoModal(false);   // 積み荷の画面とは同時に開かない
   if (open && newsOpen) setNews(false);          // アップデート情報とも
   if (open && museumOpen) setMuseum(false);      // 化石の図鑑とも
+  if (open && travelOpen) setTravel(false);      // 旅立ちの画面とも
   if (open && skillOpen) setSkillModal(false);   // 優先採掘の設定とも
   if (open && typeof setSheet === "function") setSheet(false);   // スマホ: 右パネル (下から出るシート) は閉じる
   equipOpen = open;

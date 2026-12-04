@@ -4,8 +4,8 @@
    ========================================================= */
 
 let started = false;
-// タイトル画面・設定・装備モーダル・積み荷の画面・アップデート情報を開いている間はゲームを止める
-const isPaused = () => !started || settingsOpen || equipOpen || cargoOpen || newsOpen || museumOpen || skillOpen;
+// タイトル画面・設定・装備モーダル・積み荷の画面・アップデート情報・旅立ちの画面を開いている間はゲームを止める
+const isPaused = () => !started || settingsOpen || equipOpen || cargoOpen || newsOpen || museumOpen || skillOpen || travelOpen;
 
 // オーバーレイが出ている間はスマホの操作系を隠す (css/mobile.css の body.ui-open)
 function syncUiOpen(){ document.body.classList.toggle("ui-open", isPaused()); }
@@ -58,6 +58,8 @@ function frame(now){
       updateSubs(g, now);    // サブ機 (最大 4 機。自分で掘って帰ってくる: game/sub.js)
       updateBot(g, now);     // ボット
       updateBomb(g, now);    // ボム
+      updateMoss(g, now);    // 苔の灯の胞子と、灯の中の回復 (game/moss.js)
+      updateCannon(g, now);  // 星核砲 (game/cannon.js)
       updateWater(g);        // 水の流れ (惑星の中心へ)
       updateDrops(g, now);   // 飛び散った素材 (落ちる・吸い寄せて拾う)
       hitstopCommit(now);     // このフレームの手ごたえをまとめて、止める

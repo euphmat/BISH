@@ -25,6 +25,8 @@ function defaultState(){
     fosDig: {},            // 化石の図鑑: 種類 → その地方で掘った化石の数
     fosWoke: false,        // 太古の目覚め (化石の種類が全部そろった) が起きたか
     fac: { dock: 1 },      // 宇宙基地の施設の段 (data/station.js の FACILITIES)
+    stage: 0,              // いまの星 (data/planet.js の STARS の番号。0 = はじまりの星。星核砲で大水晶を砕くと次の星へ: game/cannon.js)
+    cannon: 0,             // 星核砲の組み上がった段 (0 = まだ。data/station.js の CANNON_COST の数で完成。次の星へ旅立つと 0 に戻る)
     crystalHp: NaN,        // 司令塔の大水晶の残りの HP (整数。NaN = 無傷。0 = 壊した。game/crystal.js)
     frag: 0,               // フラグメント (大水晶を削ると手に入る通貨。整数。data/station.js)
     fragCharge: 0,         // 大水晶の共鳴 (積み荷を持ち帰ると溜まり、フラグメントが出るたびに減る。整数)
@@ -98,6 +100,7 @@ function resetSave(){
   try {
     localStorage.removeItem(SAVE_KEY);
     if (typeof PLANET_KEY === "string") localStorage.removeItem(PLANET_KEY);
+    if (typeof STARS === "object") STARS.forEach((_, k) => { if (k) localStorage.removeItem("bish-planet-v" + PLANET_VER + "-s" + k); });   // ほかの星の分も
   } catch (e) {}
   location.reload();
 }

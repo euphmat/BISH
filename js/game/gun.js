@@ -2,7 +2,7 @@
 /* =========================================================
    game/gun.js - 飛び道具 (ユーザーの指示: 水鉄砲 = メインウェポン / サンドガン = サブウェポン)
    shot.mode がある装備は、ここの gunStep (撃つ間隔・前に物があるか) から別の撃ち方をする:
-     ray = フロストレイ (game/frost.js) / boom = コーラルブーメラン・snow = スノーボール (game/throw.js)
+     ray = フロストレイ (game/frost.js) / prism = プリズム砲 (game/prism.js) / boom = コーラルブーメラン・snow = スノーボール (game/throw.js)
 
    - 装備に shot がある武器 (data/equipment.js の gun_water・gun_sand) を、受け口 (nose / wing) ごとに動かす (gunStep)
    - 1秒に hz 回、銃口 (muzzles。機体の中心から [前, 横]) から機首の向きへ弾を撃つ。1 つの銃口から 1 度に count 発 (覚醒で増える。扇に広げる)
@@ -42,8 +42,10 @@ const shots = {
 
 // 船ごとに1つ (受け口ごとの撃つ間隔と、描画用の銃口の光)。自機は guns、サブ機は game/sub.js が gunsMake で作る
 // ray〜 = フロストレイの光線の絵 (届いた所・撃った時刻・貫いた所の並び: game/frost.js)
-const RAY_MARKS = 12;
-const gunMake = () => ({ hitT: 0, on: false, flash: 0, aimed: false, rayX: 0, rayY: 0, rayAt: -1e9, rayN: 0, markX: new Float32Array(RAY_MARKS), markY: new Float32Array(RAY_MARKS) });
+// pX・pY・pN・pAt = プリズム砲の光線の折れ線 (跳ね返った所の並び: game/prism.js)
+const RAY_MARKS = 12, PRISM_PTS = 18;
+const gunMake = () => ({ hitT: 0, on: false, flash: 0, aimed: false, rayX: 0, rayY: 0, rayAt: -1e9, rayN: 0, markX: new Float32Array(RAY_MARKS), markY: new Float32Array(RAY_MARKS),
+  pX: new Float32Array(PRISM_PTS), pY: new Float32Array(PRISM_PTS), pN: 0, pAt: -1e9 });
 const gunsMake = () => ({ nose: gunMake(), wing: gunMake() });
 const guns = gunsMake();
 
@@ -81,6 +83,7 @@ function shotAdd(x, y, a, e, own){
 function gunFire(c, e, now){
   const mode = e.shot.mode;
   if (mode === "ray") return rayFire(c, e, now);
+  if (mode === "prism") return prismFire(c, e, now);
   if (mode === "boom") return boomFire(c, e);
   if (mode === "snow") return snowFire(c, e);
   const n = weaponStat(e, "count"), fan = e.shot.spread, jit = e.shot.jit, a0 = c.body.angle;
@@ -156,4 +159,5 @@ function updateGun(dt, now){
   updateThrows(dt, now);   // ブーメランと雪玉 (game/throw.js)
   updateAwake(dt, now);    // 覚醒の追加効果 (飛ぶもの・残るもの・少しあとの爆発: game/awake.js)
   updateFrost(dt);         // 凍ったブロック (game/frost.js)
+  updateMirrors(dt, now);  // プリズム砲の覚醒のミラーボール (game/prism.js)
 }

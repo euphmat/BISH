@@ -37,7 +37,9 @@
                    "fx/water_drop", "fx/water_splash", "fx/water_flash", "fx/sand_grain", "fx/sand_puff", "fx/sand_flash", "equip/mushroom_ball", "fx/spore_burst", "fx/spore_cloud",
                    "equip/bot_flower_petals", "equip/bot_flower_leaves", "equip/bot_flower_core", "fx/flower_glow",
                    "fx/ice_flash", "fx/ice_flake", "fx/ice_hit", "fx/frost", "equip/coral_rang", "equip/boom_mount", "fx/snow_ball", "fx/snow_flash", "fx/snow_burst",
-                   "equip/worm_head", "equip/worm_seg", "equip/worm_saddle", "equip/worm_tail", "equip/fruit_ball", "equip/fruit_seed", "fx/fruit_burst", "fx/seed_burst"]) html += `<div class="card">${svgInline(n, "")}<div class="lbl"><code>${n}</code></div></div>`;
+                   "equip/worm_head", "equip/worm_seg", "equip/worm_saddle", "equip/worm_tail", "equip/fruit_ball", "equip/fruit_seed", "fx/fruit_burst", "fx/seed_burst",
+                   "equip/drill_spark", "fx/volt_spark", "fx/prism_hit", "fx/mirror_ball", "equip/moss_ball", "fx/moss_burst", "fx/moss_spore", "fx/moss_lamp", "fx/moss_tuft",
+                   "equip/hammer_mount", "equip/hammer_head", "fx/hammer_link", "fx/hammer_star"]) html += `<div class="card">${svgInline(n, "")}<div class="lbl"><code>${n}</code></div></div>`;
   for (const k of [1, 2, 3]) html += `<div class="card">${svgCompose(SHIP_VB, [{ name: "ship/body" }, { name: "ship/coat", args: { k } }])}<div class="lbl"><code>ship/coat</code> 耐圧コート 段 ${k}</div></div>`;
   html += `<div class="card">${svgInline("equip/blade_leaf_one", "", { lo: true })}<div class="lbl"><code>equip/blade_leaf_one</code> 下の翼用 (lo)</div></div>`;
   html += `<div class="card">${svgInline("equip/gun_sand_one", "", { lo: true })}<div class="lbl"><code>equip/gun_sand_one</code> 下の翼用 (lo)</div></div>`;
@@ -55,7 +57,7 @@
       if (e.icon) html += `<div class="card">${row(e.icon, tierLbl)}<div class="lbl">一覧のアイコン <code>${e.icon}</code></div></div>`;
     }
     for (const n of ["equip/blade_leaf_spin", "equip/bot_flower_back", "equip/bot_flower_petals", "equip/bomb_rack", "equip/soil_ball", "equip/mushroom_ball", "equip/fruit_ball",
-                     "equip/coral_rang", "fx/snow_ball", "equip/worm_head", "equip/worm_seg", "equip/worm_saddle", "equip/worm_tail"])
+                     "equip/coral_rang", "fx/snow_ball", "equip/worm_head", "equip/worm_seg", "equip/worm_saddle", "equip/worm_tail", "equip/moss_ball", "equip/hammer_head"])
       html += `<div class="card">${row(n, tierLbl)}<div class="lbl">キャンバスで焼く部品 <code>${n}</code></div></div>`;
     for (const n of Object.keys(SVG_ASSETS).filter(n => n.startsWith("fx/awk_"))) html += `<div class="card fx">${svgInline(n, "")}<div class="lbl">攻撃の追加効果 <code>${n}</code></div></div>`;
     html += `</div>`;
@@ -88,6 +90,9 @@
   }
   for (const n of ["base/floor", "base/wall", "base/tower", "base/gatepost", "base/bridge", "base/crystal", "base/crystal_broken", "base/shard", "base/glint", "base/runway", "base/bay", "base/ring", "base/hub", "base/panel"]) html += `<div class="card">${svgInline(n, "")}<div class="lbl"><code>${n}</code></div></div>`;
   html += `<div class="card">${svgCompose([-48, -48, 96, 76], [{ name: "base/crystal" }, { name: "base/crystal_crack", args: { k: 6 } }])}<div class="lbl"><code>base/crystal_crack</code> ひびの段 6 (いちばん削れた)</div></div>`;
+  // 星核砲 (js/svg/cannon.js。宇宙基地の真上に浮かぶ。まだの部品は設計図の点線)
+  for (const k of [0, 3, 7, 10]) html += `<div class="card">${svgInline("base/cannon", "", { k })}<div class="lbl"><code>base/cannon</code> 星核砲 ${k} / 10</div></div>`;
+  for (const n of ["fx/cannon_glow", "ui/cannon", "star/neon", "star/none"]) html += `<div class="card">${svgInline(n, "")}<div class="lbl"><code>${n}</code></div></div>`;
   html += `</div>`;
 
   // ---- 増設基地 (js/svg/outpost.js。惑星の外を向くように回して描く: render/outpost.js) ----
@@ -145,6 +150,11 @@
     };
     box.appendChild(cv(sh.lv[0], 128));
     sh.lv.forEach((c, i) => { const w = document.createElement("div"); w.className = "lv"; w.append(cv(c, 40, 0, 0, TILE)); w.insertAdjacentHTML("beforeend", `<small>明${i}</small>`); box.appendChild(w); });
+    // ネオンの星 (サイバーパンクの星) での見た目: 回路の板のシートと、1 ブロック分
+    if (!m.cyN) cyColors(m);
+    const cy = bakeSheet(cyberPx(m.id), 0), cw = document.createElement("div");
+    cw.className = "lv"; cw.append(cv(cy, 40, 0, 0, TILE)); cw.insertAdjacentHTML("beforeend", "<small>ネオン</small>");
+    box.appendChild(cv(cy, 128)); box.appendChild(cw);
     document.getElementById("bake-" + m.key).textContent = `テクスチャを焼く時間 ${ms.toFixed(1)}ms`;
     document.getElementById("stat").textContent = `アセット ${Object.keys(SVG_ASSETS).length} 個 ・ テクスチャ ${texStats.mats}/${MAT_LIST.length} 素材 (${fmtMB(texStats.bytes)}、${texStats.bakeMs.toFixed(0)}ms)`;
     requestAnimationFrame(next);

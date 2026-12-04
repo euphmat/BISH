@@ -26,6 +26,7 @@ const drillMake = () => ({
   sparkT: 0,
   hitT: 0,            // 次に当てるまでの溜め (hitCount)
   hitN: 0,            // このフレームに当てた回数 (音)
+  voltN: 0,           // 導線ドリル: 次に電気が走るまでに当てた回数 (game/volt.js)
 });
 const drill = drillMake();
 
@@ -85,7 +86,7 @@ function drillStep(c, dt, now){
     touch = cutCircle(tx, ty, e.radius, n, dmg, now, w, b.x, b.y, e);
     if (awkDrillBits(c, e, n, dmg, now)) touch = true;   // 覚醒: ツインドリル・トライドリル (game/awake.js)
     w.on = touch && live;   // 耐久が尽きたら空回り
-    if (w.on){ c.work(); w.hitN = n; if (n > 0) awkDrillShock(c, e, n, dmg, now); }   // 覚醒: 衝撃波
+    if (w.on){ c.work(); w.hitN = n; if (n > 0){ awkDrillShock(c, e, n, dmg, now); if (e.volt) voltStep(c, e, n, dmg, now); } }   // 覚醒: 衝撃波 / 導線ドリルの電気 (game/volt.js)
     hitSpend(w, hz, n, w.on);
   }
   // 回転: 削っている間は速く、移動中は中くらい、止まっていてもゆっくり回る

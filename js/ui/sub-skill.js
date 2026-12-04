@@ -38,6 +38,7 @@ function setSkillModal(open, k){
     if (cargoOpen) setCargoModal(false);
     if (newsOpen) setNews(false);
     if (museumOpen) setMuseum(false);
+    if (travelOpen) setTravel(false);
     if (typeof setSheet === "function") setSheet(false);   // スマホ: 右パネル (下から出るシート) は閉じる
   }
   skillOpen = open;
