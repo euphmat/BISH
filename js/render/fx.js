@@ -1,6 +1,6 @@
 "use strict";
 /* =========================================================
-   render/fx.js - 採掘の演出 (火花・破片・レベルアップの輪)。ドリル・ブレード・ボット共通
+   render/fx.js - 採掘の演出 (火花・破片・レベルアップと強化の輪)。ドリル・ブレード・ボット共通
    すべて「生まれた時刻」から位置と濃さを計算するので、毎フレームの更新処理は要らない。
    ========================================================= */
 
@@ -9,6 +9,7 @@ const debris = [];    // {x, y, vx, vy, t, life, c, s, rot}
 const rings = [];     // {x, y, t, life, r, c}
 const FX_MAX = { sparks: 140, debris: 160, rings: 12 };
 const capPush = (arr, max, o) => { arr.push(o); if (arr.length > max) arr.splice(0, arr.length - max); };
+let fxNow = 0;        // 最後に描いた時刻 (画面の操作から演出を足すときに、描く側と同じ時計を使う)
 
 // 火花の光 (前計算のスプライト)
 const sparkSpr = (() => {
@@ -54,8 +55,23 @@ function spawnLevelFx(now){
   capPush(rings, FX_MAX.rings, { x: player.x, y: player.y, t: now + 120, life: 700, r: 60, c: "125,249,255" });
 }
 
+/* 強化した (ui/upgrade-fx.js): 自機のまわりに光の輪と、上へ昇る光。kind = up / bulk / hold / awake / make
+   押しっぱなし (hold) は輪 1 つだけ。覚醒は金と白の輪 2 つと多めの光 */
+function spawnUpgradeFx(kind){
+  if (state.fxLow) return;
+  const now = fxNow, awk = kind === "awake";
+  capPush(rings, FX_MAX.rings, { x: player.x, y: player.y, t: now, life: awk ? 900 : 600, r: awk ? 140 : kind === "hold" ? 55 : 85, c: awk ? "255,214,10" : kind === "make" ? "125,249,255" : "255,200,61" });
+  if (kind === "hold") return;
+  if (awk) capPush(rings, FX_MAX.rings, { x: player.x, y: player.y, t: now + 160, life: 900, r: 100, c: "255,255,255" });
+  for (let k = 0, n = awk ? 16 : 8; k < n; k++){
+    const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.6, sp = 70 + Math.random() * (awk ? 220 : 140);
+    capPush(sparks, FX_MAX.sparks, { x: player.x + (Math.random() - 0.5) * 20, y: player.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: now, life: 380 + Math.random() * 320, c: null });
+  }
+}
+
 function drawFx(now){
   const z = zoom;
+  fxNow = now;
   // 輪
   for (let i = rings.length - 1; i >= 0; i--){
     const R = rings[i], age = (now - R.t) / R.life;

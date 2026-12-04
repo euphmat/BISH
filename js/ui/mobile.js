@@ -125,7 +125,7 @@ function setSheet(open){
   document.body.classList.toggle("sheet-open", open);
   sfx(open ? "ui/open" : "ui/close", 0.75, dspSemi(2));
   $("side").style.transform = "";
-  if (open){ updateHUD(); if (window.mobileStickReset) mobileStickReset(); }
+  if (open){ updateHUD(); panelDirty = true; updatePanel(); if (window.mobileStickReset) mobileStickReset(); }   // 閉じている間は強化の画面を書き換えていない (ui/panel.js)
 }
 (() => {
   const side = $("side"), handle = $("sheetHandle");

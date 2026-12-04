@@ -180,10 +180,27 @@ function boot(){
       classList: { add: c => cls.add(c), remove: c => cls.delete(c), toggle: (c, f) => { (f === undefined ? !cls.has(c) : f) ? cls.add(c) : cls.delete(c); }, contains: c => cls.has(c) },
       addEventListener: on(id), setAttribute(){}, getContext: () => ctx2d, width: 0, height: 0, firstElementChild: { textContent: "" },
       querySelectorAll: () => [], querySelector: () => mkEl("_q"), getBoundingClientRect: () => ({ left: 0, top: 0, width: 1200, height: 800 }),
-      appendChild(){}, append(){}, insertBefore(){}, remove(){}, set innerHTML(v){ this._html = v; }, get innerHTML(){ return this._html; },
+      appendChild(){}, append(){}, insertBefore(){}, remove(){}, set innerHTML(v){ this._html = v; if (SUB_PARENTS.has(id)) regIds(id, v); }, get innerHTML(){ return this._html; },
       set textContent(v){ this._text = v; }, get textContent(){ return this._text; } };
   };
   const els = Object.fromEntries(ids.map(i => [i, mkEl(i)]));
+  /* 強化の画面 (ui/panel.js) はタイルと詳細の部品をその場で書き換える (作り直さない)。
+     その中の id を仮の要素にして拾えるようにする (class は書いた HTML から。あとは setCls・setText で変わる) */
+  const SUB_PARENTS = new Set(["panelTabs", "udArt", "udName", "udLv", "udEff", "udExtra", "udWho", "udMats"]), subIds = {}, fixedIds = new Set(ids);
+  const regIds = (par, v) => {
+    for (const k of subIds[par] || []) delete els[k];
+    const got = subIds[par] = [];
+    for (const m of String(v).matchAll(/<[a-z][\w-]*\b([^>]*)>/gi)){
+      const im = /\bid="([^"]+)"/.exec(m[1]);
+      if (!im || fixedIds.has(im[1])) continue;
+      const e = mkEl(im[1]), cm = /\bclass="([^"]*)"/.exec(m[1]);
+      e.className = cm ? cm[1] : "";
+      els[im[1]] = e; got.push(im[1]);
+    }
+  };
+  // 詳細 (#tabBody) の中身 = 部品の HTML をつないだもの (点検が「詳細に〜がある」を見るため)。先頭にカードの class
+  const UD_PARTS = ["udArt", "udName", "udLv", "udEff", "udExtra", "udWho", "udMats"];
+  Object.defineProperty(els.tabBody, "_html", { get(){ return `<div class="${this.className || ""}">` + UD_PARTS.map(i => (els[i]._html || "") + (els[i]._text || "")).join("") + "</div>"; }, set(){} });
   let rafQ = [];
   const timer = { fn: null };   // 最後の setTimeout (自分では動かない。点検から runTimer で呼ぶ)
   const capture = level => (...a) => consoleLog.push([level, a.map(String).join(" ")]);
@@ -235,7 +252,7 @@ function boot(){
     FOSSILS, FOS_BY_KEY, FOS_HOME, FOS_PARTS, FOS_FULL, FOS_EVERY, FOS_WAKE_MUL, fosMask, fosCount, fosDone, fosAllDone, fosMul, fosPow, fossil, fossilFound, fossilWake, biomeAt,
     sonar, SONAR_MAX, fosBot, MUS_DY, setMuseum, get museumOpen(){ return museumOpen; }, renderMuseum,
     NEWS, NEWS_TAGS, setNews, setSettings, get newsOpen(){ return newsOpen; }, get settingsOpen(){ return settingsOpen; },
-    updateHUD, SUB_SKILLS, SKILL_KEYS, PRIO_N, PRIO_VAL, PRIO_RETRY, MAT_LEFT, subSkillBuy, canBuySkill, subSkillCount, subPrioSet, subPrioReady, subTakes, setSkillModal, renderSkillModal, get skillOpen(){ return skillOpen; } };})()`,
+    upFx, upgradeFx, spawnUpgradeFx, panelShown, panelEl, SHEET_MQ, setSheet, updateHUD, SUB_SKILLS, SKILL_KEYS, PRIO_N, PRIO_VAL, PRIO_RETRY, MAT_LEFT, subSkillBuy, canBuySkill, subSkillCount, subPrioSet, subPrioReady, subTakes, setSkillModal, renderSkillModal, get skillOpen(){ return skillOpen; } };})()`,
     context, { filename: "bish-bundle.js" });
   let t = 0;
   // ms = 画面のリフレッシュの間隔 (省くと 60Hz)
@@ -996,9 +1013,10 @@ if (!QUICK){
   // 右パネルの強化: 強化できるもの全部のタイル (入れ子にしない) と、選んだ 1 つの詳細
   const tabs = B.els.panelTabs._html || "";
   const tabOf = k => new RegExp(`class="ptab[^"]*"[^>]*data-tab="${k}"`).test(B.els.panelTabs._html || "");
-  const tileCls = k => ((B.els.panelTabs._html || "").match(new RegExp(`class="(ptab[^"]*)"[^>]*data-tab="${k}"`)) || [])[1] || "";
-  // タイルに「そろった」の印 (▲) があるか
-  const tabDot = (attr, k) => new RegExp(`class="ptab[^"]*"[^>]*${attr}="${k}"[^>]*>(?:(?!</button>)[\\s\\S])*pt-dot`).test(B.els.panelTabs._html || "");
+  // タイルの class (一覧は作り直さず、タイルの class だけ書き換わる)
+  const tileCls = k => (B.els["ut-" + k] || {}).className || "";
+  // タイルに「そろった」の印 (▲) があるか (now = いま強化できる / soon = 帰ればできる)
+  const tabDot = (attr, k) => /\b(now|soon)\b/.test(tileCls(k));
   const TILES = Object.keys(G.EQUIPS).concat("hull", "cargo", "coat", "boost", "subs", G.SKILL_KEYS.map(k => "sk_" + k), G.FAC_KEYS, "out0", "out1", "out2");
   check(TILES.every(tabOf) && (tabs.match(/class="ptab[ "]/g) || []).length === TILES.length && ["メイン", "サブ", "ボット", "ボム", "機体", "基地"].every(n => tabs.includes(`ug-name">${n}<`)) && !tabs.includes("倉庫"),
     `右パネルの強化に、強化できるもの全部のタイルが並ぶ (${TILES.length} 枚・6 つの枠)。倉庫は無い`);
@@ -1051,10 +1069,12 @@ if (!QUICK){
     B.fire("udBulk", "click", {});
     check(n3 === "×3" && on3 && G.weaponLv(e) === 5 && G.state.mats.leaves === 1 && B.els.udBulk.disabled, "「まとめて ×3」で、素材の分だけ一度に強化できる (Lv2 → 5)");
     G.state.mats.leaves = 999999; G.state.frag = 999999; B.step(15);
+    const fxN = G.upFx.n;
     B.fire("udBulk", "click", {});
-    const cls9 = tileCls("blade_leaf");
+    const cls9 = tileCls("blade_leaf"), fx9 = G.upFx.last || {};
     check(G.weaponLv(e) === 9 && G.state.frag === 999999 && !buyOff() && B.els.udBulk.disabled, "「まとめて」は覚醒の手前 (Lv9) で止まり、フラグメントは使わない");
-    check(/\bpop\b/.test(cls9) && /\bwake\b/.test(cls9), `強化したタイルが光り、次の強化で覚醒する (1 回目も) タイルに覚醒の印 (${cls9})`);
+    check(G.upFx.n === fxN + 1 && fx9.kind === "bulk" && fx9.key === "blade_leaf" && fx9.n === 4 && /\bwake\b/.test(cls9),
+      `まとめての強化は演出が 1 回 (${fx9.kind} +${fx9.n})・次の強化で覚醒する (1 回目も) タイルに覚醒の印 (${cls9})`);
     // 押しっぱなし: 続けて強化する。離したあとの click は数えない。覚醒の手前で止まる
     G.state.wlv.blade_leaf = 2; B.step(15); tab("blade_leaf");
     B.fire("udBuy", "pointerdown", { pointerId: 7 }); B.runTimer(); B.runTimer(); B.runTimer();
@@ -1086,6 +1106,35 @@ if (!QUICK){
     check(tabOf("bot_rex") && G.state.tab === "bot_rex", "「強化できる」でも、選んでいるものは一覧から消えない (押しっぱなしの間にずれない)");
     filter("all");
     check(shown() === all, "「すべて」で全部に戻る");
+  }
+  // 強化の画面の軽さ: 強化しても一覧を作り直さない (タイルはその場で書き換える)・バーは transform で動く・機体カードは止まった絵・
+  // スマホでシートを閉じている間は書き換えない
+  {
+    const e = G.EQUIPS.blade_leaf, lv0 = G.state.wlv.blade_leaf, leaves0 = G.state.mats.leaves;
+    tab("blade_leaf");
+    const el0 = B.els["ut-blade_leaf"], html0 = B.els.panelTabs._html, n0 = G.upFx.n;
+    for (const m in G.upCost("blade_leaf")) G.state.mats[m] = (G.state.mats[m] || 0) + G.upCost("blade_leaf")[m];
+    B.step(15);
+    const lvA = G.weaponLv(e);
+    buy("blade_leaf");
+    const same = B.els["ut-blade_leaf"] === el0 && B.els.panelTabs._html === html0, fx = G.upFx.last || {}, lvTxt = B.els["utl-blade_leaf"]._text;
+    check(G.weaponLv(e) === lvA + 1 && same && lvTxt === "Lv" + (lvA + 1) && G.upFx.n === n0 + 1 && fx.kind === "up" && fx.key === "blade_leaf",
+      `強化しても一覧は作り直さず、タイルの Lv だけ書き換わる (${lvTxt})・強化の演出が 1 回`);
+    const bar = B.els["utb-blade_leaf"].style, car = B.els["utc-blade_leaf"].style;
+    check(/^translateX\(-?[\d.]+%\)$/.test(bar.transform || "") && /^translateX\(-?[\d.]+%\)$/.test(car.transform || "") && bar.width === undefined,
+      `タイルのバーは transform で動く (幅を変えない = 並べ直しが起きない: ${bar.transform})`);
+    check(!/<animate/.test(B.els.shipCard._html || "") && (B.els.shipCard._html || "").includes("sc-ship"), "右パネルの機体カードは止まった絵 (いつも動く SVG を置かない)");
+    // スマホ: シートを閉じている間は、一覧も詳細も書き換えない (開いたときにまとめて)
+    G.state.wlv.blade_leaf = lv0; G.state.mats.leaves = leaves0;
+    G.SHEET_MQ.matches = true; G.setSheet(false);
+    const lvEl = B.els["utl-blade_leaf"]; lvEl._t = "?"; lvEl._text = "?";
+    G.updatePanel();
+    const skipped = lvEl._text === "?" && !G.panelShown();
+    G.setSheet(true);
+    const back = B.els["utl-blade_leaf"]._text === "Lv" + lv0;
+    G.setSheet(false); G.SHEET_MQ.matches = false; G.updatePanel();
+    check(skipped && back, "スマホでシートを閉じている間は強化の画面を書き換えず、開いたときに今の様子へ");
+    B.step(15);
   }
   // 船体の強化: 耐久の上限が増える
   {
@@ -1464,11 +1513,11 @@ if (!QUICK){
       check(h0.includes("uc-awk") && pips.length === A && /up-card[^"]*\bwake\b/.test(h0) && h0.includes("攻撃速度") && h0.includes("覚醒<b>0</b>"),
         `強化のカードに覚醒メーター (${pips.length} マス)。次の強化で覚醒するときは「攻撃速度 ${G.awakeText(d, 9)} → ${G.awakeText(d, 10)}」`);
       upgrade("drill_starter");
-      const h1 = B.els.tabBody._html || "";
+      const h1 = B.els.tabBody._html || "", fx1 = (G.upFx.last || {}).kind, fxN = G.upFx.n;
       tab("drill_starter");
       const h2 = B.els.tabBody._html || "";
-      check(G.weaponLv(d) === 10 && G.weaponAwake(d) === 1 && G.state.frag === 0 && h1.includes("awoke") && h1.includes("覚醒<b>1</b>") && !h2.includes("awoke") && !/up-card[^"]*\bwake\b/.test(h2),
-        "Lv10 に強化するとフラグメントを使って覚醒 1 になり、カードが1回だけ光る");
+      check(G.weaponLv(d) === 10 && G.weaponAwake(d) === 1 && G.state.frag === 0 && fx1 === "awake" && G.upFx.n === fxN && h1.includes("覚醒<b>1</b>") && !/up-card[^"]*\bwake\b/.test(h2),
+        "Lv10 に強化するとフラグメントを使って覚醒 1 になり、覚醒の演出が 1 回だけ出る");
       check(/uc-eff awk got">攻撃速度 <b>/.test(h2) && h2.includes(G.awakeText(d, 10)), `覚醒したら、その効果をカードにいつも出す (攻撃速度 ${G.awakeText(d, 10)})`);
       G.state.wlv.drill_starter = keep; G.state.mats = mats; G.state.frag = frag0;
       tab(tab0);
@@ -2284,7 +2333,7 @@ if (!QUICK){
         && (B.els.tabBody._html || "").includes("優先採掘") && (B.els.tabBody._html || "").includes("未搭載"),
         "優先採掘の「搭載」は右パネルの機体の枠、サブ機のとなり (まとめては無い・詳細にサブ機の行)");
       B.fire("udBuy", "click", {});
-      check(Sb.sk.prio === 1 && S.frag === 5 && G.subSkillCount("prio") === 1 && !G.canBuySkill("prio") && B.els.udBuy.hidden && (B.els.panelTabs._html || "").includes(">1/1<")
+      check(Sb.sk.prio === 1 && S.frag === 5 && G.subSkillCount("prio") === 1 && !G.canBuySkill("prio") && B.els.udBuy.hidden && (B.els["utl-sk_prio"] || {})._text === "1/1"
         && (B.els.tabBody._html || "").includes('data-skillsub="0"'),
         `${cost.toLocaleString()} フラグメントでサブ機 1 に搭載 (タイル 1/1・詳細のサブ機の行から設定へ)`);
       // 設定の画面: 右パネルのサブ機の行から開く。星の素材ぜんぶのタイル (まだ見つけていない素材は影と「？？？」)
@@ -2768,6 +2817,22 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     }
     check(!badSel.length && /getContext\("2d", \{ alpha: false \}\)/.test(sources["js/game/view.js"]),
       badSel.length ? `動いているゲームの上にぼかし (backdrop-filter): ${badSel.join(" / ")}` : "ぼかし (backdrop-filter) は止まっている間の画面だけ・キャンバスは不透明");
+  }
+  // 強化の画面 (右パネルはゲームの横にずっと出ている): ずっと動き続けるアニメーションは押しっぱなしの光とスマホの印だけ・バーは幅を動かさない。
+  // 強化の演出 (ui/upgrade-fx.js) は部品を使い回し、タイマーも毎フレームの処理も使わない
+  {
+    const css = fs.readFileSync(path.join(ROOT, "css/style.css"), "utf8"), a = css.indexOf("/* ---------- 強化 (ui/panel.js"), b = css.indexOf("/* ---------- 設定");
+    const sec = a >= 0 && b > a ? css.slice(a, b).replace(/\/\*[\s\S]*?\*\//g, "") : "", LOOP_OK = /^(\.uc-btn\.big\.hold|#mPanelDot\.now)$/, loops = [], widthAnim = [];
+    for (const m of sec.matchAll(/([^{}]+)\{([^{}]*)\}/g)){
+      if (/\binfinite\b/.test(m[2])) for (const s of m[1].split(",").map(x => x.trim())) if (!LOOP_OK.test(s)) loops.push(s);
+      if (/transition[^;]*\bwidth\b/.test(m[2])) widthAnim.push(m[1].trim());
+    }
+    check(sec && !loops.length && !widthAnim.length,
+      !sec ? "css/style.css に強化の画面の区切りが見つからない" : loops.length || widthAnim.length ? `強化の画面に、ずっと動くアニメーション (${loops.join(" / ")}) か幅の動き (${widthAnim.join(" / ")})`
+        : "強化の画面にずっと動き続けるアニメーションが無い (押しっぱなしの光・スマホの印だけ)・バーは幅を動かさない");
+    const fx = (sources["js/ui/upgrade-fx.js"] || "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, ""), body = fx.slice(fx.indexOf("function ufxRun"));
+    check(fx && !/setTimeout|setInterval|requestAnimationFrame/.test(fx) && !/createElement|insertAdjacent|appendChild/.test(body) && !/fill:\s*"(forwards|both)"/.test(fx),
+      "強化の演出は起動時に作った部品を使い回す (タイマー・毎フレームの処理・残り続けるアニメーション無し)");
   }
   // 自機のまわりの計器と画面の端の印 (両方の弧と数字が出ている = いちばん多いとき)
   {

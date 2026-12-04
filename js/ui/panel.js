@@ -2,16 +2,16 @@
 /* =========================================================
    ui/panel.js - 右パネル (スマホではボトムシート)。強化の画面
    ヘッダー: 惑星の名前と破壊率
-   機体カード: 自機と装備の絵 + 掘る力。押すと装備モーダル (ui/equip-modal.js) が開く
-   絞り込み: すべて | 強化できる (いま → 帰れば → もうすぐ) | 装備中。選んでいるものは state.pfilter
-   タイル:   強化できるもの全部を 1 枚に並べる (入れ子にしない)。種類ごとの枠: メイン | サブ | ボット | ボム | 機体 | 基地
+   機体カード: 自機と装備の絵 (止まった絵) + 掘る力。押すと装備モーダル (ui/equip-modal.js) が開く
+   絞り込み: すべて | 強化できる (いま → 帰れば → もうすぐ) | 装備中。選んでいるものは state.pfilter。一覧を送っても上に残る
+   タイル:   強化できるもの全部を 4 列に並べる (入れ子にしない)。種類ごとの枠: メイン | サブ | ボット | ボム | 機体 | 基地。枠の見出しに強化できる数 (▲N)
                絵・短い名前・Lv・覚醒の数 (◆)・次の強化までのバー (倉庫 = 実線 + 積み荷 = 斜線)。次の強化で覚醒するものはバーが金の斜め線
-               まだそろわないものは右上に、いちばん足りない素材 (か開く条件) の絵。強化したタイルは 1 回光る
+               右上: そろったら ▲ (金 = いま強化できる / 薄い = 積み荷と合わせればそろう)。まだなら、いちばん足りない素材 (か開く条件) の絵
+               左上: 付けている機体 (自機 = シアンの点 / サブ機 = 紫の番号)。覚醒の段 (覚醒 3・6・最大) で枠の内側の色が変わる
              「強化できる」の枠の中は、使っているもの (付けている装備・機体・基地) が先
-               そろったら金の ▲ (いま強化できる = 光る / 積み荷と合わせればそろう = 薄い)。付けている機体の印 (自機 = シアンの点 / サブ機 = 番号)
-   詳細:     選んだもの 1 つ。パネルの下にいつも固定 (強化のボタンの位置が動かない)
-               [絵] 名前 Lv / 効果 いま → 次 (黄)   付ける機体
-               覚醒メーター (武器。次の強化で覚醒するときは覚醒の効果も いま → 次 で出す) / 素材のバー
+   詳細:     選んだもの 1 つ。パネルの下にいつも固定 (強化のボタンの位置が動かない)。部品は index.html に置いたまま、変わった部品だけ書き換える
+               [絵] 名前 Lv12 ▸ 13 / 効果 いま → 次 (黄)
+               覚醒メーター (武器。次の強化で覚醒するときは覚醒の効果も いま → 次 で出す) / 付ける機体 / 素材のバー
                [強化] 押しっぱなしで続けて強化 (覚醒の手前で止まる) ・ [まとめて ×N] 倉庫の素材で上げられるだけ一度に (フラグメントは使わない)
              サブ機のタイルは、持っている機体の様子 (押すとその装備) と次の 1 機
              サブ機のスキル (data/sub-skill.js) のタイルは「機体」の枠のサブ機のとなり。段 = 搭載したサブ機の数 / 持っているサブ機の数。
@@ -19,15 +19,22 @@
    覚醒する段の強化はフラグメントだけで払う (data/equipment.js の AWAKE_FRAG)。覚醒したら、その効果をいつも出す
    倉庫の素材は、宇宙基地の倉庫に素材のアイコンが積み上がって見える (render/base.js)。パネルには並べない
    制作と強化のボタンは、宇宙基地に入港している間だけ押せる (game/base.js の atBase)
-   HTML は文字列が変わったときだけ組み直し (setHTML)、数とバーは数回/秒の書き換え (updatePanel)
+   強化したときの演出 (素材が吸い込まれて光がはじける・Lv がめくれる・覚醒の金の光) は ui/upgrade-fx.js
+   軽さ (ユーザーの指示: 負荷も軽く):
+   - タイルは並び (絞り込み・「強化できる」の顔ぶれ) が変わったときだけ組み直す。ふだんはタイルごとに変わった所だけ書き換える (setCls / setText)
+   - バーは幅ではなく transform で動かす (setBar。レイアウトをやり直さない)
+   - 機体カードの絵は動かさない (いつも見えている右パネルで SVG のアニメーションが毎フレーム描き直されるため)。ずっと続く動きはパネルに置かない
+   - スマホでシートを閉じている間は、左下の「強化」の印のほかは何もしない (開くときに組み直す: ui/mobile.js の setSheet)
    ========================================================= */
 
 let panelDirty = true;   // 構造が変わったら (装備の付け替え・制作・強化・入港・新素材・レベルアップ) 組み直す
-// cost: 詳細の素材のバー / tiles: タイルのバー / subs: サブ機の様子 / awoke: いま覚醒した装備 (詳細を1回だけ光らせる) / ship: 機体カードの中身の目印 / bulk: まとめて上げられる段の数
-// pop: いま強化したもの (タイルを 1 回だけ光らせる)
-const panelEl = { cost: [], tiles: [], ready: {}, awoke: "", subs: null, ship: "", bulk: 0, dig: null, pop: "" };
+/* tiles: 並んでいるタイル (要素と、前に書いた値) / heads: 枠の見出しの ▲N / layout: タイルの並びの目印 / ready: そろったか (キー → 0〜2)
+   cost: 詳細の素材のバー / subs: サブ機の様子 / ship: 機体カードの中身の目印 / bulk: まとめて上げられる段の数 / dig: 掘り進みの札 */
+const panelEl = { tiles: [], heads: [], layout: "", ready: {}, cost: [], subs: null, ship: "", bulk: 0, dig: null };
 // 詳細の下のボタン (index.html に置いたまま使い回す): 強化 (制作・購入) / まとめて / 最大の札
 const udBtn = { buy: $("udBuy"), text: $("udBuyText"), bulk: $("udBulk"), bulkN: $("udBulkN"), max: $("udMax") };
+// 詳細の部品 (index.html に置いたまま。変わった部品だけ書き換える)
+const udEl = { card: $("tabBody"), art: $("udArt"), name: $("udName"), lv: $("udLv"), eff: $("udEff"), extra: $("udExtra"), who: $("udWho"), mats: $("udMats") };
 // サブ機の様子の名前 (game/sub.js の subStatus)
 const SUB_ST_NAME = { dock: "修復", idle: "待機", go: "採掘", hunt: "優先", sweep: "回収", home: "帰還", sos: "救難" };
 // 優先採掘で追いかけている素材の絵 (HUD と右パネルのサブ機の行。追いかけていなければ空)
@@ -110,6 +117,8 @@ function itemArt(t, cls){
   if (t.kind === "equip") return svgUse(equipIcon(EQUIPS[t.key]), cls);   // 覚醒の段の絵
   return t.kind === "subs" ? svgUse("ship/sub", cls) : uiIcon(t.kind === "fac" ? FACILITIES[t.key].icon : t.kind === "skill" ? SUB_SKILLS[t.sk].icon : t.key, cls);
 }
+// 強化のボタンの名前 (= 何をするか)。演出の札もこれで決まる (ui/upgrade-fx.js)
+const buyLabel = t => t.kind === "subs" ? "購入" : t.kind === "skill" ? "搭載" : !itemNone(t) ? "強化" : t.kind === "out" ? "建設" : itemFossil(t) ? "復元" : "制作";
 // 素材がそろったか: 2 = 倉庫の分でそろう (いま強化できる) / 1 = 積み荷と合わせればそろう (帰れば) / 0
 const costReady = c => !c ? 0 : hasMats(c) ? 2 : hasMatsSoon(c) ? 1 : 0;
 /* 覚醒の段に要る掘り進み (data/equipment.js の AWAKE_DIG。地層の番号 + 割合。覚醒の段でなければ 0) と、まだ足りないか。
@@ -155,24 +164,37 @@ function upgradeTargets(){
   return r;
 }
 
+/* ---------- 小道具 ---------- */
+// バー: 幅ではなく transform で動かす (レイアウトをやり直さない)。f = 0〜1。同じ値 (0.5% 刻み) なら何もしない。css で left から右へ伸びる形
+function setBar(el, f){
+  if (!el) return;
+  const v = Math.round(clamp(f, 0, 1) * 200);
+  if (el._b === v) return;
+  el._b = v;
+  el.style.transform = `translateX(${(v / 2 - 100).toFixed(1)}%)`;
+}
+// クラスの書き換え (変わったときだけ)
+function setCls(el, cls){ if (el && el._cls !== cls){ el._cls = cls; el.className = cls; } }
+// 右パネルが見えているか (スマホでシートを閉じている間は見えない: ui/mobile.js)
+const panelShown = () => typeof SHEET_MQ === "undefined" || !SHEET_MQ.matches || sheetOpen();
+
 /* ---------- 組み立て ---------- */
-function renderPanel(){
+function renderPanel(r){
   panelDirty = false;
-  setHTML($("planetIco"), uiIcon("planet", "ph-svg"));
-  setText($("planetName"), PLANET_NAME);
+  panelEl.ready = r || panelReadyMap();
   renderShipCard();
   renderTiles();
   renderDetail();
-  updatePanel();
+  panelTick();
 }
 
-// 機体カード: 機体の絵と掘る力だけ。押すと装備モーダルが開く。装備が変わったときだけ描き直す
+// 機体カード: 機体の絵 (止まった絵) と掘る力だけ。押すと装備モーダルが開く。装備が変わったときだけ描き直す
 function renderShipCard(){
   const p = digPower(state.equip), key = p + JSON.stringify(state.equip) + coatStage();
   if (panelEl.ship === key) return;
   panelEl.ship = key;
   $("shipCard").innerHTML = `
-    <span class="sc-view"><span class="sc-grid"></span>${shipComposite({ cls: "sc-ship", animate: true })}</span>
+    <span class="sc-view"><span class="sc-grid"></span>${shipComposite({ cls: "sc-ship" })}</span>
     <span class="sc-foot">
       <span class="sc-stat">${p ? `掘る力 <b>${fmt(p)}</b>/秒` : `<span class="none">武器なし</span>`}</span>
       <span class="sc-btn">装備<kbd class="b-long">E</kbd></span>
@@ -210,18 +232,63 @@ function panelSections(f, r){
 const panelShows = t => panelSections(panelFilter(), panelReadyMap()).some(s => s.items.includes(t));
 const PANEL_EMPTY = { all: "", ready: "強化できるものはありません", equip: "付けている装備はありません" };
 
-// タイル
+/* タイル: 並び (どのタイルがどの枠に並ぶか) が変わったときだけ組み直す。中身 (Lv・印・バー) は updateTiles が変わった所だけ書く */
 function renderTiles(){
-  const cur = panelItem(), r = panelEl.ready = panelReadyMap();   // 変わったら組み直す (updatePanel)
-  const f = panelFilter(), secs = panelSections(f, r), all = f === "all";
-  const nReady = Object.keys(r).filter(k => r[k]).length, nNow = Object.keys(r).filter(k => r[k] > 1).length;
+  const r = panelEl.ready, f = panelFilter(), secs = panelSections(f, r), byGroup = f !== "ready";
+  let nReady = 0, nNow = 0;
+  for (const k in r) if (r[k]){ nReady++; if (r[k] > 1) nNow++; }
   setHTML($("panelFilter"), PANEL_FILTERS.map(([k, name]) => `<button class="pf${k === f ? " on" : ""}" aria-pressed="${k === f}" data-filter="${k}">${name}`
     + (k === "ready" && nReady ? `<b class="pf-n${nNow ? " now" : ""}">${nReady}</b>` : "") + `</button>`).join(""));
-  setHTML($("panelTabs"), secs.map(g =>
-    `<div class="ug g-${g.key}" style="--n:${all ? Math.min(4, g.items.length) : 4}"><span class="ug-name">${g.name}</span><div class="ug-row">${g.items.map(t => tileHTML(t, t === cur, r[t.key])).join("")}</div></div>`).join("")
-    || `<div class="ug-empty">${PANEL_EMPTY[f]}</div>`);
-  panelEl.tiles = secs.flatMap(g => g.items).map(t => ({ t, bar: $("utb-" + t.key), car: $("utc-" + t.key), need: $("utn-" + t.key), nk: null }));
-  panelEl.pop = "";   // 光らせるのは 1 回だけ
+  const layout = f + "|" + secs.map(g => g.key + ":" + g.items.map(t => t.key).join(",")).join("|");
+  if (layout === panelEl.layout) return;
+  panelEl.layout = layout;
+  // 種類の枠の見出しには、強化できる数 (updateHeads)。「強化できる」の枠は並んでいる数
+  setHTML($("panelTabs"), secs.map(g => `<div class="ug g-${g.key}"><span class="ug-name">${g.name}<b class="ug-n${g.key === "now" ? " now" : ""}" id="ugn-${g.key}">${byGroup ? "" : g.items.length}</b></span>`
+    + `<div class="ug-row">${g.items.map(tileHTML).join("")}</div></div>`).join("") || `<div class="ug-empty">${PANEL_EMPTY[f]}</div>`);
+  panelEl.tiles = secs.flatMap(g => g.items).map(t => ({ t, el: $("ut-" + t.key), ico: $("uti-" + t.key), eq: $("ute-" + t.key), lv: $("utl-" + t.key), awk: $("uta-" + t.key),
+    need: $("utn-" + t.key), bar: $("utb-" + t.key), car: $("utc-" + t.key), art: itemArtKey(t), nk: null, sel: null }));
+  panelEl.heads = byGroup ? secs.map(g => ({ items: g.items, el: $("ugn-" + g.key) })) : [];
+}
+// タイルの絵の目印 (装備は覚醒の段で絵が変わる)
+const itemArtKey = t => t.kind === "equip" ? equipIcon(EQUIPS[t.key]) : t.key;
+// タイルの形だけ (中身は updateTile)。下のバーは 積み荷の分 (斜線) の上に 倉庫の分 (実線) を重ねる
+const tileHTML = t => `<button class="ptab k-${t.kind}" id="ut-${t.key}" role="tab" aria-selected="false" data-tab="${t.key}" aria-label="${itemName(t)}" title="${itemName(t)}">`
+  + `<i class="ut-eq" id="ute-${t.key}"></i><span class="pt-ico" id="uti-${t.key}">${itemArt(t, "pt-svg")}</span>`
+  + `<span class="pt-name">${PANEL_SHORT[t.key]}</span><span class="pt-cap"><em class="pt-lv" id="utl-${t.key}"></em><i class="pt-awk" id="uta-${t.key}"></i></span>`
+  + `<span class="pt-need" id="utn-${t.key}"></span><i class="pt-dot"></i><span class="pt-bar"><i class="carry" id="utc-${t.key}"></i><i id="utb-${t.key}"></i></span></button>`;
+// タイルの Lv の字: サブ機 = 持っている数 / 解放できる数・まだ持っていない = 何をするか・いちばん上 = MAX
+const tileLvText = (t, lv, cost, own) => t.kind === "subs" ? `${lv}/${subLimit()}` : !own ? t.kind === "out" ? "建設" : itemFossil(t) ? "復元" : t.kind === "skill" ? "搭載" : "制作"
+  : t.kind === "skill" ? `${lv}/${subCount()}` : cost ? "Lv" + lv : "MAX";
+// タイルの状態のクラス: on (選んでいる) / none (まだ持っていない) / now・soon (そろった) / max / wake (次の強化で覚醒) / lock (開いていない) / t1〜t3 (覚醒の段)
+function tileCls(t, lv, cost, own){
+  const r = panelEl.ready[t.key], mine = own && t.kind === "equip", e = mine ? EQUIPS[t.key] : null, tier = e ? awakeTier(e) : 0;
+  return "ptab k-" + t.kind + (t.key === state.tab ? " on" : "") + (own ? "" : " none") + (r ? r > 1 ? " now" : " soon" : "") + (cost ? "" : " max")
+    + (mine && cost && cost[FRAG_KEY] ? " wake" : "") + (cost && !r && itemLocked(t) ? " lock" : "") + (tier ? " t" + tier : "");
+}
+function updateTile(u){
+  const t = u.t, lv = itemLv(t), cost = itemCostAt(t, lv), own = !itemNone(t), mine = own && t.kind === "equip", e = mine ? EQUIPS[t.key] : null;
+  setCls(u.el, tileCls(t, lv, cost, own));
+  const sel = t.key === state.tab;
+  if (u.sel !== sel){ u.sel = sel; if (u.el && u.el.setAttribute) u.el.setAttribute("aria-selected", String(sel)); }
+  setText(u.lv, tileLvText(t, lv, cost, own));
+  setText(u.awk, e && e.awake && weaponAwake(e, lv) ? "◆" + weaponAwake(e, lv) : "");
+  // 付けている機体: 自機 = 点 / サブ機 = 番号
+  const me = mine && isEquipped(t.key), sn = mine && !me ? onSub(t.key) : 0;
+  setCls(u.eq, "ut-eq" + (me ? " me" : sn ? " sub" : ""));
+  setText(u.eq, sn ? String(sn) : "");
+  if (e){ const art = equipIcon(e); if (art !== u.art){ u.art = art; setHTML(u.ico, svgUse(art, "pt-svg")); } }   // 覚醒の段で絵が変わる
+  if (cost){ setBar(u.car, costFrac(cost, true)); setBar(u.bar, costFrac(cost, false)); }
+  const nk = cost ? tileNeed(t, cost) : "";
+  if (nk !== u.nk){ u.nk = nk; setHTML(u.need, tileNeedArt(nk)); }
+}
+// 種類の枠の見出し: その枠で強化できる数 (▲N。金 = いま強化できるものがある)
+function updateHeads(){
+  for (const h of panelEl.heads){
+    let n = 0, now = false;
+    for (const t of h.items){ const v = panelEl.ready[t.key]; if (v){ n++; if (v > 1) now = true; } }
+    setText(h.el, n ? "▲" + n : "");
+    setCls(h.el, "ug-n" + (now ? " now" : ""));
+  }
 }
 // 選んでいるタイルを見える所へ (ほかの画面から飛んできたとき)
 function panelReveal(){
@@ -233,22 +300,8 @@ function setPanelFilter(f){
   state.pfilter = f;
   const items = panelSections(panelFilter(), panelReadyMap()).flatMap(g => g.items);
   if (items.length && !items.includes(PANEL_ITEMS[state.tab])) state.tab = items[0].key;
-  renderTiles(); renderDetail(); updatePanel();
+  panelDirty = true; updatePanel();
   $("panels").scrollTop = 0;
-}
-function tileHTML(t, sel, ready){
-  const lv = itemLv(t), cost = itemCostAt(t, lv), eq = t.kind === "equip", own = !itemNone(t), sn = eq && own ? onSub(t.key) : 0;
-  const awk = eq && own && EQUIPS[t.key].awake ? weaponAwake(EQUIPS[t.key]) : 0;
-  const wake = eq && own && !!cost && !!cost[FRAG_KEY];   // 次の強化で覚醒する (覚醒の段はフラグメントで払う)
-  const lvText = t.kind === "subs" ? `${lv}/${subLimit()}` : !own ? t.kind === "out" ? "建設" : itemFossil(t) ? "復元" : t.kind === "skill" ? "搭載" : "制作"
-    : t.kind === "skill" ? `${lv}/${subCount()}` : cost ? "Lv" + lv : "MAX";
-  return `<button class="ptab k-${t.kind}${sel ? " on" : ""}${own ? "" : " none"}${ready ? ready > 1 ? " now" : " soon" : ""}${cost ? "" : " max"}${wake ? " wake" : ""}${panelEl.pop === t.key ? " pop" : ""}" id="ut-${t.key}" role="tab" aria-selected="${sel}" data-tab="${t.key}" aria-label="${itemName(t)}" title="${itemName(t)}">`
-    + (eq && own ? isEquipped(t.key) ? `<i class="ut-eq"></i>` : sn ? `<i class="ut-eq sub">${sn}</i>` : "" : "")
-    + `<span class="pt-ico">${itemArt(t, "pt-svg")}</span>`
-    + `<span class="pt-name">${PANEL_SHORT[t.key]}</span>`
-    + `<span class="pt-cap"><em class="pt-lv">${lvText}</em>${awk ? `<i class="pt-awk">◆${awk}</i>` : ""}</span>`
-    + (cost ? `<span class="pt-need" id="utn-${t.key}"></span><span class="pt-bar"><i id="utb-${t.key}"></i><i class="carry" id="utc-${t.key}"></i></span>` : "")
-    + (ready ? `<i class="pt-dot ${ready > 1 ? "now" : "soon"}"></i>` : "") + `</button>`;
 }
 /* タイルの右上の「足りないもの」: 開く条件 (掘り進み・図鑑・サブ機) か、いちばん足りない素材。そろっていれば空 (▲ が出る)
    返すのは目印のキー ("" / "ui:アイコン" / 素材のキー)。絵は変わったときだけ組む (tileNeedArt) */
@@ -262,7 +315,7 @@ function tileNeed(t, c){
 const tileNeedArt = k => !k ? "" : k.startsWith("ui:") ? uiIcon(k.slice(3), "pn-svg") : matIcon(k, "pn-svg");
 
 /* 素材のバー: アイコン・名前・倉庫の数 / 要る数・バー (倉庫 = 実線 + 積み荷 = 斜線)
-   数は updatePanel が書く。そろったら緑 (ok)、積み荷と合わせればそろうなら黄 (soon)
+   数は panelTick が書く。そろったら緑 (ok)、積み荷と合わせればそろうなら黄 (soon)
    フラグメント (FRAG_KEY。覚醒の段・サブ機) も同じ形 (持っている数。積み荷の分は無い) */
 function matChipState(m, need){
   const have = costHave(m);
@@ -275,10 +328,10 @@ function costChips(id, cost, more){
     panelEl.cost.push({ m, need, key });
     return `<div class="${chipCls(m, matChipState(m, need))}" id="chip-${key}">${frag ? uiIcon("frag", "mc-ico") : matIcon(m, "mc-ico")}<span class="mc-name">${name}</span>`
       + `<span class="mc-n"><b id="cost-${key}"></b>/${fmt(need)}</span>`
-      + `<span class="mc-bar"><i id="costbar-${key}"></i><i class="carry" id="costcar-${key}"></i></span></div>`;
+      + `<span class="mc-bar"><i class="carry" id="costcar-${key}"></i><i id="costbar-${key}"></i></span></div>`;
   }).join("")}${more || ""}</div>`;
 }
-/* 掘り進みの札 (覚醒の段): 地層のアイコン・地層の名前・掘った % / 要る %・バー。数は updatePanel が書く。届いたら緑 (ok)
+/* 掘り進みの札 (覚醒の段): 地層のアイコン・地層の名前・掘った % / 要る %・バー。数は panelTick が書く。届いたら緑 (ok)
    v = AWAKE_DIG の値 (2.6 = 深い層を 60%) */
 function digChip(v){
   const k = Math.floor(v), need = Math.round((v - k) * 100);
@@ -290,10 +343,10 @@ function digChip(v){
 function fosChip(k){
   const n = fosCount(k);
   return `<div class="mchip dig${n >= FOS_PARTS ? " ok" : ""}">${uiIcon("fossil", "mc-ico")}<span class="mc-name">${FOS_BY_KEY[k].name}</span>`
-    + `<span class="mc-n"><b>${n}</b>/${FOS_PARTS}</span><span class="mc-bar"><i style="width:${(n / FOS_PARTS * 100).toFixed(0)}%"></i></span></div>`;
+    + `<span class="mc-n"><b>${n}</b>/${FOS_PARTS}</span><span class="mc-bar"><i style="transform:translateX(${(n / FOS_PARTS * 100 - 100).toFixed(0)}%)"></i></span></div>`;
 }
 // サブ機の札 (サブ機のスキル。サブ機を持つまで搭載できない): サブ機のアイコン・持っている数 / 解放できる数
-const subChip = () => `<div class="mchip dig">${uiIcon("sub", "mc-ico")}<span class="mc-name">サブ機</span><span class="mc-n"><b>${subCount()}</b>/${subLimit()}</span><span class="mc-bar"><i style="width:0%"></i></span></div>`;
+const subChip = () => `<div class="mchip dig">${uiIcon("sub", "mc-ico")}<span class="mc-name">サブ機</span><span class="mc-n"><b>${subCount()}</b>/${subLimit()}</span><span class="mc-bar"><i></i></span></div>`;
 // 効果の行: 「耐久の上限 120 → 125」。次が無い (いちばん上・まだ作っていない) ときは、いまの値だけ
 const effLine = (k, v, nv, cls) => `<div class="uc-eff${cls || ""}">${k} <b>${v}</b>${nv !== "" && nv !== undefined ? `<i class="ue-arr"></i><b class="ue-nx">${nv}</b>` : ""}</div>`;
 // 武器のいちばん大事な効果: 威力 (回収の装備 = フラワーボットは回収範囲。ブロックの数で)。nlv = 次の段 (0 = 出さない)
@@ -312,14 +365,21 @@ function awakeMeter(e, lv){
   const sk = e.awk ? `<span class="ua-sk">${e.awk.map((s, k) => `<i class="${a >= AWAKE_TIERS[k] ? "on" : ""}"><b>${AWAKE_TIERS[k]}</b>${s.name}</i>`).join("")}</span>` : "";
   return `<div class="uc-awk${a ? " got" : ""}"><span class="ua-n">覚醒<b>${a}</b></span>${can ? `<span class="ua-pips">${pips}</span>` : ""}${sk}</div>`;
 }
+// 詳細の Lv: 「Lv12 ▸ 13」(次は金)・いちばん上は「Lv28 MAX」・サブ機とスキルは数 / 数。まだ持っていないものは出さない
+function lvTagHTML(t, lv, cost, own){
+  if (t.kind === "subs") return `<b class="lv-now">${lv}/${subLimit()}</b>`;
+  if (t.kind === "skill") return subCount() ? `<b class="lv-now">${lv}/${subCount()}</b>` : "";
+  if (!own) return "";
+  return `<b class="lv-now">Lv${lv}</b>` + (cost ? `<i class="lv-arr"></i><b class="lv-nx">${lv + 1}</b>` : `<b class="lv-max">MAX</b>`);
+}
 
-// 詳細 (選んだもの 1 つ)
+// 詳細 (選んだもの 1 つ)。部品ごとに、文字列が変わったときだけ書き換える (setHTML)
 function renderDetail(){
   panelEl.cost = []; panelEl.subs = null; panelEl.dig = null;
   const t = panelItem(), lv = itemLv(t), cost = itemCostAt(t, lv), ready = itemReady(t), eq = t.kind === "equip", own = !itemNone(t), dig = itemDig(t);
   const e = eq ? EQUIPS[t.key] : null;
   // 次の強化で覚醒する: 覚醒の効果も いま → 次 で出す
-  const awk = eq && own && !!e.awake, wake = awk && !!cost && weaponAwake(e, lv + 1) > weaponAwake(e, lv);
+  const awk = eq && own && !!e.awake, wake = awk && !!cost && weaponAwake(e, lv + 1) > weaponAwake(e, lv), tier = eq && own ? awakeTier(e) : 0;
   let eff = "", extra = "";
   if (eq){
     eff = mainEff(e, own && cost ? lv + 1 : 0)
@@ -335,21 +395,23 @@ function renderDetail(){
   else if (t.kind === "skill"){ eff = effLine("優先する素材", PRIO_N); extra = `<div class="ud-skill">${state.subs.map((S, k) => skillRowHTML(t.sk, k)).join("")}</div>`; }
   else extra = `<div class="ud-subs">${state.subs.map((S, k) => subRowHTML(k)).join("")}</div>`;
   panelEl.bulk = bulkCount(t);
-  const lvTag = t.kind === "subs" ? `${lv}/${subLimit()}` : t.kind === "skill" ? (subCount() ? `${lv}/${subCount()}` : "") : own ? "Lv" + lv : "";
-  setHTML($("tabBody"), `<div class="up-card${own ? " own" : ""}${ready > 1 ? " ready" : ""}${wake ? " wake" : ""}${panelEl.awoke === t.key ? " awoke" : ""} k-${t.kind}" id="udCard">
-    <div class="ud-head"><div class="uc-art">${itemArt(t, "uc-svg")}</div>
-      <div class="uc-main"><div class="uc-name">${itemName(t)}${lvTag ? `<em class="uc-lv">${lvTag}</em>` : ""}</div>${eff}</div></div>
-    ${extra}${eq && own ? whoRow(t.key) : ""}${cost ? costChips(t.key, cost, dig ? digChip(dig) : itemFossil(t) ? fosChip(itemFossil(t)) : itemNoSub(t) ? subChip() : "") : ""}</div>`);
+  setCls(udEl.card, "up-card k-" + t.kind + (own ? " own" : "") + (ready > 1 ? " ready" : "") + (wake ? " wake" : "") + (tier ? " t" + tier : "") + (cost ? "" : " max"));
+  setHTML(udEl.art, itemArt(t, "uc-svg"));
+  setHTML(udEl.name, itemName(t));
+  setHTML(udEl.lv, lvTagHTML(t, lv, cost, own));
+  setHTML(udEl.eff, eff);
+  setHTML(udEl.extra, extra);
+  setHTML(udEl.who, eq && own ? whoRow(t.key) : "");
+  setHTML(udEl.mats, cost ? costChips(t.key, cost, dig ? digChip(dig) : itemFossil(t) ? fosChip(itemFossil(t)) : itemNoSub(t) ? subChip() : "") : "");
   // ボタンは作り直さない (押しっぱなしの指が外れない・押している途中で消えない)
   const multi = own && t.kind !== "subs" && t.kind !== "skill", dock = atBase();
-  setText(udBtn.text, t.kind === "subs" ? "購入" : t.kind === "skill" ? "搭載" : own ? "強化" : t.kind === "out" ? "建設" : itemFossil(t) ? "復元" : "制作");
+  setText(udBtn.text, buyLabel(t));
   udBtn.buy.disabled = !(ready > 1 && dock);
   setHidden(udBtn.buy, !cost);
   setHidden(udBtn.max, !!cost);
   setHidden(udBtn.bulk, !cost || !multi);
   udBtn.bulk.disabled = !(panelEl.bulk > 1 && dock);
   setText(udBtn.bulkN, panelEl.bulk > 1 ? "×" + panelEl.bulk : "");
-  panelEl.awoke = "";   // 覚醒の光は1回だけ
   // 数回/秒の書き換えのために、組み立てたあとで要素を拾う
   for (const c of panelEl.cost){ c.chip = $("chip-" + c.key); c.el = $("cost-" + c.key); c.bar = $("costbar-" + c.key); c.car = $("costcar-" + c.key); }
   if (panelEl.dig) Object.assign(panelEl.dig, { chip: $("chip-dig"), n: $("dig-n"), bar: $("digbar") });
@@ -389,34 +451,33 @@ function updateSubCards(){
     setWidth(h.cg, s.n / subCap() * 100);
   }
 }
-// クラスの書き換え (変わったときだけ)
-function setCls(el, cls){ if (el && el._cls !== cls){ el._cls = cls; el.className = cls; } }
 
 /* ---------- 制作・強化・付け替え ---------- */
-// t を 1 段上げる (制作・購入も)。うまくいったら true
-function panelBuy(t, quiet){
-  const e = EQUIPS[t.key], made = t.kind === "subs" || t.kind === "skill" || (t.kind === "equip" && !state.owned[t.key]), a = made || !e ? 0 : weaponAwake(e);
+// t を 1 段上げる (制作・購入も)。hold = 押しっぱなしの 1 段 (音と演出を軽く)。うまくいったら true
+function panelBuy(t, hold){
+  const e = EQUIPS[t.key], first = itemNone(t), made = t.kind === "subs" || t.kind === "skill" || (t.kind === "equip" && !state.owned[t.key]);
+  const a = made || !e ? 0 : weaponAwake(e), tier = e && !made ? awakeTier(e) : 0, label = buyLabel(t), mats = itemCost(t);
   if (!itemBuy(t)){ sfx("ui/deny"); return false; }
-  panelEl.pop = t.key;
+  const awoke = !made && !!e && weaponAwake(e) > a;
   if (made){
     // 組み上げて「できた」→ そのまま付いたら、付ける音を続けて (BGM は少し下げる)
     sfx("craft"); sndMusicDuck(2);
     if (e && isEquipped(t.key)) sndAttach(e.slot, 0.9);
-  } else if (e && weaponAwake(e) > a){   // 覚醒した: 大きな音と、詳細が光る
-    panelEl.awoke = t.key;
-    sfx("awaken"); sndMusicDuck(2.5);
-  } else { sfx("upgrade", quiet ? 0.6 : 1); sndMusicDuck(1.5); }
-  panelDone(true);
+  } else if (awoke){ sfx("awaken"); sndMusicDuck(2.5); }   // 覚醒した: 大きな音と、金の光 (ui/upgrade-fx.js)
+  else { sfx("upgrade", hold ? 0.6 : 1); sndMusicDuck(1.5); }
+  panelDone();
+  upgradeFx(made || first ? "make" : awoke ? "awake" : hold ? "hold" : "up", t, { mats, n: 1, tier, label });
   return true;
 }
 // まとめて: 上げられるだけ一度に (フラグメントを払う段の手前まで)。音は 1 回
 function panelBulk(t){
   let n = atBase() ? bulkCount(t) : 0, done = 0;
+  const mats = itemCost(t);
   while (n-- > 0 && itemBuy(t)) done++;
   if (!done){ sfx("ui/deny"); return; }
-  panelEl.pop = t.key;
   sfx("upgrade"); sndMusicDuck(1.5);
-  panelDone(true);
+  panelDone();
+  upgradeFx(done > 1 ? "bulk" : "up", t, { mats, n: done, tier: 0, label: "強化" });
 }
 // 付け替え: who = "main" (自機) / サブ機の番号。付いている所をもう一度押すと外す
 function panelWho(k, who){
@@ -425,13 +486,9 @@ function panelWho(k, who){
   const slot = SLOT_KEYS.find(s => eq[s] === k);
   if (slot ? !unequipSlot(slot, eq) : !equipItem(k, null, eq)){ sfx("ui/deny"); return; }
   if (slot) sfx("eq/detach"); else sndAttach(EQUIPS[k].slot);
-  panelDone(false);
+  panelDone();
 }
-function panelDone(bump){
-  saveState(); panelDirty = true; updatePanel(); updateHUD();
-  const c = bump && $("udCard");
-  if (c) c.classList.add("bump");   // 数がはねる (組み直しで消える)
-}
+function panelDone(){ saveState(); panelDirty = true; updatePanel(); updateHUD(); }
 // 強化の画面を出す (装備モーダルから)。key を渡すとそれを選ぶ
 function panelGo(key){
   if (key && PANEL_ITEMS[key]){
@@ -444,53 +501,52 @@ function panelGo(key){
   panelReveal();
 }
 
-// 数回/秒: 数字だけ書き換える
+// 数回/秒 (loop.js の hudT) と操作のたび。シートを閉じている間は左下の印だけ
 function updatePanel(){
+  const r = panelReadyMap();
+  let any = 0;
+  for (const k in r) if (r[k] > any) any = r[k];   // 絞り込みで隠れているものも数える
+  // スマホの左下の「強化」の印 (そろったものがある)
+  setHidden($("mPanelDot"), !any);
+  setCls($("mPanelDot"), "pt-dot " + (any > 1 ? "now" : "soon"));
+  if (!panelShown()) return;
   // 素材がそろったか・まとめて上げられる数が変わったら組み直す
   if (!panelDirty){
-    const r = panelReadyMap();
     for (const k in r) if (r[k] !== panelEl.ready[k]){ panelDirty = true; break; }
-    if (bulkCount(panelItem()) !== panelEl.bulk) panelDirty = true;
+    if (!panelDirty && bulkCount(panelItem()) !== panelEl.bulk) panelDirty = true;
   }
-  if (panelDirty) return renderPanel();
-  const pct = planetBroken / PLANET_TOTAL * 100;
-  setWidth($("sideProgress"), pct);
+  if (panelDirty) renderPanel(r);
+  else panelTick();
+}
+// 数字とバーだけ書き換える (変わった所だけ)
+function panelTick(){
+  setWidth($("sideProgress"), planetBroken / PLANET_TOTAL * 100);
   setText($("sidePct"), pctText(planetBroken, PLANET_TOTAL));
   const lk = layerNow();   // いま掘っている地層と、掘った割合
   setText($("layerName"), LAYERS[lk].name);
   setText($("layerPct"), pctText(Math.max(0, layers.total[lk] - layers.left[lk]), layers.total[lk]));
-  let any = 0;
-  for (const k in panelEl.ready) any = Math.max(any, panelEl.ready[k]);   // 絞り込みで隠れているものも数える
-  for (const u of panelEl.tiles){
-    const c = itemCost(u.t);
-    if (!c) continue;
-    const a = clamp(costFrac(c, false), 0, 1), b = clamp(costFrac(c, true), 0, 1);
-    setWidth(u.bar, a * 100);
-    setWidth(u.car, (b - a) * 100);
-    const nk = tileNeed(u.t, c);
-    if (nk !== u.nk){ u.nk = nk; setHTML(u.need, tileNeedArt(nk)); }
-  }
-  // スマホの左下の「強化」の印 (そろったものがある)
-  setHidden($("mPanelDot"), !any);
-  setCls($("mPanelDot"), "pt-dot " + (any > 1 ? "now" : "soon"));
+  for (const u of panelEl.tiles) updateTile(u);
+  updateHeads();
   if (panelEl.subs) updateSubCards();
   for (const c of panelEl.cost){
     const have = costHave(c.m);
     setText(c.el, fmt(have));
-    setWidth(c.bar, have / c.need * 100);
-    setWidth(c.car, Math.min(costCarry(c.m), Math.max(0, c.need - have)) / c.need * 100);
+    setBar(c.bar, have / c.need);
+    setBar(c.car, (have + costCarry(c.m)) / c.need);
     setCls(c.chip, chipCls(c.m, matChipState(c.m, c.need)));
   }
   const d = panelEl.dig;   // 覚醒の段の掘り進み
   if (d){
     const ok = digAt(d.v), pc = Math.min(d.need, Math.floor(layerDug(d.k) * 100));
     setText(d.n, ok ? d.need : pc);
-    setWidth(d.bar, ok ? 100 : pc / d.need * 100);
+    setBar(d.bar, ok ? 1 : pc / d.need);
     setCls(d.chip, "mchip dig" + (ok ? " ok" : ""));
   }
 }
 
 /* ---------- 操作 ---------- */
+$("planetIco").innerHTML = uiIcon("planet", "ph-svg");
+setText($("planetName"), PLANET_NAME);
 $("sheetEquipIco").innerHTML = svgUse("ship/body", "sw-svg");
 $("eqmUpIco").innerHTML = uiIcon("level", "sw-svg");
 $("shipCard").addEventListener("click", () => setEquipModal(true));
@@ -500,7 +556,8 @@ $("panelTabs").addEventListener("click", e => {
   state.tab = b.dataset.tab;
   // 枠ごとに D6 / E6 / G6 / A6 / B6 / D7
   sfx("ui/tab", 1, dspSemi([0, 2, 5, 7, 9, 12][PANEL_GROUPS.indexOf(panelItem().g)] || 0));
-  renderTiles(); renderDetail(); updatePanel();
+  panelDirty = true; updatePanel();
+  panelPickFx();   // 詳細の絵がすっと入れ替わる (ui/upgrade-fx.js)
 });
 $("panelFilter").addEventListener("click", e => {
   const b = e.target.closest("[data-filter]");

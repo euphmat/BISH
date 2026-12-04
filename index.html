@@ -188,14 +188,28 @@
       <div id="panelFilter" class="pfilter" role="group" aria-label="絞り込み"></div>
       <div id="panelTabs" class="ugrid" role="tablist" aria-label="強化"></div>
     </div>
-    <div class="udock" role="tabpanel">
-      <div id="tabBody"></div>
+    <!-- 詳細: 部品は置いたまま、変わった部品だけ書き換える (強化の演出が組み直しで途切れない) -->
+    <div class="udock" id="udock" role="tabpanel">
+      <div id="tabBody" class="up-card">
+        <div class="ud-head">
+          <div class="uc-art" id="udArt"></div>
+          <div class="uc-main">
+            <div class="uc-title"><b class="uc-name" id="udName"></b><span class="uc-lv" id="udLv"></span></div>
+            <div class="uc-effs" id="udEff"></div>
+          </div>
+        </div>
+        <div class="ud-extra" id="udExtra"></div>
+        <div class="ud-whobox" id="udWho"></div>
+        <div class="ud-matbox" id="udMats"></div>
+      </div>
       <div class="ud-act">
         <button id="udBuy" class="uc-btn big"><span id="udBuyText">強化</span></button>
         <button id="udBulk" class="uc-btn bulk"><small>まとめて</small><b id="udBulkN"></b></button>
         <span id="udMax" class="uc-tag max" hidden>最大</span>
       </div>
     </div>
+    <!-- 強化したときの演出 (ui/upgrade-fx.js)。光・輪・火花・飛ぶ素材・札は起動時に作って使い回す -->
+    <div id="upFx" class="ufx" aria-hidden="true"></div>
   </div>
 
   <!-- ================= 装備モーダル (ui/equip-modal.js。開いている間はゲームが止まる) ================= -->
@@ -397,6 +411,7 @@
 <script src="js/ui/hud.js"></script>
 <script src="js/ui/callout.js"></script>
 <script src="js/ui/panel.js"></script>
+<script src="js/ui/upgrade-fx.js"></script>
 <script src="js/ui/bank.js"></script>
 <script src="js/ui/title.js"></script>
 <script src="js/ui/minimap.js"></script>
