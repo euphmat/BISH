@@ -19,12 +19,11 @@ concurrency:
   group: pages
   cancel-in-progress: false
 
+# 集めて上げる (build) と出す (deploy) を別のジョブに分ける (GitHub の雛形と同じ)。
+# 1 つのジョブで上げてすぐ出すと、上げたばかりの中身が見つからず失敗したことがある (No artifacts named "github-pages")
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
 
@@ -53,5 +52,12 @@ jobs:
         with:
           path: _site
 
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
