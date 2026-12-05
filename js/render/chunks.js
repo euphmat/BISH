@@ -11,8 +11,8 @@
      そのセルと上下左右 (辺の光と影・角の丸みが変わる) だけを焼き直す。地圧のかかった地層が変わったら全部
    - 水のある区画は、水のコマ (WATER_FRAMES) ごとに画像を持つ (初めて要るときに焼く)
    - ひび・凍り・光る素材の光は毎フレーム上に描く (変わりやすいので焼かない)
-   - ズームや解像度が変わったら焼き直す。間に合わない分 (1 フレーム CK_BUDGET_MS まで) は前の画像を拡大・縮小して貼る。
-     前の画像の無い区画 (初めて見る) はすぐ焼く (1 つずつ描くのと同じ重さで、次のフレームからは軽い)
+   - ズームや解像度が変わったら焼き直す。1 フレームに焼くのは CK_BUDGET_MS / CK_BUDGET_CELLS まで (初めて見る区画も同じ)。
+     超えた分は、前の画像があればそれを拡大・縮小して貼り、無ければブロックを 1 つずつ描く (ckDirect)。焼くのは次のフレーム
    - 画像の合計が CK_MEM を超えたら、しばらく使っていない区画から捨てる
    - 寄りすぎ (P > CK_PMAX) は区画の画像が大きくなりすぎるので使わない (見えるブロックが少ないので 1 つずつ描いても軽い)
    配列やオブジェクトは区画を初めて作るときだけ作る (毎フレームは作らない)
@@ -27,9 +27,10 @@ const CK_MEM = ((typeof navigator !== "undefined" && navigator.maxTouchPoints > 
 const CK_KEEP_FRAMES = 120;        // 捨てるとき、まずこれだけのフレーム使っていない区画から
 const CK_WATER = LIQ;   // 流れる素材 (水・霧)。コマごとの画像が要る
 const ckE = new Array(CKN * CKN).fill(null);   // 区画 → { v: [コマごとの画像], water: 水があるか, used: 最後に使ったフレーム }
-// off = 区画を使わない (点検で比べる用) / bytes = 画像の合計 / drawn = このフレームに貼った数 / baked = 焼き直した数
+/* off = 区画を使わない (点検で比べる用) / bytes = 画像の合計 / drawn = このフレームに貼った数 / baked = 焼き直した数
+   cells = このフレームに焼いたブロックの数 / direct = 焼かずに 1 つずつ描いた区画の数 (1 フレームの目安を超えた分) */
 // verify = 焼いたときのセルの様子を覚えておく (点検用: ckVerify で今のブロックと比べる)
-const ck = { off: false, verify: false, frame: 0, bytes: 0, press: -1, pool: [], drawn: 0, baked: 0, entries: 0 };
+const ck = { off: false, verify: false, frame: 0, bytes: 0, press: -1, pool: [], drawn: 0, baked: 0, cells: 0, direct: 0, entries: 0 };
 
 // 区画を作る (水があるかを数える)
 function ckEntry(cx, cy){
@@ -87,10 +88,12 @@ function ckBake(e, f, cx, cy, P){
   } else v.g.clearRect(0, 0, S, S);
   const g = v.g, b = P / DPR, edge = Math.max(1, Math.round(b * 0.09)) * DPR, rad = b >= ROUND_PX ? P * 0.34 : 0;
   g.imageSmoothingEnabled = false;
+  const c0 = blockStat.cells;
   for (let ly = 0; ly < CK; ly++) for (let lx = 0; lx < CK; lx++){
     const gx = cx * CK + lx, gy = cy * CK + ly, i = gy * D + gx;
     if (ckInside(gx, gy) && cellAlive(i) && blockCell(g, i, lx * P, ly * P, P, P, edge, rad, f)) g.restore();
   }
+  ck.cells += blockStat.cells - c0;   // このフレームに焼いたブロックの数 (1 フレームの目安 CK_BUDGET_CELLS まで)
   return v;
 }
 
@@ -145,6 +148,24 @@ function ckSync(){
   cellLogN = 0;
 }
 
+/* 区画を焼かずに、そのブロックを 1 つずつ今の画面へ描く (ユーザーの声: 飛ぶとカクカクする)。
+   初めて見る区画を必ず焼いていたので、速く飛ぶと 1 フレームに十数枚の画像を作ることがあった
+   (キャンバスを作る分は 1 つずつ描くより重い)。焼く分が 1 フレームの目安を超えたらこれで描き、焼くのは次のフレームに回す。
+   描くものは blockCell なので見た目は同じ。座標は drawPlanetChunks と同じ実ピクセル */
+function ckDirect(cx, cy, P, f){
+  const b = P / DPR, edge = Math.max(1, Math.round(b * 0.09)) * DPR, rad = b >= ROUND_PX && !NEON ? P * 0.34 : 0;
+  for (let ly = 0; ly < CK; ly++){
+    const gy = cy * CK + ly;
+    const Y = Math.round(toScreenY(g2w(gy)) * DPR), H = Math.round(toScreenY(g2w(gy + 1)) * DPR) - Y;
+    for (let lx = 0; lx < CK; lx++){
+      const gx = cx * CK + lx, i = gy * D + gx;
+      if (!ckInside(gx, gy) || !cellAlive(i)) continue;
+      const X = Math.round(toScreenX(g2w(gx)) * DPR), W = Math.round(toScreenX(g2w(gx + 1)) * DPR) - X;
+      if (blockCell(ctx, i, X, Y, W, H, edge, rad, f)) ctx.restore();
+    }
+  }
+}
+
 // 代わりに貼れる画像 (ズームが変わる前の画像・別の水のコマ)
 function ckFallback(e, v){
   if (v && (v.cv || v.empty)) return v;
@@ -158,7 +179,7 @@ function drawPlanetChunks(gx0, gx1, gy0, gy1, P, wf){
   ckSync();
   const fr = ++ck.frame, t0 = performance.now();
   const cx0 = (gx0 / CK) | 0, cx1 = (gx1 / CK) | 0, cy0 = (gy0 / CK) | 0, cy1 = (gy1 / CK) | 0;
-  ck.drawn = ck.baked = 0;
+  ck.drawn = ck.baked = ck.cells = ck.direct = 0;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.imageSmoothingEnabled = false;
   for (let cy = cy0; cy <= cy1; cy++){
@@ -168,10 +189,13 @@ function drawPlanetChunks(gx0, gx1, gy0, gy1, P, wf){
       e.used = fr;
       let v = e.v[e.water ? wf : 0];
       if (!v || v.stale || v.P !== P || v.dpr !== DPR){
-        const fb = ckFallback(e, v);
-        // 前の画像が無い (初めて見る) ならすぐ焼く。あれば時間の許す分だけ焼き直し、残りは前の画像で
-        if (!fb || (blockStat.cells < CK_BUDGET_CELLS && performance.now() - t0 < CK_BUDGET_MS)) v = ckBake(e, e.water ? wf : 0, cx, cy, P);
-        else v = fb;
+        // 焼くのは 1 フレームの目安まで。超えたら、前の画像があればそれで・無ければ 1 つずつ描いて、焼くのは次のフレームに回す
+        if (blockStat.cells < CK_BUDGET_CELLS && performance.now() - t0 < CK_BUDGET_MS) v = ckBake(e, e.water ? wf : 0, cx, cy, P);
+        else {
+          const fb = ckFallback(e, v);
+          if (fb) v = fb;
+          else { ckDirect(cx, cy, P, e.water ? wf : 0); ck.direct++; e.shown = null; continue; }
+        }
       }
       if (v.dn) ckMend(e, v, cx, cy);
       e.shown = v;

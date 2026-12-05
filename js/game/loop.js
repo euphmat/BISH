@@ -16,6 +16,7 @@ function startGame(){
   $("startOverlay").classList.add("hide");
   syncUiOpen();
   sfx("start");
+  texWarm();   // いまの星の素材のテクスチャを、空いている時間に先に焼く (render/block-tex.js。初めて見た素材でカクつかないように)
 }
 
 /* フレームの間引き (重さ・発熱・電池の対策)
@@ -67,7 +68,7 @@ function frame(now){
       hitstopCommit(now);     // このフレームの手ごたえをまとめて、止める
     }
     saveT -= dt;
-    if (saveT <= 0){ saveT = SAVE_EVERY; saveState(); }
+    if (saveT <= 0){ saveT = SAVE_EVERY; saveSoon(); }   // 自動保存は空いている時間に (core/state.js。フレームの中で書くとカクついた)
   } else {
     player.moving = player.boosting = false; player.vx = player.vy = 0;
     drill.on = blade.on = guns.nose.on = guns.wing.on = false;

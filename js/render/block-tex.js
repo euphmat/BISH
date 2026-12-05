@@ -301,6 +301,39 @@ function texSheet(m){
   return t;
 }
 
+/* ---------- 空いている時間に先に焼く (ユーザーの声: カクカクする) ----------
+   シートは「初めて画面に出たとき」に焼いていたので、見たことのない素材が画面に入ったフレームだけ
+   数ミリ秒 詰まっていた (素材 1 つで明るさ 4 段・流れる素材は 4 コマ × 4 段 = 16 枚)。
+   そこで、ゲームが始まったら いまの星の素材を 1 つずつ 空いている時間 (requestIdleCallback) に焼いておく。
+   焼き方も重さも texSheet と同じで、焼く時刻がフレームの合間に移るだけ。全部焼いてもメモリは目安の内。
+   音と同じしくみ (js/sound/mixer.js の sndWarm)。呼ぶのは game/loop.js の startGame
+   (次の星へ旅立つと読み込み直すので、新しい星の素材もそこで順番待ちに入る) */
+const texQueue = [];   // 焼く順番待ちの素材の番号
+let texPumpOn = false;
+function texWarm(){
+  for (let k = 0; k < STAR_MATS.length; k++){
+    const M = STAR_MATS[k];
+    if (!texCache[M.id] && TEX_PIXEL[M.key] && texQueue.indexOf(M.id) < 0) texQueue.push(M.id);
+  }
+  texKick();
+}
+function texKick(){
+  if (texPumpOn || !texQueue.length) return;
+  texPumpOn = true;
+  if (typeof requestIdleCallback === "function") requestIdleCallback(texPump, { timeout: 1200 });
+  else setTimeout(texPump, 60);
+}
+// 空いている時間があるだけ焼く (requestIdleCallback が無いブラウザでは1回に1つ)
+function texPump(dl){
+  texPumpOn = false;
+  do {
+    const m = texQueue.shift();
+    if (m === undefined) break;
+    if (!texCache[m]) texSheet(m);
+  } while (texQueue.length && dl && typeof dl.timeRemaining === "function" && dl.timeRemaining() > 8);
+  texKick();
+}
+
 // ひび (3段階、透明の上に暗い線)。32x32 で、段階が進むほど線が増えて長くなる
 const crackTex = [2, 3, 5].map((lines, stage) => {
   const c = newCanvas(TILE), g = c.getContext("2d");

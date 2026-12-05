@@ -33,9 +33,14 @@ function clampToWorld(p){
   return false;
 }
 
-// ブーストの演出 (残像と噴射粒子。寿命は描画側が時刻で管理する)
-const boostGhosts = [];   // {x, y, a, t}
-const boostParts = [];    // {x, y, vx, vy, t, life}
+/* 高速移動の演出 (残像と噴射粒子)。寿命は描画側が時刻で見る (render/draw.js の drawBoostFx)。
+   毎フレームの処理の中では配列もオブジェクトも作らない (重さのきまり) ので、型付き配列のリングに書くだけ
+   (前は 1 秒に 200 個ほどの小さなオブジェクトを作っていた)。t = 出た時刻 (0 = 空の枠) */
+const GHOST_MAX = 16, GHOST_MS = 380, PART_MAX = 96;
+const boostGhosts = { x: new Float32Array(GHOST_MAX), y: new Float32Array(GHOST_MAX), a: new Float32Array(GHOST_MAX), t: new Float64Array(GHOST_MAX), i: 0 };
+const boostParts = { x: new Float32Array(PART_MAX), y: new Float32Array(PART_MAX), vx: new Float32Array(PART_MAX), vy: new Float32Array(PART_MAX),
+                     t: new Float64Array(PART_MAX), life: new Float32Array(PART_MAX), i: 0 };
+const boostFxClear = () => { boostGhosts.t.fill(0); boostParts.t.fill(0); };
 let boostGhostT = 0, boostPartT = 0;
 let edgeNoteT = 0;        // 宙域の縁の警告音の間隔
 
@@ -86,17 +91,20 @@ function spawnBoostFx(dt, now){
   boostGhostT -= dt; boostPartT -= dt;
   if (boostGhostT <= 0){
     boostGhostT = 0.03;
-    boostGhosts.push({ x: player.x, y: player.y, a: player.angle, t: now });
-    if (boostGhosts.length > 14) boostGhosts.shift();
+    const G = boostGhosts, k = G.i;
+    G.i = (k + 1) % GHOST_MAX;
+    G.x[k] = player.x; G.y[k] = player.y; G.a[k] = player.angle; G.t[k] = now;
   }
   if (boostPartT <= 0){
     boostPartT = 0.012;
-    const ca = Math.cos(player.angle), sa = Math.sin(player.angle);
-    for (const side of [-1, 1]){   // 左右のエンジンから
+    const ca = Math.cos(player.angle), sa = Math.sin(player.angle), P = boostParts;
+    for (let side = -1; side <= 1; side += 2){   // 左右のエンジンから
       const bx = player.x - ca * 14 - sa * 6 * side, by = player.y - sa * 14 + ca * 6 * side;
-      const ja = player.angle + Math.PI + (Math.random() - 0.5) * 0.6, js = 120 + Math.random() * 160;
-      boostParts.push({ x: bx, y: by, vx: Math.cos(ja) * js - player.vx * 0.25, vy: Math.sin(ja) * js - player.vy * 0.25, t: now, life: 240 + Math.random() * 160 });
+      const ja = player.angle + Math.PI + (Math.random() - 0.5) * 0.6, js = 120 + Math.random() * 160, k = P.i;
+      P.i = (k + 1) % PART_MAX;
+      P.x[k] = bx; P.y[k] = by;
+      P.vx[k] = Math.cos(ja) * js - player.vx * 0.25; P.vy[k] = Math.sin(ja) * js - player.vy * 0.25;
+      P.t[k] = now; P.life[k] = 240 + Math.random() * 160;
     }
-    if (boostParts.length > 90) boostParts.splice(0, boostParts.length - 90);
   }
 }

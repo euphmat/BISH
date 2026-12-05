@@ -12,13 +12,21 @@ if (TOUCH_UI) document.body.classList.add("touch");
 /* ---------- 1. バーチャルスティック ----------
    触れた所が中心になる (触れただけでは動かない。ユーザーの声「感度が高すぎる」: 中心が固定だと、ずれて触れた瞬間に急に動いた)。
    右下の広い場所 (#stickZone) のどこに触れてもよい。ふだんの土台は右下に出しておく (触る場所の目印)。
-   指が振れ幅より外へ出ると、中心が指の方へついてくる (逆へ切り返しやすい)。速さと向きは game/input.js の stickAxis */
+   指が振れ幅より外へ出ると、中心が指の方へついてくる (逆へ切り返しやすい)。速さと向きは game/input.js の stickAxis。
+   ユーザーの声「コントローラーを直して」で直した所:
+   - 中心を置ける範囲を場所いっぱいに近づけた (CENTER_EDGE)。前は土台が場所からはみ出さない所 (縁から 66px) までだったので、
+     親指が自然に行く下の端・右の端に触れると中心が最大 66px もずれ、その分が遊びになって「押しても動き出さない」感じになっていた。
+     土台の絵が少しはみ出してもよいことにして、触れた所がそのまま中心になるようにした
+   - 指を置き直したら、新しい指が中心になる (前は 1 本目の指を離すまで効かなかった)
+   - 指を離したことを取りこぼしても固まらない: 離す・取り消し・取り上げられた を場所だけでなく window でも見る
+     (場所の外で離した・オーバーレイが出て場所が消えた ときに、押しっぱなしのまま飛び続けることがあった) */
 (() => {
   const zone = $("stickZone"), base = $("stickBase"), knob = $("stickKnob");
   if (!zone) return;
   const MAXR_K = 0.47;   // 振れ幅 = 土台の幅 × これ (土台の縁の少し内側)
+  const CENTER_EDGE = 20;   // 中心を置ける範囲の余白 (px)。触れた所が中心になることを、土台の絵が収まることより先にする
   let id = null, cx = 0, cy = 0, rx = 0, ry = 0, maxr = 60, dead = 0;
-  let zl = 0, zt = 0, zr = 0, zb = 0;   // 中心を置ける範囲 (右と下は土台が場所からはみ出さない所まで)
+  let zl = 0, zt = 0, zr = 0, zb = 0;   // 中心を置ける範囲 (場所の縁から CENTER_EDGE まで)
 
   const reset = () => {
     id = null;
@@ -42,7 +50,7 @@ if (TOUCH_UI) document.body.classList.add("touch");
   };
 
   zone.addEventListener("pointerdown", e => {
-    if (id !== null) return;
+    if (id !== null && id !== e.pointerId) reset();   // 指を置き直した: 新しい指が中心 (前の指の「離した」を取りこぼしていても固まらない)
     id = e.pointerId;
     try { zone.setPointerCapture(id); } catch (err) {}
     base.style.transform = "";
@@ -50,7 +58,7 @@ if (TOUCH_UI) document.body.classList.add("touch");
     maxr = w * MAXR_K;
     const b = base.getBoundingClientRect(), z = zone.getBoundingClientRect();
     rx = b.left + b.width / 2; ry = b.top + b.height / 2;
-    zl = z.left; zt = z.top; zr = Math.max(zl, z.left + z.width - w / 2); zb = Math.max(zt, z.top + z.height - w / 2);
+    zl = z.left; zt = z.top; zr = Math.max(zl, z.left + z.width - CENTER_EDGE); zb = Math.max(zt, z.top + z.height - CENTER_EDGE);
     cx = clamp(e.clientX, zl, zr); cy = clamp(e.clientY, zt, zb);
     dead = Math.hypot(e.clientX - cx, e.clientY - cy);   // ふつうは 0 (触れた所が中心)。端に触れたときだけ、ずらした分を遊びにして急に動かさない
     touchAxis.ra = NaN; touchAxis.on = true; zone.classList.add("on");
@@ -62,7 +70,12 @@ if (TOUCH_UI) document.body.classList.add("touch");
   const up = e => { if (e.pointerId === id) reset(); };
   zone.addEventListener("pointerup", up);
   zone.addEventListener("pointercancel", up);
+  zone.addEventListener("lostpointercapture", up);   // 場所が消えた (オーバーレイが出た) ときなど
+  // 取りこぼし防止: 場所の外で離した・ほかの要素に取られた ときも必ず止める (押しっぱなしのまま飛び続けない)
+  window.addEventListener("pointerup", up);
+  window.addEventListener("pointercancel", up);
   window.addEventListener("blur", reset);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) reset(); });
   window.mobileStickReset = reset;
 })();
 

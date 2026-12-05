@@ -32,6 +32,8 @@
                     耐久を切らさない・詰まらない・めり込まない・満杯で帰る・武器を外すと帰る・救難・保存)。別に起こしたゲームで試す
    ダメージと HP はすべて 1 以上の整数 (小数は使わない) ことも確かめる
    7. 重さ: 1フレームの処理時間・描画命令の数・テクスチャを焼く時間が目安に収まるか
+            1 フレームの中で「焼く」仕事をしないか (テクスチャは空いている時間に先に焼く・自動保存も空いている時間・
+            惑星の区画の焼き直しは 1 フレームの目安まで = 初めて見る所へ飛んでも詰まらない)
             与ダメージの数字を一度に数千出しても、描画命令と時間が目安に収まるか
             水の流れ (海の底に縦穴を掘って、海が流れ込む間の 1 回の時間)
             覚醒の追加効果 (全部の武器を最大の段で: 3 段の効果がどれも出るか・重さ)
@@ -63,6 +65,7 @@ const BUDGET = {
   planetGenMs: 600,          // 惑星の生成
   planetBlocks: [90000, 130000],   // 洞窟を全部水で満たした分 (ユーザーの指示) で 11 万ほど。強化の費用を 2〜3 倍にして木と雲を増やし 12 万ほど (上限 13 万はユーザーの指示)
   waterTickMs: 3,            // 水の流れ 1 回 (大きな海が縦穴へ流れ込むとき) の最大の時間 (Node。1 秒に WATER_HZ 回)
+  saveMs: 2.5,               // 惑星の自動保存 1 回 (Node。5 秒ごとに走るので、フレームの合間に収まる長さに。セルをなめるのは 1 回だけ = 下の passes でも見る)
   soundBakeMs: 40,           // 効果音1つを焼く時間 (Node。空いている時間に焼くが、長いと1フレーム詰まる)
   soundMB: 32,               // 全部の効果音を焼いたときのメモリ
   soundMs: 0.3,              // 音の毎フレームの処理 (持続音・破壊の音のまとめ)
@@ -225,7 +228,7 @@ function boot(){
   // Math を関数の中に持ち込む (vm のグローバル参照は遅く、ブラウザとかけ離れた時間になるため)
   vm.runInContext(`(function(){ const Math = globalThis.Math;\n${src}\n;globalThis.__G = {
     get player(){ return player; }, state, drill, get started(){ return started; }, get broken(){ return planetBroken; }, setBroken: n => { planetBroken = n; },
-    PLANET_TOTAL, MATS, MAT_LIST, EQUIPS, SLOTS, SLOT_TYPES, BOT_SLOTS, bots, SVG_ASSETS, shipAtCrystal, SOIL_BANKS, HULL_EASE, svgBody, TEX_PIXEL, EQUIP_ART, texSheet, texStats, svgStats,
+    PLANET_TOTAL, MATS, MAT_LIST, EQUIPS, SLOTS, SLOT_TYPES, BOT_SLOTS, bots, SVG_ASSETS, shipAtCrystal, SOIL_BANKS, HULL_EASE, svgBody, TEX_PIXEL, EQUIP_ART, texSheet, texStats, texWarm, texPump, texQueue, svgStats,
     blockAlive, w2g, g2w, BS, D, PLAYER_R, locationAt, drillStats, isPaused, setZoom: z => { zoom = z; }, updatePlayer, updateDrill, draw, perf,
     equipItem, unequipSlot, setEquipModal, get equipOpen(){ return equipOpen; },
     HP, MAXHP, ORIG, NCELL, cellAlive, weaponDmg, weaponDps, weaponStat, weaponAwake, weaponMaxAwake, awakeText, AWAKE_EVERY, thunder, bombsClear, canCraft, updateBlade, updateBot, blade, bot, updateBomb, bomb, BOMB_MAX,
@@ -238,9 +241,9 @@ function boot(){
     cargo, rescue, bank, bankUi, updateCargo, cargoRecount, cargoCap, cargoLv, CARGO, hasWreck, wreckCount, riskLevel, returnCost, DROP_PCT, repairRate, repairTime, whCount, whShown, WH_TIERS, WH_PILE_N, drawBase, whFly, whArrive,
     trip, updateTrip, CARGO_NEAR, TRIP_CALL_MS, bankCargo, sg, sgSubs, SG_REST, drawShipGauge, shipGaugeOn: () => [sg.hpA, sg.cgA], get matsOpen(){ return matsOpen; }, setMatsModal,
     FACILITIES, FAC_KEYS, facLv, facVal, crystal, cpanel, CRYSTAL_X, CRYSTAL_Y, CRYSTAL_HP, CRYSTAL_AR, CRYSTAL_RY, CRYSTAL_CRACKS, crystalDmg, crystalStage, RESCUE_SEC, BANK_XP_SEC, cargoAdd, get cargoOpen(){ return cargoOpen; },
-    drops, DROP_MAX, DROP_FRAG, DROP_MAG_R, DROP_MAG_KEEP, DROP_STACK_MAX, DROP_DRAW_CAP, dropMagR, dropArt, spawnDrop, updateDrops, drawDrops, dropsSave, dropsLoad, dropsClear, dropsWake, saveState, cargoFull, cargoAddN,
+    drops, DROP_MAX, DROP_FRAG, DROP_MAG_R, DROP_MAG_KEEP, DROP_STACK_MAX, DROP_DRAW_CAP, dropMagR, dropArt, spawnDrop, updateDrops, drawDrops, dropsSave, dropsLoad, dropsClear, dropsWake, saveState, saveSoon, cargoFull, cargoAddN,
     LAYER, LAYERS, PRESS_MAX, SURFACE_D, layers, layerRecount, layerNow, cellAr, cellDmg, cellMaxHp, ANG_H, angIdx, GEN, BACK, DEAD, isAir, savePlanet, loadPlanet, water, updateWater, waterWakeAll, WATER_HZ, WATER_MOVES, destroyCell, BASE_LOW, BASE_CLEAR_ANG, surfaceR, get planetCv(){ return planetCv; },
-    subs, SHIPS, SUB_M, SUB_MAX, SUB_COSTS, SUB_STAGE_MAX, subLimit, subBuy, canBuySub, subNextCost, subCount, updateSubs, subMaxHp, subCap, subStatus, subRescueStart, nav, NAV_WALL, SUB_PAD_Y, FRAG_COST, FRAG_YIELDS, fragYield, digLayer, DIG_NEXT, FRAG_CHARGE_MAX,
+    subs, SHIPS, SUB_M, SUB_MAX, SUB_COSTS, SUB_STAGE_MAX, SUB_DIG, subLimit, subStarMax, digFull, DIG_FULL, subBuy, canBuySub, subNextCost, subCount, updateSubs, subMaxHp, subCap, subStatus, subRescueStart, nav, NAV_WALL, SUB_PAD_Y, FRAG_COST, FRAG_YIELDS, fragYield, digLayer, DIG_NEXT, FRAG_CHARGE_MAX,
     FRAG_KEY, AWAKE_FRAG, AWAKE_DIG, awakeDigAt, upDig, upLocked, lvDig, LV_FREE, DIG_STEP, upgradeTargets, digAt, layerDug, rampCost, costHave, SLOT_KEYS, grabRange, grabSuck, dropCol, dropColSet, dropFlowerCol, dropNearestFor, flowerFly,
     hitstop, hitKill, hitPunch, hitstopStep, hitstopCommit, hitCam, drawHitFx, HITSTOP_SHARE, HITSTOP_TANK, HITSTOP_MAX, setHitOwn: n => { hitOwn = n; }, hitOwnNow: () => hitOwn, hitCamNow: () => [camX, camY],
     frost, FROZEN, FROST_MAX, frostClear, freezeCell, updateFrost, rang, RANG_MAX, snowB, SNOWB_MAX, throwsClear, updateThrows, gunRange, WORM_MAX, COAT, coatLv, coatPct, coatStage, coatUpgrade, coatApply, navMulBuild,
@@ -259,7 +262,7 @@ function boot(){
     volt, voltArcs, prism, mirrors, moss, mossFly, updateMoss, mossClear, mirrorsClear, SHIP_POW, hammer, hammerR, hammerHead, MOSS_MAX,
     cannon, cannonLv, cannonDone, cannonCost, cannonBuild, cannonFire, updateCannon, cannonArmed, starTravel, starNext, STAGE, STARS, STAR, NEON, LIQ, STAR_MATS, planetKeyOf, PLANET_NAME, PLANET_KEY,
     CANNON_COST, CANNON_CHARGE, CANNON_DMG, CANNON_CD, CANNON_X, CANNON_Y, crystalAlive, crystalBreak, fragReady, setTravel, get travelOpen(){ return travelOpen; }, drawCannon, BIOMES,
-    GOLEM_COST, GOLEM_SPEED, GOLEM_BAG, GOLEM_DROP_WAIT_MS, GOLEM_AWAY, GOLEM_DROP_AWAY, GOLEM_GRAB_R, GOLEM_LAND_GRAB, GOLEM_HOP_WAIT, golemJumpWorth, golemSuck, GOLEM_FLOAT_MAX, GOLEM_HOME_X, GOLEM_HOME_Y, GOLEM_SEEK, GOLEM_MOVE, GOLEM_JUMP, GOLEM_LAND, GOLEM_HOME, GOLEM_THROW,
+    GOLEM_COST, GOLEM_SPEED, GOLEM_BAG, GOLEM_DROP_WAIT_MS, GOLEM_AWAY, GOLEM_DROP_AWAY, GOLEM_GRAB_R, GOLEM_LAND_GRAB, GOLEM_HOP_WAIT, golemJumpWorth, golemSuck, GOLEM_FLOAT_MAX, GOLEM_WORK, GOLEM_WORK_SEC, golemWorkHere, golemCanAttack, GOLEM_HOME_X, GOLEM_HOME_Y, GOLEM_SEEK, GOLEM_MOVE, GOLEM_JUMP, GOLEM_LAND, GOLEM_HOME, GOLEM_THROW,
     GOLEM_HOP_SEC, GOLEM_JUMP_SEC, GOLEM_SHOCK, golemShock, golemFallQ, golemFlyAdd, golemSave, golemFall, golemShockAt, sgGolem,
     golem, gscan, gscanStep, golemComp, golemLandBelow, golemLandAt, golemLift, updateGolem, golemUpgrade, golemBuilt, golemLv, golemBag, golemSpeed, drawGolem, ruinsHere, RUINS_STAGE,
     GOLEM_LV, GOLEM_TIERS, GOLEM_EVO_FRAG, GOLEM_AWK, GOLEM_DMG, GOLEM_SHOCK_PCT, GOLEM_SHOCK_HIT, GOLEM_SHOCK_MAX, golemTier, golemAwk, golemDmg, golemShockDmg, golemFunDmg, golemFunN,
@@ -445,17 +448,29 @@ softPlanet(G);
     ev("pointerup", x, y);
     if (T.on || T.mag !== 0 || G.readMoveInput(0) !== null) bad.push("離しても止まらない");
   }
-  // 端に触れても急に動かない (土台がはみ出さないよう中心を内側へずらすので、ずらした分は遊びになる)
+  /* 端に触れても急に動かないが、押せばすぐ動き出す (ユーザーの声「コントローラーを直して」)。
+     中心を内側へずらす量を 土台の半分 (66px) から 20px に縮めたので、ずらした分の遊びも小さい
+     (前は親指が下の端に行くと、90px 動かすまで動き出さなかった) */
   ev("pointerdown", 1199, 799);
   const edge0 = T.mag;
-  ev("pointermove", 1150, 750); const edge1 = T.mag;
+  ev("pointermove", 1189, 789); const edge1 = T.mag;   // 指のふるえほど: まだ動かない
+  ev("pointermove", 1150, 750); const edge2 = T.mag;   // 内へ押した: ゆっくり動き出す
   ev("pointermove", 1000, 734);
-  if (edge0 !== 0 || edge1 !== 0 || !(T.x < -0.9 && T.mag > 0)) bad.push(`場所の右下の角に触れて 速さ ${edge0.toFixed(2)} → ${edge1.toFixed(2)}・内へずらして向き ${T.x.toFixed(2)}`);
+  if (edge0 !== 0 || edge1 !== 0 || !(edge2 > 0 && edge2 < 0.5) || !(T.x < -0.9 && T.mag > 0))
+    bad.push(`場所の右下の角に触れて 速さ ${edge0.toFixed(2)} → ${edge1.toFixed(2)} → 押して ${edge2.toFixed(2)}・内へずらして向き ${T.x.toFixed(2)}`);
   ev("pointerup", 1000, 734);
+  // 指を置き直したら新しい指が中心になり、場所の外で離しても止まる (押しっぱなしのまま飛び続けない)
+  ev("pointerdown", 400, 500); ev("pointermove", 460, 500);
+  B.fire("stickZone", "pointerdown", { pointerId: 9, clientX: 300, clientY: 400, preventDefault(){} });
+  if (T.mag !== 0) bad.push(`指を置き直しても前の指のまま (速さ ${T.mag.toFixed(2)})`);
+  B.fire("stickZone", "pointermove", { pointerId: 9, clientX: 360, clientY: 400, preventDefault(){} });
+  if (!(T.x === 1 && T.mag > 0)) bad.push("置き直した指で動かない");
+  B.fire("window", "pointerup", { pointerId: 9, clientX: 0, clientY: 0, preventDefault(){} });
+  if (T.on || T.mag !== 0) bad.push("場所の外で指を離しても止まらない");
   const mob = fs.readFileSync(path.join(ROOT, "css/mobile.css"), "utf8"), zi = sel => +((mob.match(new RegExp(`${sel} \\{[^}]*z-index:(\\d+)`)) || [])[1]);
   if (!(zi("#mBtns") > zi("#stickZone"))) bad.push("» / ズームのボタンがスティックの場所より下にある (css/mobile.css の z-index)");
   check(!bad.length, bad.length ? `スマホのスティック: ${bad.join(" | ")}` :
-    `スマホのスティック: 触れた所が中心 (触れただけ・端に触れても動かない)・速さ 遊びの外 ${mStart.toFixed(2)} → 半分 ${mHalf.toFixed(2)} → 9 割で 1・指のふるえで向きが揺れない・8 方向に ${G.STICK_SNAP}° 吸い付く`);
+    `スマホのスティック: 触れた所が中心 (触れただけ・端に触れても動かない。端は押せばすぐ動く)・速さ 遊びの外 ${mStart.toFixed(2)} → 半分 ${mHalf.toFixed(2)} → 9 割で 1・指のふるえで向きが揺れない・8 方向に ${G.STICK_SNAP}° 吸い付く・指を置き直せる・場所の外で離しても止まる`);
 }
 
 /* アップデート情報 (ユーザーの指示: 設定ボタンの左に。どんな変更をしたか分かりやすく書いていく。data/news.js・ui/news.js) */
@@ -2677,6 +2692,40 @@ if (!QUICK){
         run(8);
         check(Gm.fists > f0 && G.broken > br0 && G.golemAwk(1) && !G.golemAwk(2),
           `進化 1「${G.GOLEM_AWK[0].name}」で攻撃を覚える: 8 秒で ${Gm.fists - f0} 回たたき、ブロックを ${G.broken - br0} 個壊した (威力 ${G.golemDmg()}・拾った ${Gm.got})`);
+        /* 3b) 拾う素材が無いときは、見回りに出ずに その場に立って攻撃し続ける (ユーザーの指示: 石の拳で殴る・ファンネルで撃つ)。
+               素材が落ちたら、攻撃をやめて拾いに行くのが先・1 か所に長くいすぎたら次の所へ */
+        G.dropsClear(); S.golem.bag = {}; Gm.n = 0;
+        S.golem.lv = 1;
+        const noAtk = !G.golemCanAttack();   // (進化していなければ攻撃は無い = いままでどおり見回る)
+        S.golem.lv = 3;
+        stand();
+        const fw = Gm.fists;
+        let work = 0, mv = 0;
+        for (let f = 0; f < 60 * 8; f++){
+          tickT();
+          if (Gm.mode === G.GOLEM_WORK || Gm.mode === G.GOLEM_JUMP) work++;
+          else if (Gm.mode === G.GOLEM_MOVE) mv++;
+        }
+        const stays3 = work > mv && Gm.fists > fw && G.golemCanAttack();
+        // 素材が落ちたら、攻撃をやめて拾いに行く
+        const thp = -Math.PI / 2 - 1.25, rp = (G.surfaceR(thp) + 8) * G.BS, px = Math.cos(thp) * rp, py = Math.sin(thp) * rp;
+        const jp = G.spawnDrop(px, py, G.MAT_ID.coal, t - G.GOLEM_DROP_WAIT_MS - 1000, 9);
+        Dr.x[jp] = px; Dr.y[jp] = py; Dr.vx[jp] = Dr.vy[jp] = 0;
+        for (let f = 0; f < 60 * 3 && Dr.st[jp] !== 2; f++) tickT();
+        let toDrop = 0;
+        for (; toDrop < 4 && !(Gm.kind === 1 && (Gm.mode === G.GOLEM_MOVE || Gm.got > 0)); toDrop += 1 / 60) tickT();
+        const leaves = Gm.kind === 1;
+        // 1 か所に長くいすぎたら、次の所へ移る
+        G.dropsClear(); S.golem.bag = {}; Gm.n = 0;
+        stand();
+        Gm.workT = G.GOLEM_WORK_SEC;
+        let moves = 0;
+        for (; moves < 3 && Gm.mode !== G.GOLEM_MOVE; moves += 1 / 60) tickT();
+        const movesOn = Gm.mode === G.GOLEM_MOVE;
+        check(noAtk && stays3 && leaves && movesOn,
+          `拾う素材が無いときは、その場に立ってブロックを攻撃する (8 秒のうち 立って攻撃 ${(work / 60).toFixed(1)} 秒・飛んでいる ${(mv / 60).toFixed(1)} 秒・${Gm.fists - fw} 回たたいた)。`
+          + `素材が落ちたら ${toDrop.toFixed(1)} 秒で拾いに向かい、同じ所に ${G.GOLEM_WORK_SEC} 秒いたら次の所へ移る (進化していなければ攻撃は無く、いままでどおり見回る)`
+          + (noAtk && stays3 && leaves && movesOn ? "" : ` (進化なしは攻撃なし ${noAtk}・立って攻撃 ${stays3}・素材が先 ${leaves}・次の所へ ${movesOn})`));
         // 4) 進化 2 = 高速移動: 飛ぶ速さが上がる (同じ所へ飛ぶと遠くまで進む)
         const far = th => { const r = (G.surfaceR(th) + 40) * G.BS; return [Math.cos(th) * r, Math.sin(th) * r]; };
         const dash = lv => {
@@ -2749,7 +2798,8 @@ if (!QUICK){
     const p = G.player, S = G.state, M = G.SUB_M, W = S.wlv, C0 = G.SUB_COSTS[0];
     const sub = G.subs[0];
     // 買う: 宇宙基地でだけ・フラグメントが足りるときだけ
-    check(G.SUB_MAX === 4 && G.SUB_COSTS.join() === "1000,10000,30000,60000" && G.subLimit() === 1, `サブ機のしくみは 4 機まで (値段 ${G.SUB_COSTS.map(c => c.toLocaleString()).join(" / ")})・はじまりの星で解放できるのは 1 機`);
+    check(G.SUB_MAX === 4 && G.SUB_COSTS.join() === "1000,7000,18000,60000" && G.subLimit() === 1 && G.subStarMax() === 3,
+      `サブ機のしくみは 4 機まで (値段 ${G.SUB_COSTS.map(c => c.toLocaleString()).join(" / ")})・はじまりの星では はじめ 1 機 (掘り進むと ${G.subStarMax()} 機まで)`);
     S.frag = C0 - 1; goBase();
     check(!G.canBuySub() && !G.subBuy(), `フラグメントが ${C0.toLocaleString()} に足りなければ買えない`);
     S.frag = C0 + 7; leaveBase();
@@ -2764,9 +2814,29 @@ if (!QUICK){
     check(G.subCount() === 1 && S.frag === 7 && sub.mode === M.DOCK && Math.hypot(sub.x - sub.padX, sub.y - sub.padY) < 1 && Sb.hp === G.subMaxHp(),
       `サブ機を ${C0.toLocaleString()} フラグメントで買うと、基地の発着台に満タン (耐久 ${Sb.hp}) で来る`);
     S.frag = 999999; pick("hull"); pick("subs");
-    check(!G.subNextCost() && !G.canBuySub() && !G.subBuy() && G.subCount() === 1 && (B.els.tabBody._html || "").includes("data-subequip=\"0\"") && (B.els.tabBody._html || "").includes("1/1<")
-      && B.els.udBuy.hidden && !B.els.udMax.hidden,
-      "はじまりの星ではサブ機は 1 機まで: 2 機目はフラグメントがあっても買えない (詳細に買ったサブ機と 1/1)");
+    check(!G.subNextCost() && !G.canBuySub() && !G.subBuy() && G.subCount() === 1 && (B.els.tabBody._html || "").includes("data-subequip=\"0\"") && (B.els.tabBody._html || "").includes("1/3<")
+      && !B.els.udBuy.hidden && B.els.udBuy.disabled && B.els.udMax.hidden && (B.els.udMats._html || "").includes("地表") && (B.els.udMats._html || "").includes("/100%"),
+      "2 機目は地表を掘りつくすまで買えない: フラグメントがあっても押せず、掘り進みの札 (地表 … / 100%) が出る (詳細は 1/3)");
+    /* 解放できる数は掘り進みで増える (ユーザーの指示: 地表を 100% 削って浅い層に入ったら 2 機目・浅い層を全部削ったら 3 機目)。
+       地層の残りの数 (layers.left) を 0 にして、掘りつくしたことにして見る */
+    {
+      const L = G.layers.left, was = Array.from(L), lim = [G.subLimit()];
+      const dug = [];
+      for (let k = 0; k < 3; k++){ L[k] = 0; lim.push(G.subLimit()); dug.push(G.digAt(G.SUB_DIG[k + 1])); }
+      L[0] = was[0];
+      const back = G.subLimit();          // (地表に 1 つでも残っていれば、また 1 機まで)
+      const near = (L[0] = Math.ceil(G.layers.total[0] * 0.04), G.subLimit());   // 96% では開かない (ユーザーの指示: 100%)
+      for (let k = 0; k < was.length; k++) L[k] = was[k];
+      check(lim.join() === "1,2,3,3" && dug.join() === "true,true,true" && back === 1 && near === 1 && G.SUB_DIG[1] === G.digFull(0) && G.SUB_DIG[2] === G.digFull(1),
+        `サブ機は掘りつくすと 1 機ふえる: はじめ ${lim[0]} → 地表を全部削ると ${lim[1]} → 浅い層も ${lim[2]} 機 (はじまりの星は ${G.subStarMax()} 機まで。96% では ${near} 機のまま)`);
+      S.frag = G.SUB_COSTS[1]; L[0] = 0;
+      const can = G.canBuySub() && G.subNextCost() === G.SUB_COSTS[1];
+      pick("hull"); pick("subs");
+      const tile = !B.els.udBuy.disabled && (B.els.udMats._html || "").includes("フラグメント") && (B.els.tabBody._html || "").includes("1/3<");
+      for (let k = 0; k < was.length; k++) L[k] = was[k];
+      S.frag = 7; pick("hull"); pick("subs");
+      check(can && tile && !G.canBuySub(), `地表を掘りつくすと 2 機目 (${G.SUB_COSTS[1].toLocaleString()} フラグメント) が買える・掘り進みが戻れば また押せない`);
+    }
     S.frag = 7;
     check(G.subs.every(s => !G.NAV_WALL[G.w2g(s.padY) * G.D + G.w2g(s.padX)] && G.insideBase(s.padX, s.padY)) && new Set(G.subs.map(s => s.padX)).size === 4
       && G.NAV_WALL[G.w2g(G.BASE_Y + G.BASE_TOP + 8) * G.D + G.w2g(G.BASE_X)] && !G.NAV_WALL[G.w2g(G.BASE_Y + G.BASE_BOT - 8) * G.D + G.w2g(G.BASE_X)],
@@ -3060,7 +3130,8 @@ if (!QUICK){
     // 7) 4 機そろえる (次のステージのぶん。しくみを見るため上限を 4 にする): 値段は順に上がり、4 機で買い止め。それぞれ別の武器で同時に動いても、詰まらず・耐久を切らさず・重くならない
     {
       goBase();
-      const lim0 = G.SUB_STAGE_MAX[0]; G.SUB_STAGE_MAX[0] = G.SUB_MAX;
+      const lim0 = G.SUB_STAGE_MAX[0], dig0 = Array.from(G.SUB_DIG);
+      G.SUB_STAGE_MAX[0] = G.SUB_MAX; G.SUB_DIG.fill(0);   // (しくみを見るため、星ごとの上限と掘り進みの条件を外す)
       let paid = true;
       for (let k = 1; k < G.SUB_MAX; k++){ S.frag = G.SUB_COSTS[k]; paid = paid && G.subBuy() && S.frag === 0; }
       S.frag = 999999;
@@ -3085,7 +3156,7 @@ if (!QUICK){
       for (let k = 1; k < 4; k++) for (const q of G.SLOT_KEYS) G.unequipSlot(q, S.subs[k].equip);
       runSub(60 * 2, () => G.subs.slice(1).every(s => s.docked));
       G.equipItem("drill_starter", "nose", Sb.equip);
-      G.SUB_STAGE_MAX[0] = lim0;
+      G.SUB_STAGE_MAX[0] = lim0; dig0.forEach((v, k) => { G.SUB_DIG[k] = v; });
     }
     // 8) 水はサブ機に流れ込まない・保存して読み込んでも残る
     {
@@ -3207,7 +3278,7 @@ if (!QUICK){
   check(broke && opened && went && reloaded === 1 && sv.stage === 1 && sv.cannon === 0 && sv.crystalHp === null && sv.mats.stone === 10 && !Object.keys(sv.cargo).length && sv.lv === 9 && sv.frag >= 1234 && !store[G1.PLANET_KEY],
     "大水晶が砕けると旅立ちの画面・次の星へ: 積み荷は倉庫へ、レベル・フラグメントはそのまま、星核砲と大水晶と惑星は新しく"
     + (broke && opened && went ? "" : ` (砕けた ${broke}・画面 ${opened}・旅立ち ${went})`));
-  // 次の星 (ネオンの星) で起動: 地形が違う・しくみ (ブロック数・洞窟の水・基地のすきま) は同じ・サブ機は 2 機まで
+  // 次の星 (ネオンの星) で起動: 地形が違う・しくみ (ブロック数・洞窟の水・基地のすきま) は同じ・サブ機は また 1 機から (掘りつくすと 4 機まで)
   const B2 = boot(), G2 = B2.G;
   B2.fire("startBtn", "click", {}); B2.step(3);
   {
@@ -3234,8 +3305,8 @@ if (!QUICK){
     }
   }
   const gap = (top - (G2.BASE_Y + G2.BASE_LOW)) / G2.BS;
-  check(G2.STAGE === 1 && G2.NEON && G2.PLANET_NAME !== G.PLANET_NAME && G2.BIOMES[0].name !== G.BIOMES[0].name && G2.state.mats.stone === 10 && G2.state.lv === 9 && G2.state.frag >= 1234 && G2.crystalAlive() && G2.state.crystalHp === G2.CRYSTAL_HP && !G2.cannonLv() && G2.atBase() && G2.subLimit() === 2 && !G2.starNext(),
-    `${G2.PLANET_NAME}: 宇宙基地から始まる・倉庫とレベルはそのまま・大水晶は無傷・サブ機は ${G2.subLimit()} 機まで (次の星はまだ無い)`);
+  check(G2.STAGE === 1 && G2.NEON && G2.PLANET_NAME !== G.PLANET_NAME && G2.BIOMES[0].name !== G.BIOMES[0].name && G2.state.mats.stone === 10 && G2.state.lv === 9 && G2.state.frag >= 1234 && G2.crystalAlive() && G2.state.crystalHp === G2.CRYSTAL_HP && !G2.cannonLv() && G2.atBase() && G2.subLimit() === 1 && G2.subStarMax() === 4 && !G2.starNext(),
+    `${G2.PLANET_NAME}: 宇宙基地から始まる・倉庫とレベルはそのまま・大水晶は無傷・サブ機は また ${G2.subLimit()} 機から (掘りつくすと ${G2.subStarMax()} 機まで。次の星はまだ無い)`);
   check(G2.PLANET_TOTAL >= BUDGET.planetBlocks[0] && G2.PLANET_TOTAL <= BUDGET.planetBlocks[1] && diff > G2.NCELL * 0.05 && !air && wet > 1000 && G2.water.len === 0 && !inside && gap >= 0.5 && gap <= 4,
     `${G2.PLANET_NAME}の地形: ブロック ${G2.PLANET_TOTAL.toLocaleString()}・はじまりの星と ${(diff / G2.NCELL * 100).toFixed(0)}% 違う・洞窟は${G2.MATS[G2.LIQ].name}で満ちて流れない (${wet.toLocaleString()})・基地と地面のすきま ${gap.toFixed(1)} ブロック`);
   // ネオンの星の素材: はじまりの星より多い・どれも地形に出る・はじまりの星の素材は出ない・流れるものは霧
@@ -3500,6 +3571,46 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     const lim = z * G.BS >= 10 ? BUDGET.drawCallsDetail : BUDGET.drawCallsFar;
     check(n < lim, `ズーム x${z}: 描画命令 ${n.toLocaleString()} 回 (目安 ${lim.toLocaleString()})・JS ${ms.toFixed(2)}ms・ブロック ${G.perf.blocks.toLocaleString()}・角丸 ${G.perf.clips}・光 ${G.perf.glows}・飛び散った素材 ${G.perf.drops}`);
   }
+  /* テクスチャと自動保存をフレームの外へ (ユーザーの声「カクカクする」)。別に起こしたゲームで試す:
+     - 素材のシートは「初めて画面に出たとき」に焼いていたので、見たことのない素材が画面に入ったフレームだけ数ミリ秒詰まっていた。
+       いまは始めると いまの星の素材が順番待ちに入り、空いている時間に 1 つずつ焼ける (音と同じしくみ。render/block-tex.js の texWarm)
+     - 5 秒ごとの自動保存も、フレームの中で書くと詰まる。いまは空いている時間に回す (core/state.js の saveSoon)。
+       惑星の保存はセルを 1 回なめるだけ・入れ物は使い回す (data/planet.js の savePlanet) */
+  {
+    const snap = Object.assign({}, store), media0 = audio.media, els0 = audio.els, B2 = boot(), G2 = B2.G, p2 = G2.player;
+    spareBoots.push(B2);
+    B2.fire("startBtn", "click", {}); B2.step(2);
+    const q0 = G2.texQueue.length;
+    let n = 0;
+    while (G2.texQueue.length && n++ < 300) G2.texPump();
+    const mats0 = G2.texStats.mats, ms0 = G2.texStats.bakeMs;
+    G2.setZoom(1.1);
+    for (let k = 0; k < 24; k++){   // 惑星を 1 周描く (いろいろな素材が画面に入る)
+      const a = k / 24 * Math.PI * 2, rr = (G2.SEA - 40) * G2.BS;
+      p2.x = Math.cos(a) * rr; p2.y = Math.sin(a) * rr;
+      G2.drawPlanet(3000 + k * 16.7);
+    }
+    check(q0 >= G2.STAR_MATS.length && !G2.texQueue.length && mats0 >= G2.STAR_MATS.length && G2.texStats.bakeMs === ms0,
+      `テクスチャは空いている時間に先に焼く (始めると ${q0} 種が順番待ち → ${mats0} 種 焼き終わり、惑星を 1 周描いてもフレームの中では焼かない)`);
+    // 自動保存: ループはフレームの中で書かない (saveSoon に回す)・惑星の保存の時間
+    const srcLoop = fs.readFileSync(path.join(ROOT, "js/game/loop.js"), "utf8");
+    for (let i = 0, dug = 0; i < G2.NCELL && dug < 2000; i++) if (G2.cellAlive(i)){ G2.destroyCell(i); dug++; }   // (保存する差を作る)
+    const tSave = [];
+    for (let k = 0; k < 7; k++){ const t1 = performance.now(); G2.savePlanet(true); tSave.push(performance.now() - t1); }
+    tSave.sort((a, b) => a - b);
+    const saveMs = tSave[3];   // 真ん中の 1 回 (1 回目は JIT の分だけ遅い)
+    const inFrame = /saveT <= 0.*saveSoon\(\)/.test(srcLoop);                       // 5 秒ごとの自動保存は空いている時間に
+    const onLeave = /"pagehide", saveState/.test(srcLoop) && /hidden\) saveState\(\)/.test(srcLoop);   // ページを離れるときは待たずに書く
+    // 惑星の保存はセルを 1 回なめるだけ (時間は機械の混み具合で揺れるので、なめる回数も見る)
+    const srcPlanet = fs.readFileSync(path.join(ROOT, "js/data/planet.js"), "utf8");
+    const srcSave = srcPlanet.slice(srcPlanet.indexOf("function savePlanet"), srcPlanet.indexOf("function resetPlanet"));
+    const passes = (srcSave.match(/< NCELL/g) || []).length;
+    check(inFrame && onLeave && passes === 1 && saveMs < BUDGET.saveMs,
+      `自動保存はフレームの中で書かず、空いている時間に回す・惑星の保存 セルをなめるのは ${passes} 回・${saveMs.toFixed(2)}ms (目安 ${BUDGET.saveMs}ms)`);
+    for (const k in store) delete store[k];
+    Object.assign(store, snap);   // (このあとの点検は、ここまでのセーブのまま)
+    audio.media = media0; audio.els = els0;
+  }
   /* 作り置き (惑星の区画・ミニマップ)・フレームの間引き・解像度の段は、別に起こしたゲームで試す
      (掘る・水を流す・ゲームを何秒も動かすので、このあとの点検の地形・音・バランスの数を変えないように)。
      起こしたゲームは最後まで持っておく (途中で捨てると、あとの時間の計測の最中にメモリの片付けが走って揺れる) */
@@ -3582,6 +3693,24 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
         const v = G.ckVerify();
         check(over === 0 && evicted > 0 && v.bad === 0 && v.seen > 1000,
           `惑星を 1 周飛び回る: 作り置きの画像 いちばん多いとき ${(peak / 1048576).toFixed(0)}MB (上限 ${(G.CK_MEM / 1048576).toFixed(0)}MB・捨てた ${evicted} 回)。戻ってきてもずれ ${v.bad}`);
+      }
+      /* 初めて見る所でも、1 フレームに焼く区画は目安まで (ユーザーの声「カクカクする」)。
+         前は「前の画像の無い区画はすぐ焼く」で、速く飛ぶと 1 フレームに十数枚のキャンバスを作っていた。
+         いまは目安を超えた分はブロックを 1 つずつ描き (ckDirect)、焼くのは次のフレームに回す (見た目は同じ = ずれ 0) */
+      {
+        const CC = G.CK * G.CK, lim = G.CK_BUDGET_CELLS + CC;   // 目安 + 焼き始めた 1 区画の分 (区画の数ではなくブロックの数で見る: 空きの多い区画は軽い)
+        let most = 0, chunks = 0, direct = 0, bad = 0, seen = 0;
+        for (let k = 0; k < 10; k++){
+          const a = 1.1 + k * 0.37, rr = (G.SEA - 60 - k * 9) * G.BS;   // 毎回まったく別の所へ (1 画面ぜんぶ初めて見る区画)
+          p.x = Math.cos(a) * rr; p.y = Math.sin(a) * rr;
+          G.drawPlanet(now += 16.7);
+          most = Math.max(most, G.ck.cells); chunks = Math.max(chunks, G.ck.baked); direct += G.ck.direct;
+          for (let f = 0; f < 8; f++){ G.drawPlanet(now += 16.7); const v = G.ckVerify(); bad += v.bad; seen += v.seen; }
+        }
+        const rest = G.ck.baked;   // 何フレームか留まれば、焼き直しは終わっている
+        check(most <= lim && direct > 0 && rest === 0 && bad === 0 && seen > 1000,
+          `初めて見る所へ飛んでも 1 フレームに焼くのは ${most.toLocaleString()} ブロックまで (上限 ${lim.toLocaleString()}・${chunks} 区画)・` +
+          `あふれた ${direct} 区画は焼かずに 1 つずつ描く (ずれ ${bad} / ${seen.toLocaleString()} セル)・留まれば焼き終わる (${rest})`);
       }
       G.ck.verify = false; p.x = px; p.y = py;
     }
@@ -4194,12 +4323,12 @@ head("10. バランス (星核までの道のり)");
   const Y = G.FRAG_YIELDS, NL = G.LAYERS.length, yAt = k => Y[Math.min(k, NL - 1)];
   const frags = Math.floor(est.fragAll), perAwk = G.AWAKE_FRAG.reduce((a, b) => a + b, 0);
   const all = Math.floor(G.LAYERS.reduce((a, L, k) => a + G.layers.total[k] / G.FRAG_COST * (G.DIG_NEXT * yAt(k) + (1 - G.DIG_NEXT) * yAt(k + 1)), 0));
-  console.log(`    フラグメント (1 回に ${G.LAYERS.map((L, k) => `${L.name} ${Y[k]}`).join("・")}): 星核までに 約 ${frags.toLocaleString()}・星全部で ${all.toLocaleString()} (武器 1 つの覚醒しきり ${perAwk.toLocaleString()}・サブ機 ${G.subLimit()} 機まで ${G.SUB_COSTS.slice(0, G.subLimit()).reduce((a, b) => a + b, 0).toLocaleString()})。サブ機は ${est.subAt.map((h, k) => `${k + 1} 機目 ${h.toFixed(1)}h`).join(" / ")}`);
+  console.log(`    フラグメント (1 回に ${G.LAYERS.map((L, k) => `${L.name} ${Y[k]}`).join("・")}): 星核までに 約 ${frags.toLocaleString()}・星全部で ${all.toLocaleString()} (武器 1 つの覚醒しきり ${perAwk.toLocaleString()}・サブ機 ${G.subStarMax()} 機まで ${G.SUB_COSTS.slice(0, G.subStarMax()).reduce((a, b) => a + b, 0).toLocaleString()})。サブ機は ${est.subAt.map((h, k) => `${k + 1} 機目 ${h.toFixed(1)}h`).join(" / ")}`);
   // フラグメントもフルに活用 (ユーザーの指示): 使い道 (全部の武器の覚醒しきり・化石ボットの進化しきり・この星のサブ機とスキル) の合計が、星全部のフラグメントの fragUse に収まる
   {
     const evo = Object.values(G.EQUIPS).filter(e => e.awake).reduce((a, e) => { for (let n = 1; n <= G.weaponMaxAwake(e); n++) a += G.awakeFragAt(e, n); return a; }, 0);
     const golemEvo = G.GOLEM_EVO_FRAG.reduce((a, b) => a + b, 0);   // 遺跡のゴーレムの進化 3 段 (ユーザーの指示)
-    const nSub = G.subLimit(), subs = G.SUB_COSTS.slice(0, nSub).reduce((a, b) => a + b, 0), skills = Object.values(G.SUB_SKILLS).reduce((a, k) => a + k.cost * nSub, 0);
+    const nSub = G.subStarMax(), subs = G.SUB_COSTS.slice(0, nSub).reduce((a, b) => a + b, 0), skills = Object.values(G.SUB_SKILLS).reduce((a, k) => a + k.cost * nSub, 0);
     const use = (evo + golemEvo + subs + skills) / all;
     check(use >= BUDGET.fragUse[0] && use <= BUDGET.fragUse[1] && Object.values(G.EQUIPS).every(e => e.awake && G.awakeTiers(e).length === 3 && G.weaponMaxAwake(e) >= G.awakeTiers(e)[2]),
       `フラグメントもフルに活用: 覚醒・進化 ${evo.toLocaleString()} + ゴーレム ${golemEvo.toLocaleString()} + サブ機 ${subs.toLocaleString()} + スキル ${skills.toLocaleString()} = 星全部のフラグメント ${all.toLocaleString()} の ${(use * 100).toFixed(0)}% (目安 ${BUDGET.fragUse.map(v => v * 100).join("〜")}%。星核までに ${(frags / all * 100).toFixed(0)}%)・${Object.keys(G.EQUIPS).length} の装備と遺跡のゴーレムはどれも 3 段階に進化する`);

@@ -99,7 +99,7 @@ function drawGolem(now){
   const gfx = toScreenX(fx), gfy = toScreenY(fy), R = 90 * S + golemShock() * zoom;
   const lt = now - G.landAt;
   if (gfx + R < 0 || gfx - R > CW || gfy + R < 0 || gfy - R > CH){ drawGolemFly(now); return; }
-  const A = ruinArt(), f = G.face, mode = G.mode, standing = mode === GOLEM_JUMP || mode === GOLEM_LAND || mode === GOLEM_SEEK;
+  const A = ruinArt(), f = G.face, mode = G.mode, standing = mode === GOLEM_JUMP || mode === GOLEM_LAND || mode === GOLEM_SEEK || mode === GOLEM_WORK;
   const tier = golemTier(), bodyA = golemBodyArt(A, tier), armA = golemArmArt(A, tier);
   // 姿勢: 腕の角度 (0 = まっすぐ下・負 = 前へ上げる)・縦の縮み・傾き・浮く高さ
   const swing = Math.sin(now / 380) * 0.12;

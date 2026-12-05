@@ -117,7 +117,7 @@ function itemCostAt(t, lv){
     case "cannon": return lv < CANNON_COST.length ? CANNON_COST[lv] : null;
     case "golem": return lv < GOLEM_COST.length ? GOLEM_COST[lv] : null;
     case "gate": return lv < 1 ? GATE_COST : null;
-    case "subs": return lv < subLimit() ? SUB_COST_MAPS[lv] : null;
+    case "subs": return lv < subStarMax() ? SUB_COST_MAPS[lv] : null;   // (掘り進みが足りない間も値段は見せる。買えない: itemLocked)
     case "skill": return lv < Math.max(1, subCount()) ? SKILL_COST_MAPS[t.sk] : null;   // (サブ機が無いときも値段は見せる。搭載はできない: itemLocked)
     default: return lv < facMaxLv(t.key) ? FACILITIES[t.key].up[lv - 1] : null;
   }
@@ -161,7 +161,8 @@ const buyLabel = t => t.kind === "subs" ? "購入" : t.kind === "skill" ? "搭�
 const costReady = c => !c ? 0 : hasMats(c) ? 2 : hasMatsSoon(c) ? 1 : 0;
 /* 次の強化に要る掘り進み (data/equipment.js の upDig。覚醒の段も、ほかの段も。地層の番号 + 割合。要らなければ 0) と、まだ足りないか。
    足りない間は素材 (フラグメント) がそろっていても強化できない (▲ も出さない。ユーザーの指示: 掘り進むほど少しずつ強化できる) */
-const itemDig = t => t.kind === "equip" && state.owned[t.key] ? upDig(EQUIPS[t.key], itemLv(t)) : 0;
+const itemDig = t => t.kind === "equip" ? (state.owned[t.key] ? upDig(EQUIPS[t.key], itemLv(t)) : 0)
+  : t.kind === "subs" ? (itemLv(t) < subStarMax() ? SUB_DIG[itemLv(t)] : 0) : 0;   // サブ機は次の 1 機を解放する掘り進み (data/station.js の SUB_DIG)
 // 化石ボットの復元は、図鑑でその種類の部位がそろってから (data/fossil.js)
 const itemFossil = t => t.kind === "equip" && !state.owned[t.key] && EQUIPS[t.key].fossil ? EQUIPS[t.key].fossil : "";
 // サブ機のスキルは、サブ機を持ってから
@@ -276,8 +277,8 @@ const tileHTML = t => `<button class="ptab k-${t.kind}" id="ut-${t.key}" role="t
   + `<i class="ut-eq" id="ute-${t.key}"></i><span class="pt-ico" id="uti-${t.key}">${itemArt(t, "pt-svg")}</span>`
   + `<span class="pt-name">${PANEL_SHORT[t.key]}</span><span class="pt-cap"><em class="pt-lv" id="utl-${t.key}"></em><i class="pt-awk" id="uta-${t.key}"></i></span>`
   + `<span class="pt-need" id="utn-${t.key}"></span><i class="pt-dot"></i><span class="pt-bar"><i class="carry" id="utc-${t.key}"></i><i id="utb-${t.key}"></i></span></button>`;
-// タイルの Lv の字: サブ機 = 持っている数 / 解放できる数・まだ持っていない = 何をするか・いちばん上 = MAX
-const tileLvText = (t, lv, cost, own) => t.kind === "subs" ? `${lv}/${subLimit()}` : !own ? BUILD_KINDS[t.kind] ? "建設" : itemFossil(t) ? "復元" : t.kind === "skill" ? "搭載" : "制作"
+// タイルの Lv の字: サブ機 = 持っている数 / その星で解放できる数 (掘り進みで開く)・まだ持っていない = 何をするか・いちばん上 = MAX
+const tileLvText = (t, lv, cost, own) => t.kind === "subs" ? `${lv}/${subStarMax()}` : !own ? BUILD_KINDS[t.kind] ? "建設" : itemFossil(t) ? "復元" : t.kind === "skill" ? "搭載" : "制作"
   : t.kind === "skill" ? `${lv}/${subCount()}` : cost ? "Lv" + lv : "MAX";
 // タイルの状態のクラス: on (選んでいる) / none (まだ持っていない) / now・soon (そろった) / max / wake (次の強化で覚醒) / lock (開いていない) / t1〜t3 (覚醒の段)
 function tileCls(t, lv, cost, own){
@@ -344,7 +345,7 @@ function costChips(id, cost, more){
   }).join("")}${more || ""}</div>`;
 }
 /* 掘り進みの札 (次の強化に掘り進みが要るとき): 地層のアイコン・地層の名前・掘った % / 要る %・バー。数は panelTick が書く。届いたら緑 (ok)
-   v = upDig の値 (2.6 = 深い層を 60%) */
+   v = upDig の値 (2.6 = 深い層を 60%)・サブ機は SUB_DIG の値 (0.9999 = 地表を掘りつくす → 「100%」と出る) */
 function digChip(v){
   const k = Math.floor(v), need = Math.round((v - k) * 100);
   panelEl.dig = { k, need, v };
@@ -407,7 +408,7 @@ function golemEvoMeter(lv){
 }
 // 詳細の Lv: 「Lv12 ▸ 13」(次は金)・いちばん上は「Lv28 MAX」・サブ機とスキルは数 / 数。まだ持っていないものは出さない
 function lvTagHTML(t, lv, cost, own){
-  if (t.kind === "subs") return `<b class="lv-now">${lv}/${subLimit()}</b>`;
+  if (t.kind === "subs") return `<b class="lv-now">${lv}/${subStarMax()}</b>`;
   if (t.kind === "skill") return subCount() ? `<b class="lv-now">${lv}/${subCount()}</b>` : "";
   if (!own) return "";
   return `<b class="lv-now">Lv${lv}</b>` + (cost ? `<i class="lv-arr"></i><b class="lv-nx">${lv + 1}</b>` : `<b class="lv-max">MAX</b>`);

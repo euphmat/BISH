@@ -26,7 +26,7 @@ function setSettings(open){
   ps.checked = state.powerSave;
   fx.addEventListener("change", () => {
     state.fxLow = fx.checked;
-    if (state.fxLow){ boostGhosts.length = 0; boostParts.length = 0; sparks.length = 0; debris.length = 0; }
+    if (state.fxLow){ boostFxClear(); sparks.length = 0; debris.length = 0; }
     sfx(fx.checked ? "ui/on" : "ui/off");
     saveState();
   });

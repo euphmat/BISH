@@ -7,12 +7,19 @@
 
 // ---------- 星 (3層の視差) ----------
 const STAR_TILE = 1600;
+const STAR_AN = 4;   // 星の明るさの段 (段ごとに 1 回で塗る)
 const STAR_LAYERS = [
   { f: 0.04, n: 90, size: 1,   alpha: 0.35 },
   { f: 0.12, n: 55, size: 1.5, alpha: 0.55 },
   { f: 0.30, n: 26, size: 2,   alpha: 0.8 },
 ].map((L, li) => {
-  L.stars = Array.from({ length: L.n }, (_, k) => ({ u: hash2(k, li, 1) * STAR_TILE, v: hash2(k, li, 2) * STAR_TILE, a: 0.5 + hash2(k, li, 3) * 0.5 }));
+  /* 明るさを STAR_AN 段にまとめ、段ごとの並びにしておく (毎フレーム 1 つずつ alpha を書き換えて fillRect すると、
+     星 171 個 × 画面のタイルの数だけ描画命令が出ていた。段ごとに 1 本の道にして 1 回で塗る) */
+  L.byA = Array.from({ length: STAR_AN }, () => []);
+  for (let k = 0; k < L.n; k++){
+    const a = 0.5 + hash2(k, li, 3) * 0.5;
+    L.byA[Math.min(STAR_AN - 1, ((a - 0.5) * 2 * STAR_AN) | 0)].push(hash2(k, li, 1) * STAR_TILE, hash2(k, li, 2) * STAR_TILE);
+  }
   return L;
 });
 const STAR_NEON_COLS = ["#7fd8c8", "#ffe2b0", "#ff8a5a"];   // ネオンの星: 層ごとに青緑・淡い金・熾火の橙 (霧の夜に舞う火の粉)
@@ -23,11 +30,17 @@ function drawStars(){
     if (NEON) ctx.fillStyle = STAR_NEON_COLS[li];
     const offX = ((-player.x * L.f) % STAR_TILE + STAR_TILE) % STAR_TILE;
     const offY = ((-player.y * L.f) % STAR_TILE + STAR_TILE) % STAR_TILE;
-    for (const s of L.stars){
-      const x0 = (s.u + offX) % STAR_TILE, y0 = (s.v + offY) % STAR_TILE;
-      ctx.globalAlpha = L.alpha * s.a;
-      for (let x = x0; x < CW; x += STAR_TILE)
-        for (let y = y0; y < CH; y += STAR_TILE) ctx.fillRect(x, y, L.size, L.size);
+    for (let q = 0; q < STAR_AN; q++){
+      const g = L.byA[q];
+      if (!g.length) continue;
+      ctx.globalAlpha = L.alpha * (0.5 + (q + 0.5) / (STAR_AN * 2));
+      ctx.beginPath();
+      for (let k = 0; k < g.length; k += 2){
+        const x0 = (g[k] + offX) % STAR_TILE, y0 = (g[k + 1] + offY) % STAR_TILE;
+        for (let x = x0; x < CW; x += STAR_TILE)
+          for (let y = y0; y < CH; y += STAR_TILE) ctx.rect(x, y, L.size, L.size);
+      }
+      ctx.fill();
     }
   }
   ctx.globalAlpha = 1;
@@ -205,19 +218,23 @@ const SHIP_MIN_ZOOM = 0.55;
 const shipPx = () => SHIP_SCALE * Math.max(zoom, SHIP_MIN_ZOOM);   // アート1単位の画面 px
 
 function drawBoostFx(now){
-  const S = shipPx();
-  for (let i = boostGhosts.length - 1; i >= 0; i--){
-    const g = boostGhosts[i], age = (now - g.t) / 380;
-    if (age >= 1){ boostGhosts.splice(i, 1); continue; }
+  const S = shipPx(), G = boostGhosts, P = boostParts;
+  for (let k = 0; k < GHOST_MAX; k++){
+    const t = G.t[k];
+    if (!t) continue;
+    const age = (now - t) / GHOST_MS;
+    if (age < 0 || age >= 1) continue;
     ctx.globalAlpha = 0.55 * (1 - age);
-    uaXf(toScreenX(g.x), toScreenY(g.y), g.a); uaImg(ART.ghost, 0, 0, S);
+    uaXf(toScreenX(G.x[k]), toScreenY(G.y[k]), G.a[k]); uaImg(ART.ghost, 0, 0, S);
   }
   ctx.globalAlpha = 1;
   uaEnd();
-  for (let i = boostParts.length - 1; i >= 0; i--){
-    const p = boostParts[i], ageMs = now - p.t, age = ageMs / p.life;
-    if (age >= 1){ boostParts.splice(i, 1); continue; }
-    const sx = toScreenX(p.x + p.vx * ageMs / 1000), sy = toScreenY(p.y + p.vy * ageMs / 1000), q = 16 * Math.max(zoom, 0.6);
+  for (let k = 0; k < PART_MAX; k++){
+    const t = P.t[k];
+    if (!t) continue;
+    const ageMs = now - t, age = ageMs / P.life[k];
+    if (age < 0 || age >= 1) continue;
+    const sx = toScreenX(P.x[k] + P.vx[k] * ageMs / 1000), sy = toScreenY(P.y[k] + P.vy[k] * ageMs / 1000), q = 16 * Math.max(zoom, 0.6);
     ctx.globalAlpha = 0.75 * (1 - age);
     ctx.drawImage(boostFlameSpr, sx - q / 2, sy - q / 2, q, q);
   }

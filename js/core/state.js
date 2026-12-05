@@ -98,6 +98,19 @@ function saveState(){
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { /* 容量不足・プライベートモード: 保存しないで続ける */ }
   if (typeof savePlanet === "function") savePlanet();
 }
+
+/* 自動保存を「空いている時間」に回す (ユーザーの声: カクカクする)
+   5 秒ごとの自動保存は、文字列を作って localStorage に書く分だけ時間がかかる (惑星の分だけで数ミリ秒)。
+   フレームの中で書くと、そのフレームだけ間に合わなくなって一瞬止まって見えた。
+   requestIdleCallback があればフレームの合間に回す (timeout があるので、ずっと忙しくても必ず書く)。
+   ページを離れるとき (pagehide・裏に回る) は待たずに saveState を直に呼ぶ */
+let saveIdleOn = false;
+function saveSoon(){
+  if (saveBlocked || saveIdleOn) return;
+  if (typeof requestIdleCallback !== "function"){ saveState(); return; }
+  saveIdleOn = true;
+  requestIdleCallback(() => { saveIdleOn = false; saveState(); }, { timeout: 2000 });
+}
 function resetSave(){
   saveBlocked = true;
   try {

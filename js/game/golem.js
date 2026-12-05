@@ -12,6 +12,10 @@
                   **どこに落ちていてもよい** = 掘った穴の底も地中も。砕くのは外まわりだけ) → 無ければ 浮いたかたまり (近いもの)
                   → どちらも無ければ 外まわりの見回り (となりの地面へ)。浮いたかたまりや見回りへ向かう途中でも、山が見つかれば山へ向きを変える。
                   積み荷がいっぱいなら帰る。見回りのまま GOLEM_IDLE_HOME 秒たったら、積み荷があれば帰る (いつまでも抱えたままにしない)
+   - 攻撃 (WORK): 拾う素材も落とすかたまりも無いときは、見回りに出る前に **その場に立ってブロックを攻撃する**
+       (ユーザーの指示: 拾う素材が存在しない時は 石の拳で殴る・ファンネルを飛ばして撃つ)。進化していなければ (golemCanAttack が false) いままでどおり見回る。
+       GOLEM_WORK_SEC 秒 か たたける物が無くなるまで立ち続け、素材が落ちたら途中でも拾いに行く (回収がいちばん先)。
+       行き先に着いたとき・跳び終わったときも、攻撃できるブロックがあれば この段へ (golemAfterArrive)
    - 跳ぶ (JUMP): **意味があるときだけ** (ユーザーの指示: 意味のない時はジャンプしない。golemJumpWorth):
        地面に足が着いていて (宙を飛んでいる間は跳ばない)、衝撃の届く所に 砕けるむき出しのブロック (外まわりだけ) か
        落とせる浮いたかたまり (地中でも) があるとき。素材を拾いに行く途中も跳ばない (回収が先)。
@@ -65,8 +69,8 @@ const GOLEM_FUN_SPEED = 420;   // ファンネルの速さ (ワールド単位 /
 const GOLEM_FUN_SEEK = 0.25;   // ファンネルが狙うブロックを探す間かく (秒)
 const GOLEM_FUN_ZAP = 34;      // 狙ったブロックの面にこれだけ近づいたら撃つ
 const GOLEM_FUN_MS = 170;      // 光の筋が消えるまで (描画)
-// 仕事の段: 探す / 行く / 跳ぶ / 着地 / 基地へ帰る / 投げ入れる
-const GOLEM_SEEK = 0, GOLEM_MOVE = 1, GOLEM_JUMP = 2, GOLEM_LAND = 3, GOLEM_HOME = 4, GOLEM_THROW = 5;
+// 仕事の段: 探す / 行く / 跳ぶ / 着地 / その場で攻撃 / 基地へ帰る / 投げ入れる
+const GOLEM_SEEK = 0, GOLEM_MOVE = 1, GOLEM_JUMP = 2, GOLEM_LAND = 3, GOLEM_HOME = 4, GOLEM_THROW = 5, GOLEM_WORK = 6;
 
 const golem = {
   x: isFinite(state.golem.x) ? state.golem.x : GOLEM_HOME_X, y: isFinite(state.golem.y) ? state.golem.y : GOLEM_HOME_Y,
@@ -74,7 +78,7 @@ const golem = {
   tx: 0, ty: 0, kind: 0,         // 行き先 (立つ所) と、用事 (0 = 見回り・1 = 落とし物・2 = 浮いたかたまり)
   tj: -1, tm: 0,                 // 向かっている落とし物の枠・素材
   h: 0, ux: 0, uy: -1,           // ジャンプの高さ・立っている所の「上」(惑星の外の向き)
-  idle: 0, pdir: 1,              // 仕事が見つからない秒・見回りの向き
+  idle: 0, pdir: 1, workT: 0,    // 仕事が見つからない秒・見回りの向き・いまの所で攻撃している秒 (GOLEM_WORK_SEC で次の所へ)
   hop: GOLEM_HOP_SEC, going: 0,  // 次に跳ぶまでの秒・行き先へ向かっている途中か
   landAt: -1e9, lx: 0, ly: 0, sndAt: -1e9, pickAt: -1e9,   // 着地した時刻と足もと (衝撃の輪)・ブロックが積もる音の時刻・素材を拾った音の時刻
   n: 0,                          // 積み荷の数
@@ -449,8 +453,10 @@ function golemFistStep(dt, now){
     G.fy = G.y - G.uy * (GOLEM_LEG - 10) + G.ux * G.face * 15;
   }
   const i = G.fi, bx = g2w(i % D), by = g2w((i / D) | 0);
-  const cx = clamp(G.fx, bx, bx + BS), cy = clamp(G.fy, by, by + BS);
-  const near = (cx - G.fx) * (cx - G.fx) + (cy - G.fy) * (cy - G.fy) <= A.r * A.r + BS * BS;
+  const cx = clamp(G.fx, bx, bx + BS), cy = clamp(G.fy, by, by + BS);   // 当てる所 (拳にいちばん近い角)
+  // 届くかは **足もとから reach 以内** で見る (探すのと同じ距離。拳の位置で見ると、探して見つかったのに当てられない所ができる)
+  const lx = G.x - G.ux * GOLEM_LEG, ly = G.y - G.uy * GOLEM_LEG;
+  const near = (cx - lx) * (cx - lx) + (cy - ly) * (cy - ly) <= A.reach * A.reach;
   if (near && n > 0){
     const m = ORIG[i];
     damageBlock(i, n * cellDmg(dmg, i), now, GOLEM_POP);
@@ -532,6 +538,30 @@ function golemFunStep(dt, now, out){
     } else if (Math.abs(f.vx) > 25) f.face = f.vx > 0 ? 1 : -1;
     hitSpend(f, A.hz, hits, zapping);
   }
+}
+
+/* 攻撃できる進化があるか (進化 1 の石の拳・進化 3 のファンネル。ユーザーの指示: 拾う素材が無いときはブロックを攻撃する) */
+const golemCanAttack = () => !!golemAwk(1) || !!golemAwk(3);
+// (x, y) から半径 R に、攻撃できるむき出しのブロックがあるか
+function golemHitNear(x, y, R, dmg){
+  const r = Math.ceil(R / BS), cgx = w2g(x), cgy = w2g(y), R2 = R * R;
+  for (let gy = cgy - r; gy <= cgy + r; gy++){
+    for (let gx = cgx - r; gx <= cgx + r; gx++){
+      if (!blockAlive(gx, gy)) continue;
+      const i = gy * D + gx;
+      if (LIGHT[i] !== 1) continue;   // むき出しのブロックだけ (拳もファンネルも面を狙う)
+      const bx = g2w(gx), by = g2w(gy), cx = clamp(x, bx, bx + BS), cy = clamp(y, by, by + BS);
+      if ((cx - x) * (cx - x) + (cy - y) * (cy - y) > R2) continue;
+      if (golemCanHit(i, dmg)) return true;
+    }
+  }
+  return false;
+}
+// いまの場所で、立ったまま攻撃できるブロックがあるか (石の拳の届く所・ファンネルの届く所)
+function golemWorkHere(){
+  const G = golem, f = golemAwk(1), u = golemAwk(3);
+  if (f && golemHitNear(G.x - G.ux * GOLEM_LEG, G.y - G.uy * GOLEM_LEG, f.reach, golemDmg())) return true;
+  return !!u && golemHitNear(G.x, G.y, u.range, golemFunDmg());
 }
 
 /* ---------- 着地の衝撃 ---------- */
@@ -687,6 +717,17 @@ function golemJumpWorth(){
   return golemChunkNear(x, y, golemShock());                    // 落とせる浮いたかたまりがある
 }
 
+/* 行き先に着いた (跳び終わった) あと: 攻撃できるブロックがあれば その場に立って攻撃し (GOLEM_WORK。ユーザーの指示)、
+   無ければ少し止まって (GOLEM_LAND) また仕事を探す */
+function golemAfterArrive(){
+  const G = golem;
+  G.going = 0; G.t = 0;
+  if (golemCanAttack() && golemWorkHere()){
+    G.kind = 3; G.mode = GOLEM_WORK; G.look = GOLEM_LOOK_SEC;
+    G.tx = G.x; G.ty = G.y;   // (跳んでも その場に居続ける)
+  } else G.mode = GOLEM_LAND;
+}
+
 // 跳びはじめる (行き先 tx, ty へ向かいながら)
 function golemJump(){
   const G = golem;
@@ -725,7 +766,7 @@ function updateGolem(dt, now){
       if (G.mode === GOLEM_MOVE && G.kind === 1) G.hop = GOLEM_HOP_WAIT;        // 素材を拾いに行く途中は跳ばない (回収が先)
       else if (!golemJumpWorth()) G.hop = GOLEM_HOP_WAIT;                       // 衝撃が何にも届かない (宙・地中・まわりに何も無い)
       else {
-        if (G.mode === GOLEM_SEEK){ G.tx = G.x; G.ty = G.y; G.going = 0; }      // (その場で)
+        if (G.mode === GOLEM_SEEK || G.mode === GOLEM_WORK){ G.tx = G.x; G.ty = G.y; G.going = 0; }   // (その場で)
         golemJump();
       }
     }
@@ -738,9 +779,14 @@ function updateGolem(dt, now){
       if (G.n >= golemBag() || (G.n > 0 && G.idle >= GOLEM_IDLE_HOME)){ G.mode = GOLEM_HOME; G.t = 0; break; }   // 積み荷がいっぱい (か、長く仕事が無い)
       if (golemGoDrop(now)) G.kind = 1;      // 回収されていない素材が いちばん先
       else if (golemPickChunk()) G.kind = 2;
+      else if (golemCanAttack() && G.workT < GOLEM_WORK_SEC && golemWorkHere()){   // 拾う素材が無いときは、その場でブロックを攻撃する (ユーザーの指示)
+        G.kind = 3; G.mode = GOLEM_WORK; G.t = 0; G.going = 0; G.look = GOLEM_LOOK_SEC;
+        G.tx = G.x; G.ty = G.y;
+        break;
+      }
       else if (golemPatrol()) G.kind = 0;
-      else break;
-      G.mode = GOLEM_MOVE; G.t = 0; G.going = 1;
+      else { G.workT = 0; break; }   // (見回りに出られない: その場でまた働く)
+      G.mode = GOLEM_MOVE; G.t = 0; G.going = 1; G.workT = 0;   // (別の所へ行く = 着いたらそこで働ける)
       break;
     }
     case GOLEM_MOVE: {
@@ -749,8 +795,8 @@ function updateGolem(dt, now){
       if (G.kind !== 1 && G.look <= 0){ G.look = GOLEM_LOOK_SEC; if (golemGoDrop(now)) G.kind = 1; }   // 途中でも、山が見つかれば山へ
       if (golemMove(G.tx, G.ty, dt) > GOLEM_REACH) break;
       G.going = 0;
-      if (golemJumpWorth()) golemJump();                   // 着いて、衝撃が届くものがあれば跳ぶ
-      else { G.mode = GOLEM_SEEK; G.look = 0; G.hop = GOLEM_HOP_WAIT; }   // 意味がなければ跳ばず、すぐ次の仕事へ
+      if (golemJumpWorth()) golemJump();   // 着いて、衝撃が届くものがあれば跳ぶ
+      else { golemAfterArrive(); G.hop = GOLEM_HOP_WAIT; }   // 意味がなければ跳ばず、その場で攻撃するか次の仕事へ
       break;
     }
     case GOLEM_JUMP: {
@@ -760,11 +806,24 @@ function updateGolem(dt, now){
       if (p < 1) break;
       G.h = 0; golemLand(now); G.hop = GOLEM_HOP_SEC;   // (次に跳ぶ意味があるかは golemJumpWorth が見る)
       if (G.going && Math.hypot(G.tx - G.x, G.ty - G.y) > GOLEM_REACH){ G.mode = GOLEM_MOVE; G.t = 0; }   // 行く途中: そのまま進む
-      else { G.going = 0; G.mode = GOLEM_LAND; G.t = 0; }
+      else golemAfterArrive();   // その場で攻撃するか、少し止まって次の仕事へ
       break;
     }
     case GOLEM_LAND: {
       if (G.t >= GOLEM_LAND_SEC){ G.mode = GOLEM_SEEK; G.look = 0; }
+      break;
+    }
+    /* その場でブロックを攻撃する (ユーザーの指示: 拾う素材が無いときは、石の拳で殴る・ファンネルを飛ばして撃つ)。
+       攻撃そのものは golemFistStep (立っている間) と golemFunStep (いつも) がする。ここは「動かずに そこにいる」段。
+       素材が落ちたら途中でも拾いに行く (回収がいちばん先)・長くいすぎたら次の所へ (1 か所を掘り下げ続けない) */
+    case GOLEM_WORK: {
+      G.workT += dt;
+      G.look -= dt;
+      if (G.look > 0) break;
+      G.look = GOLEM_LOOK_SEC;
+      if (G.n >= golemBag() || (G.n > 0 && G.idle >= GOLEM_IDLE_HOME)){ G.mode = GOLEM_HOME; G.t = 0; break; }
+      if (golemGoDrop(now)){ G.kind = 1; G.mode = GOLEM_MOVE; G.t = 0; G.going = 1; G.workT = 0; break; }
+      if (G.workT >= GOLEM_WORK_SEC || !golemWorkHere()){ G.mode = GOLEM_SEEK; G.look = 0; }   // 長くいすぎた・たたける物が無くなった → 次の所へ
       break;
     }
     case GOLEM_HOME: {
@@ -778,7 +837,7 @@ function updateGolem(dt, now){
         state.golem.bag = {}; G.n = 0; G.thrown += n; G.trips++;
         sfxAt("bomb/throw", G.x, G.y, 0.5, 0.7);
       }
-      if (G.t >= GOLEM_THROW_SEC){ G.mode = GOLEM_SEEK; G.look = 0; G.idle = 0; G.hop = GOLEM_HOP_SEC; }
+      if (G.t >= GOLEM_THROW_SEC){ G.mode = GOLEM_SEEK; G.look = 0; G.idle = 0; G.workT = 0; G.hop = GOLEM_HOP_SEC; }
       break;
     }
   }

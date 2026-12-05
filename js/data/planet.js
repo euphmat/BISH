@@ -118,6 +118,10 @@ const digAt = v => { const k = Math.floor(v); return layerDug(k) >= v - k - 1e-9
 // 掘り進んだ地層の番号 (上の地層を DIG_NEXT まで掘ったら次の地層)。大水晶から出るフラグメントの数を決める (data/station.js の fragYield)
 const DIG_NEXT = 0.9;
 function digLayer(){ let k = 0; while (k + 1 < LAYERS.length && layerDug(k) >= DIG_NEXT) k++; return k; }
+/* 「地層 k を全部掘った」を掘り進み (digAt の値) で表す。k + 1 では「地層 k + 1 を 0%」= いつでも届いてしまうため、ぎりぎり手前の 0.9999 に
+   (残りが 0.01% = 数ブロックまでは掘りつくしたとみなす。どこかに 1 つ残って先へ進めなくならないように)。サブ機の解放 (data/station.js の SUB_DIG) が使う */
+const DIG_FULL = 0.9999;
+const digFull = k => k + DIG_FULL;
 // いまの武器 (威力 dmg) を止める硬さ = 素材の装甲 + 地圧。毎フレーム呼んでよい
 const cellAr = i => (WEAK[i] ? 0 : MAT_AR[ORIG[i]]) + layers.press[LAYER[i]];
 // 威力 dmg で セル i に入るダメージ (1 以上の整数)。pierce = 装甲を無視する (毒。地圧は無視できない)
@@ -469,21 +473,29 @@ function destroyCell(i){
 const planetKeyOf = k => "bish-planet-v" + PLANET_VER + (k ? "-s" + k + (STARS[k].gen ? "g" + STARS[k].gen : "") : "");
 const PLANET_KEY = planetKeyOf(STAGE);
 const PLANET_BYTES = Math.ceil(NCELL / 8);
+/* 入れ物は使い回す (自動保存は 5 秒ごとに走るので、毎回 55KB の配列を作らない)。
+   運ばれたブロックが増えたら 2 倍に伸ばす (ふだんは 0 なので、伸びることはほとんど無い) */
+let planetBuf = new Uint8Array(PLANET_BYTES * 2 + 1024);
 function savePlanet(force){
   if (!planetDirty && !force) return;
   const W = LIQ;
-  let moved = 0;
-  for (let i = 0; i < NCELL; i++) if (ORIG[i] && !DEAD[i] && ORIG[i] !== GEN[i] && ORIG[i] !== W) moved++;
-  const bytes = new Uint8Array(PLANET_BYTES * 2 + moved * 4);
-  let o = PLANET_BYTES * 2;
+  let b = planetBuf, o = PLANET_BYTES * 2;
+  b.fill(0, 0, o);
+  // セルを 1 回なめるだけで、2 枚のビットマップと「運ばれたブロック」を書く (前は数を数えるために 2 回なめていた)
   for (let i = 0; i < NCELL; i++){
-    const g = GEN[i], alive = ORIG[i] !== 0 && DEAD[i] === 0;
-    if (g && g !== W && !(alive && ORIG[i] === g)) bytes[i >> 3] |= 1 << (i & 7);
-    if (alive && ORIG[i] === W) bytes[PLANET_BYTES + (i >> 3)] |= 1 << (i & 7);
-    else if (alive && ORIG[i] !== g){ bytes[o] = i & 255; bytes[o + 1] = (i >> 8) & 255; bytes[o + 2] = (i >> 16) & 255; bytes[o + 3] = ORIG[i]; o += 4; }   // 運ばれたブロック
+    const g = GEN[i], m = ORIG[i], alive = m !== 0 && DEAD[i] === 0;
+    if (g && g !== W && !(alive && m === g)) b[i >> 3] |= 1 << (i & 7);
+    if (alive && m === W) b[PLANET_BYTES + (i >> 3)] |= 1 << (i & 7);
+    else if (alive && m !== g){   // 運ばれたブロック (遺跡のゴーレムが積んだ)
+      if (o + 4 > b.length){
+        const n = new Uint8Array(b.length * 2);
+        n.set(b); planetBuf = b = n;
+      }
+      b[o] = i & 255; b[o + 1] = (i >> 8) & 255; b[o + 2] = (i >> 16) & 255; b[o + 3] = m; o += 4;
+    }
   }
   let bin = "";
-  for (let k = 0; k < bytes.length; k += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(k, k + 0x8000));
+  for (let k = 0; k < o; k += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(k, Math.min(o, k + 0x8000)));
   try { localStorage.setItem(PLANET_KEY, btoa(bin)); planetDirty = false; } catch (e) { /* 保存できなくても続ける */ }
 }
 // 生まれたときの惑星に戻す
