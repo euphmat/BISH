@@ -630,9 +630,17 @@ head("5. 抜け (素材・装備・コードで使っている名前)");
   for (const k of Object.keys(G.SLOTS)) if (!G.SLOTS[k].shapes || !G.SLOTS[k].shapes.length || !G.SLOTS[k].c || G.SLOTS[k].c.length !== G.SLOTS[k].shapes.length) missing.push(`スロット ${k} の受け口の形 shapes と中心 c (data/equipment.js)`);
   // 覚醒の段 (覚醒 3・6・最大) の絵と追加効果 (ユーザーの指示: 見た目が大きく変わり、攻撃の追加効果が付く)
   //   DOM の絵 (art・icon) と、キャンバスで焼く部品 (render/ の tierArt と「名前 + AWK_SUFFIX」) の 3 段がそろっているか
-  let tierN = 0;
+  let tierN = 0, descN = 0;
   {
-    const effName = new Set(), need = new Set(), T = G.AWAKE_TIERS;
+    const effName = new Set(), effDesc = new Set(), need = new Set(), T = G.AWAKE_TIERS;
+    /* 効果の小さな解説 (ユーザーの指示: 覚醒の効果はわかりやすいように小さく解説する。AWK の desc → 強化の詳細のバッジ):
+       どの段にも書いてある・12 字まで・数字は書かない (数字は性能の表が変わると古くなる)・どれも別の文 */
+    const descNG = (a, who) => {
+      if (!a.desc) missing.push(`${who}「${a.name}」の小さな解説 desc (data/equipment.js の AWK)`);
+      else if (a.desc.length > 12 || /[0-9０-９]/.test(a.desc)) missing.push(`${who}「${a.name}」の解説「${a.desc}」は 12 字まで・数字は書かない`);
+      else if (effDesc.has(a.desc)) missing.push(`効果の解説「${a.desc}」が 2 つある (効果は全部ちがうもの)`);
+      else { effDesc.add(a.desc); descN++; }
+    };
     for (const s of scripts.filter(s => s.startsWith("js/render/"))){
       const src = sources[s] || "";
       for (const m of src.matchAll(/tierArt\([^,()]+,\s*t,\s*"([^"]+)"/g)) need.add(m[1]);
@@ -641,7 +649,7 @@ head("5. 抜け (素材・装備・コードで使っている名前)");
     for (const [k, e] of Object.entries(G.EQUIPS)){
       if (!e.awake) continue;
       if (!Array.isArray(e.awk) || e.awk.length !== 3 || !e.awk.every(a => a && a.name)){ missing.push(`装備「${e.name}」の覚醒の段の効果 awk (3 段: data/equipment.js の AWK)`); continue; }
-      for (const a of e.awk){ if (effName.has(a.name)) missing.push(`覚醒の効果の名前「${a.name}」が 2 つある (効果は全部ちがうもの)`); effName.add(a.name); }
+      for (const a of e.awk){ if (effName.has(a.name)) missing.push(`覚醒の効果の名前「${a.name}」が 2 つある (効果は全部ちがうもの)`); effName.add(a.name); descNG(a, `装備「${e.name}」の${G.awakeWord(e)}`); }
       need.add(e.art); if (e.icon) need.add(e.icon);
       const Te = G.awakeTiers(e), lv = [1, Te[0] * G.AWAKE_EVERY - 1, Te[0] * G.AWAKE_EVERY, Te[1] * G.AWAKE_EVERY, G.weaponMaxLv(e)], want = [0, 0, 1, 2, 3];
       lv.forEach((l, i) => { if (G.awakeTier(e, l) !== want[i] || G.equipArt(e, l) !== e.art + G.AWK_SUFFIX[want[i]] || G.equipIcon(e, l) !== (e.icon || e.art) + G.AWK_SUFFIX[want[i]])
@@ -660,6 +668,7 @@ head("5. 抜け (素材・装備・コードで使っている名前)");
     G.GOLEM_AWK.forEach((a, k) => {
       if (effName.has(a.name)) missing.push(`進化の効果の名前「${a.name}」が 2 つある (効果は全部ちがうもの)`);
       effName.add(a.name);
+      descNG(a, "ゴーレムの進化");
       tierN++;
       if (!G.SVG_ASSETS[`awk/golem_${k + 1}`]) missing.push(`ゴーレムの進化「${a.name}」のバッジのアイコン awk/golem_${k + 1} (js/svg/awake-icons.js)`);
       if (!G.SVG_ASSETS[`ui/golem${G.AWK_SUFFIX[k + 1]}`]) missing.push(`ゴーレムの進化 ${k + 1} のタイルのアイコン ui/golem${G.AWK_SUFFIX[k + 1]} (js/svg/ruins.js)`);
@@ -667,7 +676,7 @@ head("5. 抜け (素材・装備・コードで使っている名前)");
     if (G.golemIconKey(G.GOLEM_TIERS[2]) !== "golem" + G.AWK_SUFFIX[3] || G.golemIconKey(1) !== "golem") missing.push("ゴーレムのタイルのアイコンが進化の段で変わる (ui/panel.js の golemIconKey)");
   }
   if (missing.length) missing.forEach(m => ng("無い: " + m));
-  else ok(`覚醒の段の絵とバッジのアイコン ${tierN} 枚 (覚醒 ${G.AWAKE_TIERS.join("・")} の 3 段)・攻撃の追加効果の絵 ${G.AWK_FX_ART.length} 種がそろっている`), ok(`素材 ${G.MAT_LIST.length} 種・装備 ${Object.keys(G.EQUIPS).length} 種・コード中の SVG 名 ${used.size} 個・音の名前 ${usedSnd.size} 個がそろっている`);
+  else ok(`覚醒の段の絵とバッジのアイコン ${tierN} 枚 (覚醒 ${G.AWAKE_TIERS.join("・")} の 3 段)・攻撃の追加効果の絵 ${G.AWK_FX_ART.length} 種・効果の小さな解説 ${descN} 文がそろっている`), ok(`素材 ${G.MAT_LIST.length} 種・装備 ${Object.keys(G.EQUIPS).length} 種・コード中の SVG 名 ${used.size} 個・音の名前 ${usedSnd.size} 個がそろっている`);
 }
 
 /* ===== 6. 遊び ===== */
@@ -1639,8 +1648,9 @@ if (!QUICK){
       const keepLv = G.state.wlv.drill_starter; G.state.wlv.drill_starter = 100; tab("drill_starter");
       const hMax = B.els.tabBody._html || ""; G.state.wlv.drill_starter = keepLv; tab("drill_starter");
       const b0 = badges(h0), bM = badges(hMax);
-      check(b0.join() === "nx,lk,lk" && bM.join() === "on,on,on" && (h0.match(/class="ua-ic"/g) || []).length === 3 && (h0.match(/class="ua-lk"/g) || []).length === 2,
-        `覚醒の追加効果はバッジ (六角形の枠と効果のアイコン) で並ぶ: 覚醒 0 = ${b0.join(" / ")}・最大 = ${bM.join(" / ")}`);
+      check(b0.join() === "nx,lk,lk" && bM.join() === "on,on,on" && (h0.match(/class="ua-ic"/g) || []).length === 3 && (h0.match(/class="ua-lk"/g) || []).length === 2
+        && d.awk.every(a => h0.includes(a.name) && h0.includes(`<em>${a.desc}</em>`)),   // 効果の名前と、わかりやすい小さな解説 (ユーザーの指示)
+        `覚醒の追加効果はバッジ (六角形の枠と効果のアイコン・名前と小さな解説「${d.awk[0].desc}」) で並ぶ: 覚醒 0 = ${b0.join(" / ")}・最大 = ${bM.join(" / ")}`);
       upgrade("drill_starter");
       const h1 = B.els.tabBody._html || "", fx1 = (G.upFx.last || {}).kind, fxN = G.upFx.n;
       tab("drill_starter");
@@ -2641,8 +2651,8 @@ if (!QUICK){
           G.drawGolem(t + 20); G.draw(t + 32);
         }
         check(B.calls.n > d0 && !B.calls.bad.length && arts.every(v => v) && G.golemIconKey(9) === "golem" + G.AWK_SUFFIX[3]
-          && G.GOLEM_AWK.every(a => G.golemEvoMeter(9).includes(a.name)) && G.golemEvoMeter(9).includes("進化"),
-          "進化の段ごとの絵 (胴・腕・タイルのアイコン)・拳の一撃・ファンネルの光の筋・残像を描いて NaN なし。右パネルの詳細に進化メーターとバッジ 3 つ");
+          && G.GOLEM_AWK.every(a => G.golemEvoMeter(9).includes(a.name) && G.golemEvoMeter(9).includes(`<em>${a.desc}</em>`)) && G.golemEvoMeter(9).includes("進化"),
+          "進化の段ごとの絵 (胴・腕・タイルのアイコン)・拳の一撃・ファンネルの光の筋・残像を描いて NaN なし。右パネルの詳細に進化メーターとバッジ 3 つ (名前と小さな解説)");
         // 片づけ (このあとの点検は進化していないゴーレムで)
         S.golem.lv = 1; S.golem.bag = {}; S.frag = frag0; S.mats.ruin = ruin0;
         Gm.n = 0; Gm.fi = -1; Gm.fistAt = -1e9; Gm.mode = G.GOLEM_SEEK; Gm.vx = Gm.vy = 0;

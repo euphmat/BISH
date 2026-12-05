@@ -379,7 +379,7 @@ function awakeMeter(e, lv){
   return `<div class="uc-awk${a ? " got" : ""}"><span class="ua-n">${awakeWord(e)}<b>${a}</b></span>${can ? `<span class="ua-pips">${pips}</span>` : ""}${awakeBadges(e, lv)}</div>`;
 }
 /* 覚醒 3・6・10 (化石ボットは進化 1・2・3) で付く追加効果のバッジ (data/equipment.js の AWK・絵は svg/awake-icons.js):
-   六角形の枠 (段の色: 鋼・紫・金) にその効果のアイコン、横に「覚醒 3」と効果の名前。
+   六角形の枠 (段の色: 鋼・紫・金) にその効果のアイコン、横に「覚醒 3」と効果の名前、その下に小さな解説 (awk の desc。ユーザーの指示: わかりやすいように)。
    届いた段 = 光る (on) / 次に届く段 = 色を抜いて金の点線 (nx。次の強化で届くなら up) / その先 = 暗くして鍵 (lk) */
 function awakeBadges(e, lv){
   if (!e.awk) return "";
@@ -387,13 +387,13 @@ function awakeBadges(e, lv){
   const got = n => T.reduce((c, x) => c + (n >= x ? 1 : 0), 0);
   return tierBadges(e.key, e.awk, T.map(n => `${W} ${n}`), got(a), got(an));
 }
-/* バッジの中身 (覚醒・進化で同じ形): key = アイコンの名前 (awk/<key>_<段>) / list = 段ごとの効果 ({ name }) /
+/* バッジの中身 (覚醒・進化で同じ形): key = アイコンの名前 (awk/<key>_<段>) / list = 段ごとの効果 ({ name, desc = 小さな解説 }) /
    labels = 段ごとの札 ("覚醒 3" など) / got = いま届いている段の数 / soon = 次の強化で届く段の数 */
 function tierBadges(key, list, labels, got, soon){
   return `<span class="ua-sk">${list.map((s, k) => {
     const st = got > k ? "on" : got === k ? "nx" + (soon > k ? " up" : "") : "lk";
     return `<i class="t${k + 1} ${st}"><span class="ua-b">${svgUse("awk/frame_" + (k + 1), "ua-fr")}${svgUse(`awk/${key}_${k + 1}`, "ua-ic")}${st === "lk" ? svgUse("awk/lock", "ua-lk") : ""}</span>`
-      + `<span class="ua-t"><b>${labels[k]}</b>${s.name}</span></i>`;
+      + `<span class="ua-t"><b>${labels[k]}</b>${s.name}<em>${s.desc || ""}</em></span></i>`;
   }).join("")}</span>`;
 }
 /* 遺跡のゴーレムの進化メーター (ユーザーの指示: 3 段階に進化する。data/ruins.js の GOLEM_TIERS・GOLEM_AWK)。

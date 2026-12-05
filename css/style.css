@@ -676,7 +676,7 @@ svg.unk { filter:brightness(0) drop-shadow(0 0 1.4px rgba(199,155,255,.95)); }
 .ua-pips i.on { background:linear-gradient(180deg, #ffe866, #d39e00); box-shadow:0 0 4px rgba(255,214,10,.35); }
 .ua-pips i.awk { flex:none; width:9px; height:9px; margin:0 2px 0 4px; border-radius:1px; transform:rotate(45deg); background:none; border:1px solid rgba(255,214,10,.55); }
 .up-card.wake .ua-pips i.nx { background:rgba(255,214,10,.55); box-shadow:0 0 8px var(--gold); border-color:var(--gold); }   /* 次の強化で埋まるマス (覚醒) */
-/* 覚醒 3・6・10 の追加効果のバッジ (ui/panel.js の awakeBadges): 六角形の枠 + 効果のアイコン、横に「覚醒 3」と名前。
+/* 覚醒 3・6・10 の追加効果のバッジ (ui/panel.js の awakeBadges): 六角形の枠 + 効果のアイコン、横に「覚醒 3」と名前と小さな解説。
    段の色 (--tc): 1 = シアン・2 = 紫・3 = 金。届いた段は光る / 次の段は色を抜いて点線 / その先は暗くして鍵。動き続けるアニメーションは付けない */
 .ua-sk { display:flex; gap:5px; flex-basis:100%; }
 .ua-sk > i { --tc:125,249,255; flex:1; min-width:0; display:flex; align-items:center; gap:5px; font-style:normal; padding:3px 6px 3px 3px; border-radius:7px;
@@ -690,10 +690,13 @@ svg.unk { filter:brightness(0) drop-shadow(0 0 1.4px rgba(199,155,255,.95)); }
 .ua-lk { right:-2px; bottom:-1px; width:12px; height:12px; filter:drop-shadow(0 1px 1px rgba(0,0,0,.7)); }
 .ua-t { min-width:0; display:flex; flex-direction:column; gap:1px; font-size:9.5px; line-height:1.15; color:var(--mute); overflow-wrap:anywhere; }
 .ua-t b { font-family:var(--mono); font-size:8.5px; font-weight:700; letter-spacing:.06em; color:rgba(var(--tc),.55); white-space:nowrap; }
+/* 効果の小さな解説 (ユーザーの指示: わかりやすいように。data/equipment.js の AWK の desc。12 字までなので 2 行に収まる) */
+.ua-t em { font-style:normal; font-size:8.5px; line-height:1.3; letter-spacing:0; opacity:.76; }
 /* 届いた段: 枠の色で縁取り・やわらかい光 */
 .ua-sk > i.on { border-color:rgba(var(--tc),.55); background:linear-gradient(100deg, rgba(var(--tc),.16), rgba(var(--tc),.04) 70%); box-shadow:inset 0 1px 0 rgba(255,255,255,.08); }
 .ua-sk > i.on .ua-b { filter:drop-shadow(0 0 5px rgba(var(--tc),.6)); }
 .ua-sk > i.on .ua-t { color:#f4f1e6; text-shadow:0 0 6px rgba(var(--tc),.35); }
+.ua-sk > i.on .ua-t em { text-shadow:none; }   /* 解説はにじませない (小さいので読みにくくなる) */
 .ua-sk > i.on .ua-t b { color:rgb(var(--tc)); }
 /* 次に届く段: 色を抜いて点線。次の強化で届く (up) なら金の点線と少し明るく */
 .ua-sk > i.nx { border-style:dashed; border-color:rgba(var(--tc),.35); }

@@ -29,9 +29,9 @@ const GOLEM_DMG = [10, 15, 22, 30, 39, 49, 60, 72, 86];              // 攻撃�
 const GOLEM_TIERS = [3, 6, 9];
 const GOLEM_EVO_FRAG = [3000, 6000, 10000];
 const GOLEM_AWK = [
-  { name: "石の拳", hz: 1.2, reach: 60, r: 13 },                                      // 足もとのブロックを拳で殴る (1 秒に hz 回・威力そのまま)
-  { name: "疾風の脚", mul: 1.9 },                                                      // 飛ぶ速さ × mul
-  { name: "虹晶のファンネル", n: 2, hz: 1.4, pct: 50, range: 300, orbit: 74, hover: 30 },   // n 基が離れて飛び、まわり range のブロックを 威力 × pct % で撃つ
+  { name: "石の拳", desc: "足もとのブロックを殴る", hz: 1.2, reach: 60, r: 13 },                                      // 足もとのブロックを拳で殴る (1 秒に hz 回・威力そのまま)
+  { name: "疾風の脚", desc: "飛ぶのが速くなる", mul: 1.9 },                                                      // 飛ぶ速さ × mul
+  { name: "虹晶のファンネル", desc: "離れた砲台が撃つ", n: 2, hz: 1.4, pct: 50, range: 300, orbit: 74, hover: 30 },   // n 基が離れて飛び、まわり range のブロックを 威力 × pct % で撃つ
 ];
 const GOLEM_SHOCK_PCT = 25;     // 着地の衝撃のダメージ = 威力の何 % (進化していなくても。ユーザーの指示: わずかに)
 const GOLEM_SHOCK_HIT = 0.42;   // 衝撃がダメージを与える半径 = 衝撃の範囲 × これ (むき出しのブロックだけ。落とす範囲より狭い)
