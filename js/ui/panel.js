@@ -73,7 +73,7 @@ const PANEL_BRIEF = {
   hull: "耐久の上限が増える", cargo: "一度に持ち帰れる量が増える", coat: "深い所で耐久が減りにくくなる", boost: "高速移動が速くなる",
   subs: "自分で掘って帰ってくる僚機", sk_prio: "サブ機が選んだ素材を優先して掘る",
   dock: "宇宙基地での修復が速くなる", cannon: "大水晶を撃ち抜き、次の星へ", out0: "西の港。積み荷を下ろし、修復できる", out1: "東の港。積み荷を下ろし、修復できる", out2: "南の港。積み荷を下ろし、修復できる",
-  golem: "跳んで拾い、浮いた塊を落とす", gate0: "くぐると西の港へ。帰りも一瞬", gate1: "くぐると東の港へ。帰りも一瞬",
+  golem: "跳んで砕き、拾って運ぶ", gate0: "くぐると西の港へ。帰りも一瞬", gate1: "くぐると東の港へ。帰りも一瞬",
 };
 // 強化できるもの: キー → { key, kind, g (枠) }。kind = equip / hull / cargo / coat / boost / subs / fac / out (増設基地。n = 番号) / skill (サブ機のスキル。sk = スキルのキー) /
 //   golem (遺跡のゴーレム) / gate (遺跡のワープ門。n = 番号)
@@ -150,8 +150,11 @@ const itemRuin = t => (t.kind === "golem" || t.kind === "gate") && !ruinsHere();
 const BUILD_KINDS = { out: 1, cannon: 1, gate: 1 };   // ボタンの名前が「建設」のもの
 function itemArt(t, cls){
   if (t.kind === "equip") return svgUse(equipIcon(EQUIPS[t.key]), cls);   // 覚醒の段の絵
+  if (t.kind === "golem") return uiIcon(golemIconKey(), cls);             // 進化の段の絵 (data/ruins.js)
   return t.kind === "subs" ? svgUse("ship/sub", cls) : uiIcon(t.kind === "fac" ? FACILITIES[t.key].icon : t.kind === "skill" ? SUB_SKILLS[t.sk].icon : t.key, cls);
 }
+// 遺跡のゴーレムのアイコン (ui/golem + 進化の段)
+const golemIconKey = lv => "golem" + AWK_SUFFIX[golemTier(lv)];
 // 強化のボタンの名前 (= 何をするか)。演出の札もこれで決まる (ui/upgrade-fx.js)
 const buyLabel = t => t.kind === "subs" ? "購入" : t.kind === "skill" ? "搭載" : !itemNone(t) ? "強化" : BUILD_KINDS[t.kind] ? "建設" : itemFossil(t) ? "復元" : "制作";
 // 素材がそろったか: 2 = 倉庫の分でそろう (いま強化できる) / 1 = 積み荷と合わせればそろう (帰れば) / 0
@@ -267,7 +270,7 @@ function renderTiles(){
     need: $("utn-" + t.key), bar: $("utb-" + t.key), car: $("utc-" + t.key), art: itemArtKey(t), nk: null, sel: null }));
 }
 // タイルの絵の目印 (装備は覚醒の段で絵が変わる)
-const itemArtKey = t => t.kind === "equip" ? equipIcon(EQUIPS[t.key]) : t.key;
+const itemArtKey = t => t.kind === "equip" ? equipIcon(EQUIPS[t.key]) : t.kind === "golem" ? golemIconKey() : t.key;
 // タイルの形だけ (中身は updateTile)。下のバーは 積み荷の分 (斜線) の上に 倉庫の分 (実線) を重ねる
 const tileHTML = t => `<button class="ptab k-${t.kind}" id="ut-${t.key}" role="tab" aria-selected="false" data-tab="${t.key}" aria-label="${itemName(t)}" title="${itemName(t)}">`
   + `<i class="ut-eq" id="ute-${t.key}"></i><span class="pt-ico" id="uti-${t.key}">${itemArt(t, "pt-svg")}</span>`
@@ -278,9 +281,10 @@ const tileLvText = (t, lv, cost, own) => t.kind === "subs" ? `${lv}/${subLimit()
   : t.kind === "skill" ? `${lv}/${subCount()}` : cost ? "Lv" + lv : "MAX";
 // タイルの状態のクラス: on (選んでいる) / none (まだ持っていない) / now・soon (そろった) / max / wake (次の強化で覚醒) / lock (開いていない) / t1〜t3 (覚醒の段)
 function tileCls(t, lv, cost, own){
-  const r = panelEl.ready[t.key], mine = own && t.kind === "equip", e = mine ? EQUIPS[t.key] : null, tier = e ? awakeTier(e) : 0;
+  const r = panelEl.ready[t.key], mine = own && t.kind === "equip", e = mine ? EQUIPS[t.key] : null;
+  const tier = e ? awakeTier(e) : own && t.kind === "golem" ? golemTier(lv) : 0;   // 覚醒・進化の段で枠の色
   return "ptab k-" + t.kind + (t.key === state.tab ? " on" : "") + (own ? "" : " none") + (r ? r > 1 ? " now" : " soon" : "") + (cost ? "" : " max")
-    + (mine && cost && cost[FRAG_KEY] ? " wake" : "") + (cost && !r && itemLocked(t) ? " lock" : "") + (tier ? " t" + tier : "");
+    + ((mine || t.kind === "golem") && cost && cost[FRAG_KEY] ? " wake" : "") + (cost && !r && itemLocked(t) ? " lock" : "") + (tier ? " t" + tier : "");
 }
 function updateTile(u){
   const t = u.t, lv = itemLv(t), cost = itemCostAt(t, lv), own = !itemNone(t), mine = own && t.kind === "equip", e = mine ? EQUIPS[t.key] : null;
@@ -288,12 +292,12 @@ function updateTile(u){
   const sel = t.key === state.tab;
   if (u.sel !== sel){ u.sel = sel; if (u.el && u.el.setAttribute) u.el.setAttribute("aria-selected", String(sel)); }
   setText(u.lv, tileLvText(t, lv, cost, own));
-  setText(u.awk, e && e.awake && weaponAwake(e, lv) ? "◆" + weaponAwake(e, lv) : "");
+  setText(u.awk, e && e.awake && weaponAwake(e, lv) ? "◆" + weaponAwake(e, lv) : t.kind === "golem" && golemTier(lv) ? "◆" + golemTier(lv) : "");
   // 付けている機体: 自機 = 点 / サブ機 = 番号
   const me = mine && isEquipped(t.key), sn = mine && !me ? onSub(t.key) : 0;
   setCls(u.eq, "ut-eq" + (me ? " me" : sn ? " sub" : ""));
   setText(u.eq, sn ? String(sn) : "");
-  if (e){ const art = equipIcon(e); if (art !== u.art){ u.art = art; setHTML(u.ico, svgUse(art, "pt-svg")); } }   // 覚醒の段で絵が変わる
+  { const art = itemArtKey(t); if (art !== u.art){ u.art = art; setHTML(u.ico, itemArt(t, "pt-svg")); } }   // 覚醒・進化の段で絵が変わる
   if (cost){ setBar(u.car, costFrac(cost, true)); setBar(u.bar, costFrac(cost, false)); }
   const nk = cost ? tileNeed(t, cost) : "";
   if (nk !== u.nk){ u.nk = nk; setHTML(u.need, tileNeedArt(nk)); }
@@ -380,13 +384,26 @@ function awakeMeter(e, lv){
 function awakeBadges(e, lv){
   if (!e.awk) return "";
   const a = weaponAwake(e, lv), an = weaponAwake(e, lv + 1), T = awakeTiers(e), W = awakeWord(e);
-  let nx = -1;
-  for (let k = 0; k < T.length && nx < 0; k++) if (a < T[k]) nx = k;
-  return `<span class="ua-sk">${e.awk.map((s, k) => {
-    const st = a >= T[k] ? "on" : k === nx ? "nx" + (an >= T[k] ? " up" : "") : "lk";
-    return `<i class="t${k + 1} ${st}"><span class="ua-b">${svgUse("awk/frame_" + (k + 1), "ua-fr")}${svgUse(`awk/${e.key}_${k + 1}`, "ua-ic")}${st === "lk" ? svgUse("awk/lock", "ua-lk") : ""}</span>`
-      + `<span class="ua-t"><b>${W} ${T[k]}</b>${s.name}</span></i>`;
+  const got = n => T.reduce((c, x) => c + (n >= x ? 1 : 0), 0);
+  return tierBadges(e.key, e.awk, T.map(n => `${W} ${n}`), got(a), got(an));
+}
+/* バッジの中身 (覚醒・進化で同じ形): key = アイコンの名前 (awk/<key>_<段>) / list = 段ごとの効果 ({ name }) /
+   labels = 段ごとの札 ("覚醒 3" など) / got = いま届いている段の数 / soon = 次の強化で届く段の数 */
+function tierBadges(key, list, labels, got, soon){
+  return `<span class="ua-sk">${list.map((s, k) => {
+    const st = got > k ? "on" : got === k ? "nx" + (soon > k ? " up" : "") : "lk";
+    return `<i class="t${k + 1} ${st}"><span class="ua-b">${svgUse("awk/frame_" + (k + 1), "ua-fr")}${svgUse(`awk/${key}_${k + 1}`, "ua-ic")}${st === "lk" ? svgUse("awk/lock", "ua-lk") : ""}</span>`
+      + `<span class="ua-t"><b>${labels[k]}</b>${s.name}</span></i>`;
   }).join("")}</span>`;
+}
+/* 遺跡のゴーレムの進化メーター (ユーザーの指示: 3 段階に進化する。data/ruins.js の GOLEM_TIERS・GOLEM_AWK)。
+   武器の覚醒メーターと同じ形: 「進化 N」と、次の進化までのマス (最後のマスが進化) とバッジ */
+function golemEvoMeter(lv){
+  const t = golemTier(lv), T = GOLEM_TIERS, nx = T[t] || 0, step = nx ? nx - (t ? T[t - 1] : 0) : 0;
+  let pips = "";
+  for (let k = 1; k <= step; k++){ const l = nx - step + k; pips += `<i class="${l <= lv ? "on" : ""}${k === step ? " awk" : ""}${l === lv + 1 ? " nx" : ""}"></i>`; }
+  return `<div class="uc-awk${t ? " got" : ""}"><span class="ua-n">進化<b>${t}</b></span>${nx ? `<span class="ua-pips">${pips}</span>` : ""}`
+    + tierBadges("golem", GOLEM_AWK, T.map(n => "進化 Lv" + n), t, golemTier(lv + 1)) + `</div>`;
 }
 // 詳細の Lv: 「Lv12 ▸ 13」(次は金)・いちばん上は「Lv28 MAX」・サブ機とスキルは数 / 数。まだ持っていないものは出さない
 function lvTagHTML(t, lv, cost, own){
@@ -402,7 +419,9 @@ function renderDetail(){
   const t = panelItem(), lv = itemLv(t), cost = itemCostAt(t, lv), ready = itemReady(t), eq = t.kind === "equip", own = !itemNone(t), dig = itemDig(t);
   const e = eq ? EQUIPS[t.key] : null;
   // 次の強化で覚醒する: 覚醒の効果も いま → 次 で出す
-  const awk = eq && own && !!e.awake, wake = awk && !!cost && weaponAwake(e, lv + 1) > weaponAwake(e, lv), tier = eq && own ? awakeTier(e) : 0;
+  const gol = t.kind === "golem" && own;   // (遺跡のゴーレムも 3 段階に進化する: data/ruins.js)
+  const awk = eq && own && !!e.awake, wake = (awk && !!cost && weaponAwake(e, lv + 1) > weaponAwake(e, lv)) || (gol && !!cost && golemTier(lv + 1) > golemTier(lv));
+  const tier = eq && own ? awakeTier(e) : gol ? golemTier(lv) : 0;
   let eff = "", extra = "";
   if (eq){
     eff = mainEff(e, own && cost ? lv + 1 : 0)
@@ -414,8 +433,12 @@ function renderDetail(){
   else if (t.kind === "coat") eff = effLine("深い所の消費", "−" + coatPct() + "%", cost ? "−" + coatPct(lv + 1) + "%" : "");
   else if (t.kind === "boost") eff = effLine("高速移動", "×" + boostMul(), cost ? "×" + boostMul(lv + 1) : "");
   else if (t.kind === "out") eff = effLine("格納庫", fmt(outCap(t.n)), cost ? fmt(outCap(t.n, lv + 1)) : "");
-  else if (t.kind === "golem") eff = own ? effLine("積み荷の上限", fmt(golemBag(lv)), cost ? fmt(golemBag(lv + 1)) : "") + effLine("衝撃の範囲", GOLEM_SHOCK[lv - 1], cost ? GOLEM_SHOCK[lv] : "")
-    : effLine("積み荷の上限", fmt(golemBag(1))) + effLine("衝撃の範囲", GOLEM_SHOCK[0]);
+  else if (t.kind === "golem"){
+    eff = own ? effLine("積み荷の上限", fmt(golemBag(lv)), cost ? fmt(golemBag(lv + 1)) : "") + effLine("衝撃の範囲", GOLEM_SHOCK[lv - 1], cost ? GOLEM_SHOCK[lv] : "")
+        + effLine("威力", fmt(golemDmg(lv)), cost ? fmt(golemDmg(lv + 1)) : "")
+      : effLine("積み荷の上限", fmt(golemBag(1))) + effLine("衝撃の範囲", GOLEM_SHOCK[0]) + effLine("威力", fmt(golemDmg(1)));
+    if (own) extra = golemEvoMeter(lv);   // 進化 (3 段階)
+  }
   else if (t.kind === "gate") eff = effLine("つながる港", OUT_NAMES[t.n]);
   else if (t.kind === "cannon"){   // 組み上げの段 → 完成したら 1 発の威力。大水晶を砕いたら旅立つボタン
     eff = cost ? effLine("組み上げ", lv + "/" + CANNON_COST.length, (lv + 1) + "/" + CANNON_COST.length) : effLine("1 発の威力", fmt(crystalDmg(CANNON_DMG)));

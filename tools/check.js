@@ -262,6 +262,8 @@ function boot(){
     GOLEM_COST, GOLEM_SPEED, GOLEM_BAG, GOLEM_DROP_WAIT_MS, GOLEM_AWAY, GOLEM_FLOAT_MAX, GOLEM_HOME_X, GOLEM_HOME_Y, GOLEM_SEEK, GOLEM_MOVE, GOLEM_JUMP, GOLEM_LAND, GOLEM_HOME, GOLEM_THROW,
     GOLEM_HOP_SEC, GOLEM_JUMP_SEC, GOLEM_SHOCK, golemShock, golemFallQ, golemFlyAdd, golemSave, golemFall, golemShockAt, sgGolem,
     golem, gscan, gscanStep, golemComp, golemLandBelow, golemLandAt, golemLift, updateGolem, golemUpgrade, golemBuilt, golemLv, golemBag, golemSpeed, drawGolem, ruinsHere, RUINS_STAGE,
+    GOLEM_LV, GOLEM_TIERS, GOLEM_EVO_FRAG, GOLEM_AWK, GOLEM_DMG, GOLEM_SHOCK_PCT, GOLEM_SHOCK_HIT, GOLEM_SHOCK_MAX, golemTier, golemAwk, golemDmg, golemShockDmg, golemFunDmg, golemFunN,
+    golemFuns, GOLEM_FUN_MAX, GOLEM_FUN_MS, GOLEM_FIST_MS, golemShockHit, golemEvoMeter, golemIconKey,
     GATE_COST, GATE_NAMES, GATE_N, GATE_EX, GATE_EY, GATE_IN, GATE_OUT, gate, gateBuild, gateBuilt, gateOn, gateLocked, updateGates, gateWarp, drawGates, PLANET_BYTES };})()`,
     context, { filename: "bish-bundle.js" });
   let t = 0;
@@ -459,9 +461,12 @@ softPlanet(G);
 /* アップデート情報 (ユーザーの指示: 設定ボタンの左に。どんな変更をしたか分かりやすく書いていく。data/news.js・ui/news.js) */
 {
   const bad = [], N = G.NEWS, html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  // v は 日付 + 同じ日の番号 (-2 から)。番号は数で比べる (文字で比べると -10 が -9 より古くなる)
+  const vKey = v => { const m = /^(\d{4}-\d{2}-\d{2})(?:-(\d+))?$/.exec(v); return m ? [m[1], +(m[2] || 1)] : null; };
+  const newer = (a, b) => { const x = vKey(a), y = vKey(b); return !!x && !!y && (x[0] > y[0] || (x[0] === y[0] && x[1] > y[1])); };
   N.forEach((n, i) => {
     if (!/^\d{4}-\d{2}-\d{2}(-\d+)?$/.test(n.v)) bad.push(`v「${n.v}」は YYYY-MM-DD (同じ日の 2 つ目は -2)`);
-    if (i && !(n.v < N[i - 1].v)) bad.push(`${n.v} が ${N[i - 1].v} より上にない (新しいものが上・同じ v は 1 つ)`);
+    if (i && !newer(N[i - 1].v, n.v)) bad.push(`${n.v} が ${N[i - 1].v} より上にない (新しいものが上・同じ v は 1 つ)`);
     if (!n.title) bad.push(`${n.v}: 見出しが無い`);
     if (!Array.isArray(n.items) || !n.items.length) bad.push(`${n.v}: 項目が無い`);
     for (const it of n.items || []){
@@ -651,6 +656,15 @@ head("5. 抜け (素材・装備・コードで使っている名前)");
     for (let t = 1; t <= 3; t++) if (!G.SVG_ASSETS["awk/frame_" + t]) missing.push(`覚醒のバッジの枠 awk/frame_${t} (js/svg/awake-icons.js)`);
     if (!G.SVG_ASSETS["awk/lock"]) missing.push("覚醒のバッジの鍵 awk/lock (js/svg/awake-icons.js)");
     for (const [k, e] of Object.entries(G.EQUIPS)) if (e.awk) for (let t = 1; t <= 3; t++){ tierN++; if (!G.SVG_ASSETS[`awk/${k}_${t}`]) missing.push(`覚醒の効果「${e.awk[t - 1].name}」のバッジのアイコン awk/${k}_${t} (js/svg/awake-icons.js)`); }
+    // 遺跡のゴーレムの進化 (3 段。ユーザーの指示): 効果の名前はほかと重ねない・バッジのアイコンと、タイルのアイコンの段がそろっている
+    G.GOLEM_AWK.forEach((a, k) => {
+      if (effName.has(a.name)) missing.push(`進化の効果の名前「${a.name}」が 2 つある (効果は全部ちがうもの)`);
+      effName.add(a.name);
+      tierN++;
+      if (!G.SVG_ASSETS[`awk/golem_${k + 1}`]) missing.push(`ゴーレムの進化「${a.name}」のバッジのアイコン awk/golem_${k + 1} (js/svg/awake-icons.js)`);
+      if (!G.SVG_ASSETS[`ui/golem${G.AWK_SUFFIX[k + 1]}`]) missing.push(`ゴーレムの進化 ${k + 1} のタイルのアイコン ui/golem${G.AWK_SUFFIX[k + 1]} (js/svg/ruins.js)`);
+    });
+    if (G.golemIconKey(G.GOLEM_TIERS[2]) !== "golem" + G.AWK_SUFFIX[3] || G.golemIconKey(1) !== "golem") missing.push("ゴーレムのタイルのアイコンが進化の段で変わる (ui/panel.js の golemIconKey)");
   }
   if (missing.length) missing.forEach(m => ng("無い: " + m));
   else ok(`覚醒の段の絵とバッジのアイコン ${tierN} 枚 (覚醒 ${G.AWAKE_TIERS.join("・")} の 3 段)・攻撃の追加効果の絵 ${G.AWK_FX_ART.length} 種がそろっている`), ok(`素材 ${G.MAT_LIST.length} 種・装備 ${Object.keys(G.EQUIPS).length} 種・コード中の SVG 名 ${used.size} 個・音の名前 ${usedSnd.size} 個がそろっている`);
@@ -1714,11 +1728,17 @@ if (!QUICK){
     }
     // サンドガン: 両翼の筒から 1 発ずつ (1 組)。水鉄砲の穴 (覚醒 10 の扇は広い) から離れた、宇宙基地の西の手つかずの地面で
     G.unequipSlot("nose"); G.equipItem("gun_sand"); W.gun_sand = 8;
-    spot(-1240); B.step(2); fresh();
+    B.step(2);
     {
-      const b0 = G.broken, [fired, hits] = shoot(2);
-      check(fired >= 2 * sg.hz * 2 - 2 && fired % 2 === 0 && hits >= fired / 3 && G.broken > b0,
-        `サンドガン: 両翼から 1 秒に ${sg.hz} 組撃ち、前のブロックを壊す (2 秒で ${fired} 発・当たった ${hits}・壊した ${G.broken - b0})`);
+      /* 地面へ降りながら 2.4 秒 (降りる速さ 240/秒 ≒ ふつうの速さ)。止まったままだと、はじけた穴がすぐ射程より深くなって撃たなくなる
+         (銃口の前 射程 以内にブロックがあるときだけ撃つ = game/gun.js の gunAim)。なので「1 秒に hz 組まで・その半分以上は撃つ」を見る */
+      spot(-1240); fresh();
+      const b0 = G.broken, f0 = Sh.fired, h0 = Sh.hits, sets = Math.floor(sg.hz * 2.4);
+      G.guns.nose.hitT = G.guns.wing.hitT = 0;
+      for (let f = 0; f < 144; f++){ tt += 16.7; G.updateGun(1 / 60, tt); p.y += 4; }
+      const fired = Sh.fired - f0, hits = Sh.hits - h0;
+      check(fired >= sg.hz && fired <= sets * 2 && fired % 2 === 0 && hits >= fired / 3 && G.broken > b0,
+        `サンドガン: 両翼から 1 組ずつ・1 秒に ${sg.hz} 組まで (2.4 秒で ${sets} 組まで) 撃ち、前のブロックを壊す (降りながら ${fired / 2} 組・${fired} 発・当たった ${hits}・壊した ${G.broken - b0})`);
       // 覚醒の前と後は、それぞれまだ撃っていない地面で短く (サンドガンの穴は広いので、となりではなく離れた所で)
       W.gun_sand = 9; spot(-2680); const [n9] = shoot(0.5); W.gun_sand = 10; spot(-2200); const [n10] = shoot(0.5);
       check(G.weaponShots(sg, 10) === 4 && n9 > 0 && Math.abs(n10 - 2 * n9) <= 4, `サンドガンの覚醒: 1 つの筒から撃つ数 1 → ${G.weaponStat(sg, "count", 10)} (0.5 秒で ${n9} → ${n10} 発)`);
@@ -2343,9 +2363,13 @@ if (!QUICK){
     const goBase = () => { p.x = G.BASE_X; p.y = G.BASE_Y; B.step(15); };
     const leaveBase = () => { p.x = G.BASE_X; p.y = G.BASE_Y - 1500; B.step(15); };
     const keys = c => Object.keys(c).sort().join();
-    check(G.ruinsHere() && G.GOLEM_COST.every(c => keys(c) === "ruin,vine") && keys(G.GATE_COST) === "iris,ruin" && ["ruin", "vine", "iris"].every(m => !G.MATS[G.MAT_ID[m]].deco)
+    const golemMat = G.GOLEM_COST.filter((c, lv) => !G.GOLEM_TIERS.includes(lv + 1)), golemEvo = G.GOLEM_TIERS.map(lv => G.GOLEM_COST[lv - 1]);
+    check(G.ruinsHere() && golemMat.every(c => keys(c) === "ruin,vine") && golemEvo.every((c, k) => keys(c) === G.FRAG_KEY && c[G.FRAG_KEY] === G.GOLEM_EVO_FRAG[k])
+      && G.GOLEM_COST.length === G.GOLEM_LV && G.GOLEM_TIERS.length === 3 && G.GOLEM_AWK.length === 3 && G.GOLEM_AWK.every(a => a && a.name)
+      && keys(G.GATE_COST) === "iris,ruin" && ["ruin", "vine", "iris"].every(m => !G.MATS[G.MAT_ID[m]].deco)
       && G.GATE_NAMES.length === 2 && ["golem", "gate0", "gate1"].every(k => G.PANEL_ITEMS[k] && G.PANEL_BRIEF[k]),
-      `遺跡のゴーレムは古代石と蔦 (${G.GOLEM_COST.length} 段)・ワープ門は古代石 ${G.GATE_COST.ruin}・虹晶 ${G.GATE_COST.iris} で西と東に 1 つずつ。右パネルの「ボット」「基地」に並ぶ`);
+      `遺跡のゴーレムは古代石と蔦 (${G.GOLEM_LV} 段。進化する Lv${G.GOLEM_TIERS.join("・")} はフラグメント ${G.GOLEM_EVO_FRAG.map(n => n.toLocaleString()).join("・")} で「${G.GOLEM_AWK.map(a => a.name).join("」「")}」)・`
+      + `ワープ門は古代石 ${G.GATE_COST.ruin}・虹晶 ${G.GATE_COST.iris} で西と東に 1 つずつ。右パネルの「ボット」「基地」に並ぶ`);
 
     // 1) ワープ門: 宇宙基地の左右と、西・東の増設基地の上。つながる増設基地を建ててから・宇宙基地でだけ建てる
     {
@@ -2519,6 +2543,108 @@ if (!QUICK){
       check(B.calls.n > d0 && !B.calls.bad.length && G.sgGolem.lCg.t1 === "30",
         "ゴーレムを描く (かがむ・跳ぶ・着地の衝撃の輪・飛ぶ・投げる・落ちているブロック・吸い寄せる素材) と積み荷のゲージ (30 / " + cap + ") で NaN なし");
       Q.n = 0; Gm.n = 0; Gm.h = 0; Gm.mode = G.GOLEM_SEEK; S.golem.bag = {};
+
+      /* e. 3 段階の進化 (ユーザーの指示: 1 段階 = 攻撃を覚える・2 段階 = 高速移動・3 段階 = ファンネルが付く。
+            初期状態でも、ジャンプの着地の衝撃でわずかにダメージ) */
+      {
+        G.dropsClear(); S.golem.bag = {}; Gm.n = 0;
+        const frag0 = S.frag, cry0 = G.crystal.hp, ruin0 = S.mats.ruin, planetHp = () => { let v = 0; for (let i = 0; i < G.NCELL; i++) if (G.cellAlive(i)) v += G.HP[i]; return v; };
+        let fmax = 0, fsum = 0, fn = 0, lands2 = 0, lastL = Gm.landAt;
+        const tickT = () => {
+          t += 1000 / 60; G.updateDrops(1 / 60, t);
+          const a = performance.now(); G.updateGolem(1 / 60, t); const d = performance.now() - a;
+          if (fn++ > 0){ fmax = Math.max(fmax, d); fsum += d; }
+          if (Gm.landAt !== lastL){ lands2++; lastL = Gm.landAt; }
+        };
+        const run = sec => { for (let f = 0; f < Math.round(sec * 60); f++) tickT(); };
+        // 宇宙基地から離れた地表の上に立たせて、その場から跳ばせる
+        const stand = () => {
+          const th = -Math.PI / 2 - 0.5, r = (G.surfaceR(th) + 1.5) * G.BS;
+          Gm.x = Math.cos(th) * r; Gm.y = Math.sin(th) * r;
+          const l = Math.hypot(Gm.x, Gm.y) || 1;
+          Gm.ux = Gm.x / l; Gm.uy = Gm.y / l; Gm.vx = Gm.vy = 0;
+          Gm.mode = G.GOLEM_SEEK; Gm.look = 0; Gm.hop = 0; Gm.h = 0; Gm.fi = -1; Gm.idle = 0;
+        };
+        // 1) 進化なし (Lv1) でも、着地の衝撃で足もとのむき出しのブロックがわずかに削れる
+        S.golem.lv = 1;
+        stand();
+        const shockDmg = G.golemShockDmg(1), hp0 = planetHp(), s0 = Gm.shocks, b0 = G.broken;
+        lands2 = 0;
+        run(6);
+        const hp1 = planetHp(), perLand = Gm.shocks - s0 <= lands2 * G.GOLEM_SHOCK_MAX;
+        check(Gm.shocks > s0 && hp1 < hp0 && perLand && shockDmg === Math.max(1, Math.round(G.GOLEM_DMG[0] * G.GOLEM_SHOCK_PCT / 100)) && shockDmg * 3 <= G.golemDmg(1) && shockDmg >= 1,
+          `進化なし (Lv1) でも、ジャンプの着地の衝撃で足もとのむき出しのブロックがわずかに削れる (1 回 ${shockDmg} = 威力 ${G.golemDmg(1)} の ${G.GOLEM_SHOCK_PCT}%・近い ${G.GOLEM_SHOCK_MAX} 個まで)。6 秒・着地 ${lands2} 回で ${Gm.shocks - s0} 当てて HP ${(hp0 - hp1).toLocaleString()} 削り・壊した ${G.broken - b0}`);
+        // 2) 進化する段 (Lv3・6・9) はフラグメントだけで払う・宇宙基地でだけ
+        goBase();
+        S.frag = 0; S.mats.ruin = 9999; S.mats.vine = 999;
+        const up2 = G.golemUpgrade(), noFrag = !G.golemUpgrade() && G.golemLv() === 2 && G.golemTier() === 0;
+        S.frag = G.GOLEM_EVO_FRAG[0];
+        leaveBase(); const outside = !G.golemUpgrade();
+        goBase();
+        const up3 = G.golemUpgrade(), ruinSame = S.mats.ruin === 9999 - G.GOLEM_COST[1].ruin;   // (進化の段は素材を取らない)
+        check(up2 && noFrag && outside && up3 && G.golemLv() === 3 && G.golemTier() === 1 && S.frag === 0 && ruinSame,
+          `ゴーレムの進化 (Lv${G.GOLEM_TIERS.join("・")}) はフラグメントだけで払い (${G.GOLEM_EVO_FRAG[0].toLocaleString()} → 進化 1「${G.GOLEM_AWK[0].name}」)、宇宙基地でだけ`);
+        // 3) 進化 1 = 攻撃を覚える: 足もとのブロックを拳でたたいて壊し、落ちた素材は自分で拾う
+        G.dropsClear();
+        stand();
+        const f0 = Gm.fists, br0 = G.broken;
+        run(8);
+        check(Gm.fists > f0 && G.broken > br0 && G.golemAwk(1) && !G.golemAwk(2),
+          `進化 1「${G.GOLEM_AWK[0].name}」で攻撃を覚える: 8 秒で ${Gm.fists - f0} 回たたき、ブロックを ${G.broken - br0} 個壊した (威力 ${G.golemDmg()}・拾った ${Gm.got})`);
+        // 4) 進化 2 = 高速移動: 飛ぶ速さが上がる (同じ所へ飛ぶと遠くまで進む)
+        const far = th => { const r = (G.surfaceR(th) + 40) * G.BS; return [Math.cos(th) * r, Math.sin(th) * r]; };
+        const dash = lv => {
+          S.golem.lv = lv;
+          stand();
+          const [tx, ty] = far(-Math.PI / 2 + 1.2);
+          Gm.mode = G.GOLEM_MOVE; Gm.kind = 0; Gm.tx = tx; Gm.ty = ty; Gm.going = 1; Gm.hop = 99; Gm.look = 99;
+          const x0 = Gm.x, y0 = Gm.y;
+          for (let f = 0; f < 60; f++){ tickT(); if (Gm.mode !== G.GOLEM_MOVE) break; }
+          return Math.hypot(Gm.x - x0, Gm.y - y0);
+        };
+        const d5 = dash(5), d6 = dash(6);
+        check(G.golemTier(6) === 2 && G.golemSpeed(6) === G.GOLEM_SPEED[5] * G.GOLEM_AWK[1].mul && d6 > d5 * 1.5,
+          `進化 2「${G.GOLEM_AWK[1].name}」で高速移動 (飛ぶ速さ ×${G.GOLEM_AWK[1].mul}): 1 秒で ${d5.toFixed(0)} → ${d6.toFixed(0)} 進む`);
+        // 5) 進化 3 = ファンネル: 本体から離れた砲台が、自分で狙って離れたブロックを撃つ
+        S.golem.lv = 8;
+        stand();
+        run(0.5);
+        const none = G.golemFunN() === 0 && G.golemFuns.every(f => !f.on);
+        S.golem.lv = 9;
+        G.dropsClear();
+        stand();
+        const u0 = Gm.funs, br1 = G.broken, s1 = Gm.shocks;
+        lands2 = 0; fmax = 0; fsum = 0; fn = 0;   // (重さは、いちばん強い進化 3 を動かしている間だけ計る)
+        run(8);
+        const fun = G.golemFuns.filter(f => f.on), away = fun.length ? Math.max(...fun.map(f => Math.hypot(f.x - Gm.x, f.y - Gm.y))) : 0;
+        check(none && G.golemFunN() === G.GOLEM_AWK[2].n && fun.length === G.GOLEM_AWK[2].n && away > 20 && Gm.funs > u0 && G.broken > br1
+          && Gm.shocks - s1 <= lands2 * G.GOLEM_SHOCK_MAX,
+          `進化 3「${G.GOLEM_AWK[2].name}」: ${G.GOLEM_AWK[2].n} 基が本体から離れて飛び (${away.toFixed(0)} 離れる)、自分で狙って撃つ (8 秒で ${Gm.funs - u0} 発・威力 ${G.golemFunDmg()} = 本体の ${G.GOLEM_AWK[2].pct}%・壊した ${G.broken - br1} 個)。進化 2 (Lv8) までは飛ばない`);
+        // 6) 大水晶は削らない (共鳴を勝手に使わない)・重さ
+        check(G.crystal.hp === cry0 && fmax < 3 && fsum / Math.max(1, fn - 1) < 0.5,
+          `進化しても大水晶は削らない (共鳴は使わない)・いちばん強い進化 3 でも 平均 ${(fsum / Math.max(1, fn - 1)).toFixed(3)}ms・いちばん重いフレーム ${fmax.toFixed(2)}ms / フレーム`);
+        // 7) 描く: 段ごとの絵・拳を振り下ろす・ファンネルの光の筋
+        p.x = Gm.x; p.y = Gm.y + 150; G.setZoom(1.2);
+        const d0 = B.calls.n, arts = [];
+        for (const lv of [1, 3, 6, 9]){
+          S.golem.lv = lv;
+          Gm.mode = G.GOLEM_SEEK; Gm.t = 0.2; Gm.h = 0; Gm.landAt = -1e9; Gm.fistAt = t - 80; Gm.hx = Gm.x + 20; Gm.hy = Gm.y + 20;
+          for (const f of G.golemFuns) if (f.on){ f.shotAt = t - 60; f.sx = f.x + 60; f.sy = f.y + 30; }
+          G.drawGolem(t); G.draw(t + 16);
+          arts.push(G.SVG_ASSETS["golem/body" + G.AWK_SUFFIX[G.golemTier()]] ? 1 : 0);
+          Gm.mode = G.GOLEM_MOVE; Gm.vx = 300; Gm.vy = -120;   // (進化 2 の残像)
+          G.drawGolem(t + 20); G.draw(t + 32);
+        }
+        check(B.calls.n > d0 && !B.calls.bad.length && arts.every(v => v) && G.golemIconKey(9) === "golem" + G.AWK_SUFFIX[3]
+          && G.GOLEM_AWK.every(a => G.golemEvoMeter(9).includes(a.name)) && G.golemEvoMeter(9).includes("進化"),
+          "進化の段ごとの絵 (胴・腕・タイルのアイコン)・拳の一撃・ファンネルの光の筋・残像を描いて NaN なし。右パネルの詳細に進化メーターとバッジ 3 つ");
+        // 片づけ (このあとの点検は進化していないゴーレムで)
+        S.golem.lv = 1; S.golem.bag = {}; S.frag = frag0; S.mats.ruin = ruin0;
+        Gm.n = 0; Gm.fi = -1; Gm.fistAt = -1e9; Gm.mode = G.GOLEM_SEEK; Gm.vx = Gm.vy = 0;
+        Gm.x = G.GOLEM_HOME_X; Gm.y = G.GOLEM_HOME_Y;
+        for (const f of G.golemFuns){ f.on = false; f.target = -1; }
+        G.dropsClear();
+      }
     }
     for (const k in store) delete store[k];
     Object.assign(store, snap);   // (このあとの点検は、ここまでのセーブのまま)
@@ -3202,6 +3328,8 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
       }
       key("w", false);
       worst = Math.max(worst, (performance.now() - t1) / M);
+      // 苔の芽吹き (段 1) は、ボムを投げるのをやめてから出る (苔の灯は 48 個まで・芽吹くのは植えて 4〜10 秒後なので、投げ続けると芽吹く前に古いものから消える)
+      for (let i = 0; i < 600; i++, t += 16.7){ G.updateMoss(1 / 60, t); mostM = Math.max(mostM, G.moss.n + G.mossFly.n); G.state.hp = 1e6; }
       G.draw(t);
       const c0 = B.calls.n, t2 = performance.now(); G.draw(t + 16); dworst = Math.max(dworst, performance.now() - t2); dnMax = Math.max(dnMax, B.calls.n - c0);
     }
@@ -3947,7 +4075,6 @@ head("10. バランス (星核までの道のり)");
   for (let i = 0; i < G.NCELL; i++) if (G.GEN[i]){ const k = G.MATS[G.GEN[i]].key; supply[k] = (supply[k] || 0) + 1; }   // (生まれたときの星。いまの ORIG は掘った所に水が流れ込んで変わっている)
   const add = c => { for (const m in c || {}) need[m] = (need[m] || 0) + c[m]; };
   for (const e of Object.values(G.EQUIPS)){ add(e.cost); (e.up || []).forEach(add); }
-  delete need[G.FRAG_KEY];   // (覚醒の段のフラグメントは素材ではない: 下の「フラグメント」の行)
   G.HULL.forEach(h => add(h.cost));
   G.CARGO.forEach(c => add(c.cost));
   G.COAT.forEach(c => add(c.cost));
@@ -3957,6 +4084,7 @@ head("10. バランス (星核までの道のり)");
   G.CANNON_COST.forEach(add);   // 星核砲 (星核)
   G.GOLEM_COST.forEach(add);    // 遺跡のゴーレム (古代石・蔦)
   for (let k = 0; k < G.GATE_NAMES.length; k++) add(G.GATE_COST);   // 遺跡のワープ門 2 つ (古代石・虹晶)
+  delete need[G.FRAG_KEY];   // (覚醒・進化の段のフラグメントは素材ではない: 下の「フラグメント」の行)
   const shares = Object.keys(need).map(m => [m, need[m] / (supply[m] || 0)]).sort((a, b) => b[1] - a[1]);
   const name = m => G.MATS[G.MAT_ID[m]].name, over = shares.filter(([, r]) => !(r <= BUDGET.costShare));
   check(!over.length, over.length ? `使う素材が星にある量の ${BUDGET.costShare * 100}% を超える: ${over.map(([m, r]) => `${name(m)} ${(r * 100).toFixed(0)}% (使う ${need[m].toLocaleString()} / 星 ${(supply[m] || 0).toLocaleString()})`).join("・")}`
@@ -3984,9 +4112,11 @@ head("10. バランス (星核までの道のり)");
   // フラグメントもフルに活用 (ユーザーの指示): 使い道 (全部の武器の覚醒しきり・化石ボットの進化しきり・この星のサブ機とスキル) の合計が、星全部のフラグメントの fragUse に収まる
   {
     const evo = Object.values(G.EQUIPS).filter(e => e.awake).reduce((a, e) => { for (let n = 1; n <= G.weaponMaxAwake(e); n++) a += G.awakeFragAt(e, n); return a; }, 0);
-    const nSub = G.subLimit(), subs = G.SUB_COSTS.slice(0, nSub).reduce((a, b) => a + b, 0), skills = Object.values(G.SUB_SKILLS).reduce((a, k) => a + k.cost * nSub, 0), use = (evo + subs + skills) / all;
+    const golemEvo = G.GOLEM_EVO_FRAG.reduce((a, b) => a + b, 0);   // 遺跡のゴーレムの進化 3 段 (ユーザーの指示)
+    const nSub = G.subLimit(), subs = G.SUB_COSTS.slice(0, nSub).reduce((a, b) => a + b, 0), skills = Object.values(G.SUB_SKILLS).reduce((a, k) => a + k.cost * nSub, 0);
+    const use = (evo + golemEvo + subs + skills) / all;
     check(use >= BUDGET.fragUse[0] && use <= BUDGET.fragUse[1] && Object.values(G.EQUIPS).every(e => e.awake && G.awakeTiers(e).length === 3 && G.weaponMaxAwake(e) >= G.awakeTiers(e)[2]),
-      `フラグメントもフルに活用: 覚醒・進化 ${evo.toLocaleString()} + サブ機 ${subs.toLocaleString()} + スキル ${skills.toLocaleString()} = 星全部のフラグメント ${all.toLocaleString()} の ${(use * 100).toFixed(0)}% (目安 ${BUDGET.fragUse.map(v => v * 100).join("〜")}%。星核までに ${(frags / all * 100).toFixed(0)}%)・${Object.keys(G.EQUIPS).length} の装備はどれも 3 段階に進化する`);
+      `フラグメントもフルに活用: 覚醒・進化 ${evo.toLocaleString()} + ゴーレム ${golemEvo.toLocaleString()} + サブ機 ${subs.toLocaleString()} + スキル ${skills.toLocaleString()} = 星全部のフラグメント ${all.toLocaleString()} の ${(use * 100).toFixed(0)}% (目安 ${BUDGET.fragUse.map(v => v * 100).join("〜")}%。星核までに ${(frags / all * 100).toFixed(0)}%)・${Object.keys(G.EQUIPS).length} の装備と遺跡のゴーレムはどれも 3 段階に進化する`);
   }
   const [slo, shi] = BUDGET.subShare, sh = est.subAt.length ? est.subAt[0] / est.hours : Infinity;
   check(sh >= slo && sh <= shi && all >= G.SUB_COSTS.reduce((a, b) => a + b, 0), `1 機目のサブ機 (${G.SUB_COSTS[0].toLocaleString()}) は 約 ${est.subAt[0]?.toFixed(1)} 時間で買える (星核までの ${(sh * 100).toFixed(0)}%。目安 ${slo * 100}〜${shi * 100}%)・4 機とも星のブロックで買える`);

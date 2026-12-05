@@ -3,11 +3,13 @@
    data/ruins.js - 遺跡の素材 (古代石・蔦・虹晶) で作る機能の数字: 遺跡のゴーレム・遺跡のワープ門
 
    ユーザーの指示: はじまりの星の遺跡の素材を相応の数だけ使って、はじまりの星でだけ作れる機能。
-     遺跡のゴーレム (古代石と蔦。5 段)  自機とは別に、いつも独りで外で働くボット (game/golem.js)。積み荷のゲージを持つ。
+     遺跡のゴーレム (古代石と蔦。9 段)  自機とは別に、いつも独りで外で働くボット (game/golem.js)。積み荷のゲージを持つ。
                                         外まわり (地表の地層と空) を歩き回り、その場でジャンプする。着地の衝撃で
                                         1. まわりに落ちたままの素材を吸い寄せて抱える (積み荷)
                                         2. まわりの浮いたブロック (地面から切り離されたかたまり) を惑星へ落とす (下の地面に積もる)
-                                        積み荷がいっぱいになったら宇宙基地へ帰り、屋根の上から倉庫へ投げ入れて、また外へ
+                                        3. 足もとのむき出しのブロックをわずかに砕く (ユーザーの指示: 初期状態でも衝撃波でわずかにダメージ)
+                                        積み荷がいっぱいになったら宇宙基地へ帰り、屋根の上から倉庫へ投げ入れて、また外へ。
+                                        **3 段階に進化する** (ユーザーの指示): Lv3 で攻撃を覚え (石の拳)・Lv6 で高速移動 (疾風の脚)・Lv9 でファンネルが付く
      遺跡のワープ門 (古代石と虹晶。西・東)  宇宙基地の左右のパネルのあいだと、西・東の増設基地の屋根の上に立つ門 (game/gate.js)。
                                         くぐると、もう一方の門へ一瞬で移る (行きも帰りも)。その増設基地を建ててから
    作る・強化するのは宇宙基地で、はじまりの星にいる間だけ (右パネルの「基地」の枠)。作ったものは次の星でもそのまま動く
@@ -15,11 +17,36 @@
    ========================================================= */
 
 /* ---------- 遺跡のゴーレム ---------- */
-const GOLEM_SPEED = [230, 280, 330, 390, 460];   // 飛ぶ速さ (ワールド単位 / 秒。自機のふつうの速さは 270)。ブロックは通り抜ける
-const GOLEM_BAG = [60, 100, 150, 220, 300];      // 積み荷の上限 (いっぱいになったら基地へ投げ入れに帰る)
-const GOLEM_SHOCK = [8, 9, 10, 11, 12];          // 着地の衝撃が届く範囲 (ブロックの数)。この中の浮いたブロックが落ちる
-// 費用: GOLEM_COST[lv] = Lv lv → lv + 1 (Lv 0 → 1 = 作る)。古代石と蔦の 2 つ
-const GOLEM_COST = [{ ruin: 120, vine: 18 }].concat(rampCost(GOLEM_SPEED.length - 1, { ruin: [110, 150], vine: [15, 21] }));
+const GOLEM_LV = 9;                              // 段の数 (うち GOLEM_TIERS の 3 段が進化)
+const GOLEM_SPEED = [230, 260, 290, 320, 350, 380, 410, 440, 470];   // 飛ぶ速さ (ワールド単位 / 秒。自機のふつうの速さは 270)。ブロックは通り抜ける
+const GOLEM_BAG = [60, 85, 110, 140, 175, 210, 250, 290, 340];       // 積み荷の上限 (いっぱいになったら基地へ投げ入れに帰る)
+const GOLEM_SHOCK = [8, 9, 10, 10, 11, 12, 12, 13, 14];              // 着地の衝撃が届く範囲 (ブロックの数)。この中の浮いたブロックが落ちる
+const GOLEM_DMG = [10, 15, 22, 30, 39, 49, 60, 72, 86];              // 攻撃の威力 (整数。着地の衝撃・石の拳・ファンネルが分け合う)
+/* 3 段階の進化 (ユーザーの指示: 1 段階 = 攻撃を覚える・2 段階 = 高速移動・3 段階 = ファンネルが付く)。
+   武器の覚醒・化石ボットの進化と同じしくみ: 進化する段 (Lv3・6・9) はフラグメントだけで払い、見た目も大きく変わる (svg/ruins.js の段ごとの絵)。
+   効果はほかの装備と重ねない (check.js が名前を見る): 拳 = 足もとの 1 つを強くたたく / 脚 = 飛ぶ速さ / ファンネルは離れたブロックを撃つ。
+   掘り進みでは開かない (遺跡の素材の機能なので、蔦が星に約 120 しか無いことと、フラグメントの値段で止める) */
+const GOLEM_TIERS = [3, 6, 9];
+const GOLEM_EVO_FRAG = [3000, 6000, 10000];
+const GOLEM_AWK = [
+  { name: "石の拳", hz: 1.2, reach: 60, r: 13 },                                      // 足もとのブロックを拳で殴る (1 秒に hz 回・威力そのまま)
+  { name: "疾風の脚", mul: 1.9 },                                                      // 飛ぶ速さ × mul
+  { name: "虹晶のファンネル", n: 2, hz: 1.4, pct: 50, range: 300, orbit: 74, hover: 30 },   // n 基が離れて飛び、まわり range のブロックを 威力 × pct % で撃つ
+];
+const GOLEM_SHOCK_PCT = 25;     // 着地の衝撃のダメージ = 威力の何 % (進化していなくても。ユーザーの指示: わずかに)
+const GOLEM_SHOCK_HIT = 0.42;   // 衝撃がダメージを与える半径 = 衝撃の範囲 × これ (むき出しのブロックだけ。落とす範囲より狭い)
+const GOLEM_SHOCK_MAX = 10;     // 1 回の着地で削るブロックの数 (近い順に。わずかに = 広い範囲を一度になぎ払わない・与ダメージの数字も出すぎない)
+/* 費用: GOLEM_COST[lv] = Lv lv → lv + 1 (Lv 0 → 1 = 作る)。進化の段 (Lv3・6・9) はフラグメント・ほかは古代石と蔦の 2 つ。
+   遺跡の素材の合計は前と同じくらい (古代石 662・蔦 85 = ワープ門と合わせて星にある量の 7 割ほど: check.js の「10. バランス」) */
+const GOLEM_COST = (() => {
+  const mats = [{ ruin: 120, vine: 18 }].concat(rampCost(GOLEM_LV - GOLEM_TIERS.length - 1, { ruin: [92, 126], vine: [11, 16] }));
+  const list = [];
+  for (let lv = 0, m = 0; lv < GOLEM_LV; lv++){
+    const t = GOLEM_TIERS.indexOf(lv + 1);
+    list.push(t >= 0 ? { [FRAG_KEY]: GOLEM_EVO_FRAG[t] } : mats[m++]);
+  }
+  return list;
+})();
 const GOLEM_DROP_WAIT_MS = 8000;   // 落ちてからこの間は拾わない (まず自分で拾えるように)
 const GOLEM_GRAB_R = 150;          // 着地したとき、このまわりの落とし物を吸い寄せる (ワールド単位)
 const GOLEM_JUMP_SEC = 0.75, GOLEM_JUMP_H = 70;   // ジャンプの長さ (秒) と高さ (ワールド単位)
@@ -37,7 +64,7 @@ const GATE_COST = { ruin: 250, iris: 90 };          // 1 つの門 (宇宙基地
   const G = isPlainObj(state.golem) ? state.golem : {}, bag = cleanMats(G.bag), fall = cleanMats(G.fall);
   for (const k in fall) bag[k] = (bag[k] || 0) + fall[k];
   if (typeof G.blk === "string" && MAT_ID[G.blk] && !MATS[MAT_ID[G.blk]].liquid) bag[G.blk] = (bag[G.blk] || 0) + 1;
-  state.golem = { lv: clamp(Math.floor(G.lv) || 0, 0, GOLEM_SPEED.length), x: +G.x, y: +G.y, bag, fall: {} };
+  state.golem = { lv: clamp(Math.floor(G.lv) || 0, 0, GOLEM_LV), x: +G.x, y: +G.y, bag, fall: {} };
   const L = Array.isArray(state.gate) ? state.gate : [];
   state.gate = GATE_NAMES.map((_, k) => L[k] ? 1 : 0);
 })();
@@ -48,10 +75,18 @@ const ruinsHere = () => STAGE === RUINS_STAGE;
 
 const golemLv = () => state.golem.lv;
 const golemBuilt = () => state.golem.lv > 0;
-const golemSpeed = lv => GOLEM_SPEED[(lv || golemLv() || 1) - 1];
-const golemBag = lv => GOLEM_BAG[(lv || golemLv() || 1) - 1];
-const golemShock = lv => GOLEM_SHOCK[(lv || golemLv() || 1) - 1] * BS;   // 衝撃の範囲 (ワールド単位)
-const golemCost = () => golemLv() < GOLEM_SPEED.length ? GOLEM_COST[golemLv()] : null;
+const golemStep = lv => (lv || golemLv() || 1) - 1;
+// 進化の段 (0 = まだ / 1 = 石の拳 / 2 = 疾風の脚 / 3 = ファンネル)。段が上がっても前の段の効果は残る (golemAwk)
+const golemTier = lv => { const L = lv || golemLv(), T = GOLEM_TIERS; return L >= T[2] ? 3 : L >= T[1] ? 2 : L >= T[0] ? 1 : 0; };
+const golemAwk = (t, lv) => golemTier(lv) >= t ? GOLEM_AWK[t - 1] : null;
+const golemBag = lv => GOLEM_BAG[golemStep(lv)];
+const golemShock = lv => GOLEM_SHOCK[golemStep(lv)] * BS;   // 衝撃の範囲 (ワールド単位)
+const golemDmg = lv => GOLEM_DMG[golemStep(lv)];            // 攻撃の威力
+const golemShockDmg = lv => Math.max(1, Math.round(golemDmg(lv) * GOLEM_SHOCK_PCT / 100));   // 着地の衝撃のダメージ (わずか。1 以上の整数)
+const golemFunDmg = lv => Math.max(1, Math.round(golemDmg(lv) * GOLEM_AWK[2].pct / 100));    // ファンネル 1 発
+const golemSpeed = lv => GOLEM_SPEED[golemStep(lv)] * (golemTier(lv) >= 2 ? GOLEM_AWK[1].mul : 1);   // 疾風の脚 (進化 2) で速くなる
+const golemFunN = lv => golemTier(lv) >= 3 ? GOLEM_AWK[2].n : 0;                             // 飛んでいるファンネルの数
+const golemCost = () => golemLv() < GOLEM_LV ? GOLEM_COST[golemLv()] : null;
 const canGolemUp = () => { const c = golemCost(); return ruinsHere() && !!c && hasMats(c); };
 // 作る・強化する (宇宙基地でだけ・はじまりの星でだけ)
 function golemUpgrade(){

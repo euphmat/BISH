@@ -319,3 +319,24 @@ awi("bot_rex", 3, `<defs>${AWI_FIRE}</defs>
   <path d="M1.6 6.6 11 10.6 2.8 11.6z" fill="url(#$f)" stroke="#5a0e08" stroke-width=".6" stroke-linejoin="round"/><path d="M2.8 13.4 11 12.4 1.6 17.4z" fill="url(#$f)" stroke="#5a0e08" stroke-width=".6" stroke-linejoin="round"/>
   <path d="M4.4 10.2l1 .9.8-.6M6.8 11.2l.8.6M4.4 13.8l1-.8.8.6" stroke="#ffffff" stroke-width=".7" fill="none"/>
   <path d="M13.6 7.4a6 6 0 0 1 0 9.2M16.6 5a9.4 9.4 0 0 1 0 14M19.6 2.8a12.6 12.6 0 0 1 0 18.4" fill="none" stroke="#ffb347" stroke-width="1.6" stroke-linecap="round"/>`);
+
+/* ---------- 遺跡のゴーレム (data/ruins.js の GOLEM_AWK): 石の拳 / 疾風の脚 / 虹晶のファンネル ----------
+   ゴーレムは装備ではないが、同じバッジで 3 段階の進化を見せる (ui/panel.js の golemEvoMeter) */
+const AWI_RUIN = SV.lin("r", 3, 2, 21, 22, [[0, "#fbf6e8"], [0.4, "#e2d8bf"], [1, "#857858"]]);
+awi("golem", 1, `<defs>${AWI_RUIN}</defs>
+  <path d="M5.4 9.6 10 7.2l8.4 2.2c2.4.6 2.8 4 .8 5.6l-2.4 2c-1.6 1.2-3.8 1.4-5.6.4l-5.8-3.2z" fill="url(#$r)" stroke="#6e624b" stroke-width=".9" stroke-linejoin="round"/>
+  <path d="M8.6 11.2c1.6-.6 3.2-.4 4.6.6M12.6 9.2 11.8 14M15.6 10.2 14.8 15.4" fill="none" stroke="#7d7058" stroke-width=".9" stroke-linecap="round"/>
+  <path d="M4.4 6.6 2 3.4M8 5.6 7.4 2M1.6 10.6l-1.2-.4" stroke="#ffd36e" stroke-width="1.4" stroke-linecap="round"/>
+  <path d="M19.2 18.4c1.8 1 3 2.4 3.4 4" fill="none" stroke="#4cb06a" stroke-width="1.4" stroke-linecap="round"/>`);
+awi("golem", 2, `<defs>${SV.lin("i", 6, 4, 16, 20, [[0, "#eaf6ff"], [0.5, "#a9d6ff"], [1, "#5f86b8"]])}</defs>
+  <path d="M13.4 2.6 9 11.4h4.2l-2.8 9.8 8-11.4h-4.6l1.8-7.2z" fill="url(#$i)" stroke="#6f93c0" stroke-width=".8" stroke-linejoin="round"/>
+  <path d="M7.4 6.2H1.6M6 10.4H.8M7.8 14.6H2.6" stroke="#bfe6ff" stroke-width="1.5" stroke-linecap="round" opacity=".85"/>
+  <path d="M20.4 16.4c1.4 1.4 1.8 3.2 1.4 5" fill="none" stroke="#4cb06a" stroke-width="1.3" stroke-linecap="round"/>`);
+awi("golem", 3, `<defs>${AWI_RUIN}${SV.rad("g", 17.6, 7.4, 6, [[0, "#ffffff", 0.9], [0.45, "#bfe6ff", 0.5], [1, "#b99aff", 0]])}</defs>
+  <circle cx="11.6" cy="12" r="9.4" fill="none" stroke="#a9d6ff" stroke-width="1.3" stroke-dasharray="3.4 2.6" opacity=".8"/>
+  <path d="M3.4 16.6 7.4 15l3.4 1.6-.6 3.4-4 1z" fill="url(#$r)" stroke="#6e624b" stroke-width=".8" stroke-linejoin="round"/>
+  <circle cx="17.6" cy="7.4" r="5.6" fill="url(#$g)"/>
+  <path d="M12.6 4.6 16.4 3l4.8 1.6.6 4.4-3.8 2.8-4.8-1.4z" fill="url(#$r)" stroke="#6e624b" stroke-width=".9" stroke-linejoin="round"/>
+  <path d="M19.4 7.4 23.4 5.6v3.8z" fill="#b99aff" stroke="#ffffff" stroke-width=".5" stroke-linejoin="round"/>
+  <circle cx="17.4" cy="7.4" r="2" fill="#ffffff"/>
+  ${awiStar(7.2, 18.2, 1.8, "#bfe6ff")}`);

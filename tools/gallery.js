@@ -115,9 +115,22 @@
   html += `</div>`;
 
   // ---- 遺跡 (js/svg/ruins.js。遺跡の素材で作る ゴーレムとワープ門: render/ruins.js) ----
-  html += `<h2 id="sec-ruin">遺跡 <small>golem/* gate/* ・ 遺跡のゴーレム (胴・腕・背中の蔦の網) ・ ワープ門 (石の環と虹色の渦。西 = 緑・東 = 橙)</small></h2><div class="big">`;
-  html += `<div class="card">${svgCompose([-50, -80, 100, 116], [{ name: "golem/bag", transform: "translate(-17 -4)" }, { name: "golem/arm", transform: "translate(-19 -8) rotate(-6)" }, { name: "golem/body" }, { name: "golem/arm", transform: "translate(19 -8) rotate(9)" }])}<div class="lbl">遺跡のゴーレム (組み立て)</div></div>`;
-  html += `<div class="card">${svgCompose([-50, -80, 100, 116], [{ name: "golem/arm", transform: "translate(-19 -8) rotate(146)" }, { name: "golem/body" }, { name: "golem/arm", transform: "translate(19 -8) rotate(-146)" }])}<div class="lbl">持ち上げる腕</div></div>`;
+  html += `<h2 id="sec-ruin">遺跡 <small>golem/* gate/* ・ 遺跡のゴーレム (胴・腕・背中の蔦の網。3 段階に進化すると見た目が変わる) ・ ワープ門 (石の環と虹色の渦。西 = 緑・東 = 橙)</small></h2><div class="big">`;
+  {
+    // 進化の段 (ユーザーの指示: 1 = 攻撃を覚える・2 = 高速移動・3 = ファンネル。段ごとに golem/body・golem/arm の絵が変わる。数字と名前は js/data/ruins.js)
+    const GOL_T = ["攻撃を覚える", "高速移動", "ファンネル"], gTier = t => t ? `進化 ${t}${t === 3 ? " (最大)" : ""} ${GOL_T[t - 1]}` : "はじめ";
+    const gBox = t => { const [, y, w, h] = GOLEM_VB[t]; return [-(w / 2 + 22), y - 14, w + 44, h + 40]; };
+    for (const t of [0, 1, 2, 3]){
+      const bd = "golem/body" + AWK_SUFFIX[t], am = "golem/arm" + AWK_SUFFIX[t];
+      html += `<div class="card">${svgCompose(gBox(t), [{ name: "golem/bag", transform: "translate(-17 -4)" }, { name: am, transform: "translate(-19 -8) rotate(-6)" }, { name: bd }, { name: am, transform: "translate(19 -8) rotate(9)" }])}<div class="lbl">遺跡のゴーレム (組み立て) ${gTier(t)}</div></div>`;
+    }
+    html += `<div class="card">${svgCompose([-50, -80, 100, 116], [{ name: "golem/arm", transform: "translate(-19 -8) rotate(146)" }, { name: "golem/body" }, { name: "golem/arm", transform: "translate(19 -8) rotate(-146)" }])}<div class="lbl">持ち上げる腕</div></div>`;
+    const gRow = (name, lbl) => `<div class="awk">${[0, 1, 2, 3].map(t => { const n = name + AWK_SUFFIX[t];
+      return `<div>${svgHas(n) ? svgInline(n, "") : ""}<small>${lbl(t)}</small></div>`; }).join("")}</div>`;
+    for (const n of ["golem/body", "golem/arm", "ui/golem"]) html += `<div class="card">${gRow(n, gTier)}<div class="lbl">進化の段 <code>${n}${AWK_SUFFIX.slice(1).join(" / ")}</code></div></div>`;
+    html += `<div class="card"><div class="awk">${[1, 2, 3].map(t => `<div>${svgCompose([0, 0, 32, 32], [{ name: "awk/frame_" + t }, { name: `awk/golem_${t}`, transform: "translate(7 7) scale(.75)" }])}<small>${gTier(t)}</small></div>`).join("")}</div><div class="lbl">進化のバッジ <code>awk/golem_1〜3</code></div></div>`;
+    for (const lit of [0, 1]) html += `<div class="card">${svgInline("golem/funnel", "", { lit })}<div class="lbl"><code>golem/funnel</code> 虹晶のファンネル (進化 3)${lit ? " 撃つとき (lit)" : ""}</div></div>`;
+  }
   for (const n of ["golem/body", "golem/arm", "golem/bag", "gate/swirl", "gate/site"]) html += `<div class="card">${svgInline(n, "")}<div class="lbl"><code>${n}</code></div></div>`;
   OUT_COLORS.slice(0, 2).forEach((c, k) => { html += `<div class="card">${svgCompose([-58, -58, 116, 116], [{ name: "gate/swirl" }, { name: "gate/arch", args: { c } }])}<div class="lbl"><code>gate/arch</code> + <code>gate/swirl</code> ${["西", "東"][k]}</div></div>`; });
   html += `</div>`;
