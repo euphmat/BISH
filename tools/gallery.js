@@ -65,6 +65,13 @@
                      "equip/coral_rang", "fx/snow_ball", "equip/worm_head", "equip/worm_seg", "equip/worm_saddle", "equip/worm_tail", "equip/moss_ball", "equip/hammer_head"])
       html += `<div class="card">${row(n, tierLbl)}<div class="lbl">キャンバスで焼く部品 <code>${n}</code></div></div>`;
     for (const n of Object.keys(SVG_ASSETS).filter(n => n.startsWith("fx/awk_"))) html += `<div class="card fx">${svgInline(n, "")}<div class="lbl">攻撃の追加効果 <code>${n}</code></div></div>`;
+    // 覚醒の追加効果のバッジ (強化の詳細の覚醒メーター): 六角形の枠 awk/frame_<段> にアイコン awk/<装備>_<段> を重ねる (js/svg/awake-icons.js)
+    const badge = (k, t) => svgCompose([0, 0, 32, 32], [{ name: "awk/frame_" + t }, { name: `awk/${k}_${t}`, transform: "translate(7 7) scale(.75)" }]);
+    for (const [k, e] of Object.entries(EQUIPS)){
+      if (!e.awk) continue;
+      const Te = awakeTiers(e);
+      html += `<div class="card"><div class="awk">${[1, 2, 3].map(t => `<div>${badge(k, t)}<small>${awakeWord(e)} ${Te[t - 1]} 「${esc(e.awk[t - 1].name)}」</small></div>`).join("")}</div><div class="lbl">覚醒のバッジ ${esc(e.name)} <code>awk/${k}_1〜3</code></div></div>`;
+    }
     html += `</div>`;
   }
 

@@ -353,9 +353,21 @@ function awakeMeter(e, lv){
   const a = weaponAwake(e, lv), next = (a + 1) * AWAKE_EVERY, can = next <= weaponMaxLv(e), fill = lv - a * AWAKE_EVERY;
   let pips = "";
   if (can) for (let k = 1; k <= AWAKE_EVERY; k++) pips += `<i class="${k <= fill ? "on" : ""}${k === AWAKE_EVERY ? " awk" : ""}${k === fill + 1 ? " nx" : ""}"></i>`;
-  // 覚醒 3・6・10 (化石ボットは進化 1・2・3) で付く追加効果の名前 (届いた段は光る。data/equipment.js の AWK)
-  const T = awakeTiers(e), sk = e.awk ? `<span class="ua-sk">${e.awk.map((s, k) => `<i class="${a >= T[k] ? "on" : ""}"><b>${T[k]}</b>${s.name}</i>`).join("")}</span>` : "";
-  return `<div class="uc-awk${a ? " got" : ""}"><span class="ua-n">${awakeWord(e)}<b>${a}</b></span>${can ? `<span class="ua-pips">${pips}</span>` : ""}${sk}</div>`;
+  return `<div class="uc-awk${a ? " got" : ""}"><span class="ua-n">${awakeWord(e)}<b>${a}</b></span>${can ? `<span class="ua-pips">${pips}</span>` : ""}${awakeBadges(e, lv)}</div>`;
+}
+/* 覚醒 3・6・10 (化石ボットは進化 1・2・3) で付く追加効果のバッジ (data/equipment.js の AWK・絵は svg/awake-icons.js):
+   六角形の枠 (段の色: 鋼・紫・金) にその効果のアイコン、横に「覚醒 3」と効果の名前。
+   届いた段 = 光る (on) / 次に届く段 = 色を抜いて金の点線 (nx。次の強化で届くなら up) / その先 = 暗くして鍵 (lk) */
+function awakeBadges(e, lv){
+  if (!e.awk) return "";
+  const a = weaponAwake(e, lv), an = weaponAwake(e, lv + 1), T = awakeTiers(e), W = awakeWord(e);
+  let nx = -1;
+  for (let k = 0; k < T.length && nx < 0; k++) if (a < T[k]) nx = k;
+  return `<span class="ua-sk">${e.awk.map((s, k) => {
+    const st = a >= T[k] ? "on" : k === nx ? "nx" + (an >= T[k] ? " up" : "") : "lk";
+    return `<i class="t${k + 1} ${st}"><span class="ua-b">${svgUse("awk/frame_" + (k + 1), "ua-fr")}${svgUse(`awk/${e.key}_${k + 1}`, "ua-ic")}${st === "lk" ? svgUse("awk/lock", "ua-lk") : ""}</span>`
+      + `<span class="ua-t"><b>${W} ${T[k]}</b>${s.name}</span></i>`;
+  }).join("")}</span>`;
 }
 // 詳細の Lv: 「Lv12 ▸ 13」(次は金)・いちばん上は「Lv28 MAX」・サブ機とスキルは数 / 数。まだ持っていないものは出さない
 function lvTagHTML(t, lv, cost, own){

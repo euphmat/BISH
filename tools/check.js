@@ -225,7 +225,7 @@ function boot(){
   // Math を関数の中に持ち込む (vm のグローバル参照は遅く、ブラウザとかけ離れた時間になるため)
   vm.runInContext(`(function(){ const Math = globalThis.Math;\n${src}\n;globalThis.__G = {
     get player(){ return player; }, state, drill, get started(){ return started; }, get broken(){ return planetBroken; }, setBroken: n => { planetBroken = n; },
-    PLANET_TOTAL, MATS, MAT_LIST, EQUIPS, SLOTS, SLOT_TYPES, BOT_SLOTS, bots, SVG_ASSETS, svgBody, TEX_PIXEL, EQUIP_ART, texSheet, texStats, svgStats,
+    PLANET_TOTAL, MATS, MAT_LIST, EQUIPS, SLOTS, SLOT_TYPES, BOT_SLOTS, bots, SVG_ASSETS, shipAtCrystal, SOIL_BANKS, HULL_EASE, svgBody, TEX_PIXEL, EQUIP_ART, texSheet, texStats, svgStats,
     blockAlive, w2g, g2w, BS, D, PLAYER_R, locationAt, drillStats, isPaused, setZoom: z => { zoom = z; }, updatePlayer, updateDrill, draw, perf,
     equipItem, unequipSlot, setEquipModal, get equipOpen(){ return equipOpen; },
     HP, MAXHP, ORIG, NCELL, cellAlive, weaponDmg, weaponDps, weaponStat, weaponAwake, weaponMaxAwake, awakeText, AWAKE_EVERY, thunder, bombsClear, canCraft, updateBlade, updateBot, blade, bot, updateBomb, bomb, BOMB_MAX,
@@ -359,7 +359,7 @@ const hpNotInt = () => { let n = 0; for (let i = 0; i < G.NCELL; i++) if (G.ORIG
     if (!e.awake) bad.push(`${k}: 覚醒の効果 awake が無い`);
     else for (const ak of [e.awake.key, e.awake.key2].filter(Boolean)) for (let lv = 1; lv <= nLv; lv++){   // 2 つ目の性能 (key2) も
       const v = G.weaponStat(e, ak, lv);
-      if (typeof e[ak] !== "number" || !isFinite(v) || (!["radius", "roll"].includes(ak) && !Number.isInteger(ak === "hz" ? v * 2 : v)) || v < e[ak]){ bad.push(`${k} Lv${lv}: 覚醒の ${ak} = ${v}`); break; }
+      if (typeof e[ak] !== "number" || !isFinite(v) || (!["radius", "roll", "boltR"].includes(ak) && !Number.isInteger(ak === "hz" ? v * 2 : v)) || v < e[ak]){ bad.push(`${k} Lv${lv}: 覚醒の ${ak} = ${v}`); break; }
     }
     // 飛び道具: 銃口と弾の性能がある
     if (e.shot && !(Array.isArray(e.muzzles) && e.muzzles.length && (e.shot.speed > 0 || ["ray", "boom", "prism"].includes(e.shot.mode)) && G.SFX[e.shot.snd] && e.shot.range > 0 && e.shot.r > 0 && Number.isInteger(e.count))) bad.push(`${k}: 飛び道具の muzzles / shot / count`);
@@ -643,9 +643,13 @@ head("5. 抜け (素材・装備・コードで使っている名前)");
     const fx = Object.keys(G.AWK_FX);
     if (G.AWK_FX_ART.length !== fx.length || fx.some((f, i) => G.AWK_FX[f] !== i)) missing.push(`覚醒の効果の絵の表 AWK_FX_ART (${G.AWK_FX_ART.length} 個) と AWK_FX (${fx.length} 個) の番号`);
     G.AWK_FX_ART.forEach((a, i) => { if (!G.SVG_ASSETS[a[0]] || !(a[1] > 0)) missing.push(`覚醒の効果「${fx[i]}」の絵 ${a[0]} (js/svg/awake-fx.js)`); });
+    // 覚醒の追加効果のバッジ (強化の詳細の覚醒メーター): 段ごとの枠と鍵・装備ごとに 3 つのアイコン awk/<装備>_<段> (js/svg/awake-icons.js)
+    for (let t = 1; t <= 3; t++) if (!G.SVG_ASSETS["awk/frame_" + t]) missing.push(`覚醒のバッジの枠 awk/frame_${t} (js/svg/awake-icons.js)`);
+    if (!G.SVG_ASSETS["awk/lock"]) missing.push("覚醒のバッジの鍵 awk/lock (js/svg/awake-icons.js)");
+    for (const [k, e] of Object.entries(G.EQUIPS)) if (e.awk) for (let t = 1; t <= 3; t++){ tierN++; if (!G.SVG_ASSETS[`awk/${k}_${t}`]) missing.push(`覚醒の効果「${e.awk[t - 1].name}」のバッジのアイコン awk/${k}_${t} (js/svg/awake-icons.js)`); }
   }
   if (missing.length) missing.forEach(m => ng("無い: " + m));
-  else ok(`覚醒の段の絵 ${tierN} 枚 (覚醒 ${G.AWAKE_TIERS.join("・")} の 3 段)・攻撃の追加効果の絵 ${G.AWK_FX_ART.length} 種がそろっている`), ok(`素材 ${G.MAT_LIST.length} 種・装備 ${Object.keys(G.EQUIPS).length} 種・コード中の SVG 名 ${used.size} 個・音の名前 ${usedSnd.size} 個がそろっている`);
+  else ok(`覚醒の段の絵とバッジのアイコン ${tierN} 枚 (覚醒 ${G.AWAKE_TIERS.join("・")} の 3 段)・攻撃の追加効果の絵 ${G.AWK_FX_ART.length} 種がそろっている`), ok(`素材 ${G.MAT_LIST.length} 種・装備 ${Object.keys(G.EQUIPS).length} 種・コード中の SVG 名 ${used.size} 個・音の名前 ${usedSnd.size} 個がそろっている`);
 }
 
 /* ===== 6. 遊び ===== */
@@ -1196,6 +1200,17 @@ if (!QUICK){
     const hp0 = G.state.hp;
     buy("hull");
     check(G.hullLv() === 2 && G.shipMaxHp() === m0 + h.hp && G.state.hp === hp0 && Object.keys(h.cost).every(m => G.state.mats[m] === 0), `船体を強化すると耐久の上限が ${m0} → ${G.shipMaxHp()} (増えた分は基地でゆっくり回復)`);
+    // 序盤の船体の強化 (ユーザーの声「土と粘土が取れない・取りに行く距離も走れない」): はじめの段は安く、宇宙基地のまわりの地表 (土手) だけで集められる
+    { const near = { soil: 0, clay: 0 }, R = G.SOIL_BANKS[G.SOIL_BANKS.length - 1][0] + 8;
+      for (let i = 0; i < G.NCELL; i++){ const m = G.GEN[i]; if (!m || G.LAYER[i]) continue;
+        const k = G.MATS[m].key; if (!(k in near)) continue;
+        const gx = i % G.D - G.GC + 0.5, gy = ((i / G.D) | 0) - G.GC + 0.5;
+        if (Math.abs(Math.atan2(gx, -gy)) * G.SEA <= R) near[k]++; }
+      const sum = { soil: 0, clay: 0 }; let reach = 1;
+      for (let l = 1; l < G.HULL.length; l++){ for (const m in sum) sum[m] += (G.HULL[l].cost || {})[m] || 0; if (sum.soil > near.soil || sum.clay > near.clay) break; reach = l + 1; }
+      const lv2 = G.HULL[1].cost;
+      check(reach >= 6 && lv2.soil <= 10 && lv2.clay <= 10,
+        `序盤の船体の強化は安い (Lv2: 土 ${lv2.soil}・粘土 ${lv2.clay})。宇宙基地のまわり (±${R} ブロック) の地表の土手 (土 ${near.soil}・粘土 ${near.clay}) だけで Lv${reach} まで上げられる (目安 Lv6 以上)`); }
     // 積載量: 同じ機体のタブで強化する
     const c = G.CARGO[1], cap0 = G.cargoCap();
     for (const m in c.cost) G.state.mats[m] = c.cost[m];
@@ -1434,8 +1449,10 @@ if (!QUICK){
   check(G.state.owned.bomb_soil && G.state.equip.bomb === "bomb_soil" && G.state.mats.soil === 0, `土爆弾を制作すると土を ${G.EQUIPS.bomb_soil.cost.soil} 個使い、ボムに付く`);
   {
     const p = G.player, e = G.EQUIPS.bomb_soil, B0 = G.bomb;
+    const ch0 = G.state.fragCharge; G.state.fragCharge = 0;
     for (let f = 0; f < 60 * 3; f++) B.step(1);
-    check(B0.n === 0, "宇宙基地の中ではボムをまかない");
+    check(B0.n === 0, "宇宙基地の中では、共鳴が無ければボムをまかない (共鳴があれば大水晶へ投げる: 下の「ボットとボムも大水晶を削る」)");
+    G.state.fragCharge = ch0;
     const bx = 700; let y = -6000; while (G.locationAt(bx, y).depth < -0.8 && !G.blockAlive(G.w2g(bx), G.w2g(y))) y += 2;   // ほかの点検が掘っていない地面
     p.x = bx; p.y = y - 30; p.angle = Math.PI / 2;
     G.unequipSlot("nose"); G.unequipSlot("wing"); G.unequipSlot("bot");   // ボムだけで壊せるか
@@ -1544,6 +1561,10 @@ if (!QUICK){
       const got = T.total - t0;
       check(none === 0 && got >= 2 && G.broken > b0 && G.state.hp === 50 && G.energy.debt === 0,
         `ボットの覚醒: 大きな雷を ${bt.boltCd} 秒ごとに ${G.weaponStat(bt, "bolts", 10)} 本 (覚醒前 ${none} 本 → 4秒で ${got} 本。耐久は使わない)`);
+      // 雷の本数は覚醒 3 回目の 3 本まで (ユーザーの指示: 強すぎた)。そのあとの覚醒は雷が大きくなる
+      const nb = [1, 2, 3, 4, 6, 10].map(a => G.weaponStat(bt, "bolts", a * G.AWAKE_EVERY)), rb = [3, 10].map(a => G.weaponStat(bt, "boltR", a * G.AWAKE_EVERY));
+      check(nb.join() === "1,2,3,3,3,3" && rb[1] > rb[0] && G.awakeText(bt, 100) !== G.awakeText(bt, 90),
+        `クラウドボットの雷は覚醒しても 3 本まで (覚醒 1・2・3・4・6・10: ${nb.join(" / ")} 本)。そのあとは雷が大きくなる (半径 ${rb[0]} → ${rb[1]}・${G.awakeText(bt, 100)})`);
       G.state.wlv.bot_cloud = keep; G.state.hp = G.shipMaxHp();
       G.equipItem("drill_starter"); G.equipItem("blade_leaf"); G.equipItem("bomb_soil");
     }
@@ -1562,6 +1583,13 @@ if (!QUICK){
       const pips = ((h0.match(/<span class="ua-pips">([\s\S]*?)<\/span>/) || [])[1] || "").match(/<i /g) || [];
       check(h0.includes("uc-awk") && pips.length === A && /up-card[^"]*\bwake\b/.test(h0) && h0.includes("攻撃速度") && h0.includes("覚醒<b>0</b>"),
         `強化のカードに覚醒メーター (${pips.length} マス)。次の強化で覚醒するときは「攻撃速度 ${G.awakeText(d, 9)} → ${G.awakeText(d, 10)}」`);
+      // 覚醒の追加効果のバッジ (ユーザーの指示: バッジと SVG のアイコンでリッチに): 3 つ・次の段は点線 (nx)・その先は鍵 (lk)・覚醒しきると全部光る (on)
+      const badges = h => (h.match(/<i class="t[123] [^"]*"><span class="ua-b">/g) || []).map(m => m.match(/t[123] ([^"]*)/)[1]);
+      const keepLv = G.state.wlv.drill_starter; G.state.wlv.drill_starter = 100; tab("drill_starter");
+      const hMax = B.els.tabBody._html || ""; G.state.wlv.drill_starter = keepLv; tab("drill_starter");
+      const b0 = badges(h0), bM = badges(hMax);
+      check(b0.join() === "nx,lk,lk" && bM.join() === "on,on,on" && (h0.match(/class="ua-ic"/g) || []).length === 3 && (h0.match(/class="ua-lk"/g) || []).length === 2,
+        `覚醒の追加効果はバッジ (六角形の枠と効果のアイコン) で並ぶ: 覚醒 0 = ${b0.join(" / ")}・最大 = ${bM.join(" / ")}`);
       upgrade("drill_starter");
       const h1 = B.els.tabBody._html || "", fx1 = (G.upFx.last || {}).kind, fxN = G.upFx.n;
       tab("drill_starter");
@@ -1936,7 +1964,9 @@ if (!QUICK){
   /* ----- フラグメント (大水晶を削ると出る通貨)。削り放題にならないよう「共鳴」を通す (data/station.js の FRAG_*) ----- */
   {
     const p = G.player, S = G.state, e = G.EQUIPS.drill_starter, Y = G.fragYield();   // (1 回に出る数。いまの掘り進み = 地表)
-    G.equipItem("drill_starter");
+    const keepEq = Object.assign({}, S.equip);
+    for (const q of G.SLOT_KEYS) G.unequipSlot(q);   // ドリルだけで数える (入港中はボット・ボムも大水晶を削って共鳴を使う: 下の「ボットとボムも大水晶を削る」)
+    G.equipItem("drill_starter"); G.bombsClear(); G.dropsClear();
     goBase();
     S.frag = 0; S.fragCharge = 0; S.hp = G.shipMaxHp();
     const hit2 = () => { p.x = G.CRYSTAL_X; p.y = G.CRYSTAL_Y + 60; p.angle = -Math.PI / 2; key("w", true); B.step(60 * 2); key("w", false); };
@@ -2005,7 +2035,35 @@ if (!QUICK){
     G.fragChargeAdd(1e9);
     check(S.fragCharge === G.FRAG_CHARGE_MAX, `共鳴は ${G.FRAG_CHARGE_MAX} まで (溜め込んで一気に、ができない)`);
     S.fragCharge = 0; S.crystalHp = G.CRYSTAL_HP; G.dropsClear();
+    for (const q of G.SLOT_KEYS) S.equip[q] = keepEq[q];
     p.x = G.BASE_X; p.y = G.BASE_Y; B.step(2); G.saveState();
+  }
+  /* ----- ボットとボムも大水晶を削る (ユーザーの指示)。自機が宇宙基地に入港していて、共鳴がある間だけ (共鳴を勝手に使い切らないよう、出撃中は削らない) ----- */
+  {
+    const p = G.player, S = G.state, keepEq = Object.assign({}, S.equip), keepOwn = Object.assign({}, S.owned), keepWlv = Object.assign({}, S.wlv);
+    const only = k => { for (const q of G.SLOT_KEYS) G.unequipSlot(q); S.owned[k] = true; G.equipItem(k); };
+    const run = (k, ch, sec) => {   // k だけ付けて、共鳴 ch で sec 秒。削った回数・使った共鳴・壊したブロック
+      only(k); G.bombsClear(); G.dropsClear(); S.fragCharge = ch; S.crystalHp = G.CRYSTAL_HP;
+      const t0 = G.crystal.total, n0 = G.crystal.fragN, b0 = G.broken, bm0 = G.bomb.total;
+      for (let f = 0; f < 60 * sec; f++) B.step(1);
+      return { hit: G.crystal.total - t0, frag: G.crystal.fragN - n0, used: ch - S.fragCharge, broke: G.broken - b0, boom: G.bomb.total - bm0 };
+    };
+    p.x = G.BASE_X; p.y = G.BASE_Y; p.angle = -Math.PI / 2; B.step(15);
+    const R = {}, N = {};
+    for (const k of ["bot_cloud", "bot_worm", "bot_rex", "bomb_soil", "bomb_mushroom"]){ R[k] = run(k, 300, 6); N[k] = run(k, 0, 2); }
+    const ok = k => R[k].hit > 0 && R[k].used === R[k].frag * G.FRAG_COST && R[k].broke === 0 && N[k].hit === 0 && N[k].used === 0;
+    check(["bot_cloud", "bot_worm", "bot_rex"].every(ok),
+      `入港中はボットも大水晶を削る (6 秒で クラウドボット ${R.bot_cloud.hit}・ワームボット ${R.bot_worm.hit}・ティラノ ${R.bot_rex.hit} 回。フラグメント 1 つに共鳴 ${G.FRAG_COST}・共鳴が無ければ削らない・基地のまわりのブロックは壊さない)`);
+    check(["bomb_soil", "bomb_mushroom"].every(ok) && R.bomb_soil.boom > 0 && N.bomb_soil.boom === 0,
+      `入港中はボムを大水晶へ投げて削る (6 秒で 土爆弾 ${R.bomb_soil.hit} 回・マッシュルームボム ${R.bomb_mushroom.hit} 回。共鳴が無ければ投げない)`);
+    // 出撃中 (宇宙基地の外) は、共鳴があっても大水晶を狙わない
+    only("bot_cloud"); S.fragCharge = 300; p.x = G.BASE_X + G.BASE_HALF_W + 300; p.y = G.BASE_Y; B.step(15);
+    const t1 = G.crystal.total; for (let f = 0; f < 60 * 3; f++) B.step(1);
+    check(G.crystal.total === t1 && S.fragCharge === 300 && !G.shipAtCrystal(G.SHIPS[0]), "出撃中は、共鳴があってもボットは大水晶を削らない (共鳴は帰ってから)");
+    S.fragCharge = 0; S.crystalHp = G.CRYSTAL_HP; G.bombsClear(); G.dropsClear();
+    for (const q of G.SLOT_KEYS) S.equip[q] = keepEq[q];
+    S.owned = keepOwn; S.wlv = keepWlv;
+    p.x = G.BASE_X; p.y = G.BASE_Y; B.step(15); G.saveState();
   }
 
   /* ----- ユーザーの指示で足したもの: ブースター (石炭) / 増設基地 (石と鉄で 西・東・南) / 化石の図鑑と化石ボット -----
@@ -2324,7 +2382,7 @@ if (!QUICK){
     G.equipItem("drill_starter", "nose", Sb.equip); W.drill_starter = 1;
     G.dropsClear(); S.fragCharge = 0;
     {
-      const m0 = sumMats(), t0 = sub.trips, b0 = G.broken, r0 = sub.rescues, w0_ = sub.warps, n0 = G.nav.total;
+      const m0 = sumMats(), t0 = sub.trips, b0 = G.broken, r0 = sub.rescues, w0_ = sub.warps, n0 = G.nav.total, fn0 = G.crystal.fragN;
       const st = runSub(60 * 6);
       const got = sumMats() - m0, trips = sub.trips - t0;
       check(st.sorties >= 2 && trips >= 2 && sub.banked > 0 && got >= sub.banked && G.broken > b0,
@@ -2333,7 +2391,8 @@ if (!QUICK){
       check(st.maxOv < 0.5 && !st.badHp && !st.outWorld, `ブロックにめり込まない (最大 ${st.maxOv.toFixed(2)})・耐久はいつも整数・宙域の外へ出ない`);
       check(st.maxV > 0 && st.maxV <= G.BASE_SPEED * 1.15, `サブ機は高速移動しない (いちばん速くて ${st.maxV.toFixed(0)} / 秒。自機のふつうの速さ ${G.BASE_SPEED})`);
       check(G.subMaxHp() === Math.floor(G.shipMaxHp() / 2) && G.subCap() === Math.floor(G.cargoCap() / 2), `サブ機の耐久と積載量は自機の半分 (耐久 ${G.subMaxHp()} / ${G.shipMaxHp()}・積載量 ${G.subCap()} / ${G.cargoCap()})`);
-      check(S.fragCharge >= Math.min(G.FRAG_CHARGE_MAX, sub.banked), `サブ機が持ち帰った分も大水晶の共鳴になる (${S.fragCharge})`);
+      { const used = (G.crystal.fragN - fn0) * G.FRAG_COST;   // (入港している機体のボット・ボムが大水晶を削って使った分も足す)
+        check(S.fragCharge + used >= Math.min(G.FRAG_CHARGE_MAX, sub.banked), `サブ機が持ち帰った分も大水晶の共鳴になる (${S.fragCharge + used}。そのうち入港中のボット・ボムが大水晶に使った分 ${used})`); }
       check(st.ms / st.frames < 0.6 && st.nav[7] < BUDGET.navSliceMs, `サブ機の処理 ${(st.ms / st.frames).toFixed(3)}ms / フレーム (いちばん長い ${st.worst.toFixed(2)}ms・道さがし 1 回 ${st.nav[7].toFixed(2)}ms。目安 ${BUDGET.navSliceMs}ms)`);
     }
     // 2) ドリル Lv 20 + ブレード: 強い装備だと深く・たくさん掘る。満杯になったら帰る
@@ -3525,7 +3584,7 @@ function estimateCore(G, maxSubs){
       case "drill": return st("hz") * 1.5 / h;
       case "blade": return st("hz") * (1.2 + (st("radius") - e.radius) * 0.2) / h;
       case "bot":
-        return st("hz") / h + st("bolts") / e.boltCd * 2 / hitsOf(k, d * e.boltMul);
+        return st("hz") / h + st("bolts") / e.boltCd * 2 * (st("boltR") / e.boltR) ** 2 / hitsOf(k, d * e.boltMul);   // (大きな雷は 1 本でブロック 2 つほど。覚醒で大きくなる分も)
       case "bomb": {
         const n = (Math.PI * st("radius") ** 2 / (G.BS * G.BS) * 0.5 + 1) * st("count") * e.hz;
         return n / h + (e.poison ? n * e.poisonSec * e.poisonHz / hitsOf(k, G.poisonDmg(e, l), true) : 0);

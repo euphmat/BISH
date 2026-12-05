@@ -180,5 +180,9 @@ function ufxAwake(t, o, a, D){
   if (!ex || !ex.querySelector) return;
   ufxRun(ex.querySelector(".ua-n b"), [{ transform: "scale(2.2)", color: "#ffffff" }, { transform: "none" }], 700, D + 80, "ease-out");
   const tier = awakeTier(EQUIPS[t.key]);
-  if (tier > o.tier) ufxRun(ex.querySelectorAll(".ua-sk i")[tier - 1], [{ transform: "scale(1.15)", boxShadow: "0 0 0 2px #ffd60a, 0 0 18px rgba(255,214,10,.8)" }, { transform: "none" }], 1100, D + 200, "ease-out");
+  if (tier > o.tier){   // 新しく付いた追加効果のバッジ: 札が光り、六角形のバッジがはねる
+    const chip = ex.querySelectorAll(".ua-sk > i")[tier - 1];
+    ufxRun(chip, [{ transform: "scale(1.15)", boxShadow: "0 0 0 2px #ffd60a, 0 0 18px rgba(255,214,10,.8)" }, { transform: "none" }], 1100, D + 200, "ease-out");
+    if (chip) ufxRun(chip.querySelector(".ua-b"), [{ transform: "scale(1.9) rotate(-12deg)" }, { transform: "scale(.92)", offset: 0.6 }, { transform: "none" }], 900, D + 200, "cubic-bezier(.2,.7,.3,1)");
+  }
 }

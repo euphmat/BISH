@@ -32,7 +32,16 @@ const REPAIR_RATE = 5;      // 宇宙基地で 1 秒に回復する耐久 (修�
 
 // 船体の段: hp = 耐久の上乗せ / cost = その段へ上げるのに使う素材 (Lv 1 は最初から)。土と粘土だけ (ユーザーの指示)
 const HULL_HP = [0, 5, 20, 40, 45, 60, 80, 85, 105, 130, 140, 160, 190, 200, 225, 260, 270, 300, 340, 350, 385, 430, 445, 480, 530, 545, 590, 650];
-const HULL_COST = rampCost(HULL_HP.length - 1, { soil: [40, 1600], clay: [32, 1310] });
+/* 序盤の緩和 (ユーザーの声「序盤に船体を強化する術が無い。土と粘土が取れないし、取りに行く距離も走れない」):
+   はじめの HULL_EASE 段は安くする (最初の段は もとの表の HULL_EASE_K 倍から、だんだん もとの表へ)。
+   土と粘土は宇宙基地のまわりの広場の土手 (data/planet.js の SOIL_BANKS) で、出撃してすぐ集められる */
+const HULL_EASE = 8, HULL_EASE_K = 0.15;
+const HULL_COST = rampCost(HULL_HP.length - 1, { soil: [40, 1600], clay: [32, 1310] }).map((c, i) => {
+  if (i >= HULL_EASE) return c;
+  const k = HULL_EASE_K + (1 - HULL_EASE_K) * Math.pow(i / HULL_EASE, 1.5), o = {};
+  for (const m in c) o[m] = Math.max(1, Math.round(c[m] * k));
+  return o;
+});
 const HULL = HULL_HP.map((hp, i) => i ? { hp, cost: HULL_COST[i - 1] } : { hp });
 
 const hullLv = () => clamp(Math.floor(state.hullLv) || 1, 1, HULL.length);

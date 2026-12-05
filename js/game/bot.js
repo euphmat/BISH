@@ -9,10 +9,11 @@
    - 狙うものが無いときは自機のまわりを回る。自機から離れるほど速く追いかけ (高速移動にもついて来る)、
      離れすぎたら自機のそばへ飛び移る
    - ボットは雲なので、ブロックを通り抜けて飛ぶ
+   - 持ち主が宇宙基地に入港している間は、共鳴があれば大水晶のまわりに浮かんで雷を落とす (大きな雷も。ユーザーの指示: ボットも大水晶を攻撃する。game/crystal.js の shipAtCrystal)
    - 自機のボットは bots、サブ機のボットは subs[k].ship.bots (game/sub.js)。どちらも持ち主 (船 c) のまわりを飛び、持ち主の耐久で動く/止まる
    - ボットの受け口は 3 つ (data/equipment.js の BOT_SLOTS)。受け口ごとに1体が飛ぶ (bots[k] = BOT_SLOTS[k] のボット)。
      回る位置は 1/3 周ずつずらし、ほかのボットが狙っているブロックは狙わない (同じブロックに群がらない)
-   - 覚醒すると (data/equipment.js の awake)、ふだんの雷とは別に boltCd 秒ごとに、空から大きな雷を bolts 本落とす (botThunder)
+   - 覚醒すると (data/equipment.js の awake)、ふだんの雷とは別に boltCd 秒ごとに、空から大きな雷を bolts 本落とす (botThunder。3 本まで・そのあとは大きくなる boltR)
      自機から range 以内で空気に面したブロックから、本数分を散らして選ぶ。威力 × boltMul を半径 boltR に1回 (まわりも巻き込む)
      大きな雷は型付き配列のリング (thunder。BOT_THUNDER_MAX 本) に書くだけ。毎フレーム何も作らない
    - フラワーボット (grab がある装備。ユーザーの指示): 攻撃はしない。持ち主から grabRange(e) 以内で止まっている落とし物のうち、
@@ -26,7 +27,7 @@ const BOT_ORBIT_R = 34;    // 狙うものが無いときに回る半径
 const BOT_HOVER = 22;      // 狙ったブロックの中心から、このくらい離れて浮かぶ
 const BOT_ZAP_R = 30;      // 雷が届く距離 (ブロックの面まで)
 const BOT_WARP = 900;      // これより離れたら自機のそばへ飛び移る
-const BOT_THUNDER_MAX = 40;   // 描く大きな雷の数 (リング。超えたら古いものを上書き。3 体 × 覚醒 10 本)
+const BOT_THUNDER_MAX = 40;   // 描く大きな雷の数 (リング。超えたら古いものを上書き。覚醒しても 1 体 3 本まで: data/equipment.js の awake.max)
 const BOT_THUNDER_PTS = 9;    // 大きな雷の折れ線の点の数
 const BOT_THUNDER_MS = 280;   // 大きな雷が消えるまで
 const BOT_FLOWER_ORBIT = 46;   // フラワーボットが回る半径 (取りに行く物が無いとき)
@@ -47,10 +48,12 @@ const thunder = {
   pts: new Float32Array(BOT_THUNDER_MAX * BOT_THUNDER_PTS * 2),   // 折れ線 (ワールド座標)
   x: new Float32Array(BOT_THUNDER_MAX), y: new Float32Array(BOT_THUNDER_MAX),   // 当たった所
   at: new Float64Array(BOT_THUNDER_MAX).fill(-1e9), head: 0,
+  k: new Float32Array(BOT_THUNDER_MAX).fill(1),   // 大きさ (覚醒で雷が大きくなった分。当たった所の光の大きさ)
   pick: new Int32Array(12),     // 1回で狙ったセル (同じ所に重ねない。本数は 12 まで)
   total: 0,                     // 落とした数 (点検用)
   contactX: 0, contactY: 0, contactMat: 0, contactI: -1,   // cutCircle が書く接点
 };
+const botCry = { x: 0, y: 0, contactX: 0, contactY: 0, contactMat: 0, contactI: -1 };   // 大水晶のまわりの浮かぶ位置 (crystalPerch) と、crystalHit が書く接点
 const WORM_MAX = 15;             // ワームボットの体の節の数の上限 (覚醒 10 で 14 + しっぽ。game/worm.js)
 const botMake = k => ({
   k, slot: BOT_SLOTS[k],   // 何体目か・受け口
@@ -127,19 +130,22 @@ function updateOneBot(b, c, dt, now){
   if (e.grab){ flowerStep(b, c, e, o, dp, dt, now); return; }
   if (e.worm){ wormStep(b, c, e, o, live, dp, dt, now); return; }   // ワームボット (game/worm.js)
 
+  // 大水晶 (ユーザーの指示: ボットも大水晶を攻撃する): 持ち主が宇宙基地に入港していて共鳴があれば、ブロックの代わりに大水晶へ雷を落とす (game/crystal.js)
+  const cry = live && shipAtCrystal(c);
   // 狙い: 壊れた / 自機から離れすぎたら探し直す
   if (b.target >= 0){
     const i = b.target, cx = g2w(i % D) + BS / 2 - o.x, cy = g2w((i / D) | 0) + BS / 2 - o.y, lim = e.range * 1.25;
     if (!cellAlive(i) || cx * cx + cy * cy > lim * lim) b.target = -1;
   }
   const dmg = weaponDmg(e);
-  if (!live) b.target = -1;   // 耐久が尽きた
+  if (!live || cry) b.target = -1;   // 耐久が尽きた・大水晶を狙う
   b.seekT -= dt;
-  if (b.target < 0 && b.seekT <= 0 && live){ b.seekT = 0.2; b.target = botFindTarget(b, o, e.range, dmg); }
+  if (b.target < 0 && b.seekT <= 0 && live && !cry){ b.seekT = 0.2; b.target = botFindTarget(b, o, e.range, dmg); }
 
-  // 行き先: 狙ったブロックの自機の側 / 無ければ自機のまわり (ボットごとに 1/3 周ずつずれて回る)
+  // 行き先: 大水晶のまわり / 狙ったブロックの自機の側 / 無ければ自機のまわり (ボットごとに 1/3 周ずつずれて回る)
   let gx, gy;
-  if (b.target >= 0){
+  if (cry){ crystalPerch(c.id, b.k, BOT_HOVER, now, botCry); gx = botCry.x; gy = botCry.y; }
+  else if (b.target >= 0){
     const cx = g2w(b.target % D) + BS / 2, cy = g2w((b.target / D) | 0) + BS / 2;
     const dx = o.x - cx, dy = o.y - cy, d = Math.hypot(dx, dy) || 1;
     gx = cx + dx / d * BOT_HOVER; gy = cy + dy / d * BOT_HOVER;
@@ -160,7 +166,17 @@ function updateOneBot(b, c, dt, now){
   // 雷: 狙ったブロックの面に届く距離なら当てる
   const n = hitCount(b, e.hz, dt);   // 耐久は使わない (markWork しない)
   let zapping = false;
-  if (b.target >= 0){
+  if (cry){
+    if (crystalTouch(b.x, b.y, BOT_ZAP_R)){
+      zapping = true;
+      b.face = CRYSTAL_X >= b.x ? 1 : -1;
+      if (n > 0 && fragReady() > 0){
+        crystalHit(b.x, b.y, n, dmg, now, botCry, e);   // (音は大水晶の「キン」だけ)
+        botBolt(b, botCry.contactX, botCry.contactY, now);
+        spawnSparks(botCry.contactX, botCry.contactY, MAT_ID.crystal, now, Math.atan2(b.y - botCry.contactY, b.x - botCry.contactX));
+      }
+    }
+  } else if (b.target >= 0){
     const i = b.target, bx = g2w(i % D), by = g2w((i / D) | 0);
     const cx = clamp(b.x, bx, bx + BS), cy = clamp(b.y, by, by + BS);
     if ((cx - b.x) * (cx - b.x) + (cy - b.y) * (cy - b.y) < BOT_ZAP_R * BOT_ZAP_R){
@@ -184,9 +200,9 @@ function updateOneBot(b, c, dt, now){
   if (nb > 0 && live){
     b.boltT -= dt;
     if (b.boltT <= 0) {
-      const got = botThunder(e, nb, dmg, now, o);
+      const got = cry ? botThunderCrystal(e, nb, dmg, now) : botThunder(e, nb, dmg, now, o);
       b.boltT = got ? e.boltCd : 0.3;
-      if (got) hitPunch(o.x, o.y, 0.3 + 0.1 * got);   // 自機のボットの大きな雷は手ごたえがある (game/hitstop.js)
+      if (got && !cry) hitPunch(o.x, o.y, 0.3 + 0.1 * got);   // 自機のボットの大きな雷は手ごたえがある (game/hitstop.js。大水晶では止めない)
     }
   }
 }
@@ -261,7 +277,7 @@ function flowerFlyStep(now){
 /* 大きな雷を nb 本落とす。落とした本数を返す
    狙い: 持ち主 o から range 以内・空気に面している・装甲が威力 dmg より低いブロックから、1本ずつ散らして選ぶ (同じセルは選ばない) */
 function botThunder(e, nb, dmg, now, o){
-  const T = thunder, r = Math.ceil(e.range / BS), cgx = w2g(o.x), cgy = w2g(o.y), r2 = e.range * e.range;
+  const T = thunder, r = Math.ceil(e.range / BS), cgx = w2g(o.x), cgy = w2g(o.y), r2 = e.range * e.range, R = weaponStat(e, "boltR");
   let got = 0;
   for (; got < nb && got < T.pick.length; got++){
     let best = -1, seen = 0;
@@ -283,18 +299,30 @@ function botThunder(e, nb, dmg, now, o){
   }
   for (let k = 0; k < got; k++){
     const i = T.pick[k], x = g2w(i % D) + BS / 2, y = g2w((i / D) | 0) + BS / 2;
-    thunderBolt(x, y, now);
-    cutCircle(x, y, e.boltR, 1, dmg * e.boltMul, now, T, x, y, e);
+    thunderBolt(x, y, now, R / e.boltR);
+    cutCircle(x, y, R, 1, dmg * e.boltMul, now, T, x, y, e);
     if (!k) sfxAt("bot/thunder", x, y, Math.min(1.6, 0.8 + 0.2 * got));   // 音は1回分 (本数が多いほど少し大きく)
     if (!state.fxLow) for (let s = 0; s < 3; s++) spawnSparks(x, y, T.contactMat, now, Math.random() * Math.PI * 2);
   }
   return got;
 }
-// 大きな雷の折れ線: 空の側 (惑星の外へ向かう向き) から当たる所まで。途中を横に揺らす
-function thunderBolt(x, y, now){
+// 大きな雷を大水晶へ nb 本 (持ち主が宇宙基地に入港している間。共鳴が足りる本数だけ)。落とした本数を返す
+function botThunderCrystal(e, nb, dmg, now){
+  const T = thunder, k = weaponStat(e, "boltR") / e.boltR;
+  let got = 0;
+  for (; got < nb && fragReady() > 0; got++){
+    const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2, x = CRYSTAL_X + Math.cos(a) * CRYSTAL_RX * 0.75, y = CRYSTAL_Y + Math.sin(a) * CRYSTAL_RY * 0.75;
+    thunderBolt(x, y, now, k);
+    crystalHit(x, y, 1, dmg * e.boltMul, now, T, e);
+  }
+  if (got) sfxAt("bot/thunder", CRYSTAL_X, CRYSTAL_Y, 0.45 + 0.1 * got);   // (大水晶を削る音はうるさすぎないように、小さめ)
+  return got;
+}
+// 大きな雷の折れ線: 空の側 (惑星の外へ向かう向き) から当たる所まで。途中を横に揺らす。k = 大きさ (当たった所の光)
+function thunderBolt(x, y, now, k){
   const T = thunder, h = T.head;
   T.head = (h + 1) % BOT_THUNDER_MAX; T.total++;
-  T.x[h] = x; T.y[h] = y; T.at[h] = now;
+  T.x[h] = x; T.y[h] = y; T.at[h] = now; T.k[h] = k || 1;
   const l = Math.hypot(x, y) || 1, ux = x / l, uy = y / l, side = (Math.random() - 0.5) * 70;
   const sx = x + ux * BOT_THUNDER_SKY - uy * side, sy = y + uy * BOT_THUNDER_SKY + ux * side;
   const dx = x - sx, dy = y - sy, dl = Math.hypot(dx, dy) || 1, nx = -dy / dl, ny = dx / dl, o = h * BOT_THUNDER_PTS * 2;

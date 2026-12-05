@@ -318,7 +318,7 @@ function drawThunder(now){
     ctx.strokeStyle = "rgba(170,250,255,.8)"; ctx.lineWidth = Math.max(2, 4.5 * zoom); ctx.stroke();
     ctx.strokeStyle = "#ffffff"; ctx.lineWidth = Math.max(1, 1.8 * zoom); ctx.stroke();
     // 当たった所の光 (広がって消える)
-    const x = toScreenX(T.x[h]), y = toScreenY(T.y[h]), r = (10 + 22 * age) * zoom;
+    const x = toScreenX(T.x[h]), y = toScreenY(T.y[h]), r = (10 + 22 * age) * zoom * T.k[h];
     ctx.globalAlpha = fade * fade * 0.55; ctx.fillStyle = "#7df9ff";
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
     ctx.globalAlpha = fade * fade; ctx.fillStyle = "#ffffff";

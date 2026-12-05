@@ -155,7 +155,8 @@ const EQUIPS = {
     desc: "雲から作った小さなボット。自機のまわりを飛び回り、近くのブロックに雷を落とす。",
     dmg: lvTable(1, 100), hz: 4, range: 120, speed: 260,
     bolts: 0, boltCd: 2, boltMul: 2, boltR: 14,
-    awake: { name: "雷", key: "bolts", per: 1, unit: "本" },
+    // 覚醒で雷が 1 本ずつ増えるのは 3 本まで (max。ユーザーの声「雷の本数が強すぎる」)。そのあとは雷が少しずつ大きくなる (boltR)
+    awake: { name: "雷", key: "bolts", per: 1, max: 3, unit: "本", key2: "boltR", per2: 0.6, pct2: true },
     cost: { cloud: 60 },   // (ユーザーの声「強化しやすすぎ」: 30 → 60)
     up: rampCost(99, { cloud: [25, 76] }),   // 雲だけ (最初の段から高め・なだらかに。前は 6 → 173 で、はじめの段が安すぎた)
   },
@@ -559,11 +560,14 @@ function lvDig(e, L){
 const upDig = (e, lv) => lvDig(e, lv + 1);
 const upLocked = (e, lv) => !digAt(upDig(e, lv));
 // 性能 (覚醒で強くなる性能なら、その分を足す。2 つ目の性能 key2 も)。毎フレーム呼んでよい (何も作らない)
+// awake.max があれば、1 つ目の性能はそこまでしか上がらない (クラウドボットの雷の本数)
 function weaponStat(e, key, lv){
   const a = e.awake;
   if (!a) return e[key];
   const per = (a.key === key ? a.per : 0) + (a.key2 === key ? a.per2 : 0);
-  return per ? e[key] + per * weaponAwake(e, lv) : e[key];
+  if (!per) return e[key];
+  const v = e[key] + per * weaponAwake(e, lv);
+  return a.max !== undefined && a.key === key && v > a.max ? a.max : v;
 }
 // 覚醒の効果の見せ方: 「11/秒」「133%」「2本」。2 つ目の性能があれば「40%・109%」
 const awakeOne = (e, key, unit, pct, lv) => { const v = Math.round(weaponStat(e, key, lv) * 100) / 100; return pct ? Math.round(v / e[key] * 100) + "%" : v + (unit || ""); };

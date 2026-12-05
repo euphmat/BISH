@@ -21,6 +21,8 @@
             フラグメント 1 つに共鳴 FRAG_COST は変わらない (出る数の合計は同じ。早く削れるだけ)。共鳴を使い切ったら削りきりの締め
      削りきり … CRYSTAL_END_N 回以上続けて削って共鳴を使い切ったら、締めの一撃
    - 音は武器の種類や数によらず「キン」と、一片が割れる音・削りきった音だけ (game/sound.js の sndCrystal。素材の水晶の削る音・擦れる音は鳴らさない)
+   - ボット (クラウドボット・ワームボット・ティラノ) とボムも、持ち主の船が宇宙基地に入港している間は大水晶を狙う (shipAtCrystal。ユーザーの指示)。
+     ボットは耐久を使わないが、共鳴は使う (削れる数は同じ。フラグメントになるだけ)
    - 星核砲 (game/cannon.js) で大水晶を砕くと、次の星へ旅立てる。壊れたときは crystalBreak → cannonCrystalBroke (旅立ちの画面)
    描画は render/base.js の drawCrystalArt と render/crystal-fx.js (かけら・光・波) (絵は svg/base.js の base/crystal・base/crystal_crack・base/crystal_broken)
    ========================================================= */
@@ -44,6 +46,15 @@ const crystal = {
   fragN: 0,        // 削れた回数 (共鳴を使った数。出たフラグメントはこの fragYield() 倍。点検用)
   burstN: 0,       // 一片が割れてまとめて出たフラグメントの数 (点検用)
 };
+/* ボットとボムも大水晶を攻撃する (ユーザーの指示): 船 c が宇宙基地に入港していて、大水晶を削れる (共鳴がある) ときだけ狙う。
+   サブ機は宇宙基地にしか入港しない。自機は増設基地では狙わない。当てるのは crystalHit (共鳴が足りる回数だけ。音は「キン」だけ) */
+const shipAtCrystal = c => c.docked() && (c.id > 0 || base.port === 0) && crystalAlive() && fragReady() > 0;
+// ボットが大水晶のまわりに浮かぶ位置 (船 id のボット k ごとに、上の側の扇へ散らす)。o に x, y を書く
+function crystalPerch(id, k, gap, now, o){
+  const n = id * 3 + k, a = -Math.PI / 2 + (((n * 0.618034) % 1) - 0.5) * 2.8 + Math.sin(now / 900 + n) * 0.08;
+  o.x = CRYSTAL_X + Math.cos(a) * (CRYSTAL_RX + gap); o.y = CRYSTAL_Y + Math.sin(a) * (CRYSTAL_RY + gap);
+  return o;
+}
 // 帰還の集計で、持ち帰った素材 n 個の分だけ共鳴を溜める (上限まで。game/cargo.js の bankCargo・game/sub.js)
 function fragChargeAdd(n){ state.fragCharge = Math.min(FRAG_CHARGE_MAX, (state.fragCharge | 0) + Math.max(0, n | 0)); }
 // いまの共鳴で出せるフラグメントの数

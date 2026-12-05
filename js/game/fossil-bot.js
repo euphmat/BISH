@@ -396,6 +396,7 @@ function rexFind(b, o, range){
 }
 function rexStep(b, c, e, o, live, dt, now){
   if (b.aw[0] > 0 && now > b.aw[1]) b.aw[0] = 0;   // 狩りの昂りが冷めた
+  if (live && shipAtCrystal(c)){ rexCrystal(b, c, e, dt, now); return; }   // 宇宙基地では大水晶をかむ (ユーザーの指示: ボットも大水晶を攻撃する)
   if (live && awkOf(e, 2)) rexStomp(b, c, e, dt, now);
   if (b.target >= 0){
     const i = b.target, dx = g2w(i % D) + BS / 2 - o.x, dy = g2w((i / D) | 0) + BS / 2 - o.y, lim = e.range * 1.3;
@@ -420,7 +421,7 @@ function rexStep(b, c, e, o, live, dt, now){
   const A = awkOf(e, 1);   // 進化 1 狩りの昂り: 昂っているほど速くかむ
   b.hitT = 1 / (e.hz * (A ? 1 + A.per * b.aw[0] : 1));
   const biteR = weaponStat(e, "biteR");   // (進化であごが大きくなる)
-  if (crystalTouch(cx, cy, biteR)) return;   // (大水晶はかまない: 共鳴をボットが勝手に使わない)
+  if (crystalTouch(cx, cy, biteR)) return;   // (ブロックを狙っている間は大水晶をかまない。大水晶をかむのは入港している間: rexCrystal)
   b.zapAt = now; b.pull = 1;
   cutCircle(cx, cy, biteR, 1, fosFx(e), now, fosCut, b.x, b.y, REX_POP);
   fosBot.bites++;
@@ -430,6 +431,22 @@ function rexStep(b, c, e, o, live, dt, now){
     awkFxAdd(AWK_FX.frenzy, b.x, b.y, 14 + b.aw[0] * 2, now, 420);
     awkCount(e, 1);
   }
+}
+// 持ち主が宇宙基地に入港している間 (共鳴があるとき): 大水晶のまわりに浮かび、突っ込んでかむ (共鳴が足りる回数だけ。大水晶の装甲は無視できない: game/crystal.js)
+function rexCrystal(b, c, e, dt, now){
+  b.target = -1;
+  b.pull = Math.max(0, b.pull - dt * 2.5);
+  crystalPerch(c.id, b.k, b.hitT < 0.18 ? 4 : 26, now, botCry);   // (かむ直前に下がって、かむ瞬間に突っ込む)
+  fosSteer(b, botCry.x, botCry.y, e.speed * 1.4, dt);
+  b.face = CRYSTAL_X > b.x ? 1 : -1;
+  if (!crystalTouch(b.x, b.y, 40)) return;
+  b.hitT -= dt;
+  if (b.hitT > 0) return;
+  b.hitT = 1 / e.hz;
+  if (fragReady() <= 0) return;
+  b.zapAt = now; b.pull = 1;
+  crystalHit(b.x, b.y, 1, fosFx(e), now, fosCut, e);
+  fosBot.bites++;
 }
 // 進化 2 地鳴りの足音: 突進して step 進むごとに、足もとのまわり r のブロックが揺れて割れる
 function rexStomp(b, c, e, dt, now){

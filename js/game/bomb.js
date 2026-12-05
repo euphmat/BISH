@@ -2,7 +2,10 @@
 /* =========================================================
    game/bomb.js - ボム (機体の後ろ、2つのエンジンの間の台から、定期的にボムをまく)
 
-   - 1秒に hz 回、エンジンの間のスロットから後ろへボムを投げる (EQUIPS の throwV。少し横にばらける)。宇宙基地の中と、耐久が尽きている間はまかない
+   - 1秒に hz 回、エンジンの間のスロットから後ろへボムを投げる (EQUIPS の throwV。少し横にばらける)。耐久が尽きている間はまかない
+   - 宇宙基地の中では、大水晶を削れる (共鳴がある) ときだけ、大水晶へ向けて投げる (ユーザーの指示: ボムも大水晶を攻撃する。game/crystal.js の shipAtCrystal)。
+     そのボム (aim) は重力を受けず (基地の壁の内側はフラグメントと同じく重力が無い)、大水晶へ曲がりながら飛び、触れると止まって爆発する (爆発は cutCircle → crystalHit)。
+     大水晶に触れずに BOMB_AIM_SEC 秒たつか、大水晶が壊れたら消える。基地の中ではじけた種 (フルーツボム) も大水晶へ向かう。共鳴が無ければ基地の中ではまかない
      1回に投げる数は count。覚醒するごとに 1 つ増える (weaponStat(e, "count"))。増えた分は横に広げてまく
    - ボムは惑星の中心へ向かう重力で落ち (飛び散る素材と同じ DROP_GRAV)、ブロックに当たるとそこで止まる
    - **空中では爆発しない** (ユーザーの指示: 最後まで落ちる)。ブロックに当たって止まってから BOMB_STUCK_FUSE 秒で爆発し、
@@ -28,6 +31,10 @@ const SEED_FUSE = 0.05;       // フルーツボムの種がブロックに当�
 const BOMB_R = 2.6;           // ボムの半径 (ブロックに当たる判定。ワールド単位 = 絵の BOMB_BALL_R × SHIP_SCALE)
 const BOMB_STUCK_FUSE = 0.18; // ブロックに当たってから爆発するまでの秒
 const BOMB_FLY_MAX = 20;      // これより長く飛んでいるボムは爆発せずに消える (空中では爆発しない)
+const BOMB_AIM_V = 230;       // 大水晶へ投げたボムの速さ (ワールド単位/秒)
+const BOMB_AIM_TURN = 5;      // 大水晶へ曲がる強さ (1 秒に、行きたい向きへ速さが寄る割合)
+const BOMB_AIM_SEC = 4;       // 大水晶へ投げたボムが、触れずにこの秒たったら消える
+const BOMB_AIM_ARM = 0.12;    // 投げてからこの秒は大水晶に触れても止まらない (基地の中ではじけた種が、いったん飛び出してから戻るように)
 const BOOM_MAX = 48;          // 爆発の土しぶき (描画用のリング)
 const BOOM_MS = 420;          // 土しぶきが消えるまで
 const bomb = {
@@ -47,6 +54,7 @@ const bomb = {
   poi: new Int32Array(BOMB_MAX),       // 投げたときの毒の威力 (毒の無いボムは 0)
   tier: new Uint8Array(BOMB_MAX),      // 投げたときの覚醒の段 (絵と追加効果: game/awake.js)
   gold: new Uint8Array(BOMB_MAX),      // 覚醒の黄金の実 (フルーツボム。大きく強くはじける)
+  aim: new Uint8Array(BOMB_MAX),       // 1 = 宇宙基地の中で大水晶へ投げた (重力なし・大水晶へ曲がる)
   n: 0,                                // 飛んでいる数
   boomX: new Float32Array(BOOM_MAX), boomY: new Float32Array(BOOM_MAX), boomR: new Float32Array(BOOM_MAX), boomAt: new Float64Array(BOOM_MAX).fill(-1e9), boomHead: 0,
   boomT: new Uint8Array(BOOM_MAX), boomS: new Uint8Array(BOOM_MAX),   // 爆発したボムの種類・種か (しぶきの絵)
@@ -109,8 +117,8 @@ function updateSpores(dt, now){
   }
 }
 
-// 船 c のエンジンの間のスロットから1つ投げる。k / of = 1 回に投げる中の何個目か (横に広げる)
-function bombThrow(c, e, k, of){
+// 船 c のエンジンの間のスロットから1つ投げる。k / of = 1 回に投げる中の何個目か (横に広げる)。aim = 大水晶へ (宇宙基地の中)
+function bombThrow(c, e, k, of, aim){
   let i = 0;
   while (i < BOMB_MAX && bomb.st[i]) i++;
   if (i === BOMB_MAX) return;
@@ -120,6 +128,11 @@ function bombThrow(c, e, k, of){
   bomb.x[i] = b.x + ca * fx - sa * fy; bomb.y[i] = b.y + sa * fx + ca * fy;
   bomb.vx[i] = -ca * v - sa * side * 45 + b.vx * 0.3;
   bomb.vy[i] = -sa * v + ca * side * 45 + b.vy * 0.3;
+  bomb.aim[i] = aim ? 1 : 0;
+  if (aim){   // 大水晶へ: その向きに広げて投げる (飛びながら曲がって当たる)
+    const a = Math.atan2(CRYSTAL_Y - bomb.y[i], CRYSTAL_X - bomb.x[i]) + (of > 1 ? (k / (of - 1) - 0.5) * 1.6 : 0) + (Math.random() - 0.5) * 0.5;
+    bomb.vx[i] = Math.cos(a) * BOMB_AIM_V; bomb.vy[i] = Math.sin(a) * BOMB_AIM_V;
+  }
   bomb.t[i] = 0; bomb.fuse[i] = Infinity; bomb.left[i] = e.range; bomb.rot[i] = Math.random() * 6; bomb.st[i] = 1;
   bomb.seed[i] = 0; bomb.own[i] = c.id; bomb.typ[i] = e.bombI; bomb.dmg[i] = weaponDmg(e); bomb.rad[i] = weaponStat(e, "radius");
   bomb.poi[i] = e.poison ? poisonDmg(e) : 0;
@@ -142,6 +155,7 @@ function bombSeeds(x, y, own, typ, dmg, n, gen, tier){
     bomb.x[i] = x + Math.cos(a) * 3; bomb.y[i] = y + Math.sin(a) * 3; bomb.vx[i] = Math.cos(a) * v; bomb.vy[i] = Math.sin(a) * v;
     bomb.t[i] = 0; bomb.fuse[i] = Infinity; bomb.left[i] = e.seedRange * (gen === 2 ? 0.5 : 1); bomb.rot[i] = a; bomb.st[i] = 1; bomb.seed[i] = gen || 1;
     bomb.own[i] = own; bomb.typ[i] = typ; bomb.dmg[i] = d; bomb.rad[i] = e.seedR * (gen === 2 ? 0.7 : 1); bomb.poi[i] = 0; bomb.tier[i] = tier || 0; bomb.gold[i] = 0;
+    bomb.aim[i] = crystalAlive() && insideBase(x, y) ? 1 : 0;   // (宇宙基地の中ではじけた種は大水晶へ)
     bomb.n++; if (gen !== 2) bomb.seeds++;
   }
 }
@@ -152,8 +166,9 @@ function bombBoom(i, now){
   bomb.st[i] = 0; bomb.n--; bomb.total++;
   const n = c.live() ? 1 : 0;
   hitOwn = bomb.own[i];   // 投げた船 (ヒットストップは自機だけ: game/hitstop.js)
-  const hit = cutCircle(x, y, bomb.rad[i], n, bomb.dmg[i], now, bomb, x, y, bomb.seed[i] ? FRUIT_POP : BOMB_POP);
-  if (hit && n > 0){ c.work(); if (!bomb.seed[i]) hitPunch(x, y, 0.2); }   // 爆発はそれだけで少し手ごたえがある
+  bomb.contactI = -1;
+  const hit = cutCircle(x, y, bomb.rad[i], n, bomb.dmg[i], now, bomb, x, y, bomb.seed[i] ? FRUIT_POP : BOMB_POP), cry = bomb.contactI === CRYSTAL_CELL;   // (cry = 大水晶に当たった)
+  if (hit && n > 0){ c.work(); if (!bomb.seed[i] && !cry) hitPunch(x, y, 0.2); }   // 爆発はそれだけで少し手ごたえがある (大水晶では止めない)
   hitOwn = 0;
   const k = bomb.boomHead; bomb.boomHead = (k + 1) % BOOM_MAX;
   bomb.boomX[k] = x; bomb.boomY[k] = y; bomb.boomR[k] = bomb.rad[i]; bomb.boomAt[k] = now; bomb.boomT[k] = bomb.typ[i]; bomb.boomS[k] = bomb.seed[i];
@@ -161,24 +176,26 @@ function bombBoom(i, now){
   const poi = bomb.poi[i], e = EQUIPS[BOMB_KEYS[bomb.typ[i]]], drift = poi && bomb.tier[i] >= 2 ? e.awk[1].v / (Math.hypot(x, y) || 1) : 0;
   if (poi) sporeAdd(x, y, bomb.rad[i], poi, bomb.own[i], e, -x * drift, -y * drift);   // (覚醒の漂う毒霧: 星の奥へ漂う)
   if (n) awkBoom(i, c, e, x, y, now);   // 覚醒: 破片・余震・大地割り / 胞子増殖・キノコの森 / 果汁・二度はじけ・黄金の実 (game/awake.js)
-  if (bomb.seed[i]){ sfxAt("bomb/seed", x, y, (hit ? 1 : 0.6) * (c.id ? 0.6 : 1)); return; }
+  const vol = (hit ? 1 : 0.6) * (c.id ? 0.6 : 1) * (cry ? 0.4 : 1);   // (大水晶を削る音はうるさすぎないように、小さく)
+  if (bomb.seed[i]){ sfxAt("bomb/seed", x, y, vol); return; }
   if (e.spread && n) mossScatter(x, y, bomb.own[i], e, bomb.dmg[i], bomb.tier[i]);   // 苔の灯: 胞子を振りまく (game/moss.js)
-  if (e.seeds) sfxAt("bomb/fruit", x, y, (hit ? 1 : 0.6) * (c.id ? 0.6 : 1));
-  else sfxAt(poi ? "bomb/spore" : e.spread ? "bomb/moss" : "bomb/boom", x, y, (hit ? 1 : 0.6) * (c.id ? 0.6 : 1));
+  if (e.seeds) sfxAt("bomb/fruit", x, y, vol);
+  else sfxAt(poi ? "bomb/spore" : e.spread ? "bomb/moss" : "bomb/boom", x, y, vol);
   if (e.seeds) bombSeeds(x, y, bomb.own[i], bomb.typ[i], bomb.dmg[i], weaponStat(e, "seeds"), 1, bomb.tier[i]);
 }
 
-// 船 c が投げる: 宇宙基地の中・耐久切れ (救難の間も) ではまかない
+// 船 c が投げる: 耐久切れ (救難の間も) ではまかない。入港中は、宇宙基地で大水晶を削れるときだけ大水晶へ投げる
 function bombThrowStep(c, dt){
   const e = equipOf(c.eq(), "bomb"), w = c.bombW;
   if (!e || e.kind !== "bomb"){ w.cd = 0; w.reload = 1; return; }
   w.reload = Math.min(1, w.reload + dt * e.hz * 1.6);
   w.cd -= dt;
   if (w.cd > 0) return;
-  if (!c.docked() && c.live()){
+  const aim = c.docked() && c.live() && shipAtCrystal(c);
+  if ((!c.docked() || aim) && c.live()){
     w.cd = 1 / e.hz;
     const n = weaponStat(e, "count");
-    for (let k = 0; k < n; k++) bombThrow(c, e, k, n);
+    for (let k = 0; k < n; k++) bombThrow(c, e, k, n, aim);
   }
   else w.cd = 0.1;
 }
@@ -193,7 +210,16 @@ function updateBomb(dt, now){
     const st = bomb.st[i];
     if (!st) continue;
     bomb.t[i] += dt;
-    if (st === 1){
+    if (st === 1 && bomb.aim[i]){   // 大水晶へ: 重力なし・大水晶へ曲がる。触れたら止まる
+      if (!crystalAlive() || bomb.t[i] > BOMB_AIM_SEC){ bomb.st[i] = 0; bomb.n--; continue; }
+      let x = bomb.x[i], y = bomb.y[i], vx = bomb.vx[i], vy = bomb.vy[i];
+      const dx = CRYSTAL_X - x, dy = CRYSTAL_Y - y, d = Math.hypot(dx, dy) || 1, kk = Math.min(1, dt * BOMB_AIM_TURN);
+      vx += (dx / d * BOMB_AIM_V - vx) * kk; vy += (dy / d * BOMB_AIM_V - vy) * kk;
+      x += vx * dt; y += vy * dt;
+      bomb.x[i] = x; bomb.y[i] = y; bomb.vx[i] = vx; bomb.vy[i] = vy; bomb.rot[i] += dt * 7;
+      if (bomb.t[i] > BOMB_AIM_ARM && crystalTouch(x, y, BOMB_R)){ bomb.st[i] = 2; bomb.fuse[i] = bomb.t[i] + (bomb.seed[i] ? SEED_FUSE : BOMB_STUCK_FUSE); }
+    }
+    else if (st === 1){
       let x = bomb.x[i], y = bomb.y[i], vx = bomb.vx[i], vy = bomb.vy[i];
       const len = Math.hypot(x, y) || 1;
       vx = (vx - x / len * DROP_GRAV * dt) * kd; vy = (vy - y / len * DROP_GRAV * dt) * kd;

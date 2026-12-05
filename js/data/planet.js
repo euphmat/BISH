@@ -38,7 +38,7 @@ const PLANET_NAME = STAR.name;
 const PLANET_SEED = STAR.seed;
 const LIQ = MAT_ID[STAR.liq];                            // いまの星の流れる素材 (水・霧。game/water.js が流す)
 const STAR_MATS = MAT_LIST.filter(m => m.star === STAGE);   // いまの星の素材 (倉庫の区画・優先採掘の一覧・素材の音。30 種まで)
-const PLANET_VER = 11;       // 生成の中身・保存の形を変えたら上げる (古い破壊ビットマップを読まない)
+const PLANET_VER = 12;       // 生成の中身・保存の形を変えたら上げる (古い破壊ビットマップを読まない)
 const SEA = 178;             // 海面の半径 (ブロック数)。地方ごとの地形はこれを基準に上下する
 const GC = 234;              // 格子の中心 (惑星の中心のセル)
 const D = GC * 2 + 1;        // 格子の幅
@@ -158,6 +158,9 @@ const COAL_SEAM = 0.0075;      // 土の層を横切る石炭の筋の太さ (�
 const CLAY_IRON = 0.95;        // 粘土 (赤土) の中の鉄鉱石の塊 (ハッシュがこれより上。小さいほど多い。増設基地に使う)
 const SOIL_FOSSIL = 0.975;     // 土の中の化石 (ハッシュがこれより上。小さいほど多い。化石の図鑑と化石ボット)
 const OUTCROP_GAP = 9;         // 岩の露頭の間かく (ブロック。小さいほど多い)
+// 宇宙基地のまわりの広場の土手 (土と赤土の小山): 基地の真下からの距離 (地表に沿ったブロック数) と半径。左右に 1 つずつ。
+//   ユーザーの声「序盤に船体を強化する術が無い (土と粘土が取れない・取りに行く距離も走れない)」で足した。基地の下の端 (±17.5 ブロック) より外に置く
+const SOIL_BANKS = [[23.5, 5.6], [31.5, 5.2], [38.5, 4.4]];
 const angIdx = th => ((Math.floor((th + Math.PI) / (Math.PI * 2) * ANG_N) % ANG_N) + ANG_N) % ANG_N;
 const ANG_H = new Float32Array(ANG_N), ANG_B = new Uint8Array(ANG_N), ANG_SEAW = new Float32Array(ANG_N);
 (function buildAngles(){
@@ -502,6 +505,37 @@ function setIf(bx, by, m, test){ const i = cellAt(bx, by); if (i >= 0 && test(i)
     }
     for (const i of fr) ORIG[i] = M.fruit;
   }
+  // 土手: 宇宙基地のまわりの広場に、土と赤土 (粘土) の縞の小山 (SOIL_BANKS)。船体 (土・粘土) とボム (土) の強化に使う。
+  //   地表 (地層 0) なので、はじめからすぐ掘れる。地面の上の空いた所 (と広場の 1 段の花) にだけ盛る (草などほかの強化の素材は減らさない)
+  // 宇宙基地のまわりの空ける箱 (下の 5. で消す所) には盛らない・花を置かない
+  const clearX0 = w2g(BASE_X - Math.max(BASE_HALF_W, MUS_HALF_W) - 40) - 1, clearX1 = w2g(BASE_X + Math.max(BASE_HALF_W, MUS_HALF_W) + 40) + 1;
+  const clearY0 = w2g(BASE_Y + MUS_DY + MUS_TOP - 40) - 1, clearY1 = w2g(BASE_Y + BASE_LOW) + 1;
+  const inClear = i => { const gx = i % D, gy = (i / D) | 0; return gx >= clearX0 && gx <= clearX1 && gy >= clearY0 && gy <= clearY1 && !BACK[i]; };
+  function soilBank(th, rr){
+    let moved = 0;
+    const h = ANG_H[angIdx(th)], ux = Math.cos(th), uy = Math.sin(th), lift = h + 1.6 - rr * 0.3, cx = ux * lift, cy = uy * lift;
+    for (let y = Math.floor(cy - rr - 2); y <= cy + rr + 2; y++) for (let x = Math.floor(cx - rr - 2); x <= cx + rr + 2; x++){
+      if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) > rr * (0.86 + 0.26 * vnoise(x * 0.7, y * 0.7, S + 87))) continue;
+      const i = cellAt(x, y);
+      if (i < 0 || !(isEmpty(i) || ORIG[i] === M.flower) || inClear(i)) continue;
+      if (ORIG[i] === M.flower) moved++;   // 埋めた花は小山の上へ咲き直す (花の数を減らさない: 花はフラワーボットの強化で 75% いっぱい)
+      const band = Math.sin(Math.hypot(x + 0.5, y + 0.5) * 1.7 + vnoise(x * 0.35, y * 0.35, S + 88) * 4);   // 地面と平行な赤土の縞
+      ORIG[i] = band > 0 ? M.clay : M.soil;
+    }
+    // 埋めた数だけ、小山の上 (内側のとなりが土・赤土・花の空気のセル) に花を置く。小山の中心に近い所から。足りなければ花の上に重ねる
+    for (let pass = 0; moved > 0 && pass < 8; pass++){
+      const cand = [];
+      for (let y = Math.floor(cy - rr - 7); y <= cy + rr + 7; y++) for (let x = Math.floor(cx - rr - 7); x <= cx + rr + 7; x++){
+        const i = cellAt(x, y);
+        if (i < 0 || !isEmpty(i) || inClear(i)) continue;
+        const j = cellAt(Math.floor(x + 0.5 - ux), Math.floor(y + 0.5 - uy));
+        if (j >= 0 && (ORIG[j] === M.soil || ORIG[j] === M.clay || ORIG[j] === M.flower)) cand.push([Math.hypot(x + 0.5 - cx, y + 0.5 - cy), i]);
+      }
+      cand.sort((p, q) => p[0] - q[0]);
+      for (let k = 0; k < cand.length && moved > 0; k++){ ORIG[cand[k][1]] = M.flower; moved--; }
+    }
+  }
+  for (const [s, rr] of SOIL_BANKS) for (const side of [-1, 1]) soilBank(-Math.PI / 2 + side * s / SEA, rr);
   }   // (はじまりの星の飾りここまで)
   // 5. 宇宙基地 (とその上の化石の博物館: svg/fossil.js) と増設基地に重なる空の飾り (雲・葉など。地中ではないもの) を消す
   const bx0 = w2g(BASE_X - Math.max(BASE_HALF_W, MUS_HALF_W) - 40) - 1, bx1 = w2g(BASE_X + Math.max(BASE_HALF_W, MUS_HALF_W) + 40) + 1;
