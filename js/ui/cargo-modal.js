@@ -7,7 +7,7 @@
    - 右上の丸 (拾わない) → 押すと、その素材は壊しても積み荷に入らなくなる (もう一度押すと戻る)
      例: 鉄を探しているあいだ石を拾わない。宇宙基地でも切り替えられる (出撃の前に決めておける)
    説明文は出さない。アイコン・名前・個数だけ
-   開く: HUD の積み荷のゲージ (と帰還計) / C キー。救難の途中は開かない
+   開く: C キー / 素材の画面 (ui/mats-modal.js) の「積み荷」 (スマホはここから)。救難の途中は開かない
    ========================================================= */
 
 let cargoOpen = false;
@@ -25,6 +25,7 @@ function setCargoModal(open){
     if (equipOpen) setEquipModal(false);
     if (newsOpen) setNews(false);
     if (museumOpen) setMuseum(false);
+    if (matsOpen) setMatsModal(false);
     if (travelOpen) setTravel(false);
     if (skillOpen) setSkillModal(false);
     if (typeof setSheet === "function") setSheet(false);   // スマホ: 右パネル (下から出るシート) は閉じる
@@ -136,8 +137,6 @@ cgmEl.grid.addEventListener("click", e => { const s = e.target.closest("[data-sk
 cgmEl.undo.addEventListener("click", cgmUndoLast);
 $("cgmClose").addEventListener("click", () => setCargoModal(false));
 cgmEl.root.addEventListener("click", e => { if (e.target === cgmEl.root) setCargoModal(false); });   // 暗い背景を押したら閉じる
-$("cargoBar").addEventListener("click", () => setCargoModal(true));
-$("hudTrip").addEventListener("click", () => setCargoModal(true));
 window.addEventListener("keydown", e => {
   if (isTypingTarget(e)) return;
   if (e.key === "Escape" && cargoOpen){ setCargoModal(false); return; }

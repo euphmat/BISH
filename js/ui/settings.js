@@ -10,6 +10,7 @@ function setSettings(open){
   if (open && cargoOpen) setCargoModal(false);   // 積み荷の画面も
   if (open && newsOpen) setNews(false);          // アップデート情報も
   if (open && museumOpen) setMuseum(false);      // 化石の図鑑も
+  if (open && matsOpen) setMatsModal(false);     // 素材の画面も
   if (open && travelOpen) setTravel(false);      // 旅立ちの画面も
   if (open && skillOpen) setSkillModal(false);   // 優先採掘の設定も
   if (open !== settingsOpen) sfx(open ? "ui/open" : "ui/close");

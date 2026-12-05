@@ -20,65 +20,7 @@
   <div id="main">
     <canvas id="game"></canvas>
 
-    <!-- 左上: 見出し (機体の名前・持っているフラグメント) / Lv と経験値 (積み荷の分は斜線) / 耐久 (帰りに要る分の帯) / 積み荷 (素材の色) / 帰還計。
-         3 つのゲージは同じ形 (左にアイコン、上に名前と数字、下にバー)。危ないと赤く光り、落とす分を赤い斜線で出す (ui/hud.js) -->
-    <div id="hudTL" class="plate">
-      <div class="hud-head">
-        <span class="hud-name">BISH-01</span>
-        <span class="hud-frag" id="hudFrag" title="フラグメント"><span class="hf-ico" id="fragIco"></span><b id="fragNum">0</b></span>
-      </div>
-      <div class="gauge xp" id="xpBar">
-        <span class="g-ico lv" title="レベル">
-          <svg viewBox="0 0 52 58" aria-hidden="true">
-            <defs>
-              <linearGradient id="lvRim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7df9ff"/><stop offset="1" stop-color="#2a6f86"/></linearGradient>
-              <linearGradient id="lvFace" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f2232"/><stop offset="1" stop-color="#03080e"/></linearGradient>
-            </defs>
-            <polygon points="26,2 49,15 49,43 26,56 3,43 3,15" fill="url(#lvFace)" stroke="url(#lvRim)" stroke-width="3"/>
-          </svg>
-          <b id="lvNum">1</b>
-        </span>
-        <div class="g-main">
-          <div class="g-head"><span class="g-k">EXP</span><b class="g-p" id="xpPendText"></b><b class="g-v" id="xpText">0</b><small class="g-max" id="xpMax"></small></div>
-          <div class="g-track"><i id="xpFill"></i><i id="xpPend" class="pend"></i></div>
-        </div>
-      </div>
-      <div class="gauge hp" id="hpBar">
-        <span class="g-ico" id="hpIco"></span>
-        <div class="g-main">
-          <div class="g-head"><span class="g-k">耐久</span><span class="g-drain" id="hpDrain" aria-hidden="true"><i></i><i></i><i></i></span><b class="g-deep" id="hpMul"></b><b class="g-v" id="hpText">0</b><small class="g-max" id="hpMax"></small></div>
-          <div class="g-track"><i id="hpFill"></i><i class="g-ghost" id="hpGhost"></i><span class="g-need" id="hpNeed"></span></div>
-        </div>
-      </div>
-      <div class="gauge cargo" id="cargoBar" role="button" tabindex="-1" title="積み荷 (C)">
-        <span class="g-ico" id="cargoIco"></span>
-        <div class="g-main">
-          <div class="g-head"><span class="g-k">積み荷</span><b class="g-note" id="cargoNote"></b><b class="g-v" id="cargoText">0</b><small class="g-max" id="cargoMax"></small><span class="g-mats" id="cargoMats"></span></div>
-          <div class="g-track"><i id="cargoSeg0"></i><i id="cargoSeg1"></i><i id="cargoSeg2"></i><i id="cargoSeg3"></i><span class="g-lose" id="cargoLose"></span></div>
-        </div>
-      </div>
-      <!-- 帰還計: いまの様子 (ui/hud.js) -->
-      <div class="hud-trip" id="hudTrip" role="button" title="積み荷 (C)"><span class="ht-ico" id="tripIco"></span><span class="ht-k" id="tripText"></span></div>
-      <!-- サブ機 (持っている分だけ。4 機まで): 番号・様子・耐久・積み荷。押すとそのサブ機の装備 (game/sub.js) -->
-      <div class="sub-rows" id="subRows" hidden>
-        <div class="sub-row" id="subRow0" data-sub="0" role="button" tabindex="-1" title="サブ機 1" hidden>
-          <span class="sr-ico" id="subIco0"></span><em class="sr-n">1</em><b class="sr-st" id="subRowSt0"></b><span class="sr-mat" id="subRowMat0"></span>
-          <span class="sr-bars"><span class="sr-bar hp"><i id="subRowHp0"></i></span><span class="sr-bar cg"><i id="subRowCg0"></i></span></span>
-        </div>
-        <div class="sub-row" id="subRow1" data-sub="1" role="button" tabindex="-1" title="サブ機 2" hidden>
-          <span class="sr-ico" id="subIco1"></span><em class="sr-n">2</em><b class="sr-st" id="subRowSt1"></b><span class="sr-mat" id="subRowMat1"></span>
-          <span class="sr-bars"><span class="sr-bar hp"><i id="subRowHp1"></i></span><span class="sr-bar cg"><i id="subRowCg1"></i></span></span>
-        </div>
-        <div class="sub-row" id="subRow2" data-sub="2" role="button" tabindex="-1" title="サブ機 3" hidden>
-          <span class="sr-ico" id="subIco2"></span><em class="sr-n">3</em><b class="sr-st" id="subRowSt2"></b><span class="sr-mat" id="subRowMat2"></span>
-          <span class="sr-bars"><span class="sr-bar hp"><i id="subRowHp2"></i></span><span class="sr-bar cg"><i id="subRowCg2"></i></span></span>
-        </div>
-        <div class="sub-row" id="subRow3" data-sub="3" role="button" tabindex="-1" title="サブ機 4" hidden>
-          <span class="sr-ico" id="subIco3"></span><em class="sr-n">4</em><b class="sr-st" id="subRowSt3"></b><span class="sr-mat" id="subRowMat3"></span>
-          <span class="sr-bars"><span class="sr-bar hp"><i id="subRowHp3"></i></span><span class="sr-bar cg"><i id="subRowCg3"></i></span></span>
-        </div>
-      </div>
-    </div>
+    <!-- 左上のステータス表示はユーザーの指示で廃止 (耐久・積み荷・経験値は自機のまわりの計器: render/ship-gauge.js・素材とフラグメントは素材の画面: ui/mats-modal.js) -->
     <!-- 危ないときの画面の縁の光 / 節目の知らせ (そろそろ帰還・満載) / 帰還の集計 / 救難 (ui/hud.js・ui/bank.js) -->
     <div id="riskEdge" aria-hidden="true"></div>
     <div id="callout" aria-live="polite"><div class="co-card" id="coCard"><span class="co-ico" id="coIco"></span><b class="co-t" id="coText"></b><span class="co-n" id="coNum"></span></div></div>
@@ -130,10 +72,9 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 4h11L21.5 9.5 12 20.5 2.5 9.5z"/><path d="M2.5 9.5h19M9 4 7.5 9.5 12 20.5l4.5-11L15 4"/></svg>
         <span>強化</span>
       </button>
-      <button id="mMenuMuseum" class="mmbtn" aria-label="化石の図鑑を開く">
-        <i class="nw-dot" id="mMuseumDot" hidden></i>
-        <span class="mm-ico" id="mMuseumIco"></span>
-        <span>図鑑</span>
+      <button id="mMenuMats" class="mmbtn" aria-label="素材を開く">
+        <span class="mm-ico" id="mMatsIco"></span>
+        <span>素材</span>
       </button>
       <button id="mMenuNews" class="mmbtn" aria-label="アップデート情報を開く">
         <i class="nw-dot" id="mNewsDot" hidden></i>
@@ -164,9 +105,8 @@
           <div class="ph-k">PLANET</div>
           <div class="ph-name" id="planetName"></div>
         </div>
-        <button id="museumBtn" class="icon-btn" title="化石の図鑑 (Z)" aria-label="化石の図鑑">
-          <span id="museumIco"></span>
-          <i class="nw-dot" id="museumDot" hidden></i>
+        <button id="matsBtn" class="icon-btn" title="素材 (I)" aria-label="素材">
+          <span id="matsIco"></span>
         </button>
         <button id="newsBtn" class="icon-btn" title="アップデート情報" aria-label="アップデート情報">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h8.5L18.5 7.5V20.5H6z"/><path d="M14.5 3.5v4h4"/><path d="M9 11.5h6.5M9 14.5h6.5M9 17.5h4"/></svg>
@@ -249,6 +189,24 @@
         <span class="cgm-hico" id="cgmHatchIco"></span><b>捨てる</b>
         <button id="cgmUndo" class="cgm-undo" hidden></button>
       </div>
+    </div>
+  </div>
+
+  <!-- ================= 素材 (ui/mats-modal.js。倉庫と積み荷の素材・フラグメント。開いている間はゲームが止まる) ================= -->
+  <div id="matsOverlay" hidden>
+    <div class="mtm plate" role="dialog" aria-modal="true" aria-labelledby="mtmTitle">
+      <header class="mtm-head">
+        <span class="mtm-ico" id="mtmIco"></span>
+        <h3 id="mtmTitle">素材</h3>
+        <span class="eqm-sp"></span>
+        <button id="mtmCargo" class="swap-btn"><span class="sw-ico" id="mtmCargoIco"></span>積み荷</button>
+        <button id="mtmClose" class="icon-btn" aria-label="閉じる">×</button>
+      </header>
+      <div class="mtm-top">
+        <div class="mtm-frag"><span class="mtm-fico" id="mtmFragIco"></span><span class="mtm-fk">フラグメント</span><b id="mtmFrag">0</b></div>
+        <div class="mtm-sum"><span class="mtm-sk">倉庫</span><b id="mtmStock">0</b><span class="mtm-sk">積み荷</span><b id="mtmLoad">0</b></div>
+      </div>
+      <div class="mtm-body" id="mtmBody"></div>
     </div>
   </div>
 
@@ -375,6 +333,7 @@
 <script src="js/svg/cannon.js"></script>
 <script src="js/data/materials.js"></script>
 <script src="js/data/planet-neon.js"></script>
+<script src="js/data/planet-origin.js"></script>
 <script src="js/data/planet.js"></script>
 <script src="js/data/equipment.js"></script>
 <script src="js/data/ship.js"></script>
@@ -447,6 +406,7 @@
 <script src="js/ui/settings.js"></script>
 <script src="js/ui/news.js"></script>
 <script src="js/ui/museum.js"></script>
+<script src="js/ui/mats-modal.js"></script>
 <script src="js/ui/devhud.js"></script>
 <script src="js/ui/equip-modal.js"></script>
 <script src="js/ui/cargo-modal.js"></script>

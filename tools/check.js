@@ -236,7 +236,7 @@ function boot(){
     MAT_AR, MAT_ID, LIGHT, computeLight, blockDmg, cutCircle, weaponLv, weaponMaxLv, upCost, canUpgrade, upgradeItem, hullUpgrade, SEA, GC,
     ENERGY_TIME, ENERGY_BOOST, ENERGY_WORK, energyMul, energyMulR, NAV_MUL, BASE_SPEED, REPAIR_RATE, energy,
     cargo, rescue, bank, bankUi, updateCargo, cargoRecount, cargoCap, cargoLv, CARGO, hasWreck, wreckCount, riskLevel, returnCost, DROP_PCT, repairRate, repairTime, whCount, whShown, WH_TIERS, WH_PILE_N, drawBase, whFly, whArrive,
-    trip, updateTrip, CARGO_NEAR, TRIP_CALL_MS, bankCargo, sg, sgCgText, drawShipGauge, shipGaugeOn: () => [sg.hpA, sg.cgA],
+    trip, updateTrip, CARGO_NEAR, TRIP_CALL_MS, bankCargo, sg, sgSubs, SG_REST, drawShipGauge, shipGaugeOn: () => [sg.hpA, sg.cgA], get matsOpen(){ return matsOpen; }, setMatsModal,
     FACILITIES, FAC_KEYS, facLv, facVal, crystal, cpanel, CRYSTAL_X, CRYSTAL_Y, CRYSTAL_HP, CRYSTAL_AR, CRYSTAL_RY, CRYSTAL_CRACKS, crystalDmg, crystalStage, RESCUE_SEC, BANK_XP_SEC, cargoAdd, get cargoOpen(){ return cargoOpen; },
     drops, DROP_MAX, DROP_FRAG, DROP_MAG_R, DROP_MAG_KEEP, DROP_STACK_MAX, DROP_DRAW_CAP, dropMagR, dropArt, spawnDrop, updateDrops, drawDrops, dropsSave, dropsLoad, dropsClear, dropsWake, saveState, cargoFull, cargoAddN,
     LAYER, LAYERS, PRESS_MAX, SURFACE_D, layers, layerRecount, layerNow, cellAr, cellDmg, cellMaxHp, ANG_H, angIdx, GEN, BACK, DEAD, isAir, savePlanet, loadPlanet, water, updateWater, waterWakeAll, WATER_HZ, WATER_MOVES, destroyCell, BASE_LOW, BASE_CLEAR_ANG, surfaceR, get planetCv(){ return planetCv; },
@@ -828,29 +828,31 @@ if (!QUICK){
     const card = () => B.els.coCard.className || "";
     G.dropsClear();
     toSurface(); put(0, max); B.step(120);
-    check(T.need === G.returnCost() && B.els.tripText._t === "出撃中" && !("left" in T) && !/tripNum/.test(fs.readFileSync(path.join(ROOT, "index.html"), "utf8")) && B.els.hpDrain.classList.contains("d1") && !B.els.hpDrain.classList.contains("d2") && G.shipGaugeOn().every(a => a < 0.02),
-      `帰還計は様子だけで秒数は出さない (「${B.els.tripText._t}」)・掘っていない平気な間は自機のまわりに何も出ない`);
+    const num = t => Number(String(t).replace(/,/g, "")), rest = a => Math.abs(a - G.SG_REST) < 0.03, idx = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+    check(T.need === G.returnCost() && !("left" in T) && !/tripNum|hudTL|museumBtn/.test(idx) && G.energy.load === 1 && G.shipGaugeOn().every(rest)
+      && Math.abs(num(G.sg.lHp.t1) - G.state.hp) <= 1 && G.sg.lHp.t2 === "/" + G.fmt(max) && G.sg.lCg.t1 === "0" && G.sg.lCg.t2 === "/" + G.fmt(cap) && rest(G.sg.xpA) && G.sg.lXp.t1 === "Lv" + G.state.lv,
+      `左上のステータス表示は無い (ユーザーの指示)。自機のまわりに耐久 ${G.sg.lHp.t1}${G.sg.lHp.t2}・積み荷 ${G.sg.lCg.t1}${G.sg.lCg.t2} の数と、下に経験値のバー (${G.sg.lXp.t1} ${G.sg.lXp.t2})。掘っていない平気な間は控えめ (濃さ ${G.SG_REST})`);
     // 掘っている間は、平気でも耐久と積み荷の弧がいつも出る (ユーザーの指示)。やめると消える
     let minA = 1;
     for (let f = 0; f < 60 * 6; f++){ G.energy.work = 0.25; B.step(1); if (f > 60) minA = Math.min(minA, ...G.shipGaugeOn()); }
-    const digRate = G.energy.rate, dig2 = B.els.hpDrain.classList.contains("d2"), risk0 = G.riskLevel();
+    const digRate = G.energy.rate, dig2 = G.energy.load === 2, risk0 = G.riskLevel();
     put(0, max); B.step(60 * 4);
-    check(minA > 0.95 && risk0 === 0 && dig2 && Math.abs(digRate - G.ENERGY_TIME - G.ENERGY_WORK) < 0.4 && G.shipGaugeOn().every(a => a < 0.02), `掘っている間は減りが速くなり (1 秒に ${digRate.toFixed(2)})、自機の左に耐久・右に積み荷の弧がいつも出る。やめると消える`);
+    check(minA > 0.95 && risk0 === 0 && dig2 && Math.abs(digRate - G.ENERGY_TIME - G.ENERGY_WORK) < 0.4 && G.shipGaugeOn().every(rest), `掘っている間は減りが速くなり (1 秒に ${digRate.toFixed(2)})、自機の左に耐久・右に積み荷の弧がはっきり出る。やめると控えめに戻る`);
     // 深い所・基地から遠い所では短い
     const y0 = p.y; p.y = -20 * G.BS; G.updateTrip(1 / 60, B.now()); const deepNeed = T.need; p.y = y0; G.updateTrip(1 / 60, B.now()); T.seen = 0;
     check(deepNeed > T.need * 3, `深い所では帰りの分が増える (${T.need} → ${deepNeed})`);
     // 積み荷の節目: 80% → 満載 (1 回ずつ)
     put(0, max); B.step(120); let c0 = T.calls;
     put(Math.ceil(cap * G.CARGO_NEAR), max); B.step(30);
-    const near = card().includes("k-near") && T.calls === c0 + 1 && B.els.cargoBar.classList.contains("near") && B.els.cargoNote._t === `あと ${cap - Math.ceil(cap * G.CARGO_NEAR)}` && G.shipGaugeOn()[1] > 0.8 && G.sgCgText.txt === B.els.cargoNote._t;
+    const near = card().includes("k-near") && T.calls === c0 + 1 && G.sg.lNote.t1 === `あと ${cap - Math.ceil(cap * G.CARGO_NEAR)}` && G.shipGaugeOn()[1] > 0.8 && G.sg.lCg.t1 === G.fmt(Math.ceil(cap * G.CARGO_NEAR));
     B.step(120); const once = T.calls === c0 + 1;
     put(cap, max); B.step(30);
-    const full = card().includes("k-full") && T.calls === c0 + 2 && B.els.cargoNote._t === "満載" && B.els.tripText._t === "満載" && G.sgCgText.txt === "満載";
+    const full = card().includes("k-full") && T.calls === c0 + 2 && G.sg.lNote.t1 === "満載" && G.sg.lCg.c1 === "#ffe45c";
     B.step(120);
     check(near && once && full && T.calls === c0 + 2, `積み荷 80% で「あと ${cap - Math.ceil(cap * G.CARGO_NEAR)}」、満杯で「満載」を 1 回ずつ知らせ、自機の右に弧が出る`);
     // 耐久の節目: そろそろ → 今すぐ (1 回ずつ)
     put(10, Math.floor(max * 0.24)); c0 = T.calls; B.step(30);
-    const low = card().includes("k-low") && T.calls === c0 + 1 && B.els.tripText._t === "そろそろ帰還" && G.shipGaugeOn()[0] > 0.8;
+    const low = card().includes("k-low") && T.calls === c0 + 1 && G.sg.lHp.c1 === "#ffd98a" && G.shipGaugeOn()[0] > 0.8;
     put(10, Math.floor(max * 0.09)); B.step(20);
     const crit = card().includes("k-crit") && T.calls === c0 + 2 && B.els.coNum._t === "−5";
     B.step(60);
@@ -863,10 +865,10 @@ if (!QUICK){
     // 修復している間は、耐久と積み荷の弧がいつも出る (ユーザーの指示)。満タンになると消える
     G.state.hp = 1; let minH = 1, healing = true;
     for (let f = 0; f < 60 * 4; f++){ B.step(1); healing = healing && G.base.charging; if (f > 60) minH = Math.min(minH, ...G.shipGaugeOn()); }
-    const healText = B.els.tripText._t, hp1 = G.state.hp;
-    check(healing && hp1 > 1 && healText === "修復中" && minH > 0.95, `入港すると帰還計は「${healText}」になり、修復している間 (耐久 1 → ${hp1}) は自機の左に耐久・右に積み荷の弧がいつも出る`);
+    const hp1 = G.state.hp;
+    check(healing && hp1 > 1 && minH > 0.95, `入港して修復している間 (耐久 1 → ${hp1}) は、自機の左に耐久・右に積み荷の弧がはっきり出る`);
     G.state.hp = G.shipMaxHp(); B.step(60 * 4);
-    check(!G.base.charging && B.els.tripText._t !== "修復中" && G.shipGaugeOn().every(a => a < 0.05), `修復が終わると「${B.els.tripText._t}」になり、自機のまわりの計器は消える`);
+    check(!G.base.charging && G.shipGaugeOn().every(a => a < G.SG_REST + 0.05) && G.sg.lHp.t1 === G.fmt(G.shipMaxHp()), `修復が終わると、自機のまわりの計器は控えめに戻る (耐久 ${G.sg.lHp.t1}${G.sg.lHp.t2})`);
     G.state.mats.soil = soil0; G.state.fragCharge = ch0; G.state.cargo = keep; G.state.cargoXp = keepXp; G.cargoRecount(); B.step(60 * 8);
   }
   // 救難: 耐久が尽きると、積み荷の一部を残骸として落とし、宇宙基地へ引き戻される
@@ -875,8 +877,8 @@ if (!QUICK){
     toSurface();
     G.state.cargo = { soil: 40 }; G.state.cargoXp = 40; G.cargoRecount();
     G.state.hp = 3; G.energy.debt = 0; B.step(15);
-    check(B.els.cargoNote._t === "−20" && !B.els.cargoLose.hidden && B.els.cargoLose._w === (20 / G.cargoCap() * 100).toFixed(2) + "%" && B.els.tripText._t === "今すぐ帰還" && B.els.riskEdge.classList.contains("r2") && G.riskLevel() === 2,
-      `耐久が尽きそうだと、積み荷に落とす数「${B.els.cargoNote._t}」と赤い斜線・帰還計「${B.els.tripText._t}」が出て、画面の縁が赤く光る`);
+    check(G.sg.lNote.t1 === "−20" && G.sg.lNote.c1 === "#ff8a7a" && G.sg.lHp.c1 === "#ff8a7a" && G.shipGaugeOn().every(a => a > 0.8) && B.els.riskEdge.classList.contains("r2") && G.riskLevel() === 2,
+      `耐久が尽きそうだと、自機の弧がはっきり出て、積み荷の横に落とす数「${G.sg.lNote.t1}」が赤く・耐久の数も赤くなり、画面の縁が赤く光る`);
     const soil0 = G.state.mats.soil || 0, b0 = G.broken, pct = G.DROP_PCT, drop = Math.ceil(40 * pct / 100);
     G.state.hp = 0;
     key("s", true); B.step(30); key("s", false);
@@ -894,8 +896,8 @@ if (!QUICK){
     const b1 = G.broken;
     key("s", true); B.step(60 * 6); key("s", false);   // Lv1 のドリルは威力 1 なので長めに掘る
     B.step(15);
-    check(G.broken > b1 && G.cargo.n === G.cargoCap() && B.els.cargoBar.classList.contains("full") && B.els.cargoNote._t === "満載",
-      `積み荷が満杯 (${G.cargoCap()} 個) だと、壊しても拾えない (HUD に満載の札)`);
+    check(G.broken > b1 && G.cargo.n === G.cargoCap() && G.sg.lNote.t1 === "満載",
+      `積み荷が満杯 (${G.cargoCap()} 個) だと、壊しても拾えない (自機のまわりに満載の札)`);
     // 積み荷の画面: 捨てる (タップ / ハッチへドラッグ)・戻す・拾わない
     const xpOf = k => G.MATS[G.MAT_ID[k]].xp;
     G.state.cargo = { stone: 30, iron: 5 }; G.state.cargoXp = 30 * xpOf("stone") + 5 * xpOf("iron"); G.cargoRecount();
@@ -918,9 +920,24 @@ if (!QUICK){
     check(!G.state.skip.stone, "もう一度押すと、また拾う");
     B.fire("window", "keydown", { key: "Escape", code: "Escape", target: {}, preventDefault(){} });
     check(!G.cargoOpen && !G.isPaused(), "Esc で閉じてゲームに戻る");
-    B.fire("cargoBar", "click", {});
-    check(G.cargoOpen, "HUD の積み荷のゲージを押しても開く");
-    B.fire("cgmClose", "click", {});
+    // 素材の画面 (ユーザーの指示: 右上の化石のボタンの代わり): 倉庫の素材とフラグメントが見える。「積み荷」から積み荷の画面へ (スマホはここから)
+    {
+      const keepFrag = G.state.frag, keepStone = G.state.mats.stone;
+      G.state.frag = 4321; G.state.mats.stone = 1234; G.state.found.stone = true;
+      B.fire("matsBtn", "click", {});
+      const mh = B.els.mtmBody._h || "", stoneName = G.MATS[G.MAT_ID.stone].name;
+      const open = G.matsOpen && G.isPaused() && B.els.mtmFrag._t === "4,321" && mh.includes(`<span class="mt-name">${stoneName}</span><b class="mt-n">1,234</b>`)
+        && G.STAR_MATS.every(m => mh.includes(`mat/${m.key}`) || mh.includes(`mat_${m.key}`)) && /<span class="mt-name">？？？<\/span>/.test(mh) === G.STAR_MATS.some(m => !G.state.found[m.key] && !G.state.mats[m.key] && !G.state.cargo[m.key]);
+      B.fire("mtmCargo", "click", {});
+      const swap = !G.matsOpen && G.cargoOpen;
+      B.fire("cgmClose", "click", {});
+      key("i", true); key("i", false);
+      const byKey = G.matsOpen;
+      B.fire("window", "keydown", { key: "Escape", code: "Escape", target: {}, preventDefault(){} });
+      check(open && swap && byKey && !G.matsOpen && !G.isPaused(),
+        `素材の画面: 右上のボタン / I キーで開き、止まる。フラグメント ${B.els.mtmFrag._t}・倉庫の素材 (${stoneName} 1,234)・まだ見つけていない素材は影。「積み荷」で積み荷の画面へ`);
+      G.state.frag = keepFrag; G.state.mats.stone = keepStone;
+    }
     goBase(); B.step(60 * 3);
   }
   // レベルアップ: 耐久の上限が増え、武器の威力は変わらない
@@ -1321,9 +1338,11 @@ if (!QUICK){
     // ボットの攻撃は耐久を使わない (時間で減る分を除くため、ボットだけを動かす)
     {
       G.state.hp = 50; G.energy.debt = 0; G.energy.work = 0;
-      const b1 = G.broken;
+      // 当てていることは「HP が減ったブロックの数」で見る (壊した数だけだと、まわりに残ったのが硬い砂利ばかりのとき 4 秒で 1 つも壊れない)
+      const b1 = G.broken, hp1 = G.HP.slice();
       for (let f = 0; f < 60 * 4; f++) G.updateBot(1 / 60, B.now() + f * 16);
-      check(G.broken > b1 && G.state.hp === 50 && G.energy.debt === 0 && G.energy.work === 0, `ボットの攻撃は自機の耐久を使わない (「掘っている」に数えない。4秒で ${G.broken - b1} 個壊して 耐久 ${G.state.hp} / 50)`);
+      let hit = 0; for (let i = 0; i < G.NCELL; i++) if (G.HP[i] < hp1[i]) hit++;
+      check(hit > 0 && G.state.hp === 50 && G.energy.debt === 0 && G.energy.work === 0, `ボットの攻撃は自機の耐久を使わない (「掘っている」に数えない。4秒で ${hit} 個に当てて ${G.broken - b1} 個壊し 耐久 ${G.state.hp} / 50)`);
       G.state.hp = G.shipMaxHp();
     }
     // ボットは 3 体まで: 受け口は bot / bot2 / bot3。同じ装備は1つにしか付かない。2体を付けると、同じブロックは狙わない
@@ -1640,8 +1659,9 @@ if (!QUICK){
     }
     // 自機に付けて、地面の少し上 (ドリルは届かない高さ) から下を向いて撃つ
     for (const s of G.SLOT_KEYS) G.unequipSlot(s);
-    // 地面 (木の葉・幹・雲ではないブロック) の h 上へ、下を向いて置く。間にある木と雲はどける (葉を抜けると弾が届かなくなるので)
-    const TREE = ["leaves", "wood", "fruit", "cloud", "flower"].map(k => G.MAT_ID[k]);
+    // 地面 (木の葉・幹・雲・蔦ではないブロック) の h 上へ、下を向いて置く。間にある木と雲はどける (葉を抜けると弾が届かなくなるので)。
+    // 地面に 3 つほどうまった木の幹の根もとも (幹を撃つと硬くて壊れない)
+    const TREE = ["leaves", "wood", "fruit", "cloud", "flower", "vine"].map(k => G.MAT_ID[k]);
     const spot = (x, h) => {
       let y = -6000;
       for (let k = 0; k < 4000; k++, y += 2){
@@ -1650,7 +1670,7 @@ if (!QUICK){
         if (G.blockAlive(G.w2g(x), G.w2g(y)) && !TREE.includes(G.ORIG[i])) break;
       }
       const gx = G.w2g(x);
-      for (let gy = G.w2g(y - 280); gy < G.w2g(y); gy++) for (let dx = -2; dx <= 2; dx++){ const i = gy * G.D + gx + dx; if (G.cellAlive(i) && TREE.includes(G.ORIG[i])) G.destroyCell(i); }
+      for (let gy = G.w2g(y - 280); gy <= G.w2g(y) + 4; gy++) for (let dx = -2; dx <= 2; dx++){ const i = gy * G.D + gx + dx; if (G.cellAlive(i) && TREE.includes(G.ORIG[i])) G.destroyCell(i); }
       G.dropsClear();
       p.x = x; p.y = y - (h || 50); p.angle = Math.PI / 2;
     };
@@ -1674,14 +1694,14 @@ if (!QUICK){
       check(G.weaponStat(wg, "count", 10) === 4 && n9 > 0 && Math.abs(n10 - 2 * n9) <= 4 && G.weaponStat(wg, "count", 100) === 22 && n100 >= 22 && n100 % 22 === 0 && G.awakeText(wg, 10) === "4発",
         `水鉄砲の覚醒: 発射数 ${wg.count} → ${G.weaponStat(wg, "count", 10)} → … ${G.weaponStat(wg, "count", 100)} 発 (1 秒で ${n9} → ${n10} 発・覚醒 10 で ${n100} 発)・掘る力にも入る (${G.weaponDps(wg, 10)}/秒)`);
     }
-    // サンドガン: 両翼の筒から 1 発ずつ (1 組)
+    // サンドガン: 両翼の筒から 1 発ずつ (1 組)。水鉄砲の穴 (覚醒 10 の扇は広い) から離れた、宇宙基地の西の手つかずの地面で
     G.unequipSlot("nose"); G.equipItem("gun_sand"); W.gun_sand = 8;
-    spot(2000); B.step(2); fresh();
+    spot(-1240); B.step(2); fresh();
     {
       const b0 = G.broken, [fired, hits] = shoot(2);
       check(fired >= 2 * sg.hz * 2 - 2 && fired % 2 === 0 && hits >= fired / 3 && G.broken > b0,
         `サンドガン: 両翼から 1 秒に ${sg.hz} 組撃ち、前のブロックを壊す (2 秒で ${fired} 発・当たった ${hits}・壊した ${G.broken - b0})`);
-      W.gun_sand = 9; spot(2080); const [n9] = shoot(0.5); W.gun_sand = 10; spot(2160); const [n10] = shoot(0.5);   // 短く (掘り進むと届かなくなるので)
+      W.gun_sand = 9; spot(-1160); const [n9] = shoot(0.5); W.gun_sand = 10; spot(-1080); const [n10] = shoot(0.5);   // 短く (掘り進むと届かなくなるので)
       check(G.weaponShots(sg, 10) === 4 && n9 > 0 && Math.abs(n10 - 2 * n9) <= 4, `サンドガンの覚醒: 1 つの筒から撃つ数 1 → ${G.weaponStat(sg, "count", 10)} (0.5 秒で ${n9} → ${n10} 発)`);
       // 同じ段なら、両翼で当て続けたリーフブレードより強い (ユーザーの指示)
       let weak = 0;
@@ -2575,7 +2595,7 @@ if (!QUICK){
         if (wasDock && !sub.docked) startHunt = !!sub.hunt;
         wasDock = sub.docked;
         if (sub.hunt){ huntF++; if (startHunt) for (const k in Sb.cargo) if (k !== want) bad++; }
-        if (sub.hunt === wid && !hudIco){ G.updateHUD(); hudIco = (B.els.subRowMat0._h || "").includes("s_mat_" + want) && G.subStatus(sub) === "hunt"; }
+        if (sub.hunt === wid && !hudIco) hudIco = G.subStatus(sub) === "hunt" && G.sgSubs[0].hpA > 0.02;
         return false;
       });
       const dm = {}; let tot = 0;
@@ -2584,7 +2604,7 @@ if (!QUICK){
       check(sub.trips - t0 >= 2 && sub.hunted - h0 >= 8 && share >= 0.6 && huntF > 0 && sub.rescues === r0 && sub.warps === w0_ && st.maxOv < 0.5,
         `${G.MATS[wid].name}を優先 1 にすると: 4 分で ${sub.trips - t0} 回帰り、持ち帰った ${tot} 個のうち ${G.MATS[wid].name} ${got} 個 (${(share * 100).toFixed(0)}%。優先の素材を掘った ${sub.hunted - h0} 回)・耐久切れ・詰まり無し`);
       check(!bad, `優先の素材を追いかけている間は、ほかの素材を拾わない (道の途中で掘った素材は置いていく。違反 ${bad})`);
-      check(hudIco, "追いかけている間、HUD のサブ機の行は「優先」とその素材の絵");
+      check(hudIco, "追いかけている間、サブ機の様子は「優先」で、サブ機のまわりに計器が出る (その素材の絵も)");
       check(st.ms / st.frames < 0.6 && st.nav[7] < BUDGET.navSliceMs, `優先採掘の道さがしも重くない (${(st.ms / st.frames).toFixed(3)}ms / フレーム・1 回 ${st.nav[7].toFixed(2)}ms。目安 ${BUDGET.navSliceMs}ms)`);
       // 選んだあとで届かなくなった素材 (ここでは星核を直接入れる): 指定していても、ふだんどおりに掘って帰る。設定の画面の札は「届かない」
       Sb.prio[0] = "core"; G.subPrioSync(sub); sub.prioMiss = -1e9;
@@ -3164,9 +3184,9 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     Object.assign(store, snap);
   }
   // 動いているゲームの上の板にはぼかし (backdrop-filter) を付けない (毎フレーム、下の画面をぼかし直すことになり、スマホで重い)。
-  // 付けてよいのは、ゲームが止まっている間に出る画面 (装備・積み荷・設定) だけ。キャンバスは不透明 (alpha: false)
+  // 付けてよいのは、ゲームが止まっている間に出る画面 (装備・積み荷・素材・設定) だけ。キャンバスは不透明 (alpha: false)
   {
-    const BLUR_OK = /^(#equipOverlay|#cargoOverlay|\.eqm\.plate|\.cgm\.plate|\.settings-card\.plate)$/, badSel = [];
+    const BLUR_OK = /^(#equipOverlay|#cargoOverlay|#matsOverlay|\.eqm\.plate|\.cgm\.plate|\.mtm\.plate|\.settings-card\.plate)$/, badSel = [];
     for (const f of ["css/style.css", "css/mobile.css"]){
       const css = fs.readFileSync(path.join(ROOT, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
       for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)){
@@ -3382,12 +3402,18 @@ head("8. 音 (焼く・鳴らす・音量バランス)");
   // 掘る: 地中で全部の武器を付け、下に押し当てて 4 秒
   if (!G.started) B.fire("startBtn", "click", {});
   const p = G.player;
-  // まだ掘っていない所 (真下の宇宙基地からの縦穴を避ける)。下が土の所を選ぶ (粘土などの硬い所だと 4 秒で壊れる数が地形しだいになる)
-  for (let x = 1200; x < 3000; x += 48){
-    let y = -6000; while (G.locationAt(x, y).depth < 18) y += 12; p.x = x; p.y = y;
-    let soft = true; for (let k = 2; k <= 6 && soft; k++) soft = G.MATS[G.ORIG[(G.w2g(p.y) + k) * G.D + G.w2g(p.x)]].key === "soil";
-    if (soft) break;
+  // まだ掘っていない所 (真下の宇宙基地からの縦穴を避ける)。下が土の所を選ぶ (粘土などの硬い所だと 4 秒で壊れる数が地形しだいになる)。
+  // ドリルの通り道 (3 列) に、洞窟の水 (穴へ流れ込むと水を削るばかりで壊れない)・埋もれた遺跡・大樹の根・虹晶 (硬い) が無い所。基地の東、無ければ西
+  let soft = false;
+  const HARD = [G.MAT_ID.water, G.MAT_ID.ruin, G.MAT_ID.wood, G.MAT_ID.iris];
+  for (const side of [1, -1]) for (let x0 = 1056; x0 < 3600 && !soft; x0 += 48){
+    const x = side * x0, at = (k, q) => G.ORIG[(G.w2g(p.y) + k) * G.D + G.w2g(p.x) + q];
+    let y = -6000; while (G.locationAt(x, y).depth < 18 && y < 6000) y += 12; p.x = x; p.y = y;
+    soft = true;
+    for (let k = 2; k <= 6 && soft; k++) soft = at(k, 0) === G.MAT_ID.soil;
+    for (let k = -3; k <= 7 && soft; k++) for (let q = -1; q <= 1 && soft; q++) soft = !HARD.includes(at(k, q));
   }
+  check(soft, soft ? `掘る音を聞く所: 下が土 (x ${p.x})` : "掘る音を聞く所: 下が土の所が見つからない (地形を変えたら探す範囲を広げる)");
   for (let gy = G.w2g(p.y) - 3; gy <= G.w2g(p.y) + 1; gy++) for (let gx = G.w2g(p.x) - 1; gx <= G.w2g(p.x) + 1; gx++) G.destroyCell(gy * G.D + gx);   // 自機が入る小さな穴
   for (const k in G.EQUIPS){ if (G.EQUIPS[k].fossil) continue; G.state.owned[k] = true; G.equipItem(k); }   // (化石ボットは別に見る)
   ["bot_cloud", "bot_flower", ""].forEach((k, q) => { G.state.equip[G.BOT_SLOTS[q]] = k; });   // ボットも、もとの 2 体 (3 体とも埋まっていると、付け直しで外れる)
@@ -3708,9 +3734,13 @@ head("10. バランス (星核までの道のり)");
   check(!over.length, over.length ? `使う素材が星にある量の ${BUDGET.costShare * 100}% を超える: ${over.map(([m, r]) => `${name(m)} ${(r * 100).toFixed(0)}% (使う ${need[m].toLocaleString()} / 星 ${(supply[m] || 0).toLocaleString()})`).join("・")}`
     : `制作と強化に使う素材は、星にある量の ${BUDGET.costShare * 100}% 以内 (多いもの: ${shares.map(([m, r]) => `${name(m)} ${(r * 100).toFixed(0)}%`).join("・")})`);
   // 手に入る素材をフルに活用 (ユーザーの指示): 星にあるどの素材も、制作と強化で costMin より多く使う (使い道の無い素材・余りすぎる素材を作らない)
-  const under = Object.keys(supply).filter(m => !((need[m] || 0) / supply[m] >= BUDGET.costMin));
+  //   飾りの素材 (deco: 古代石・蔦・虹晶。ユーザーの指示で、武器などには使わないままでよい) は数えない。飾りの素材は強化の費用に使わない
+  const decoKeys = Object.keys(supply).filter(m => G.MATS[G.MAT_ID[m]].deco), decoUsed = decoKeys.filter(m => need[m]);
+  check(!decoUsed.length, decoUsed.length ? `飾りの素材 (deco) を制作・強化に使っている: ${decoUsed.map(name).join("・")} (使うなら deco を外して 68〜75% に)`
+    : `飾りの素材 ${decoKeys.length} 種 (${decoKeys.map(m => `${name(m)} ${supply[m].toLocaleString()}`).join("・")}) は制作・強化に使わない`);
+  const under = Object.keys(supply).filter(m => !G.MATS[G.MAT_ID[m]].deco && !((need[m] || 0) / supply[m] >= BUDGET.costMin));
   check(!under.length, under.length ? `使いきれない素材 (星にある量の ${BUDGET.costMin * 100}% より少ない): ${under.map(m => `${name(m)} ${((need[m] || 0) / supply[m] * 100).toFixed(0)}%`).join("・")}`
-    : `星にある ${Object.keys(supply).length} 種の素材はどれも、制作と強化で ${BUDGET.costMin * 100}% 以上使う (フルに活用。いちばん少ないもの: ${shares.slice(-3).map(([m, r]) => `${name(m)} ${(r * 100).toFixed(0)}%`).join("・")})`);
+    : `星にある ${Object.keys(supply).length - decoKeys.length} 種の素材 (飾りの素材のほか) はどれも、制作と強化で ${BUDGET.costMin * 100}% 以上使う (フルに活用。いちばん少ないもの: ${shares.slice(-3).map(([m, r]) => `${name(m)} ${(r * 100).toFixed(0)}%`).join("・")})`);
   // 10-2. 星核までの時間の見積もり (地層を上から順に掘りつくす)
   const t0 = performance.now(), est = estimateCore(G, G.subLimit()), solo = estimateCore(G, 0), ms = performance.now() - t0;
   est.phase.forEach((p, k) => {

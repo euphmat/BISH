@@ -72,6 +72,11 @@ defSVG("ui/dump", [0, 0, 24, 24], `<path d="M2.6 19.4h12.2" stroke="#dce7f1" str
 defSVG("ui/frag", [0, 0, 24, 24], `<path d="M12 2.2 18.6 9.4 14.6 21.6H9.4L5.4 9.4z" fill="#6a46b8" stroke="#f0e6ff" stroke-width="1.1" stroke-linejoin="round"/>
     <path d="M12 2.2 9.4 9.4 12 21.6 14.6 9.4z" fill="#b99aff"/><path d="M12 2.2 5.4 9.4h4z" fill="#e6dbff"/><path d="M5.4 9.4h13.2" stroke="#f0e6ff" stroke-width=".7" opacity=".7"/>
     <path d="M19.6 3.4v3M18.1 4.9h3" stroke="#e6dbff" stroke-width="1.1" stroke-linecap="round"/>`, { dom: true });
+// 素材 (右上のボタン・素材の画面): 土の箱の上に、緑の葉と紫の水晶が乗った小さな山 (光は左上から)
+defSVG("ui/mats", [0, 0, 24, 24], `<path d="M2.8 13.2 9.4 10.2 16 13.2v6.2L9.4 22.4 2.8 19.4z" fill="#7d5030"/><path d="M2.8 13.2 9.4 16.2 16 13.2 9.4 10.2z" fill="#a8733d"/>
+    <path d="M9.4 16.2v6.2" stroke="#3f2614" stroke-width="1"/><path d="M2.8 13.2 9.4 10.2 16 13.2v6.2L9.4 22.4 2.8 19.4z" fill="none" stroke="#f3d6ae" stroke-width=".9" stroke-linejoin="round"/>
+    <path d="M4.4 11.6C3.6 7.2 6.4 4.4 10.6 4.6 10.8 8.8 8.4 11.4 4.4 11.6z" fill="#5fae3e" stroke="#d9ffc8" stroke-width=".9" stroke-linejoin="round"/><path d="M4.6 11.4 9.4 6.6" stroke="#2c6a2a" stroke-width="1" stroke-linecap="round"/>
+    <path d="M17.4 2.4 21.6 7.8 19.4 16.4H15.4L13.2 7.8z" fill="#6a46b8" stroke="#f0e6ff" stroke-width="1" stroke-linejoin="round"/><path d="M17.4 2.4 15.8 7.8 17.4 16.4 19 7.8z" fill="#b99aff"/><path d="M17.4 2.4 13.2 7.8h2.6z" fill="#e6dbff"/>`, { dom: true });
 // サブ機: 上から見た小さな機体 (紫の灯)。HUD のサブ機の行・装備モーダルの切り替え
 defSVG("ui/sub", [0, 0, 24, 24], `<path d="M21 12 16.4 9.6 11 9.2 6.6 3.6 3.8 3 4.8 9.2 2.6 10.4V13.6L4.8 14.8 3.8 21 6.6 20.4 11 14.8 16.4 14.4z" fill="#33205a" stroke="#e4d4ff" stroke-width="1.1" stroke-linejoin="round"/>
     <path d="M20.4 12 16 10.2H6.4L4.6 12 6.4 13.8H16z" fill="#dce7f1"/><ellipse cx="13" cy="12" rx="2.6" ry="1.4" fill="#c79bff"/>`, { dom: true });

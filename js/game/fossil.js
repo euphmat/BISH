@@ -31,7 +31,6 @@ function fossilFound(i, x, y, now){
   const F = FOS_BY_KEY[sp];
   hitPunch(x, y, 0.5);
   panelDirty = true;
-  museumNew = true; museumDot();   // 図鑑のボタンの点 (ui/museum.js)
   if (museumOpen) renderMuseum();
   if (fosDone(sp)){
     showCallout("fossil", "fossil", F.name + " 復元できる", FOS_PARTS + "/" + FOS_PARTS);

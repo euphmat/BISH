@@ -25,31 +25,7 @@
   #main { position:absolute; inset:0; border-right:none; width:auto; height:auto; }
   #game { touch-action:none; cursor:default; }
 
-  /* ---- 上段 HUD: 見出し・Lv と経験値 / 耐久 / 積み荷 / 帰還計を小さめに縦に積む (積み荷の素材のアイコンは省く) ---- */
-  #hudTL { top:calc(6px + env(safe-area-inset-top)); left:calc(6px + env(safe-area-inset-left)); width:180px; gap:4px; padding:5px 8px 6px 6px; }
-  .hud-head { height:14px; }
-  .hud-name { font-size:8.5px; letter-spacing:.12em; }
-  .hud-frag { height:14px; padding:0 5px 0 2px; }
-  .hf-svg { width:11px; height:11px; }
-  .hud-frag b { font-size:10.5px; }
-  .g-ico.lv { height:23px; }
-  .g-ico.lv b { font-size:10px; }
-  .g-p { font-size:8px; }
-  .gauge { gap:5px; }
-  .g-ico { width:20px; height:20px; border-radius:5px; }
-  .g-svg { width:14px; height:14px; }
-  .g-head { margin-bottom:2px; }
-  .g-k { font-size:8px; letter-spacing:.1em; }
-  .g-v { font-size:13px; }
-  .g-max { font-size:8px; }
-  .g-mats { display:none; }
-  .g-track { height:7px; }
-  .hud-trip { height:20px; gap:4px; padding:0 7px 0 4px; }
-  .ht-svg { width:13px; height:13px; }
-  .ht-k { font-size:9px; letter-spacing:.04em; }
-  .g-note { font-size:8.5px; }
-  .gauge.cargo.risk .g-note { font-size:10px; }
-  #callout { top:calc(150px + env(safe-area-inset-top)); }
+  #callout { top:calc(14px + env(safe-area-inset-top)); }   /* (左上の HUD は廃止したので、上の端から) */
   .co-card { padding:7px 30px; gap:8px; }
   .co-t, .co-n { font-size:18px; }
   .co-svg { width:25px; height:25px; }
@@ -207,6 +183,11 @@
   .mmbtn .pt-dot { top:6px; right:7px; }
   .mmbtn .nw-dot { top:6px; right:7px; }
   .mmbtn .mm-ico { display:flex; opacity:1; }
+  .mtm { width:calc(100% - 20px); max-width:none; margin:0; padding:12px 12px calc(10px + env(safe-area-inset-bottom)); max-height:90dvh; border-radius:14px; }
+  .mtm-top { flex-direction:column; gap:6px; }
+  .mtm-sum { grid-template-columns:auto 1fr auto 1fr; }
+  .mt-grid { grid-template-columns:repeat(auto-fill, minmax(70px, 1fr)); gap:5px; }
+  .mt-art { width:32px; height:32px; }
   .museum-card { width:auto; max-width:none; margin:0 14px; padding:16px 16px calc(10px + env(safe-area-inset-bottom)); max-height:88dvh; border-radius:14px; }
   .news-card { width:auto; max-width:none; margin:0 14px; padding:16px 16px calc(8px + env(safe-area-inset-bottom)); max-height:88dvh; border-radius:14px; }
 
@@ -236,7 +217,7 @@
   #mBtns { right:calc(134px + env(safe-area-inset-right)); bottom:calc(10px + env(safe-area-inset-bottom)); }
   .mbtn { width:50px; height:44px; }
   #mMenu { flex-direction:row; gap:5px; bottom:calc(10px + env(safe-area-inset-bottom)); left:calc(10px + env(safe-area-inset-left)); }
-  .mmbtn { width:44px; height:48px; border-radius:12px; }   /* 5 つ並べても (図鑑を足した)、真ん中の帰還の集計のカードに届かない */
+  .mmbtn { width:44px; height:48px; border-radius:12px; }   /* 5 つ並べても (素材を足した)、真ん中の帰還の集計のカードに届かない */
   .mmbtn svg { width:20px; height:20px; }
   #mapFrame { width:76px; height:76px; bottom:calc(128px + env(safe-area-inset-bottom)); }
   #titleArt { width:min(300px, 60%); }
@@ -249,7 +230,6 @@
   .uw { font-size:11px; gap:3px; }
   .pt-cap { gap:2px; }
   .pt-name { font-size:9px; }
-  #hudTL { width:164px; }
   #stickBase { width:118px; height:118px; }
 }
 

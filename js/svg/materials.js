@@ -258,5 +258,47 @@ const MAT_ICONS = {
     <ellipse cx="24" cy="24" rx="17.6" ry="5.2" fill="none" stroke="#ffe7a0" stroke-width="1.2" transform="rotate(-24 24 24)" opacity=".8"/>
     <path d="M17 25 C19 20 23 18 28 18.6 M21 30.4 C25 28.6 28.4 26 30.6 22" stroke="#fffbe8" stroke-width="1" fill="none" stroke-linecap="round" opacity=".8"/>
     ${SV.shine("M15.4 19.6 C16.6 15.6 19.6 13.2 23.4 12.6", 1.8, 0.95)}`,
+
+  /* ===== 古代の遺跡 (はじまりの星の飾りの素材) ===== */
+  // 古代石: 白い切り石の塊。互い違いの目地・丸い紋の彫り・上に苔と小さな花・右の面に垂れる蔦
+  ruin: MAT_CUBE({ top: ["#fbf4e2", "#ddd2b8"], left: ["#e6dbc0", "#b9ab8b"], right: ["#c9bb9a", "#908163"], line: "#5a4e38" },
+    `<defs>${SV.face("mo", 9, 24, "#b8ec8c", "#68a850", "#3a6e2c")}</defs>
+     <g stroke="#8c7d5e" stroke-width=".9" fill="none" stroke-linecap="round" opacity=".85">
+       <path d="M8.5 24.1 L24 31.9 L39.5 24.1 M16.2 19.7 V28 M12 25.9 V34.2 M20 29.9 V38.2 M31.8 19.7 V28 M28 29.9 V38.2 M36 25.9 V34.2"/>
+     </g>
+     <ellipse cx="15.6" cy="31" rx="2.6" ry="3.1" transform="rotate(-27 15.6 31)" fill="none" stroke="#7a6a4a" stroke-width="1.1"/>
+     <path d="M8.5 15.8 L17.6 11.2 C20.6 12.6 20.2 14.8 23.2 16.2 C21.4 18 17.6 17.4 15.4 19 C14 21.4 12.6 23.2 11.2 22.2 C10.6 20.2 9.4 18.8 8.5 17.8Z" fill="url(#$mo)" stroke="#2c5a20" stroke-width=".8"/>
+     <circle cx="14.2" cy="14.8" r="1.3" fill="#ff9ec6"/><circle cx="14.2" cy="14.8" r=".5" fill="#ffe680"/>
+     <path d="M34.6 18.4 C33.2 21.6 35.6 24 34.2 27.4 C33.4 29.4 34.4 31 33.8 33" stroke="#2f7a3c" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+     <g fill="#5cbf68" stroke="#25602e" stroke-width=".6"><ellipse cx="32.4" cy="22.6" rx="1.8" ry="1.2"/><ellipse cx="35.8" cy="27.4" rx="1.8" ry="1.2"/><ellipse cx="32.6" cy="31.4" rx="1.6" ry="1.1"/></g>`),
+
+  // 蔦: 上の枝から垂れる蔓に、左右互い違いのハート形の葉と巻きひげ
+  vine: `<defs>${SV.face("v", 6, 40, "#a8ec84", "#4cb06a", "#246a38")}${SV.face("v2", 6, 40, "#8ed874", "#3a9a58", "#1c5a2e")}</defs>
+    ${SV.ground(12, 0.25)}
+    <path d="M9 6.4 C16 4.6 30 4.4 39 6.8" stroke="#6b4428" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+    <path d="M22 6 C17 12 27 17 22 23 C18 28 26 33 23 41" stroke="#2f7a3c" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    <path d="M30 6.2 C33 10 29.6 13.4 32 16.6 C33.4 18.6 35.6 18.4 35.6 16.4" stroke="#2f7a3c" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+    <g stroke="#1d5228" stroke-width=".9" stroke-linejoin="round">
+      <path transform="translate(20.6 11) rotate(-40)" d="M0 0 C-4.6 -4.2 -9.4 0.2 -6.2 4.6 C-4.4 7 -1.4 7.6 0 9.4 C1.4 7.6 4.4 7 6.2 4.6 C9.4 0.2 4.6 -4.2 0 0Z" fill="url(#$v)"/>
+      <path transform="translate(24.4 18.4) rotate(38)" d="M0 0 C-4.2 -3.8 -8.6 0.2 -5.6 4.2 C-4 6.4 -1.2 7 0 8.6 C1.2 7 4 6.4 5.6 4.2 C8.6 0.2 4.2 -3.8 0 0Z" fill="url(#$v2)"/>
+      <path transform="translate(20.4 27) rotate(-44)" d="M0 0 C-4.4 -4 -9 0.2 -5.9 4.4 C-4.2 6.7 -1.3 7.3 0 9 C1.3 7.3 4.2 6.7 5.9 4.4 C9 0.2 4.4 -4 0 0Z" fill="url(#$v)"/>
+      <path transform="translate(24.6 33.8) rotate(34)" d="M0 0 C-3.6 -3.3 -7.4 0.2 -4.8 3.6 C-3.4 5.5 -1 6 0 7.4 C1 6 3.4 5.5 4.8 3.6 C7.4 0.2 3.6 -3.3 0 0Z" fill="url(#$v2)"/>
+    </g>
+    <g stroke="#d4ffb4" stroke-width=".8" fill="none" stroke-linecap="round" opacity=".75"><path d="M17.8 12.6 L14.6 15.4 M22.6 22.4 L26 24.2 M17.6 28.6 L14.4 31.4"/></g>
+    <circle cx="27.6" cy="29.4" r="1.5" fill="#ffb0d0" stroke="#c0507e" stroke-width=".5"/><circle cx="27.6" cy="29.4" r=".55" fill="#ffe680"/>`,
+
+  // 虹晶: 虹色の大きな結晶の群れ (桃 → 藤 → 空 → 薄荷)。白い稜線ときらめき
+  iris: `${MAT_HALO("175,205,255", 23)}
+    <defs>${SV.lin("a", 18, 4, 30, 42, [[0, "#fff4fb"], [0.25, "#ffb0de"], [0.5, "#c8b0ff"], [0.75, "#96ceff"], [1, "#5a8ad8"]])}
+      ${SV.lin("b", 8, 12, 18, 42, [[0, "#f4faff"], [0.4, "#9ef0de"], [0.75, "#8ab8ff"], [1, "#4a62b8"]])}
+      ${SV.lin("c", 31, 16, 41, 42, [[0, "#fffaf0"], [0.4, "#ffe2a8"], [0.75, "#ffa8d4"], [1, "#9a5ab8"]])}</defs>
+    ${SV.ground(14, 0.3)}
+    <g stroke="#3a3a8a" stroke-width="1.1" stroke-linejoin="round">
+      <path d="M12.4 41 L7.2 28 L10.6 15.4 L17 26.6 Z" fill="url(#$b)"/>
+      <path d="M35.6 41 L31 30 L37.4 18.6 L41.2 29.4 Z" fill="url(#$c)"/>
+      <path d="M23.6 41 L17 21.4 L25 4.6 L31 22 Z" fill="url(#$a)"/>
+    </g>
+    <path d="M25 4.6 L31 22 L23.6 41 Z" fill="#ffffff" opacity=".24"/><path d="M10.6 15.4 L17 26.6 L12.4 41Z M37.4 18.6 L41.2 29.4 L35.6 41Z" fill="#ffffff" opacity=".18"/>
+    ${SV.shine("M22.6 11 L20.2 18.6", 1.4, 0.95)}<path d="M33 9 L33.8 11.2 L36 12 L33.8 12.8 L33 15 L32.2 12.8 L30 12 L32.2 11.2Z" fill="#fff"/><circle cx="12.6" cy="20.4" r="1" fill="#fff"/>`,
 };
 for (const key in MAT_ICONS) defSVG("mat/" + key, MAT_VB, MAT_ICONS[key], { dom: true });

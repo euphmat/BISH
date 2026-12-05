@@ -5,8 +5,7 @@
    自機と同じ大きさ・同じ描き方 (影 → 2基の噴射炎 → 機体 → 装備)。機体と炎の絵は紫 (svg/ship.js の ship/sub・ship/sub_flame)。
    装備は render/art.js の EQUIP_ART[キー].draw(…, s.ship) をそのまま使う (回転などはサブ機の武器の状態から)。
    ボット・ボムは render/draw.js の drawEquipWorld がまとめて描く。
-   基地の外にいる間は、機体の下に小さな耐久 (緑) と積み荷 (金) のゲージ。救難のときは赤い輪
-   優先採掘 (サブ機のスキル) で素材を追いかけている間は、ゲージの左にその素材のアイコン (飛び散る素材と同じ焼いた絵: render/drops.js の dropArt)
+   まわりの耐久と積み荷の弧・数・優先採掘の素材のアイコンは、自機と同じ計器 (render/ship-gauge.js の drawSubGauges)。救難のときは赤い輪
    絵は初めて描くときに焼く。画面の外なら何もしない
    ========================================================= */
 
@@ -45,21 +44,4 @@ function drawOneSub(s, now){
     if (a && a.draw) a.draw(SLOTS[slot], S, now, s.ship);
   }
   uaEnd();
-  // 耐久と積み荷の小さなゲージ (基地の外にいる間)
-  if (!s.out && !rescue) return;
-  const w = 30 * S, h = Math.max(2, 2.6 * S), x = sx - w / 2, y = sy + 20 * S, hp = s.S.hp / subMaxHp(), cg = s.n / subCap();
-  ctx.globalAlpha = 0.85;
-  ctx.fillStyle = "#05070c"; ctx.fillRect(x - 1, y - 1, w + 2, h * 2 + 3);
-  ctx.fillStyle = hp < 0.25 ? "#ff5a4d" : "#57e39a"; ctx.fillRect(x, y, w * hp, h);
-  ctx.fillStyle = "#ffc83d"; ctx.fillRect(x, y + h + 1, w * cg, h);
-  ctx.globalAlpha = 1;
-  if (s.hunt && !rescue){   // 優先採掘: 追いかけている素材
-    const A = dropArt[s.hunt] || (dropArt[s.hunt] = svgBake("mat/" + MATS[s.hunt].key, 2.5));
-    if (A.ready){
-      const iw = 15 * S * (1 + 0.06 * Math.sin(now / 260 + s.k)), ih = iw * A.h / A.w, need = iw / A.w * DPR;
-      let q = A.sc.length - 1;
-      while (q > 0 && A.sc[q] < need) q--;   // (ちょうどよい大きさの版)
-      ctx.drawImage(A.lv[q], x - iw - 2, y + h + 0.5 - ih / 2, iw, ih);
-    }
-  }
 }

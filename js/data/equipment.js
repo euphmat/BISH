@@ -225,8 +225,8 @@ const EQUIPS = {
     slot: "bot", kind: "bot", art: "equip/bot_flower",
     name: "フラワーボット",
     desc: "花びらで作った小さなボット。遠くに散らばった素材まで飛んで行って吸い込み、自機へ送り届ける。",
-    grab: lvTable(240, 480), suck: 36, grabMul: 100, speed: 430,
-    awake: { name: "回収範囲", key: "grabMul", per: 10, unit: "%" },   // 覚醒 10 で 200% (Lv100 で 960 = 40 ブロック・吸い込む範囲 72)
+    grab: lvTable(480, 960), suck: 36, grabMul: 100, speed: 560,   // (回収範囲はユーザーの指示で 2 倍に: 240〜480 → 480〜960。遠くまで行くので少し速く)
+    awake: { name: "回収範囲", key: "grabMul", per: 10, unit: "%" },   // 覚醒 10 で 200% (Lv100 で 1,920 = 80 ブロック・吸い込む範囲 72)
     cost: { flower: 200 },
     up: rampCost(99, { flower: [2, 7], water: [14, 41] }),   // 花と水 (花に水をやる。花は星に少ないので、水で量を出す)
   },
@@ -246,7 +246,7 @@ const EQUIPS = {
     muzzles: [[27, 0]],
     awake: { name: "貫通", key: "pierce", per: 1, unit: "個" },
     cost: { ice: 220 },
-    up: rampCost(99, { ice: [2, 4] }),   // 氷だけ (雪の山脈の氷の柱と凍った湖)
+    up: rampCost(99, { ice: [2, 4] }),   // 氷だけ (虹晶の雪嶺の氷の柱と凍った湖)
   },
   /* コーラルブーメラン (サブウェポン): 両翼から珊瑚のブーメランを投げる (game/throw.js)。外へふくらみながら reach まで飛び、船へ戻って来る。
      ブロックを突き抜け、飛んでいる間 1 秒に tick 回、半径 radius に触れたブロック全部に当てる (行きと帰りの 2 回通る)。**帰りは威力 backMul 倍**。hits = 1 回投げて当たる数の目安 (掘る力)
@@ -274,7 +274,7 @@ const EQUIPS = {
     muzzles: [[8.5, -11], [8.5, 11]],
     awake: { name: "大きさ・時間", key: "radius", per: 1.2, pct: true, key2: "roll", per2: 0.15, unit2: "秒" },   // 覚醒 10 で 大きさ 220%・4 秒
     cost: { snow: 260 },
-    up: rampCost(99, { snow: [2, 4] }),   // 雪だけ (雪の山脈)
+    up: rampCost(99, { snow: [2, 4] }),   // 雪だけ (虹晶の雪嶺)
   },
   /* ワームボット (ボット): 土にもぐる小さなミミズ (game/worm.js)。持ち主から range 以内のブロックへ、体をくねらせて突っ込み、ブロックの中を掘り進む。
      頭と体の節が、それぞれ下にあるブロックに 1 秒に hz 回かみつく (節が多いほど、いっぺんにたくさん掘る)。ボットなので耐久は使わない
@@ -283,10 +283,10 @@ const EQUIPS = {
     slot: "bot", kind: "bot", popKind: "worm", art: "equip/bot_worm",
     name: "ワームボット",
     desc: "腐葉土で育った、機械のミミズ。ブロックの中へもぐり込み、体じゅうでかじって進む。",
-    dmg: lvTable(1, 100), hz: 4, range: 150, speed: 170, worm: true, segs: 4,
+    dmg: lvTable(1, 100), hz: 4, range: 300, speed: 220, worm: true, segs: 4,   // (探す範囲はユーザーの指示で 2 倍に: 150 → 300。遠くまで行くので少し速く)
     awake: { name: "体の節", key: "segs", per: 1, unit: "節" },
     cost: { humus: 240 },
-    up: rampCost(99, { humus: [2, 4] }),   // 腐葉土だけ (大樹の森と湿原)
+    up: rampCost(99, { humus: [2, 4] }),   // 腐葉土だけ (世界樹の森と湿原)
   },
   /* フルーツボム (ボム): 土爆弾と同じようにまき (game/bomb.js)、はじけると種が seeds 個、外へ飛び散る。
      種は跳ねるように落ちてブロックに当たり、半径 seedR に 威力 × seedPct ÷ 100 (1 以上) を 1 回当ててはじける。覚醒すると種が 1 つ増える。強化は果実だけ */
@@ -298,7 +298,7 @@ const EQUIPS = {
     seeds: 3, seedR: 11, seedPct: 60, seedRange: 190,
     awake: { name: "種", key: "seeds", per: 1, unit: "個" },   // 覚醒 10 で 13 個
     cost: { fruit: 270 },
-    up: rampCost(99, { fruit: [2, 4] }),   // 果実だけ (大樹の森と林の木)
+    up: rampCost(99, { fruit: [2, 4] }),   // 果実だけ (世界樹の森と遺跡の林の木の茂み・実のなる茂み・浜のヤシ)
   },
 
   /* ---------- 化石ボット (ユーザーの指示: 化石を十分集めると、古代の生き物がボットとしてよみがえる。見た目にこだわり、ボットごとにユニークな機能) ----------

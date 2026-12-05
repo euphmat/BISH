@@ -32,8 +32,8 @@ kbd { font-family:var(--mono); font-size:10px; border:1px solid var(--line-2); b
   border:1px solid var(--line); border-radius:4px;
   box-shadow:0 6px 24px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.05);
 }
-.eqm.plate, .cgm.plate, .settings-card.plate { -webkit-backdrop-filter:blur(4px); backdrop-filter:blur(4px); }
-#hudTL.plate, #mapFrame.plate { background:linear-gradient(180deg, rgba(12,26,38,.9), rgba(6,14,22,.84)); }
+.eqm.plate, .cgm.plate, .mtm.plate, .settings-card.plate { -webkit-backdrop-filter:blur(4px); backdrop-filter:blur(4px); }
+#mapFrame.plate { background:linear-gradient(180deg, rgba(12,26,38,.9), rgba(6,14,22,.84)); }
 .plate::before, .plate::after {
   content:""; position:absolute; width:9px; height:9px; pointer-events:none; border:0 solid var(--cyan); opacity:.9;
 }
@@ -44,123 +44,12 @@ kbd { font-family:var(--mono); font-size:10px; border:1px solid var(--line-2); b
 #main { flex:1 1 auto; min-width:0; position:relative; overflow:hidden; border-right:1px solid var(--line); }
 #game { display:block; width:100%; height:100%; background:#000; cursor:crosshair; }
 
-/* ---------- 左上: 見出し (名前・フラグメント) / Lv と経験値 / 耐久 / 積み荷 (ui/hud.js) ----------
-   3 つのゲージは同じ形 (左にアイコン、上に名前と大きい数字、下に目盛りの付いたバー)。コンパクトに。
-   危ない (r1 = そろそろ帰る頃 / r2 = 危ない) と板の縁が光る。いちばん下は帰還計 (いまの様子) */
-#hudTL {
-  position:absolute; top:12px; left:12px; z-index:3; width:244px; display:flex; flex-direction:column; gap:6px;
-  padding:7px 10px 9px 8px; transition:border-color .3s, box-shadow .3s;
-}
-/* 見出し: 機体の名前 (左) と、持っているフラグメント (右) */
-.hud-head { display:flex; align-items:center; gap:6px; height:16px; }
-.hud-name { font-size:10px; font-weight:700; letter-spacing:.2em; color:var(--dim); }
-.hud-frag { margin-left:auto; display:flex; align-items:center; gap:3px; padding:0 6px 0 3px; height:16px; border-radius:8px;
-  border:1px solid rgba(199,155,255,.4); background:linear-gradient(90deg, rgba(185,154,255,.2), rgba(185,154,255,.05)); }
-.hf-ico { display:flex; }
-.hf-svg { width:13px; height:13px; display:block; filter:drop-shadow(0 0 3px rgba(185,154,255,.7)); }
-.hud-frag b { font-size:12px; font-weight:800; color:#e4d4ff; font-variant-numeric:tabular-nums; text-shadow:0 0 6px rgba(185,154,255,.6); }
-.hud-frag.bump { animation:fragBump .35s ease-out; }
-@keyframes fragBump { 0% { transform:scale(1.18); border-color:#e4d4ff; box-shadow:0 0 10px rgba(185,154,255,.8); } 100% { transform:scale(1); } }
-
-.gauge { display:flex; align-items:center; gap:7px; }
-.g-ico {
-  width:24px; height:24px; flex:none; display:flex; align-items:center; justify-content:center; border-radius:6px;
-  background:radial-gradient(circle at 50% 40%, rgba(255,255,255,.08), rgba(0,0,0,.3)); border:1px solid rgba(255,255,255,.12);
-}
-.g-svg { width:17px; height:17px; display:block; }
-/* Lv: アイコンの枠に六角形と数字 */
-.g-ico.lv { position:relative; background:none; border:none; border-radius:0; height:27px; }
-.g-ico.lv svg { position:absolute; inset:0; width:100%; height:100%; filter:drop-shadow(0 0 4px rgba(125,249,255,.35)); }
-.g-ico.lv b { position:relative; font-size:12px; line-height:1; font-variant-numeric:tabular-nums; color:#fff; text-shadow:0 0 6px rgba(125,249,255,.7); }
-.g-main { flex:1; min-width:0; }
-.g-head { display:flex; align-items:baseline; gap:4px; line-height:1; margin-bottom:3px; }
-.g-k { font-size:9.5px; font-weight:700; letter-spacing:.16em; color:var(--dim); }
-.g-p { font-family:var(--mono); font-size:9.5px; font-weight:700; color:var(--cyan); text-shadow:0 0 6px rgba(125,249,255,.6); }
-.g-v { margin-left:auto; font-size:16px; font-weight:800; color:#fff; font-variant-numeric:tabular-nums; letter-spacing:.02em; }
-.g-deep { font-family:var(--mono); font-size:10px; font-weight:800; color:var(--warn); font-variant-numeric:tabular-nums; }
-.g-max { font-family:var(--mono); font-size:9.5px; color:var(--mute); font-variant-numeric:tabular-nums; }
-.g-mats { display:flex; gap:1px; margin-left:3px; align-self:center; }
-.g-mat { width:14px; height:14px; display:block; }
-.g-track { position:relative; display:flex; height:9px; border-radius:3px; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.16); }
-.g-track > i { display:block; flex:none; height:100%; width:0; border-radius:2px; transition:width .25s linear; }
-.g-track::after {   /* 目盛り (10分割) */
-  content:""; position:absolute; inset:0; pointer-events:none; border-radius:2px;
-  background:repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(0,0,0,.5) calc(10% - 1px) 10%);
-}
-/* 経験値: シアン。入った分 (実線) + 積み荷の分 = 帰れば入る (斜線) */
-.gauge.xp .g-track > i { border-radius:0; }
-.gauge.xp .g-track > i:first-child { border-radius:2px 0 0 2px; background:linear-gradient(180deg, #d6fdff, #3fb8e0 55%, #1a5f86); box-shadow:0 0 10px rgba(125,249,255,.45); }
-.gauge.xp .g-track > i.pend { background:repeating-linear-gradient(-45deg, rgba(125,249,255,.6) 0 3px, rgba(125,249,255,.16) 3px 6px); }
-/* 耐久: 緑。そろそろ帰る頃は黄、危ないときは赤く脈打ち、尽きたら赤く点滅。修復中は光が流れる */
-.gauge.hp .g-track > i { background:linear-gradient(180deg, #b6ffd2, #3fcf7e 55%, #1e8a4c); box-shadow:0 0 10px rgba(87,227,154,.5); }
-.gauge.hp.low .g-track > i { background:linear-gradient(180deg, #ffe9a8, #e8a21c 55%, #9a5e10); box-shadow:0 0 10px rgba(255,200,61,.55); }
-.gauge.hp.low .g-v { color:var(--warn); }
-.gauge.hp.crit .g-track > i { background:linear-gradient(180deg, #ffc2b8, #ff5a4d 55%, #9a1e14); box-shadow:0 0 12px rgba(255,90,74,.8); animation:gaugeAlarm .6s ease-in-out infinite alternate; }
-.gauge.hp.crit .g-v, .gauge.hp.empty .g-v { color:var(--bad); }
-.gauge.hp.crit .g-track, .gauge.hp.empty .g-track { border-color:rgba(255,106,90,.8); }
-.gauge.hp.empty .g-k, .gauge.hp.empty .g-v { animation:hpBlink .9s steps(2, jump-none) infinite; }
-.gauge.hp.charge .g-track > i { background:linear-gradient(90deg, #1e8a4c, #3fcf7e 40%, #d8ffe8 50%, #3fcf7e 60%, #1e8a4c) 0 0 / 200% 100%; animation:gaugeFlow 1.1s linear infinite; }
-@keyframes gaugeAlarm { from { opacity:.65; } to { opacity:1; } }
-@keyframes gaugeFlow { from { background-position:100% 0; } to { background-position:-100% 0; } }
-@keyframes hpBlink { 50% { opacity:.25; } }
-/* 減った分: 白い帯が遅れて縮む (現在の値の後ろから続く) */
-.gauge.hp .g-track > i { position:relative; z-index:1; }
-.gauge.hp .g-track::after { z-index:2; }
-.gauge.hp .g-track > i.g-ghost { position:absolute; left:0; top:0; z-index:0; background:#fff; opacity:.75; box-shadow:0 0 8px rgba(255,255,255,.6); animation:none; }
-/* 帰りに要る分: 赤い斜線の帯 (ここを切ったら帰れない) */
-.g-need { position:absolute; left:0; top:0; bottom:0; width:0; z-index:2; border-radius:2px 0 0 2px; transition:width .25s linear;
-  background:repeating-linear-gradient(-45deg, rgba(120,10,4,.62) 0 3px, rgba(255,106,90,.18) 3px 6px); }
-.g-need[hidden], .g-lose[hidden] { display:none; }
-/* 減り方の矢じり: 時間だけ 1・掘る 2・高速移動 3 */
-.g-drain { display:flex; gap:1px; align-self:center; height:7px; }
-.g-drain i { width:5px; height:7px; background:#fff; opacity:.13; clip-path:polygon(0 50%, 55% 0, 100% 0, 45% 50%, 100% 100%, 55% 100%); }
-.g-drain.d1 i:nth-child(3), .g-drain.d2 i:nth-child(2), .g-drain.d3 i:nth-child(1) { animation:drainFlow .9s ease-in-out infinite; }
-.g-drain.d1 i { background:var(--hp); } .g-drain.d2 i { background:var(--warn); } .g-drain.d3 i { background:var(--bad); }
-.g-drain.d1 i:nth-child(2) { animation-delay:.15s; } .g-drain.d1 i:nth-child(1) { animation-delay:.3s; }
-.g-drain.d2 i { animation-duration:.6s; } .g-drain.d3 i { animation-duration:.4s; }
-@keyframes drainFlow { 0%, 100% { opacity:.35; } 40% { opacity:1; } }
-/* 積み荷: 積んでいる素材の色を並べる (つやを重ねる)。80% で琥珀、満載は金色に光る */
-.gauge.cargo .g-track { overflow:hidden; }
-.gauge.cargo .g-track > i { border-radius:0; box-shadow:inset -1px 0 0 rgba(0,0,0,.55);
-  background-color:#93a9ba; background-image:linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.08) 45%, rgba(0,0,0,.35)); }
-.g-note { font-size:10px; font-weight:800; letter-spacing:.04em; color:var(--warn); font-variant-numeric:tabular-nums; white-space:nowrap; }
-.gauge.cargo.near .g-track { border-color:rgba(255,200,61,.75); box-shadow:0 0 8px rgba(255,200,61,.3); }
-.gauge.cargo.near .g-v { color:var(--warn); }
-.gauge.cargo.full .g-track { border-color:var(--gold); animation:fullGlow 1.2s ease-in-out infinite alternate; }
-.gauge.cargo.full .g-v { color:var(--gold); }
-.gauge.cargo.full .g-note { color:#2a1d00; background:linear-gradient(180deg, #fff3b0, var(--gold)); border-radius:3px; padding:1px 5px; }
-.gauge.cargo.full .g-ico { border-color:var(--gold); box-shadow:0 0 10px rgba(255,214,10,.5); }
-.gauge.cargo.near .g-mat, .gauge.cargo.full .g-mat, .gauge.cargo.risk .g-mat { display:none; }   /* 札を出す間は、色のバーだけにする */
-@keyframes fullGlow { from { box-shadow:0 0 5px rgba(255,214,10,.4); } to { box-shadow:0 0 15px rgba(255,214,10,.95); } }
-/* 耐久切れで落とす分: 赤い斜線 */
-.g-lose { position:absolute; top:0; bottom:0; width:0; z-index:2; border-left:1px solid #ffd0c8;
-  background:repeating-linear-gradient(-45deg, rgba(255,60,44,.88) 0 4px, rgba(70,6,2,.8) 4px 8px); animation:gaugeAlarm .6s ease-in-out infinite alternate; }
-.gauge.cargo.risk .g-track { border-color:rgba(255,106,90,.8); animation:none; box-shadow:0 0 10px rgba(255,90,74,.35); }
-.gauge.cargo.risk .g-note { color:#ff8a7a; background:none; padding:0; font-size:12px; text-shadow:0 0 8px rgba(255,90,74,.7); }
-
-/* 帰還計: アイコンと状態。角を落とした板。状態で色が変わる (--tc) */
-.hud-trip {
-  --tc:#57e39a; position:relative; display:flex; align-items:center; gap:6px; height:25px; padding:0 9px 0 6px; cursor:pointer; color:#eafff4;
-  background:linear-gradient(90deg, color-mix(in srgb, var(--tc) 30%, transparent), color-mix(in srgb, var(--tc) 7%, transparent) 70%);
-  border-left:3px solid var(--tc); clip-path:polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%); transition:background .3s, border-color .3s;
-}
-.ht-ico { display:flex; }
-.ht-svg { width:16px; height:16px; display:block; }
-.ht-k { font-size:10.5px; font-weight:800; letter-spacing:.1em; white-space:nowrap; text-shadow:0 1px 2px #000; }
-.hud-trip.t-r1 { --tc:#ffc83d; }
-.hud-trip.t-r2, .hud-trip.t-sos { --tc:#ff5a4d; animation:tripAlarm .55s ease-in-out infinite alternate; }
-.hud-trip.t-full { --tc:#ffd60a; }
-.hud-trip.t-dock, .hud-trip.t-ready { --tc:#7df9ff; }
-@keyframes tripAlarm { from { filter:brightness(.8); } to { filter:brightness(1.35); } }
-#hudTL.r1 { border-color:rgba(255,200,61,.6); }
-#hudTL.r2 { border-color:rgba(255,106,90,.9); box-shadow:0 0 24px rgba(255,90,74,.4), 0 6px 24px rgba(0,0,0,.45); }
-#hudTL.r2::before, #hudTL.r2::after { border-color:var(--bad); }
-
 /* 画面の縁の光 (そろそろ帰る頃 = 黄・危ない = 赤く脈打つ (鼓動)・救難 = 赤)。まん中は暗くしない */
 #riskEdge { position:absolute; inset:0; z-index:2; pointer-events:none; opacity:0; transition:opacity .5s; }
 #riskEdge.r1 { opacity:1; background:radial-gradient(ellipse at center, transparent 66%, rgba(255,190,50,.17) 100%); box-shadow:inset 0 0 0 1px rgba(255,200,61,.35); }
 #riskEdge.r2 { opacity:1; background:radial-gradient(ellipse at center, transparent 54%, rgba(255,40,20,.4) 100%); box-shadow:inset 0 0 0 2px rgba(255,90,74,.6); animation:edgeBeat 1.1s ease-out infinite; }
 body.rescuing #riskEdge { opacity:1; background:radial-gradient(ellipse at center, transparent 40%, rgba(255,30,10,.55) 100%); animation:none; }
+@keyframes hpBlink { 50% { opacity:.25; } }
 @keyframes edgeBeat { 0% { opacity:.45; } 12% { opacity:1; } 26% { opacity:.6; } 38% { opacity:.95; } 100% { opacity:.45; } }
 
 /* ---------- 節目の知らせ (上のまん中に 2 秒。ui/callout.js) ---------- */
@@ -586,11 +475,6 @@ body.rescuing #riskEdge { opacity:1; background:radial-gradient(ellipse at cente
 .eqs-svg { width:20px; height:20px; display:block; }
 .eqs-mat { width:20px; height:20px; display:block; }
 .eqs-none { width:6px; height:6px; margin:0 7px; border-radius:50%; background:rgba(199,155,255,.4); }
-/* HUD の積み荷のゲージ・警告の帯は押せる (積み荷の画面が開く) */
-#cargoBar, #hudTrip { cursor:pointer; }
-#cargoBar:hover .g-ico { border-color:rgba(255,200,61,.6); box-shadow:0 0 10px rgba(255,200,61,.3); }
-.g-skip { display:flex; align-items:center; gap:1px; margin-left:2px; font-size:10px; color:#ff8a7a; font-variant-numeric:tabular-nums; }
-.g-ssvg { width:12px; height:12px; display:block; }
 
 /* ---------- 強化 (ui/panel.js。強化したときの演出は ui/upgrade-fx.js) ----------
    色の意味: シアン = 選んでいる / 金 = いま強化できる・レベル / 薄い金 = 帰れば強化できる / 紫 = フラグメント・サブ機
@@ -949,9 +833,6 @@ svg.unk { filter:brightness(0) drop-shadow(0 0 1.4px rgba(199,155,255,.95)); }
 
 /* ===== サブ機・フラグメント (game/sub.js・game/crystal.js) ===== */
 /* HUD のサブ機の行 (4 機まで。2 列に並べる。1 機だけなら 1 列): 番号・様子・耐久 (緑)・積み荷 (金) */
-.sub-rows { display:grid; grid-template-columns:1fr 1fr; gap:3px; }
-.sub-rows.one { grid-template-columns:1fr; }
-.sub-rows[hidden] { display:none; }
 .sr-n { font-style:normal; font-size:9px; font-weight:800; color:#c79bff; margin-left:-4px; min-width:.6em; }
 .sub-row { display:flex; align-items:center; gap:6px; padding:3px 6px 3px 3px; border-radius:5px; cursor:pointer;
   border:1px solid rgba(199,155,255,.35); background:linear-gradient(90deg, rgba(199,155,255,.12), rgba(199,155,255,.03)); }
@@ -985,11 +866,55 @@ svg.unk { filter:brightness(0) drop-shadow(0 0 1.4px rgba(199,155,255,.95)); }
 .eqw.on:not([data-who="main"]) { background:rgba(199,155,255,.18); box-shadow:inset 0 0 0 1px rgba(199,155,255,.55); }
 .eqw-svg { width:26px; height:26px; display:block; }
 
+/* ---------- 素材の画面 (ui/mats-modal.js): フラグメントと合計の帯・まとまりごとの素材のタイル ---------- */
+#matsOverlay { position:absolute; inset:0; z-index:55; display:flex; align-items:center; justify-content:center; background:rgba(0,4,8,.74); -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px); }
+#matsOverlay[hidden] { display:none; }
+.mtm { width:min(640px, 94%); max-height:92dvh; padding:14px 16px 14px; display:flex; flex-direction:column; gap:10px; animation:eqmIn .18s ease-out; }
+.mtm > * { flex:none; }
+.mtm-head { display:flex; align-items:center; gap:10px; }
+.mtm-ico { width:30px; height:30px; flex:none; }
+.mtm-svg { width:100%; height:100%; display:block; filter:drop-shadow(0 0 6px rgba(185,154,255,.35)); }
+.mtm-head h3 { font-size:16px; letter-spacing:.3em; }
+#mtmCargo { display:flex; }
+/* 上の帯: フラグメント (紫・大きく) と、倉庫の合計・積み荷 */
+.mtm-top { display:flex; align-items:stretch; gap:8px; }
+.mtm-frag { flex:1.1; display:flex; align-items:center; gap:8px; padding:6px 12px 6px 8px; border-radius:10px; min-width:0;
+  border:1px solid rgba(199,155,255,.45); background:radial-gradient(circle at 12% 50%, rgba(185,154,255,.32), transparent 55%), linear-gradient(90deg, rgba(60,36,110,.55), rgba(20,12,40,.4)); }
+.mtm-fico { width:30px; height:30px; flex:none; }
+.mtm-fsvg { width:100%; height:100%; display:block; filter:drop-shadow(0 0 6px rgba(185,154,255,.8)); }
+.mtm-fk { font-size:10.5px; font-weight:700; letter-spacing:.14em; color:#cbb6f2; }
+.mtm-frag b { margin-left:auto; font-size:22px; font-weight:800; color:#f1e8ff; font-variant-numeric:tabular-nums; text-shadow:0 0 10px rgba(185,154,255,.7); }
+.mtm-sum { flex:1; display:grid; grid-template-columns:auto 1fr; align-items:baseline; gap:2px 10px; padding:6px 12px; border-radius:10px;
+  border:1px solid rgba(255,255,255,.1); background:linear-gradient(180deg, #0e1923, #070d13); }
+.mtm-sk { font-size:10px; font-weight:700; letter-spacing:.14em; color:var(--dim); }
+.mtm-sum b { justify-self:end; font-size:14px; font-weight:800; color:#fff; font-variant-numeric:tabular-nums; }
+/* まとまりごとのタイル */
+.mtm-body { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; display:flex; flex-direction:column; gap:10px; padding:2px 2px 4px; }
+.mt-head { display:flex; align-items:baseline; gap:8px; margin:0 2px 5px; padding-bottom:3px; border-bottom:1px solid rgba(255,255,255,.08); }
+.mt-head span { font-size:11px; font-weight:800; letter-spacing:.2em; color:#cfe0ec; }
+.mt-head b { margin-left:auto; font-family:var(--mono); font-size:10px; color:var(--mute); font-variant-numeric:tabular-nums; }
+.mt-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(84px, 1fr)); gap:6px; }
+.mt-tile {
+  --mc:#7d8a96; position:relative; display:flex; flex-direction:column; align-items:center; padding:7px 3px 6px; border-radius:8px;
+  border:1px solid color-mix(in srgb, var(--mc) 34%, rgba(255,255,255,.06));
+  background:radial-gradient(circle at 50% 34%, color-mix(in srgb, var(--mc) 28%, transparent), transparent 62%), linear-gradient(180deg, #0e1923, #060b10);
+}
+.mt-art { width:38px; height:38px; }
+.mt-ico { width:100%; height:100%; display:block; filter:drop-shadow(0 3px 3px rgba(0,0,0,.55)); }
+.mt-name { margin-top:2px; font-size:10px; letter-spacing:.06em; color:#dfeaf3; white-space:nowrap; }
+.mt-n { font-size:15px; line-height:1.15; font-weight:800; color:#fff; font-variant-numeric:tabular-nums; }
+.mt-c { position:absolute; top:4px; right:4px; display:flex; align-items:center; gap:1px; font-style:normal; font-size:9.5px; font-weight:800; color:#ffd98a; font-variant-numeric:tabular-nums; }
+.mt-csvg { width:11px; height:11px; display:block; }
+.mt-tile.zero .mt-n { color:var(--mute); }
+.mt-tile.zero .mt-ico { opacity:.55; }
+.mt-tile.unk { border-style:dashed; border-color:rgba(255,255,255,.12); background:linear-gradient(180deg, #0b131b, #05090d); }
+.mt-tile.unk .mt-ico { filter:brightness(0) drop-shadow(0 0 1px rgba(125,249,255,.35)); opacity:.6; }
+.mt-tile.unk .mt-name, .mt-tile.unk .mt-n { color:var(--mute); }
+
 /* ---------- 化石の図鑑 (ui/museum.js。中身は data/fossil.js) ---------- */
 #museumOverlay { position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.72); z-index:60; }
 #museumOverlay.open { display:flex; }
-#museumBtn { position:relative; }
-.mu-btn-svg { width:18px; height:18px; display:block; }
+.mats-btn-svg { width:19px; height:19px; display:block; }
 .museum-card { width:560px; max-width:92%; max-height:88%; display:flex; flex-direction:column; padding:18px 22px 16px; }
 #museumTitle b { margin-left:8px; font-size:13px; color:#e9d9b0; font-variant-numeric:tabular-nums; }
 .mu-list { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:6px; }

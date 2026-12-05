@@ -16,6 +16,7 @@ function setTravel(open){
     if (cargoOpen) setCargoModal(false);
     if (newsOpen) setNews(false);
     if (museumOpen) setMuseum(false);
+    if (matsOpen) setMatsModal(false);
     if (skillOpen) setSkillModal(false);
     if (typeof setSheet === "function") setSheet(false);
     clearInput(); if (window.mobileStickReset) mobileStickReset();

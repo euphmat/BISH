@@ -60,11 +60,15 @@ const TEX_PIXEL = {
     if (pn(x, y, 16, 11) > 0.64) return [255, 255, 255];
     return mixRgb([238, 245, 252], [196, 212, 234], clamp((0.5 - b) * 2.2, 0, 1));
   },
+  // 葉: ふわっと丸い茂み (16 px) が重なり、茂みの左上につや。中に細かい葉の筋
   leaves(x, y){
-    const [d1, d2] = cellsAt(x, y, 8, 120);
-    if (d2 - d1 < 0.9) return [24, 78, 34];                                    // 葉と葉のすき間
-    if (ph(x, y, 121) > 0.965) return [150, 220, 120];
-    return shade([50, 138, 62], 0.68 + (1 - Math.min(1, d1 / 6)) * 0.42 + (pf(x, y, 122) - 0.5) * 0.25);
+    const [d1, d2] = cellsAt(x, y, 16, 120);
+    if (d2 - d1 < 1) return [26, 84, 40];                                      // 茂みと茂みのすき間
+    if (ph(x, y, 121) > 0.975) return [176, 234, 136];
+    const [h1] = cellsAt(x + 2.5, y + 2.5, 16, 120), [e1, e2] = cellsAt(x, y, 8, 123);
+    let c = shade([58, 150, 66], 0.7 + (1 - Math.min(1, d1 / 10)) * 0.36 + (pf(x, y, 122) - 0.5) * 0.2);
+    if (h1 < d1 - 1.5) c = shade(c, 1.16);                                     // 左上から光
+    return e2 - e1 < 0.7 ? shade(c, 0.84) : c;
   },
   fruit(x, y){
     const [d1, , id] = cellsAt(x, y, 32, 130);
@@ -223,7 +227,45 @@ const TEX_PIXEL = {
     if (v < 0.05) return [255, 236, 170];
     return shade([250, 196, 88], 0.82 + pf(x, y, 341) * 0.34);
   },
+
+  /* ----- 古代の遺跡 (data/planet-origin.js が置く飾りの素材) ----- */
+  // 古代石: 互い違いに積んだ白い切り石 (32x16)。上と左の縁に光・下と右に影・ひびと苔・ところどころに丸い紋の彫り
+  ruin(x, y){
+    const row = y >> 4, bx = (x + (row & 1) * 16) & 127, col = bx >> 5, lx = bx & 31, ly = y & 15;
+    if (ly === 15 || lx === 31) return [128, 116, 94];                         // 目地
+    const id = hash2(col, row & 7, 351);
+    let c = shade([222, 210, 184], 0.84 + id * 0.14 + (pf(x, y, 352) - 0.5) * 0.16);
+    if (ly === 0 || lx === 0) c = shade(c, 1.12); else if (ly >= 13 || lx >= 29) c = shade(c, 0.82);
+    if (id > 0.84){ const r = Math.hypot(lx + 0.5 - 16, (ly + 0.5 - 7.5) * 1.6); if (r > 3.4 && r < 4.8) c = shade(c, 0.7); }   // 丸い紋の彫り
+    if (Math.abs(pf(x, y, 353) - 0.5) < 0.011) c = shade(c, 0.66);              // ひび
+    const mo = pf(x, y, 354);
+    if (mo > 0.63) return shade([104, 168, 76], 0.8 + (mo - 0.63) * 1.6 + (ph(x, y, 355) - 0.5) * 0.18);   // 苔
+    return c;
+  },
+  // 蔦: 暗い緑の奥に、垂れ下がる蔓 (16 px ごと・ゆらゆら) と、左上から光の当たった丸い葉。ときどき小さな花
+  vine(x, y){
+    const k = (x + 8) >> 4, sx = (k << 4) + Math.sin(y / SHEET * TAU * 2 + (k & 7) * 1.7) * 3;
+    const [d1, , id] = cellsAt(x, y, 8, 360);
+    if (id < 0.62 && d1 < 3.6){
+      if (ph(x, y, 363) > 0.985) return FLOWER_COLS[(ph(x, y, 364) * 3) | 0];
+      const [h1] = cellsAt(x + 1.2, y + 1.2, 8, 360);
+      return h1 < 1.2 ? [196, 246, 166] : shade([84, 178, 96], 1.08 - d1 * 0.1);
+    }
+    if (Math.abs(x + 0.5 - sx) < 1.3) return [58, 124, 64];
+    return shade([30, 86, 54], 0.78 + pf(x, y, 362) * 0.42);
+  },
+  // 虹晶: 大きな結晶の面。面ごと・場所ごとに色が移る虹色 (桃・藤・空・薄荷・杏)。白い稜線ときらめき
+  iris(x, y){
+    const [d1, d2, id] = cellsAt(x, y, 16, 370);
+    if (d2 - d1 < 0.9) return [250, 246, 255];                                   // 稜線
+    if (ph(x, y, 371) > 0.986) return [255, 255, 255];
+    const t = ((id * 3 + (x + y) / SHEET + pf(x, y, 372) * 0.6) % 1) * IRIS_COLS.length, a = Math.floor(t);
+    const c = mixRgb(IRIS_COLS[a % IRIS_COLS.length], IRIS_COLS[(a + 1) % IRIS_COLS.length], t - a);
+    const [h1] = cellsAt(x + 2, y + 2, 16, 370);   // 面の左上ほど明るい
+    return shade(c, 0.74 + (1 - Math.min(1, d1 / 10)) * 0.22 + (h1 < d1 ? 0.12 : 0));
+  },
 };
+const IRIS_COLS = [[255, 176, 222], [206, 176, 255], [150, 206, 255], [150, 240, 222], [255, 228, 172]];
 
 /* ---------- シートを焼く ---------- */
 const newCanvas = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h || w; return c; };
