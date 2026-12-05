@@ -53,7 +53,7 @@ js/core/    util (DOM・数値表示・ノイズ) / perf (重さの計測) / sta
 js/svg/     kit (SVG の土台) / ship / equip / equip-nature (地表の素材の武器・耐圧コート) / equip-deep (掘り進んだ先の素材の武器) / awake-equip・awake-nature・awake-fossil (覚醒・進化の段の装備の絵。awake-fossil = 化石ボット) / awake-fx (覚醒の追加効果の絵) / awake-icons (覚醒の追加効果のバッジの枠とアイコン) / materials (素材アイコン) / materials-neon (ネオンの星の素材アイコン) / ui (UI アイコン) / base (宇宙基地の部品・大きさ・倉庫の区画) / outpost (増設基地・輸送便) / fossil (化石の標本・博物館・化石ボット) / cannon (星核砲・星の絵)   ← 絵はすべてここ
 js/data/    materials (素材: はじまりの星 29 種 (うち飾りの素材 3) + ネオンの星 30 種・装甲) / planet-neon (ネオンの星の地形と建物) / planet-origin (はじまりの星の飾り: 世界樹・まるい木・遺跡・浮島・虹晶・雲) / planet (星の生成・明るさ・保存・星 STARS) / equipment (スロット・装備・制作・強化・覚醒のフラグメント) / ship (耐久・船体と積載量の強化) / station (宇宙基地の施設・大水晶・サブ機の値段・星核砲) / sub-skill (サブ機のスキル・優先採掘の価値) / outpost (増設基地の段と費用) / fossil (化石の図鑑の種類と部位) / news (アップデート情報の文)
 js/game/    input / view (キャンバス・ズーム) / physics (衝突) / base (宇宙基地・入港・修復) / cargo (積み荷・帰還の集計・救難・残骸・危なさ) / trip (帰還計・節目の知らせ) / outpost (増設基地・格納庫・輸送便・いちばん近い港) / player (移動) / drill (掘削・ダメージ・耐久・獲得・レベル) / hitstop (ヒットストップ・画面の揺れ・砕けた光) / crystal (司令塔の大水晶・フラグメント) / blade (サブウェポン) / bot (ボット) / bomb (ボム・毒の雲) / gun (飛び道具: 水鉄砲・サンドガンと弾) / frost (フロストレイ・凍ったブロック) / throw (ブーメラン・雪玉) / worm (ワームボット) / fossil (化石の部位が見つかる・太古の目覚め) / fossil-bot (化石ボットの働き) / awake (覚醒の段の攻撃の追加効果) / volt (導線ドリルの電気) / prism (プリズム砲) / moss (苔の灯) / hammer (岩盤ハンマー) / cannon (星核砲・次の星へ) / sub (サブ機の AI・道さがし・船の形 SHIPS) / drops (飛び散った素材・回収) / water (水の流れ) / loop
-js/render/  art (焼いた機体と装備を描く。覚醒の段の絵は tierArt) / art-nature (地表の素材の武器・霜・耐圧コート) / art-deep (掘り進んだ先の素材の武器) / awake-fx (覚醒の追加効果) / block-tex (ブロックのテクスチャ) / block-tex-neon (ネオンの星の素材のテクスチャ) / blocks (惑星・1 つのブロックの描き方 blockCell) / chunks (惑星の区画の作り置き) / fx (火花・破片) / dmg-pop (与ダメージの数字) / drops (飛び散った素材) / base (宇宙基地・倉庫の素材の山・吸い込み) / outpost (増設基地・輸送便) / museum (博物館・化石ボット・ソナーの印) / cannon (星核砲) / crystal-fx (大水晶を削る手ごたえ) / crystal-panel (大水晶の表示板) / sub (サブ機) / ship-gauge (自機とサブ機のまわりの計器: 耐久・積み荷・経験値) / draw (1 フレーム・星・空の遠景)
+js/render/  art (焼いた機体と装備を描く。覚醒の段の絵は tierArt) / art-nature (地表の素材の武器・霜・耐圧コート) / art-deep (掘り進んだ先の素材の武器) / awake-fx (覚醒の追加効果) / block-tex (ブロックのテクスチャ) / block-tex-neon (ネオンの星の素材のテクスチャ) / blocks (惑星・1 つのブロックの描き方 blockCell) / chunks (惑星の区画の作り置き) / fx (火花・破片) / dmg-pop (与ダメージの数字) / drops (飛び散った素材) / base (宇宙基地・倉庫の素材の山・吸い込み) / outpost (増設基地・輸送便) / museum (博物館・化石ボット・ソナーの印) / cannon (星核砲) / crystal-fx (大水晶を削る手ごたえ) / crystal-panel (大水晶の表示板) / sub (サブ機) / ship-gauge (自機とサブ機のまわりの計器: 耐久・積み荷・経験値) / draw (1 フレーム・星・ネオンの星の空の遠景)
 js/ui/      hud (危ないときの画面の縁・DOM を書き換える道具) / mats-modal (素材とフラグメント・I) / callout (節目の知らせ) / panel (機体カード・強化のタイルと詳細) / upgrade-fx (強化したときの演出) / bank (帰還の集計・SOS) / title / minimap / settings / news (アップデート情報) / museum (化石の図鑑・Z) / devhud (F3) / equip-modal (装備・E) / cargo-modal (積み荷・C) / sub-skill (優先採掘の設定) / travel (次の星への旅立ち) / mobile
 js/main.js  起動 (最後)
 tools/      check.js (点検) / gallery.html (アセット図鑑。ブラウザで開くだけ)
@@ -456,7 +456,7 @@ EQUIPS の `slot` はスロットの **種類** (nose / wing / bomb / bot)。SLO
 - 次の星を足すときは `STARS` に足し (シード・地方の名前・見た目・素材・流れるもの・`gen`)、`SUB_STAGE_MAX` にも足す。check.js の「6. 遊び」の「星核砲と次の星」が、旅立ちと次の星の起動
   (ブロック数・洞窟の霧・基地のすきま・素材がどれも出る・ほかの星の素材は出ない・テクスチャ・素材の音・惑星のセーブの名前) を見る
 
-## はじまりの星の地形 (ユーザーの指示: プロフェッショナルでワクワクするデザインに・素材を足してよい。世界観は「星のカービィ ディスカバリーのような」= 草木にのみこまれた遺跡・まるい木・虹色の結晶・星雲の空の雰囲気だけ。参考の作品の名前・キャラクター・絵は使わない)
+## はじまりの星の地形 (ユーザーの指示: プロフェッショナルでワクワクするデザインに・素材を足してよい。世界観は「星のカービィ ディスカバリーのような」= 草木にのみこまれた遺跡・まるい木・虹色の結晶の雰囲気だけ。参考の作品の名前・キャラクター・絵は使わない)
 
 - 生成は data/planet-origin.js の `originDecorate` (data/planet.js の生成が呼ぶ。地面の素材・地層・洞窟・地方の並びは data/planet.js のまま)。ネオンの星の `neonStamp` / `neonStep` / `neonTh` を使い回す
 - 地方: 花の草原 (まるい木・花の木・遺跡のアーチ・リングの門 `RING_GATE`) / 遺跡の林 (遺跡の上に木が生える・大樹 `GREAT_TREES`) / 世界樹の森 (世界樹 `WORLD_TREE`・背の高い木・倒れた丸太) /
@@ -466,7 +466,7 @@ EQUIPS の `slot` はスロットの **種類** (nose / wing / bomb / bot)。SLO
 - 強化の素材の量: 葉・雲・花は目標の数 (`LEAF_TARGET` / `CLOUD_TARGET` / `FLOWER_TARGET`) になるまで決まった順に足す (茂みのふくらみ・雲・花の咲く茂み)。木材は根の長さ `TREE_ROOT`・果実は `FRUIT_DOT`。
   乱数の並びは地方ごとに別のループにする (1 か所を変えるとほかの地方の数がはねないように)。地形を変えたら `PLANET_VER` を上げ、check.js の「10. バランス」の 68〜75% を見て合わせる
 - 全部のブロックは 13 万まで (いまは約 12.8 万)
-- 空の遠景: 紫と桃色の星雲・十字にきらめく星・環のある大きな星・ミント色の小さな月 (render/draw.js の `bakeOriSky` → `drawOriSky`。1 枚に焼いて貼る)。星の色もやさしい色に (`STAR_ORI_COLS`)
+- 空は暗い宇宙と白い星だけ (ユーザーの指示: 星雲・環のある星・月の空はまぶしすぎたので元に戻した。明るい遠景を足さない)
 
 ## 地層と地圧 (ユーザーの指示: 地表はそのまま・少しでも地中に入るとぐっと硬い・サブ機が前提・惑星のまわりを全部掘らないと次の地形へ進めない)
 

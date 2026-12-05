@@ -1,7 +1,7 @@
 "use strict";
 /* =========================================================
    render/draw.js - 1フレームの描画
-   奥から: 星 (視差) → 空の遠景 (はじまりの星は星雲と環のある星・ネオンの星は霧の宙域と青白い月) → 宙域の格子 → 惑星 → (ネオンの星は霧の帯) → 宇宙基地 (render/base.js) → 残骸 → 飛び散った素材 → 宙域の縁 → 高速移動の演出 → サブ機 → ボット・ボム → 自機と装備 → 採掘の演出
+   奥から: 星 (視差) → (ネオンの星は霧の宙域と青白い月) → 宙域の格子 → 惑星 → (ネオンの星は霧の帯) → 宇宙基地 (render/base.js) → 残骸 → 飛び散った素材 → 宙域の縁 → 高速移動の演出 → サブ機 → ボット・ボム → 自機と装備 → 採掘の演出
            → スピードライン → 与ダメージの数字 → 自機のまわりの計器 (render/ship-gauge.js) → 救難の演出 → 画面の端の印 (宇宙基地: そろそろ帰る頃・満載 / 残骸)
    ========================================================= */
 
@@ -16,11 +16,11 @@ const STAR_LAYERS = [
   return L;
 });
 const STAR_NEON_COLS = ["#7fd8c8", "#ffe2b0", "#ff8a5a"];   // ネオンの星: 層ごとに青緑・淡い金・熾火の橙 (霧の夜に舞う火の粉)
-const STAR_ORI_COLS = ["#c9d4ff", "#ffe3f4", "#fff4d6"];    // はじまりの星: 層ごとに淡い青・桃・クリーム (やさしい夜空)
 function drawStars(){
+  ctx.fillStyle = "#fff";
   for (let li = 0; li < STAR_LAYERS.length; li++){
     const L = STAR_LAYERS[li];
-    ctx.fillStyle = (NEON ? STAR_NEON_COLS : STAR_ORI_COLS)[li];
+    if (NEON) ctx.fillStyle = STAR_NEON_COLS[li];
     const offX = ((-player.x * L.f) % STAR_TILE + STAR_TILE) % STAR_TILE;
     const offY = ((-player.y * L.f) % STAR_TILE + STAR_TILE) % STAR_TILE;
     for (const s of L.stars){
@@ -83,74 +83,6 @@ function drawNeonSky(){
   if (sx + h < 0 || sx - h > CW || sy + h < 0 || sy - h > CH) return;
   if (!neonSky) neonSky = bakeNeonSky();
   ctx.drawImage(neonSky, sx - h, sy - h, NEON_SKY_PX, NEON_SKY_PX);
-}
-
-/* ---------- はじまりの星の空: 星雲と、環のある遠い星 (ユーザーの指示: わくわくする世界観) ----------
-   紫・青・桃色の星雲 (やわらかい楕円を重ねる)・十字にきらめく星・パステルの縞と環のある大きな星と、ミント色の小さな月。
-   ネオンの星の空と同じく、初めて描くときに 1 枚の画像 (1024px) へ焼き、毎フレームは引きのばして貼るだけ。惑星の北の左上の遠く (光は左上から) */
-const ORI_SKY_X = -4800, ORI_SKY_Y = -7600, ORI_SKY_F = 0.05, ORI_SKY_PX = 1700;
-let oriSky = null;
-function bakeOriSky(){
-  const c = newCanvas(1024), g = c.getContext("2d"), TAU = Math.PI * 2;
-  // 星雲: 左下から右上へ流れる帯に、紫・青・桃・青緑の雲を重ねる
-  const NEB = ["150,95,255", "90,140,255", "255,125,205", "110,225,225"];
-  for (let k = 0; k < 34; k++){
-    const u = hash2(k, 1, 91), x = 90 + u * 840 + (hash2(k, 2, 91) - 0.5) * 160, y = 900 - u * 760 + (hash2(k, 3, 91) - 0.5) * 220, rx = 80 + hash2(k, 4, 91) * 200;
-    skyBlob(g, x, y, rx, rx * (0.4 + hash2(k, 5, 91) * 0.4), NEB[k % 7 === 0 ? 3 : k % 3 === 0 ? 2 : k % 2], 0.06 + hash2(k, 6, 91) * 0.08);
-  }
-  // 小さな星くず
-  for (let k = 0; k < 160; k++){
-    const u = hash2(k, 7, 91), x = 60 + u * 900 + (hash2(k, 8, 91) - 0.5) * 300, y = 920 - u * 800 + (hash2(k, 9, 91) - 0.5) * 300;
-    g.globalAlpha = 0.25 + hash2(k, 10, 91) * 0.6; g.fillStyle = k % 5 ? "#ffffff" : "#ffd6f0";
-    g.beginPath(); g.arc(x, y, 0.8 + hash2(k, 11, 91) * 1.4, 0, TAU); g.fill();
-  }
-  g.globalAlpha = 1;
-  // 十字にきらめく星 (やわらかい光 + 4 つの細い光の筋)
-  for (let k = 0; k < 12; k++){
-    const x = 80 + hash2(k, 12, 92) * 860, y = 80 + hash2(k, 13, 92) * 860, L = 10 + hash2(k, 14, 92) * 18;
-    skyBlob(g, x, y, L * 0.9, L * 0.9, k % 2 ? "255,225,245" : "210,225,255", 0.5);
-    g.fillStyle = "rgba(255,255,255,.9)";
-    g.beginPath(); g.moveTo(x - L, y); g.lineTo(x, y - L * 0.09); g.lineTo(x + L, y); g.lineTo(x, y + L * 0.09); g.fill();
-    g.beginPath(); g.moveTo(x, y - L); g.lineTo(x + L * 0.09, y); g.lineTo(x, y + L); g.lineTo(x - L * 0.09, y); g.fill();
-  }
-  // 環のある星: 後ろ半分の環 → 星 (左上から光・パステルの縞) → 前半分の環
-  const px = 360, py = 380, R = 132, rot = -0.32;
-  skyBlob(g, px, py, 300, 300, "200,170,255", 0.18);
-  const ring = (a0, a1) => {
-    const rgs = [["255,214,236", 22, 0.5], ["214,200,255", 9, 0.75], ["255,244,220", 4, 0.85]];
-    for (const [rgb, w, a] of rgs){ g.strokeStyle = `rgba(${rgb},${a})`; g.lineWidth = w; g.beginPath(); g.ellipse(px, py, R * 1.9, R * 0.46, rot, a0, a1); g.stroke(); }
-  };
-  ring(Math.PI, TAU);
-  const pg = g.createRadialGradient(px - R * 0.45, py - R * 0.5, R * 0.1, px, py, R * 1.05);
-  pg.addColorStop(0, "#fff3e6"); pg.addColorStop(0.4, "#ffc4d8"); pg.addColorStop(0.8, "#a98ae6"); pg.addColorStop(1, "#5d4a9a");
-  g.fillStyle = pg; g.beginPath(); g.arc(px, py, R, 0, TAU); g.fill();
-  g.save(); g.beginPath(); g.arc(px, py, R, 0, TAU); g.clip();
-  g.translate(px, py); g.rotate(rot);
-  for (let k = 0; k < 6; k++){   // 縞 (やわらかい色の帯)
-    const y = -R + (k + 0.5) * R / 3 + (hash2(k, 15, 92) - 0.5) * 14, hgt = 8 + hash2(k, 16, 92) * 14;
-    g.fillStyle = k % 2 ? "rgba(255,255,255,.14)" : "rgba(120,80,190,.16)";
-    g.fillRect(-R, y - hgt / 2, R * 2, hgt);
-  }
-  g.restore();
-  skyBlob(g, px - R * 0.42, py - R * 0.5, R * 0.42, R * 0.3, "255,255,255", 0.35);   // つや
-  ring(0, Math.PI);
-  // ミント色の小さな月
-  const mx = 780, my = 650, mr = 38;
-  skyBlob(g, mx, my, 110, 110, "150,240,220", 0.16);
-  const mg = g.createRadialGradient(mx - mr * 0.4, my - mr * 0.45, mr * 0.1, mx, my, mr * 1.05);
-  mg.addColorStop(0, "#f4fffb"); mg.addColorStop(0.5, "#aee9d8"); mg.addColorStop(1, "#4e8f93");
-  g.fillStyle = mg; g.beginPath(); g.arc(mx, my, mr, 0, TAU); g.fill();
-  for (let k = 0; k < 5; k++){   // クレーター
-    const a = hash2(k, 17, 92) * TAU, d = Math.sqrt(hash2(k, 18, 92)) * mr * 0.7, cr = 3 + hash2(k, 19, 92) * 6;
-    g.fillStyle = "rgba(50,110,110,.3)"; g.beginPath(); g.arc(mx + Math.cos(a) * d, my + Math.sin(a) * d, cr, 0, TAU); g.fill();
-  }
-  return c;
-}
-function drawOriSky(){
-  const sx = CW / 2 + (ORI_SKY_X - player.x - camX) * ORI_SKY_F, sy = CH / 2 + (ORI_SKY_Y - player.y - camY) * ORI_SKY_F, h = ORI_SKY_PX / 2;
-  if (sx + h < 0 || sx - h > CW || sy + h < 0 || sy - h > CH) return;
-  if (!oriSky) oriSky = bakeOriSky();
-  ctx.drawImage(oriSky, sx - h, sy - h, ORI_SKY_PX, ORI_SKY_PX);
 }
 
 // ---------- 宙域の格子 (宇宙を移動している感覚の目安。惑星の下に隠れる) ----------
@@ -359,10 +291,9 @@ function drawSpeedLines(now){
 function draw(now){
   uaEnd();
   hitCam(now);   // 画面の揺れ (game/hitstop.js)
-  ctx.fillStyle = NEON ? "#030d0e" : "#05040f"; ctx.fillRect(0, 0, CW, CH);
+  ctx.fillStyle = NEON ? "#030d0e" : "#000"; ctx.fillRect(0, 0, CW, CH);   // はじまりの星は暗い宇宙 (ユーザーの指示: 星雲の空は眩しすぎた)
   drawStars();
   if (NEON) drawNeonSky();   // ネオンの星の霧の宙域と月
-  else drawOriSky();         // はじまりの星の星雲と環のある星
   drawGrid();
   drawPlanet(now);
   if (NEON) drawNeonFog();   // 地表をかすませる霧の帯 (render/blocks.js)
