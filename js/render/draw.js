@@ -1,7 +1,7 @@
 "use strict";
 /* =========================================================
    render/draw.js - 1フレームの描画
-   奥から: 星 (視差) → (サイバーの星はネオンの太陽) → 宙域の格子 → 惑星 → 宇宙基地 (render/base.js) → 残骸 → 飛び散った素材 → 宙域の縁 → 高速移動の演出 → サブ機 → ボット・ボム → 自機と装備 → 採掘の演出
+   奥から: 星 (視差) → (ネオンの星は霧の宙域と青白い月) → 宙域の格子 → 惑星 → (ネオンの星は霧の帯) → 宇宙基地 (render/base.js) → 残骸 → 飛び散った素材 → 宙域の縁 → 高速移動の演出 → サブ機 → ボット・ボム → 自機と装備 → 採掘の演出
            → スピードライン → 与ダメージの数字 → 自機のまわりの計器 (render/ship-gauge.js) → 救難の演出 → 画面の端の印 (宇宙基地: そろそろ帰る頃・満載 / 残骸)
    ========================================================= */
 
@@ -15,12 +15,12 @@ const STAR_LAYERS = [
   L.stars = Array.from({ length: L.n }, (_, k) => ({ u: hash2(k, li, 1) * STAR_TILE, v: hash2(k, li, 2) * STAR_TILE, a: 0.5 + hash2(k, li, 3) * 0.5 }));
   return L;
 });
-const STAR_CY_COLS = ["#b48cff", "#ff5fd2", "#7df9ff"];   // サイバーの星: 層ごとに紫・マゼンタ・シアン
+const STAR_NEON_COLS = ["#7fd8c8", "#ffe2b0", "#ff8a5a"];   // ネオンの星: 層ごとに青緑・淡い金・熾火の橙 (霧の夜に舞う火の粉)
 function drawStars(){
   ctx.fillStyle = "#fff";
   for (let li = 0; li < STAR_LAYERS.length; li++){
     const L = STAR_LAYERS[li];
-    if (CYBER) ctx.fillStyle = STAR_CY_COLS[li];
+    if (NEON) ctx.fillStyle = STAR_NEON_COLS[li];
     const offX = ((-player.x * L.f) % STAR_TILE + STAR_TILE) % STAR_TILE;
     const offY = ((-player.y * L.f) % STAR_TILE + STAR_TILE) % STAR_TILE;
     for (const s of L.stars){
@@ -33,28 +33,54 @@ function drawStars(){
   ctx.globalAlpha = 1;
 }
 
-/* ---------- サイバーの星の空: 遠くのネオンの太陽 (横縞の切れ込み) ----------
-   初めて描くときに 1 枚の画像へ焼き、毎フレームは貼るだけ。惑星の北の左上の遠く (光は左上から) に、星より少し強い視差で */
-const CY_SUN_X = -6000, CY_SUN_Y = -9000, CY_SUN_F = 0.06, CY_SUN_PX = 410;
-let cySun = null;
-function bakeCySun(){
-  const c = newCanvas(512), g = c.getContext("2d"), R = 170;
-  const lg = g.createLinearGradient(0, 256 - R, 0, 256 + R);
-  lg.addColorStop(0, "#ffe27a"); lg.addColorStop(0.45, "#ff7a59"); lg.addColorStop(0.75, "#ff2e93"); lg.addColorStop(1, "#8a2cff");
-  g.fillStyle = lg; g.beginPath(); g.arc(256, 256, R, 0, Math.PI * 2); g.fill();
-  g.globalCompositeOperation = "destination-out";   // 下半分の横縞 (下へ行くほど太く)
-  for (let k = 0; k < 8; k++) g.fillRect(0, 262 + k * 21 + k * k * 0.6, 512, 2 + k * 1.7);
-  g.globalCompositeOperation = "destination-over";  // 外側の光 (縞の後ろ)
-  const rg = g.createRadialGradient(256, 256, R * 0.8, 256, 256, 256);
-  rg.addColorStop(0, "rgba(255,70,170,.38)"); rg.addColorStop(0.5, "rgba(170,60,255,.12)"); rg.addColorStop(1, "rgba(120,60,255,0)");
-  g.fillStyle = rg; g.fillRect(0, 0, 512, 512);
+/* ---------- ネオンの星の空: 霧の宙域と青白い月 (ユーザーの指示: Ender Magnolia を参考に) ----------
+   青緑の霧の雲 (やわらかい楕円を重ねる。ところどころ深い緑とかすかなマゼンタ) と、霧の帯のかかった大きな青白い月。
+   初めて描くときに 1 枚の画像 (1024px) へ焼き、毎フレームは引きのばして貼るだけ。惑星の北の左上の遠く (光は左上から) に、星より少し強い視差で */
+const NEON_SKY_X = -5200, NEON_SKY_Y = -8200, NEON_SKY_F = 0.05, NEON_SKY_PX = 1500;
+let neonSky = null;
+function bakeNeonSky(){
+  const c = newCanvas(1024), g = c.getContext("2d");
+  const blob = (x, y, rx, ry, rgb, a) => {
+    g.save(); g.translate(x, y); g.scale(1, ry / rx);
+    const rg = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+    rg.addColorStop(0, `rgba(${rgb},${a})`); rg.addColorStop(0.55, `rgba(${rgb},${(a * 0.45).toFixed(3)})`); rg.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = rg; g.beginPath(); g.arc(0, 0, rx, 0, Math.PI * 2); g.fill(); g.restore();
+  };
+  // 霧の雲
+  for (let k = 0; k < 30; k++){
+    const x = 512 + (hash2(k, 1, 77) - 0.5) * 820, y = 540 + (hash2(k, 2, 77) - 0.5) * 560, rx = 110 + hash2(k, 3, 77) * 230;
+    const rgb = k % 9 === 0 ? "190,70,170" : k % 3 === 0 ? "34,110,100" : "80,180,160";
+    blob(x, y, rx, rx * (0.35 + hash2(k, 4, 77) * 0.3), rgb, 0.07 + hash2(k, 5, 77) * 0.07);
+  }
+  // 月の後光
+  const mx = 600, my = 360, R = 118;
+  blob(mx, my, 330, 330, "150,250,225", 0.2);
+  // 月: 左上から光の当たった青白い円・海 (暗い斑)・クレーター
+  const lg = g.createRadialGradient(mx - R * 0.4, my - R * 0.45, R * 0.1, mx, my, R * 1.05);
+  lg.addColorStop(0, "#f6fffb"); lg.addColorStop(0.45, "#bfe8de"); lg.addColorStop(0.85, "#6aa39c"); lg.addColorStop(1, "#3f6e6c");
+  g.fillStyle = lg; g.beginPath(); g.arc(mx, my, R, 0, Math.PI * 2); g.fill();
+  g.save(); g.beginPath(); g.arc(mx, my, R, 0, Math.PI * 2); g.clip();
+  for (let k = 0; k < 7; k++){   // 海
+    const a = hash2(k, 6, 78) * Math.PI * 2, d = hash2(k, 7, 78) * R * 0.7;
+    blob(mx + Math.cos(a) * d, my + Math.sin(a) * d, 22 + hash2(k, 8, 78) * 34, 18 + hash2(k, 9, 78) * 22, "60,110,110", 0.35);
+  }
+  g.lineWidth = 2;
+  for (let k = 0; k < 16; k++){   // クレーター (下に影・上につや)
+    const a = hash2(k, 10, 78) * Math.PI * 2, d = Math.sqrt(hash2(k, 11, 78)) * R * 0.85, cr = 4 + hash2(k, 12, 78) * 11;
+    const x = mx + Math.cos(a) * d, y = my + Math.sin(a) * d;
+    g.fillStyle = "rgba(40,80,84,.32)"; g.beginPath(); g.arc(x, y, cr, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = "rgba(240,255,250,.35)"; g.beginPath(); g.arc(x, y, cr, Math.PI * 1.1, Math.PI * 1.75); g.stroke();
+  }
+  g.restore();
+  // 月にかかる霧の帯 (横に細長く)
+  for (let k = 0; k < 4; k++) blob(mx - 40 + k * 50, my + 30 + k * 26 - 40, 220, 26, "170,240,225", 0.16);
   return c;
 }
-function drawCyberSky(){
-  const sx = CW / 2 + (CY_SUN_X - player.x - camX) * CY_SUN_F, sy = CH / 2 + (CY_SUN_Y - player.y - camY) * CY_SUN_F, h = CY_SUN_PX / 2;
+function drawNeonSky(){
+  const sx = CW / 2 + (NEON_SKY_X - player.x - camX) * NEON_SKY_F, sy = CH / 2 + (NEON_SKY_Y - player.y - camY) * NEON_SKY_F, h = NEON_SKY_PX / 2;
   if (sx + h < 0 || sx - h > CW || sy + h < 0 || sy - h > CH) return;
-  if (!cySun) cySun = bakeCySun();
-  ctx.drawImage(cySun, sx - h, sy - h, CY_SUN_PX, CY_SUN_PX);
+  if (!neonSky) neonSky = bakeNeonSky();
+  ctx.drawImage(neonSky, sx - h, sy - h, NEON_SKY_PX, NEON_SKY_PX);
 }
 
 // ---------- 宙域の格子 (宇宙を移動している感覚の目安。惑星の下に隠れる) ----------
@@ -70,7 +96,7 @@ function drawGrid(){
   ctx.lineWidth = 1;
   for (let pass = 0; pass < 2; pass++){
     const major = pass === 1;
-    ctx.strokeStyle = CYBER ? (major ? "rgba(125,249,255,.16)" : "rgba(255,70,200,.07)") : major ? "rgba(125,249,255,.07)" : "rgba(255,255,255,.03)";
+    ctx.strokeStyle = NEON ? (major ? "rgba(110,230,205,.09)" : "rgba(255,190,120,.035)") : major ? "rgba(125,249,255,.07)" : "rgba(255,255,255,.03)";
     ctx.beginPath();
     for (let gx = Math.floor(left / step) * step; gx <= right; gx += step){
       if ((Math.round(gx / step) % 5 === 0) !== major) continue;
@@ -263,11 +289,12 @@ function drawSpeedLines(now){
 function draw(now){
   uaEnd();
   hitCam(now);   // 画面の揺れ (game/hitstop.js)
-  ctx.fillStyle = CYBER ? "#07021a" : "#000"; ctx.fillRect(0, 0, CW, CH);
+  ctx.fillStyle = NEON ? "#030d0e" : "#000"; ctx.fillRect(0, 0, CW, CH);
   drawStars();
-  if (CYBER) drawCyberSky();   // サイバーの星の遠くのネオンの太陽
+  if (NEON) drawNeonSky();   // ネオンの星の霧の宙域と月
   drawGrid();
   drawPlanet(now);
+  if (NEON) drawNeonFog();   // 地表をかすませる霧の帯 (render/blocks.js)
   drawBase(now);      // 宇宙基地 (render/base.js)
   drawOutposts(now);  // 増設基地と輸送便 (render/outpost.js)
   drawMuseum(now);    // 化石の博物館 (宇宙基地の上: render/museum.js)

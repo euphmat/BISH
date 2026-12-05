@@ -82,7 +82,7 @@ function voltFire(c, e, s, m, dmg, now){
     for (let dy = -1; dy <= 1 && jumpAt < 0; dy++) for (let dx = -1; dx <= 1 && jumpAt < 0; dx++){
       if (!blockAlive(lx + dx, ly + dy)) continue;
       const j = (ly + dy) * D + lx + dx;
-      if (ORIG[j] !== m && voltSeen[j] !== voltGen && ORIG[j] !== MAT_ID.water){ jumpAt = j; from = b; }
+      if (ORIG[j] !== m && voltSeen[j] !== voltGen && ORIG[j] !== LIQ){ jumpAt = j; from = b; }
     }
   }
   if (jumpAt >= 0){

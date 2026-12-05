@@ -16,7 +16,9 @@
      サブ機が拾ったものはサブ機の積み荷へ (subCargoAddN)。どちらも「拾わない素材」(state.skip) は拾わない
    - 落ちている素材は保存する (state.drops = 詰めたバイナリの base64。dropsSave / dropsLoad)
    - フラグメント (大水晶を削ると出る: game/crystal.js) も同じしくみで飛び散る (spawnFragDrop。素材の番号の代わりに DROP_FRAG)。
-     宇宙基地の壁の内側は重力が無く、ふわっと散って止まり、壁で跳ねる (基地の外へは出ない)。
+     宇宙基地の壁の内側は重力が無く、ふわっと散って、壁で跳ねる (基地の外へは出ない)。
+     はじけ出て DROP_FRAG_WAIT_MS たつと、自機が宇宙基地の中にいれば、どこにあっても自機へ吸い込まれる (ユーザーの指示: 自動で吸い込む。dropFragAll)。
+     自機が基地の外にいる間は、基地の中に浮かんで待つ (戻ると吸い込む)。
      拾うのは自機だけで、積み荷ではなく state.frag に入る (積み荷が満杯でも拾える・拾わない素材の設定は効かない)
 
    ---- 数千・数万 散らばっても重くならないしくみ ----
@@ -50,6 +52,9 @@ const DROP_GRID = Math.ceil(WORLD_R * 2 / DROP_CHUNK) + 2;   // 区画の数 (�
 
 // フラグメントの落とし物 (素材の番号の代わり。MATS には無い番号)
 const DROP_FRAG = 255;
+const DROP_FRAG_WAIT_MS = 380;   // フラグメントがはじけ出てから、自機へ吸い込まれ始めるまで (はじけるのを見せる)
+const DROP_FRAG_PULL = 1.6;      // フラグメントを吸い込む強さ (素材の何倍。基地の端からでもすぐ届く)
+let dropFragAll = false;         // いま基地の中のフラグメントを全部、自機へ吸い込むか (自機が宇宙基地の中にいる。dropColSet が書く)
 const dropIsFrag = m => m === DROP_FRAG;
 // 船の吸引範囲 (将来、強化で広げるならここ)
 const dropMagR = () => DROP_MAG_R;
@@ -65,6 +70,7 @@ for (let c = 0; c < DROP_COLS; c++) dropCol.own[c] = c < DROP_SHIPS ? c : ((c - 
 function dropColSet(){
   const C = dropCol;
   C.x[0] = player.x; C.y[0] = player.y; C.on[0] = !rescue.on && !cargoFull() ? 1 : 0; C.frag[0] = !rescue.on ? 1 : 0; C.r[0] = DROP_MAG_R;
+  dropFragAll = C.frag[0] === 1 && insideBase(player.x, player.y);
   for (let k = 0; k < SUB_MAX; k++){
     C.on[k + 1] = subDropCol(subs[k], C, k + 1) ? 1 : 0;   // game/sub.js (位置も書く)
     C.frag[k + 1] = 0; C.r[k + 1] = DROP_MAG_R; C.hunt[k + 1] = subs[k].hunt ? 1 : 0;
@@ -340,6 +346,18 @@ function updateDrops(dt, now){
     }
   }
 
+  // 1b. 自機が宇宙基地の中にいれば、基地の中で止まっているフラグメントは、どこにあっても自機へ吸い込む (基地の区画だけを見る)
+  if (dropFragAll){
+    const cx0 = dropChunkC(BASE_X - BASE_HALF_W), cx1 = dropChunkC(BASE_X + BASE_HALF_W), cy0 = dropChunkC(BASE_Y + BASE_TOP), cy1 = dropChunkC(BASE_Y + BASE_BOT);
+    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++){
+      for (let j = D_.head[cy * DROP_GRID + cx]; j >= 0;){
+        const nj = D_.nx[j];
+        if (D_.m[j] === DROP_FRAG && now - D_.born[j] >= DROP_FRAG_WAIT_MS){ dropWakeOne(j); D_.st[j] = 3; D_.to[j] = 0; }
+        j = nj;
+      }
+    }
+  }
+
   // 2. 動いているものだけを回す (後ろから回す: 外したときに入れ替わりで来るのは、もう回した末尾のもの)
   let got = 0, rare = 0, frag = 0;
   for (let k = D_.actN - 1; k >= 0; k--){
@@ -347,7 +365,8 @@ function updateDrops(dt, now){
     if (D_.st[i] === 1){
       // 飛んでいるもの: 待ち時間が過ぎて、どちらかの吸引範囲に入ったら吸い寄せる (自機が先)
       let c = -1;
-      if (now - D_.born[i] >= DROP_WAIT_FLY_MS){
+      if (dropFragAll && D_.m[i] === DROP_FRAG && now - D_.born[i] >= DROP_FRAG_WAIT_MS) c = 0;   // フラグメント: はじけ出たら自機へ
+      else if (now - D_.born[i] >= DROP_WAIT_FLY_MS){
         for (let q = 0; q < DROP_COLS; q++){
           if (!dropCanTake(q, D_.m[i])) continue;
           const dx = C.x[q] - D_.x[i], dy = C.y[q] - D_.y[i];
@@ -359,8 +378,8 @@ function updateDrops(dt, now){
     }
     const c = D_.to[i], dx = C.x[c] - D_.x[i], dy = C.y[c] - D_.y[i], d2 = dx * dx + dy * dy, R = C.r[c];
     // 吸い寄せられている: 範囲の外へ離れた・満杯になった・拾わないにした → 吸引が切れて、その場に落ちる
-    const m = D_.m[i];
-    if (!dropCanTake(c, m) || d2 > R * R * K2){ D_.st[i] = 1; D_.vx[i] *= 0.3; D_.vy[i] *= 0.3; continue; }
+    const m = D_.m[i], all = m === DROP_FRAG && dropFragAll;   // (基地の中のフラグメントは、どれだけ離れていても吸い込む)
+    if (!dropCanTake(c, m) || (!all && d2 > R * R * K2)){ D_.st[i] = 1; D_.vx[i] *= 0.3; D_.vy[i] *= 0.3; continue; }
     if (d2 < get2){
       const n = D_.cnt[i], t = dropColAdd(c, m, n);   // 積めた数 (game/cargo.js・game/sub.js。フラグメントは state.frag へ)
       if (t > 0 && c >= DROP_SHIPS){ flowerGot(c, m, t, now); if (!C.own[c]) panelDirty = true; }   // フラワーボット: 持ち主の船へ飛ばして見せる (音は届いたとき: game/bot.js)
@@ -370,9 +389,9 @@ function updateDrops(dt, now){
       continue;
     }
     // 拾う者へ向かって加速する (ブロックは通り抜ける)。ふつうの速さなら追いつき、高速移動なら振り切られる
-    if (!c) D_.magN++;   // (自機の吸引範囲の輪: render/drops.js)
+    if (!c && !all) D_.magN++;   // (自機の吸引範囲の輪: render/drops.js。基地の中のフラグメントは輪を出さない)
     D_.pullN[c]++;
-    const d = Math.sqrt(d2), pull = 2400 + (R - Math.min(d, R)) * 30;
+    const d = Math.sqrt(d2), pull = (2400 + (R - Math.min(d, R)) * 30) * (all ? DROP_FRAG_PULL : 1);
     D_.vx[i] += dx / d * pull * dt; D_.vy[i] += dy / d * pull * dt;
     D_.vx[i] *= kp; D_.vy[i] *= kp;
     D_.x[i] += D_.vx[i] * dt; D_.y[i] += D_.vy[i] * dt;

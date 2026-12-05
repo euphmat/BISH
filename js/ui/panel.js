@@ -141,9 +141,9 @@ function itemArt(t, cls){
 const buyLabel = t => t.kind === "subs" ? "購入" : t.kind === "skill" ? "搭載" : !itemNone(t) ? "強化" : t.kind === "out" || t.kind === "cannon" ? "建設" : itemFossil(t) ? "復元" : "制作";
 // 素材がそろったか: 2 = 倉庫の分でそろう (いま強化できる) / 1 = 積み荷と合わせればそろう (帰れば) / 0
 const costReady = c => !c ? 0 : hasMats(c) ? 2 : hasMatsSoon(c) ? 1 : 0;
-/* 覚醒の段に要る掘り進み (data/equipment.js の AWAKE_DIG。地層の番号 + 割合。覚醒の段でなければ 0) と、まだ足りないか。
-   足りない間は素材 (フラグメント) がそろっていても強化できない (▲ も出さない) */
-const itemDig = t => t.kind === "equip" && state.owned[t.key] ? awakeDig(EQUIPS[t.key], itemLv(t)) : 0;
+/* 次の強化に要る掘り進み (data/equipment.js の upDig。覚醒の段も、ほかの段も。地層の番号 + 割合。要らなければ 0) と、まだ足りないか。
+   足りない間は素材 (フラグメント) がそろっていても強化できない (▲ も出さない。ユーザーの指示: 掘り進むほど少しずつ強化できる) */
+const itemDig = t => t.kind === "equip" && state.owned[t.key] ? upDig(EQUIPS[t.key], itemLv(t)) : 0;
 // 化石ボットの復元は、図鑑でその種類の部位がそろってから (data/fossil.js)
 const itemFossil = t => t.kind === "equip" && !state.owned[t.key] && EQUIPS[t.key].fossil ? EQUIPS[t.key].fossil : "";
 // サブ機のスキルは、サブ機を持ってから
@@ -169,7 +169,7 @@ function bulkCount(t){
   let lv = itemLv(t), n = 0;
   for (;; n++, lv++){
     const c = itemCostAt(t, lv);
-    if (!c || c[FRAG_KEY]) return n;
+    if (!c || c[FRAG_KEY] || (t.kind === "equip" && upLocked(EQUIPS[t.key], lv))) return n;   // (掘り進みが足りない段の手前で止まる)
     for (const m in c){ sum[m] = (sum[m] || 0) + c[m]; if (sum[m] > costHave(m)) return n; }
   }
 }
@@ -178,7 +178,7 @@ function bulkCount(t){
 function upgradeTargets(){
   const r = [];
   for (const k in PANEL_ITEMS){
-    const t = PANEL_ITEMS[k], cost = t.kind === "subs" || t.kind === "skill" ? null : itemCost(t), lv = itemLv(t);
+    const t = PANEL_ITEMS[k], cost = t.kind === "subs" || t.kind === "skill" || itemLocked(t) ? null : itemCost(t), lv = itemLv(t);   // (掘り進みが足りないものは出さない)
     if (cost) r.push({ name: itemName(t) + (lv ? ` Lv${lv + 1}` : ""), icon: itemArt(t, "bk-nsvg"), cost });
   }
   return r;
@@ -323,8 +323,8 @@ function costChips(id, cost, more){
       + `<span class="mc-bar"><i class="carry" id="costcar-${key}"></i><i id="costbar-${key}"></i></span></div>`;
   }).join("")}${more || ""}</div>`;
 }
-/* 掘り進みの札 (覚醒の段): 地層のアイコン・地層の名前・掘った % / 要る %・バー。数は panelTick が書く。届いたら緑 (ok)
-   v = AWAKE_DIG の値 (2.6 = 深い層を 60%) */
+/* 掘り進みの札 (次の強化に掘り進みが要るとき): 地層のアイコン・地層の名前・掘った % / 要る %・バー。数は panelTick が書く。届いたら緑 (ok)
+   v = upDig の値 (2.6 = 深い層を 60%) */
 function digChip(v){
   const k = Math.floor(v), need = Math.round((v - k) * 100);
   panelEl.dig = { k, need, v };

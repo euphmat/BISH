@@ -37,6 +37,7 @@
        導線ドリル = 電気が走る数 (volt) / プリズム砲 = 反射 (bounce) / 苔の灯 = 胞子の数 (spread) / 岩盤ハンマー = 回る輪と大きさ (orbit・radius)
      覚醒する段の強化は、素材ではなくフラグメントだけで払う (AWAKE_FRAG。ユーザーの指示)。
      覚醒は惑星を深く掘り進むほど先まで開く (AWAKE_DIG。最大の覚醒は星核の手前。ユーザーの声「星核にたどり着くころに、ようやく最大の覚醒」)
+     強化の段も、掘り進むほど少しずつ開く (lvDig。ユーザーの指示: 地表 5% 刻みくらいで、強化できる幅を広げる。覚醒の間の段はその間の深さに)
 
    回収の装備 (grab がある装備: フラワーボット。ユーザーの指示): 攻撃はしない (dmg も hz も無い)。
      grab: 強化の段ごとの回収範囲の表 (ワールド単位。dmg の代わりに段の数を決める)。持ち主からこの距離までの落とし物へ、ボットが自分で取りに行く
@@ -419,16 +420,20 @@ const weaponMaxAwake = e => e.awake ? Math.floor(weaponMaxLv(e) / AWAKE_EVERY) :
    フラグメントの使い道はサブ機 (data/station.js の SUB_COSTS) と分け合うので、星核までに出せる数 (check.js の「10. バランス」) と合わせて決める */
 const FRAG_KEY = "frag";
 /* 値段はかなり高く (ユーザーの声「フラグメントの必要個数はかなり多く」: 前は 500 → 950。1 つの武器の覚醒しきりで 7,250 → 17,720)。
-   最終バランス (ユーザーの指示: はじまりの星の装備は全部 3 段階に進化・フラグメントもフルに活用): 大水晶から 1 回に FRAG_YIELD (3) 個出るようにし、
-   星全部の素材を持ち帰って出るフラグメント (約 38 万) の 9 割ほどで、全部の武器の覚醒しきり・化石ボットの進化しきり・サブ機・スキルが払えるようにした
-   (星核までには 約 24 万 = 6〜7 割。よく使う武器から先に)。check.js の「10. バランス」が、使い道の合計と星全部のフラグメントを比べる。
+   最終バランス (ユーザーの指示: はじまりの星の装備は全部 3 段階に進化・フラグメントもフルに活用): 大水晶から 1 回に出る数を掘り進んだ地層ごとに (data/station.js の
+   FRAG_YIELDS: 地表 1 → 浅い層 3 → 深い層から 4。ユーザーの声「序盤のフラグメントが余りすぎ」)、星全部の素材を持ち帰って出るフラグメント (約 40 万) の 9 割ほどで、
+   全部の武器の覚醒しきり・化石ボットの進化しきり・サブ機・スキルが払えるようにした (星核までには 約 21 万 = 5 割ほど。よく使う武器から先に)。check.js の「10. バランス」が、使い道の合計と星全部のフラグメントを比べる。
    あとの覚醒をあまり高くすると、深い所 (フラグメントが少ししか出ない) で強化が止まる */
 const AWAKE_FRAG = [650, 820, 1000, 1250, 1500, 1800, 2100, 2450, 2850, 3300];
 /* 覚醒は深く掘り進むほど先まで開く (ユーザーの声「連続して超強化はしづらく・星核にたどり着くころに、ようやく最大の覚醒ができるように」)。
    覚醒 n 回目には、惑星を AWAKE_DIG[n − 1] まで掘っていること (data/planet.js の digAt。地層の番号 + その地層を掘った割合: 2.6 = 深い層を 60%)。
-   地表で 覚醒 3 まで (地表を 70%・90% 掘ると 2・3。70% = はじまりの星でサブ機が 1 機になって余るフラグメントで、作ったばかりの武器が一気に上がらないように) → 浅い層を 30% ずつで 6 まで → 深い層で 9 まで → 深い層を 90% 掘る (地底 = 星核の地層の手前) と 10。
+   地表で 覚醒 3 まで (地表を 15%・50%・90% 掘ると 1・2・3) → 浅い層を 30% ずつで 6 まで → 深い層で 9 まで → 深い層を 90% 掘る (地底 = 星核の地層の手前) と 10。
+   覚醒の間の段 (Lv 11〜19 など) も、その間の深さを 5% 刻みで開く (lvDig。ユーザーの声「地表 11% で Lv19 になり、そのあと 70% まで強化できない」:
+   前は覚醒の段だけを止めていたので、素材を集めると覚醒の手前まで一気に上がって、長く止まった)。
    フラグメントは柔らかい地表でいちばん早く集まるので、値段だけでは 1 つの武器へ注いで一気に覚醒しきれてしまう (これで止める) */
-const AWAKE_DIG = [0, 0.7, 0.9, 1.3, 1.6, 1.9, 2.3, 2.6, 2.8, 2.9];
+const AWAKE_DIG = [0.15, 0.5, 0.9, 1.3, 1.6, 1.9, 2.3, 2.6, 2.8, 2.9];
+const LV_FREE = 7;       // この段までは、はじめから強化できる (はじめの 5% は地表がいちばん掘りにくいので、待たせない)
+const DIG_STEP = 0.05;   // 強化できる段が開く刻み (どの地層も 5% ずつ)
 /* ---------- 覚醒の段 (ユーザーの指示: 覚醒 3 回目・6 回目・最大の覚醒で、見た目が大きく変わり、攻撃の追加効果が付く) ----------
    awakeTier(e) = 0 (覚醒 0〜2) / 1 (覚醒 3〜5) / 2 (覚醒 6〜9) / 3 (最大の覚醒)。毎フレーム呼んでよい (何も作らない)
    絵は段ごとに別のアセット "<art>_a1" / "_a2" / "_a3" (js/svg/awake-equip.js・awake-nature.js・awake-fossil.js)。equipArt / equipIcon が段の名前を返す
@@ -537,9 +542,22 @@ const AWK_GAIN = [1, 1.1, 1.25, 1.45];
 
 // 覚醒の段か (lv → lv + 1 の強化で覚醒する)
 const awakeStep = (e, lv) => !!e.awake && (lv + 1) % AWAKE_EVERY === 0;
-// 覚醒の段 (lv → lv + 1) に要る掘り進み (覚醒の段でなければ 0) / まだ掘りたりないか
-const awakeDig = (e, lv) => awakeStep(e, lv) ? awakeDigAt(e, (lv + 1) / AWAKE_EVERY) : 0;
-const awakeLocked = (e, lv) => !digAt(awakeDig(e, lv));
+/* 段 L へ上げるのに要る掘り進み (地層の番号 + 割合。0 = はじめから)。ユーザーの声「地表 5% 刻みくらいで、強化できる幅を制限」: 地表を 5% 掘るごとに 1〜2 段開く。
+   覚醒の段 (L = 10n) は awakeDigAt (武器は AWAKE_DIG・化石ボットは FOS_EVO_DIG)。その間の段は、前の覚醒の深さから まっすぐ伸ばして DIG_STEP 刻みに切り上げる
+   (地層のちょうど 100% は届かないので、その地層の 95% にする)。Lv LV_FREE まではいつでも */
+function lvDig(e, L){
+  if (!e.awake || L <= LV_FREE) return 0;
+  const n = Math.min(Math.ceil(L / AWAKE_EVERY), weaponMaxAwake(e));
+  if (n < 1) return 0;
+  const L1 = n * AWAKE_EVERY, L0 = n > 1 ? L1 - AWAKE_EVERY : LV_FREE, hi = awakeDigAt(e, n), lo = n > 1 ? awakeDigAt(e, n - 1) : 0;
+  const v = L >= L1 ? hi : lo + (hi - lo) * (L - L0) / (L1 - L0);
+  let q = Math.ceil(v / DIG_STEP - 1e-6) * DIG_STEP;
+  if (q > 0 && Math.abs(q - Math.round(q)) < 1e-6) q -= DIG_STEP;   // (k.00 は「地層 k を 0%」= いつでも届いてしまう: k − 1 の 95% に)
+  return Math.round(q * 100) / 100;
+}
+// lv → lv + 1 の強化に要る掘り進み / まだ掘りたりないか (覚醒の段も、ほかの段も)
+const upDig = (e, lv) => lvDig(e, lv + 1);
+const upLocked = (e, lv) => !digAt(upDig(e, lv));
 // 性能 (覚醒で強くなる性能なら、その分を足す。2 つ目の性能 key2 も)。毎フレーム呼んでよい (何も作らない)
 function weaponStat(e, key, lv){
   const a = e.awake;
@@ -653,7 +671,7 @@ function upCost(key){
   const lv = weaponLv(e);
   return lv < weaponMaxLv(e) ? e.up[lv - 1] : null;
 }
-const canUpgrade = key => { const c = upCost(key); return !!c && hasMats(c) && !awakeLocked(EQUIPS[key], weaponLv(EQUIPS[key])); };
+const canUpgrade = key => { const c = upCost(key); return !!c && hasMats(c) && !upLocked(EQUIPS[key], weaponLv(EQUIPS[key])); };
 function upgradeItem(key){
   if (!atBase() || !canUpgrade(key)) return false;
   payMats(upCost(key));

@@ -100,7 +100,7 @@ function resetSave(){
   try {
     localStorage.removeItem(SAVE_KEY);
     if (typeof PLANET_KEY === "string") localStorage.removeItem(PLANET_KEY);
-    if (typeof STARS === "object") STARS.forEach((_, k) => { if (k) localStorage.removeItem("bish-planet-v" + PLANET_VER + "-s" + k); });   // ほかの星の分も
+    if (typeof STARS === "object") STARS.forEach((_, k) => { if (k) localStorage.removeItem(planetKeyOf(k)); });   // ほかの星の分も
   } catch (e) {}
   location.reload();
 }

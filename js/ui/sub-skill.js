@@ -4,6 +4,7 @@
 
    上: 優先 1・2・3 の枠 (素材の絵と名前。選んでいる枠が光る)。下: 星の素材ぜんぶのタイル
        見つけた素材 = 絵と名前 / まだ見つけていない素材 = 素材の色の影と「？？？」 (未知の素材も選べる。サブ機が探しに行く)
+       いま取りに行けない素材 (地圧のかかった深い地層にしか無い・いまの武器では硬すぎる: game/sub.js の subCanReach) は暗く、錠の印で選べない (ユーザーの指示)
    - 素材のタイルを枠へドラッグ → その枠に入る (ほかの枠にあった同じ素材とは入れかわる)
    - 素材のタイルをタップ → 選んでいる枠に入り、次の空いている枠を選ぶ
    - 枠をタップ → その枠を選ぶ。選んでいる枠をもう一度タップ → 空ける / 枠を枠へドラッグ → 入れかえ / 枠を外へドラッグ → 空ける
@@ -59,7 +60,7 @@ function skmSlotState(key){
   if (state.skip[key]) return ["bad", "拾わない"];
   if (MAT_LEFT[m] <= 0) return ["off", "なし"];
   if (s.hunt === m) return ["on", "採掘中"];
-  if (s.prioMiss > subClock) return ["off", "届かない"];
+  if (s.prioMiss > subClock || !subCanReach(s, m)) return ["off", "届かない"];
   return null;
 }
 const skmName = key => state.found[key] ? MATS[MAT_ID[key]].name : "？？？";
@@ -80,11 +81,12 @@ function renderSkillModal(){
       + `<span class="sk-name">${key ? skmName(key) : "—"}</span>${st ? `<em class="sk-st ${st[0]}">${st[1]}</em>` : ""}</button>`;
   }
   setHTML(skmEl.slots, h);
-  // 素材のタイル (素材の順。まだ見つけていない素材は影)。優先に入れた素材には番号
-  setHTML(skmEl.grid, MAT_LIST.map(m => {
-    const r = S.prio.indexOf(m.key), known = !!state.found[m.key];
-    return `<button class="sk-mat${known ? "" : " unk"}${r >= 0 ? " picked" : ""}${d && d.from < 0 && d.key === m.key ? " lifted" : ""}${MAT_LEFT[m.id] <= 0 ? " gone" : ""}" data-mat="${m.key}" style="--mc:${m.color}">`
-      + `${r >= 0 ? `<b class="sk-badge">${r + 1}</b>` : ""}<span class="sk-mart">${prioIcon(m.key, "sk-mico")}</span><span class="sk-mname">${known ? m.name : "？？？"}</span></button>`;
+  // 素材のタイル (いまの星の素材の順。まだ見つけていない素材は影)。優先に入れた素材には番号
+  const s = subs[skmWho];
+  setHTML(skmEl.grid, STAR_MATS.map(m => {
+    const r = S.prio.indexOf(m.key), known = !!state.found[m.key], far = r < 0 && MAT_LEFT[m.id] > 0 && !subCanReach(s, m.id);
+    return `<button class="sk-mat${known ? "" : " unk"}${r >= 0 ? " picked" : ""}${d && d.from < 0 && d.key === m.key ? " lifted" : ""}${MAT_LEFT[m.id] <= 0 ? " gone" : ""}${far ? " far" : ""}" data-mat="${m.key}" style="--mc:${m.color}">`
+      + `${r >= 0 ? `<b class="sk-badge">${r + 1}</b>` : far ? `<i class="sk-lock">${uiIcon("depth", "sk-lock-ico")}</i>` : ""}<span class="sk-mart">${prioIcon(m.key, "sk-mico")}</span><span class="sk-mname">${known ? m.name : "？？？"}</span></button>`;
   }).join(""));
 }
 
@@ -116,6 +118,7 @@ skmEl.root.addEventListener("pointerdown", e => {
   const t = e.target.closest(".sk-mat"), sl = e.target.closest(".sk-slot");
   if (!t && !sl) return;
   const from = t ? -1 : +sl.dataset.slot, key = t ? t.dataset.mat : skmS().prio[from];
+  if (t && skmS().prio.indexOf(key) < 0 && !subCanReach(subs[skmWho], MAT_ID[key])){ sfx("ui/deny"); return; }   // いま取りに行けない素材は選べない
   skmDrag = { key, from, id: e.pointerId, x0: e.clientX, y0: e.clientY, moving: false, over: -1 };
   e.preventDefault();
 });

@@ -24,7 +24,7 @@ function setTravel(open){
     setText($("travelName"), next ? next.name : "？？？");
     setHTML($("travelArt"), svgUse("star/" + (next ? next.key : "none"), "tv-star"));
     setHidden($("travelGo"), !next);
-    $("travelCard").classList.toggle("cyber", !!next && next.theme === "cyber");
+    $("travelCard").classList.toggle("neon", !!next && next.theme === "neon");
   }
   sfx(open ? "ui/open" : "ui/close");
   travelOpen = open;

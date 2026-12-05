@@ -1,6 +1,6 @@
 "use strict";
 /* =========================================================
-   sound/mat-sfx.js - 素材の音 (26種)。素材ごとに3つの音を作る
+   sound/mat-sfx.js - 素材の音 (はじまりの星 26 種・ネオンの星 30 種)。素材ごとに3つの音を作る (いまの星の素材だけ登録する)
      hit/<キー>   削る音: 武器が1回当たるたびに鳴る短い音 (4コマ)
      brk/<キー>   壊す音: ブロックが壊れたとき (3コマ)
      grind/<キー> 擦り続ける音: ドリルが押し当たっている間のループ (0.8秒)
@@ -117,6 +117,50 @@ const MAT_SFX = {
       extra: (o, rnd, len) => [[-24, 0.4], [-17, 0.3], [-12, 0.25], [-12.1, 0.2]].forEach(([n, a]) => dspTone(o, rnd, { len, f: [loopHz(NOTE(n), 0.8)], amp: a, a: 0.0001 })) } },
 };
 
+/* ---------- ネオンの星の素材 (30 種): はじまりの星の音色を土台に、手ざわりを変える ----------
+   鳴る物 (鉄・真鍮・ガラス・結晶) はト長調の音に合わせる。霧は泡ではなく、ふわっと抜ける空気の音 */
+Object.assign(MAT_SFX, {
+  // 霧の街
+  smog: { ...MAT_SFX.cloud, puff: [520, 1, 0.55], sparkle: [19, 31, 3, 0.16] },
+  slate: { ...MAT_SFX.stone, tick: 1, tickF: 3800, modes: [NOTE(14), [1, 2.4, 4.2], 0.03, 0.45], grains: [1800, 5200, 40, 0.004, 0.6, "tone"] },
+  brick: { ...MAT_SFX.clay, tick: 0.5, crunch: [1500, 1, "bp", 0.022], grains: [700, 2600, 40, 0.006, 0.6, "noise"], thump: [96, 0.07, 0.8] },
+  cobble: { ...MAT_SFX.stone, modes: [420, [1, 2.6, 5], 0.035, 0.5], thump: [110, 0.08, 0.85] },
+  lamp: { ...MAT_SFX.ice, jit: 0.015, modes: [NOTE(31), [1, 2.32, 4.25], 0.09, 0.5], sparkle: [26, 43, 6, 0.3], thump: [140, 0.03, 0.2] },
+  glass: { ...MAT_SFX.ice, jit: 0.01, modes: [NOTE(28), [1, 2.32, 4.25, 6.63], 0.16, 0.6], sparkle: [31, 48, 8, 0.35], fall: 0.6 },
+  ironwork: { ...MAT_SFX.iron, modes: [NOTE(7), [1, 2.756, 5.404, 8.933], 0.22, 0.6], thump: [92, 0.09, 0.85] },
+  // 緋の樹海
+  redwood: { ...MAT_SFX.wood, modes: [NOTE(-7), [1, 2.17, 3.6, 5.1], 0.05, 0.85] },
+  redleaf: { ...MAT_SFX.leaves, rustle: [1500, 6000, 120, 0.85] },
+  glowbell: { ...MAT_SFX.flower, sparkle: [24, 43, 7, 0.4],
+    extra: (o, rnd, B) => { if (B) [12, 16, 19].forEach((n, i) => sfxBell(o, rnd, 0.02 + i * MUS_32, n + 12, 0.25, 0.15, 0.5)); } },
+  ashsoil: { ...MAT_SFX.soil, crunch: [950, 0.8, "lp", 0.03], puff: [900, 0.25, 0.25] },
+  // 工場
+  pipe: { ...MAT_SFX.copper, modes: [NOTE(12), [1, 2.76, 5.4], 0.24, 0.55], thump: [130, 0.05, 0.5] },
+  gear: { ...MAT_SFX.iron, tick: 1, tickF: 3600, modes: [NOTE(19), [1, 2.756, 5.404], 0.16, 0.55], grains: [1600, 5200, 26, 0.007, 0.55, "tone"] },
+  girder: { ...MAT_SFX.iron, modes: [NOTE(0), [1, 2.756, 5.404, 8.933], 0.26, 0.6], thump: [80, 0.1, 0.9] },
+  soot: { ...MAT_SFX.coal, grains: [700, 3000, 120, 0.005, 0.6, "noise"], puff: [700, 0.4, 0.4] },
+  slag: { ...MAT_SFX.coal, tick: 0.7, crunch: [2100, 1.1, "bp", 0.015], grains: [1500, 5000, 50, 0.006, 0.6, "tone"],
+    extra: (o, rnd, B) => { if (B) dspNoise(o, rnd, { t: 0.02, len: 0.35, type: "hp", f: [5200, 3000], q: 0.7, a: 0.01, d: 0.12, amp: 0.25 }); } },
+  // 霧の沼と海
+  fume: { vol: 0.85, puff: [800, 1, 0.5], crunch: [1800, 0.6, "lp", 0.04], sparkle: [24, 36, 3, 0.18],
+    grind: { f: 1100, type: "lp", q: 0.6, am: 8, amD: 0.35, rough: 0.4, rh: 9, brown: 0.3 } },
+  sludge: { ...MAT_SFX.mud, bubbles: [120, 400, 18, 0.9] },
+  spore: { ...MAT_SFX.mushroom, puff: [700, 0.7, 0.45], sparkle: [19, 36, 6, 0.32] },
+  ash: { ...MAT_SFX.sand, grains: [2200, 8500, 200, 0.0025, 0.5, "noise"], puff: [1400, 0.4, 0.3] },
+  chalk: { ...MAT_SFX.stone, tick: 0.8, tickF: 3400, modes: [NOTE(9), [1, 2.5, 4.6], 0.03, 0.5], grains: [1200, 4200, 40, 0.005, 0.6, "tone"] },
+  // 地下の遺構
+  rubble: { ...MAT_SFX.gravel, thump: [100, 0.06, 0.6], grains: [1000, 4600, 80, 0.008, 0.75, "tone"] },
+  ashstone: { ...MAT_SFX.stone, modes: [440, [1, 2.71, 5.15, 8.1], 0.03, 0.55] },
+  rust: { ...MAT_SFX.iron, modes: [NOTE(5), [1, 2.756, 5.404], 0.07, 0.4], crunch: [1600, 1, "bp", 0.022], grains: [900, 3600, 60, 0.006, 0.6, "noise"] },
+  blackiron: { ...MAT_SFX.iron, modes: [NOTE(9), [1, 2.756, 5.404, 8.933], 0.2, 0.65], sparkle: [28, 40, 3, 0.2] },
+  magistone: { ...MAT_SFX.crystal, len: 1.1, modes: [NOTE(26), [1, 2.32, 4.25, 6.63], 0.3, 0.75],
+    extra: (o, rnd, B) => { if (B) [19, 23, 26].forEach((n, i) => sfxBell(o, rnd, 0.03 + i * MUS_32, n, 0.4, 0.2, 0.7)); } },
+  relic: { ...MAT_SFX.fossil, modes: [NOTE(16), [1, 2.756, 5.404], 0.12, 0.5], sparkle: [24, 40, 5, 0.3] },
+  mistcrystal: { ...MAT_SFX.crystal, modes: [NOTE(31), [1, 2.32, 4.25, 6.63], 0.35, 0.8] },
+  obsidian: { ...MAT_SFX.bedrock, tick: 1, tickF: 4200, modes: [NOTE(2), [1, 2.32, 4.25], 0.05, 0.45] },
+  mistcore: { ...MAT_SFX.core },
+});
+
 /* ---------- 層を重ねる ---------- */
 function matLayers(o, rnd, P, B){   // B: true = 壊す音 / false = 削る音
   if (P.tick) dspNoise(o, rnd, { len: 0.02, type: "hp", f: [P.tickF || 3000], q: 0.8, a: 0.0002, d: B ? 0.003 : 0.0018, amp: P.tick });
@@ -175,12 +219,14 @@ function matGrind(P, rnd){
   return o;
 }
 
-// 登録 (素材の一覧の順)
-for (const m of MAT_LIST){
+// 登録 (いまの星の素材の一覧の順。ほかの星の素材は掘らないので焼かない = 音のメモリを増やさない)
+// 素材の多い星 (ネオンの星 30 種) は、壊す音の種類を 3 → 2 にして、全部の音のメモリを目安 (32MB) に収める (高さの揺らぎ jit で変化は残る)
+const MAT_BRK_VARS = STAR_MATS.length > 26 ? 2 : 3;
+for (const m of STAR_MATS){
   const P = MAT_SFX[m.key];
   if (!P) continue;
   const vol = P.vol || 1;
   sfxDef("hit/" + m.key, { gain: 0.36 * vol, vars: 4, jit: P.jit ?? 0.05, pri: 1 }, rnd => matSound(P, rnd, false));
-  sfxDef("brk/" + m.key, { gain: 0.5 * vol * (P.bvol || 1), vars: 3, jit: P.jit ?? 0.04, pri: 2 }, rnd => matSound(P, rnd, true));
+  sfxDef("brk/" + m.key, { gain: 0.5 * vol * (P.bvol || 1), vars: MAT_BRK_VARS, jit: P.jit ?? 0.04, pri: 2 }, rnd => matSound(P, rnd, true));
   sfxDef("grind/" + m.key, { gain: 0.34 * vol, loop: 0.8 }, rnd => matGrind(P, rnd));
 }

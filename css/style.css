@@ -568,6 +568,13 @@ body.rescuing #riskEdge { opacity:1; background:radial-gradient(ellipse at cente
 .sk-mname { max-width:100%; overflow:hidden; font-size:9.5px; letter-spacing:.04em; white-space:nowrap; }
 .sk-mat.unk .sk-mname { color:var(--mute); letter-spacing:.12em; }
 .sk-badge { position:absolute; top:2px; right:3px; z-index:1; min-width:15px; height:15px; border-radius:8px; background:#c79bff; color:#160c2a; font-size:10px; font-weight:900; line-height:15px; text-align:center; }
+/* いま取りに行けない素材 (もっと掘り進むと届く): 暗く・掘り進みの印。押しても入らない */
+.sk-mat.far { cursor:not-allowed; border-color:rgba(255,255,255,.05); background:linear-gradient(180deg, #0a1118, #05080c); }
+.sk-mat.far .sk-mart { opacity:.32; filter:grayscale(.75); }
+.sk-mat.far .sk-mname { color:var(--mute); }
+.sk-mat.far:hover { transform:none; border-color:rgba(255,255,255,.08); }
+.sk-lock { position:absolute; top:2px; right:2px; z-index:1; width:15px; height:15px; border-radius:4px; background:rgba(5,10,16,.85); box-shadow:0 0 0 1px rgba(125,249,255,.22); }
+.sk-lock-ico { width:100%; height:100%; display:block; }
 #skillOverlay.dragging, #skillOverlay.dragging * { cursor:grabbing !important; }
 .skm-ghost { filter:drop-shadow(0 6px 10px rgba(0,0,0,.7)) drop-shadow(0 0 8px rgba(199,155,255,.6)); }
 /* 装備モーダルの見出しの「優先採掘」(サブ機を見ているとき): 優先の素材 3 つ。押すと設定の画面 */
@@ -908,8 +915,8 @@ svg.unk { filter:brightness(0) drop-shadow(0 0 1.4px rgba(199,155,255,.95)); }
 .tv-from { font-size:12px; letter-spacing:.12em; color:var(--dim); }
 .tv-arrow { width:2px; height:18px; margin:6px 0; background:linear-gradient(var(--dim), var(--cyan)); }
 .tv-name { font-size:22px; font-weight:800; letter-spacing:.16em; color:var(--cyan); text-shadow:0 0 14px rgba(125,249,255,.55); margin-bottom:16px; }
-.travel-card.cyber .tv-name { color:#ff4fd8; text-shadow:0 0 6px #ff4fd8, 0 0 22px rgba(255,79,216,.6), 2px 0 0 rgba(0,240,255,.7); }
-.travel-card.cyber .tv-arrow { background:linear-gradient(var(--dim), #ff4fd8); }
+.travel-card.neon .tv-name { color:#c8fff4; text-shadow:0 0 6px #5fc9b4, 0 0 22px rgba(95,201,180,.6), 0 0 2px #ffb347; }
+.travel-card.neon .tv-arrow { background:linear-gradient(var(--dim), #8ff0dc); }
 .tv-btns { display:flex; gap:10px; width:100%; }
 .tv-btn { flex:1; height:42px; border-radius:8px; border:1px solid var(--line-2); background:rgba(125,249,255,.06); font-size:14px; font-weight:700; letter-spacing:.1em; cursor:pointer; }
 .tv-btn.go { border-color:var(--gold); color:#1a1200; background:linear-gradient(#ffe36a, #ffb81f); box-shadow:0 0 18px rgba(255,214,10,.35); }

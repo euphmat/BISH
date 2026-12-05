@@ -20,40 +20,24 @@
 
 const BS = 24;               // ブロック1辺 (ワールド単位)
 /* 星 (ステージ。ユーザーの指示: 星核砲で大水晶を砕くと、基地ごと次の星へ旅立つ。game/cannon.js の starTravel)
-   いまの星は state.stage (0 = はじまりの星)。しくみ (素材・地方・地層) は同じで、地形 (シード) と見た目 (theme) が変わる
-     theme "cyber" = サイバーパンク (ユーザーの指示: かなり変えて・デザイン性を): ブロックはネオンの回路の板 (render/block-tex.js の cyberPx)、
-                     縁はネオンの線 (render/blocks.js)、空は紫の宙域とネオンの格子 (render/draw.js)、大気はマゼンタとシアン
-     biomes = 地方の名前 (省くと BIOMES の名前のまま) */
+   いまの星は state.stage (0 = はじまりの星)。地方・地層・洞窟のしくみは同じで、地形 (シード)・素材・見た目 (theme) が変わる
+     liq = 流れる素材 (洞窟と海を満たす: LIQ) / biomes = 地方の名前 (省くと BIOMES の名前のまま)
+     gen = その星だけの生成の版 (その星の生成を変えたら上げる。惑星のセーブの名前に付く = PLANET_KEY。ほかの星のセーブは読めるまま)
+     theme "neon" = ネオンの星 (ユーザーの指示: Ender Magnolia を参考に本格的に): 霧に沈むネオンの工業都市。素材は 30 種まるごと別
+                    (data/materials.js の star: 1)・生成は data/planet-neon.js・ブロックの縁は霧に照らされた光 (render/blocks.js の neonCell)・
+                    空は霧の宙域と青白い月 (render/draw.js の drawNeonSky)・大気は青緑の霧 */
 const STARS = [
-  { key: "origin", name: "はじまりの星", seed: 7, theme: "" },
-  { key: "neon", name: "ネオンの星", seed: 23, theme: "cyber",
-    biomes: ["ネオン街の広場", "ケーブルの森", "冷却塔の山脈", "廃液の湿原", "データの海", "ホログラムの林"] },
+  { key: "origin", name: "はじまりの星", seed: 7, theme: "", liq: "water" },
+  { key: "neon", name: "ネオンの星", seed: 23, theme: "neon", liq: "fume", gen: 2,
+    biomes: ["霧の下町", "緋の樹海", "尖塔の山脈", "瘴気の沼", "霧の海", "煙突の工場街"] },
 ];
 const STAGE = clamp(Math.floor(state.stage) || 0, 0, STARS.length - 1);
 const STAR = STARS[STAGE];
-const CYBER = STAR.theme === "cyber";
+const NEON = STAR.theme === "neon";
 const PLANET_NAME = STAR.name;
 const PLANET_SEED = STAR.seed;
-/* サイバーの星の素材の色 (CYBER のときだけ作る): cyN = 回路の光 (素材の色相のまま鮮やかに明るく。灰色・白・黒の素材は明るさでシアン → 青 → 紫) /
-   cyD = 板の地 (暗い紺に素材の色を少し) / cyRgb = 縮小画像の色 / cyHi・cyLo = 空気に面した辺のネオンの線 (render/blocks.js) */
-function cyNeon(c){
-  const r = c[0] / 255, g = c[1] / 255, b = c[2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, l = (mx + mn) / 2;
-  let h, s;
-  if (d < 0.12){ h = l > 0.66 ? 186 : l > 0.36 ? 214 : 272; s = 0.7; }
-  else {
-    h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
-    h *= 60; s = 1;
-  }
-  const L = 0.62, C = (1 - Math.abs(2 * L - 1)) * s, X = C * (1 - Math.abs((h / 60) % 2 - 1)), m0 = L - C / 2;
-  const k = Math.floor(h / 60) % 6, rgb = [[C, X, 0], [X, C, 0], [0, C, X], [0, X, C], [X, 0, C], [C, 0, X]][k];
-  return [Math.round((rgb[0] + m0) * 255), Math.round((rgb[1] + m0) * 255), Math.round((rgb[2] + m0) * 255)];
-}
-function cyColors(M){
-  M.cyN = cyNeon(M.rgb); M.cyD = mixRgb([12, 8, 30], M.rgb, 0.2);
-  M.cyRgb = mixRgb(M.cyD, M.cyN, 0.4);
-  M.cyHi = rgbStr(M.cyN, 0.9); M.cyLo = rgbStr(M.cyN, 0.35);
-}
-if (CYBER) MATS.forEach(M => { if (M) cyColors(M); });   // (図鑑はネオンの星の見本を出すときに作る: tools/gallery.js)
+const LIQ = MAT_ID[STAR.liq];                            // いまの星の流れる素材 (水・霧。game/water.js が流す)
+const STAR_MATS = MAT_LIST.filter(m => m.star === STAGE);   // いまの星の素材 (倉庫の区画・優先採掘の一覧・素材の音。30 種まで)
 const PLANET_VER = 11;       // 生成の中身・保存の形を変えたら上げる (古い破壊ビットマップを読まない)
 const SEA = 178;             // 海面の半径 (ブロック数)。地方ごとの地形はこれを基準に上下する
 const GC = 234;              // 格子の中心 (惑星の中心のセル)
@@ -106,26 +90,34 @@ const layerOf = d => { let k = LAYERS.length - 1; while (k > 0 && d < LAYERS[k].
 function layerPress(k){ layers.press[k + 1] = layers.hard ? Math.ceil(PRESS_MAX * layers.left[k] / layers.total[k]) : 0; }
 // 素材ごとの残っているブロックの数 (水も。サブ機の優先採掘が、もう無い素材を探さないように: game/sub.js)
 const MAT_LEFT = new Int32Array(MATS.length);
+// 地層ごとの素材の残りの数 (地層 k・素材 m = [k × 素材の数 + m]) と、生まれたときのその地層の素材の平均の硬さ (地層の倍率を掛ける前。
+// サブ機の優先採掘で、いま取りに行ける素材か: game/sub.js の subCanReach)
+const MAT_LEFT_L = new Int32Array(LAYERS.length * MATS.length);
+const MAT_HP_L = new Float32Array(LAYERS.length * MATS.length);
 // セル i にブロックが増えた (+1) / 無くなった (-1)。いまの素材 ORIG[i] の数も
 function layerCount(i, n){
   const k = LAYER[i];
   layers.left[k] += n;
   MAT_LEFT[ORIG[i]] += n;
+  MAT_LEFT_L[k * MATS.length + ORIG[i]] += n;
   if (k + 1 < LAYERS.length) layerPress(k);
 }
 // 全部数え直す (読み込んだとき)
 function layerRecount(){
-  layers.left.fill(0); MAT_LEFT.fill(0);
-  for (let i = 0; i < NCELL; i++) if (cellAlive(i)){ layers.left[LAYER[i]]++; MAT_LEFT[ORIG[i]]++; }
+  layers.left.fill(0); MAT_LEFT.fill(0); MAT_LEFT_L.fill(0);
+  for (let i = 0; i < NCELL; i++) if (cellAlive(i)){ layers.left[LAYER[i]]++; MAT_LEFT[ORIG[i]]++; MAT_LEFT_L[LAYER[i] * MATS.length + ORIG[i]]++; }
   for (let k = 0; k + 1 < LAYERS.length; k++) layerPress(k);
 }
 // いま掘っている地層 (上から見て、まだ残っている最初の地層)
 function layerNow(){ let k = 0; while (k < LAYERS.length - 1 && layers.left[k] <= 0) k++; return k; }
 /* 掘り進んだ所 v = 地層の番号 + その地層を掘った割合 (0.3 = 地表を 30%・1.9 = 浅い層を 90%)。
-   武器の覚醒の条件 (data/equipment.js の AWAKE_DIG。ユーザーの声「星核にたどり着くころに、ようやく最大の覚醒ができるように」)。
-   上の地層は地圧があるので先に掘ってある (地層 k の割合だけを見る) */
+   武器の強化できる段と覚醒の条件 (data/equipment.js の lvDig・AWAKE_DIG。ユーザーの声「地表 5% 刻みくらいで、強化できる幅を制限」
+   「星核にたどり着くころに、ようやく最大の覚醒ができるように」)。上の地層は地圧があるので先に掘ってある (地層 k の割合だけを見る) */
 const layerDug = k => layers.total[k] ? 1 - layers.left[k] / layers.total[k] : 1;   // 地層 k の掘った割合 (0〜1)
 const digAt = v => { const k = Math.floor(v); return layerDug(k) >= v - k - 1e-9; };   // v まで掘ったか
+// 掘り進んだ地層の番号 (上の地層を DIG_NEXT まで掘ったら次の地層)。大水晶から出るフラグメントの数を決める (data/station.js の fragYield)
+const DIG_NEXT = 0.9;
+function digLayer(){ let k = 0; while (k + 1 < LAYERS.length && layerDug(k) >= DIG_NEXT) k++; return k; }
 // いまの武器 (威力 dmg) を止める硬さ = 素材の装甲 + 地圧。毎フレーム呼んでよい
 const cellAr = i => (WEAK[i] ? 0 : MAT_AR[ORIG[i]]) + layers.press[LAYER[i]];
 // 威力 dmg で セル i に入るダメージ (1 以上の整数)。pierce = 装甲を無視する (毒。地圧は無視できない)
@@ -313,15 +305,17 @@ function setIf(bx, by, m, test){ const i = cellAt(bx, by); if (i >= 0 && test(i)
       const a = angIdx(Math.atan2(dy, dx)), d = ANG_H[a] - r, i = gy * D + gx;
       LAYER[i] = layerOf(d);
       if (d >= 0){
-        const m = solidMaterial(gx, gy, r, d, a);
+        const m = NEON ? neonSolid(gx, gy, r, d, a) : solidMaterial(gx, gy, r, d, a);
         BACK[i] = m;
-        const cave = m === M.core || m === M.crystal || m === M.bedrock ? 0 : caveAt(gx, gy, r, d);
-        ORIG[i] = cave ? M.water : m;   // 洞窟は全部、水で満たす (ユーザーの指示: 穴を残さない)
+        const cave = m === M.core || m === M.crystal || m === M.bedrock || neonNoCave(m) ? 0 : caveAt(gx, gy, r, d);
+        ORIG[i] = cave ? LIQ : m;   // 洞窟は全部、水 (ネオンの星は霧) で満たす (ユーザーの指示: 穴を残さない)
       } else if (r <= SEA){
-        ORIG[i] = M.water;   // 海 (地形が海面より低いところ)
+        ORIG[i] = LIQ;   // 海 (地形が海面より低いところ)
       }
     }
   }
+  if (NEON) neonDecorate();   // ネオンの星: 洞窟の壁・建物・木・空 (data/planet-neon.js)
+  else {
   // 2. 洞窟 (水で満ちている) の壁: 苔がむし、ところどころに水晶 (深い所) とキノコ (浅い所)
   for (let i = 0; i < NCELL; i++){
     if (ORIG[i] !== M.water || BACK[i] === 0) continue;
@@ -508,6 +502,7 @@ function setIf(bx, by, m, test){ const i = cellAt(bx, by); if (i >= 0 && test(i)
     }
     for (const i of fr) ORIG[i] = M.fruit;
   }
+  }   // (はじまりの星の飾りここまで)
   // 5. 宇宙基地 (とその上の化石の博物館: svg/fossil.js) と増設基地に重なる空の飾り (雲・葉など。地中ではないもの) を消す
   const bx0 = w2g(BASE_X - Math.max(BASE_HALF_W, MUS_HALF_W) - 40) - 1, bx1 = w2g(BASE_X + Math.max(BASE_HALF_W, MUS_HALF_W) + 40) + 1;
   const by0 = w2g(BASE_Y + MUS_DY + MUS_TOP - 40) - 1, by1 = w2g(BASE_Y + BASE_LOW) + 1;
@@ -516,7 +511,7 @@ function setIf(bx, by, m, test){ const i = cellAt(bx, by); if (i >= 0 && test(i)
     const cx = Math.cos(OUT_ANGS[k]) * OUT_R[k], cy = Math.sin(OUT_ANGS[k]) * OUT_R[k], R = Math.hypot(OUT_HALF_W, OUT_TOP) + 48;
     for (let gy = w2g(cy - R); gy <= w2g(cy + R); gy++) for (let gx = w2g(cx - R); gx <= w2g(cx + R); gx++){
       const i = gy * D + gx;
-      if (!BACK[i] && ORIG[i] !== M.water && outBoxHas(k, g2w(gx) + BS / 2, g2w(gy) + BS / 2, 30)) ORIG[i] = 0;
+      if (!BACK[i] && ORIG[i] !== LIQ && outBoxHas(k, g2w(gx) + BS / 2, g2w(gy) + BS / 2, 30)) ORIG[i] = 0;
     }
   }
   // 6. HP と総数
@@ -527,14 +522,18 @@ function setIf(bx, by, m, test){ const i = cellAt(bx, by); if (i >= 0 && test(i)
     MAXHP[i] = HP[i] = cellMaxHp(i, m);
     PLANET_TOTAL++;
     layers.total[LAYER[i]]++;
+    MAT_HP_L[LAYER[i] * MATS.length + m] += MATS[m].hp * hpDepthMul(Math.hypot(i % D - GC, ((i / D) | 0) - GC));
   }
+  const nm = new Int32Array(MAT_HP_L.length);
+  for (let i = 0; i < NCELL; i++) if (ORIG[i]) nm[LAYER[i] * MATS.length + ORIG[i]]++;
+  for (let q = 0; q < nm.length; q++) if (nm[q]) MAT_HP_L[q] /= nm[q];
 })();
 // 深さによる硬さの倍率 (地表 1 → 中心 4)
 function hpDepthMul(r){ return 1 + 3 * clamp(1 - r / SEA, 0, 1); }
 // セル i に素材 m があるときの最大 HP (1 以上の整数。水が流れ込んだときも使う)
 // 地層の倍率が掛かる (よそから流れ込んだ水はやわらかいまま)
 function cellMaxHp(i, m){
-  const k = layers.hard && (m !== M.water || GEN[i] === m) ? LAYERS[LAYER[i]].hp : 1;
+  const k = layers.hard && (m !== LIQ || GEN[i] === m) ? LAYERS[LAYER[i]].hp : 1;
   return Math.max(1, Math.round(MATS[m].hp * hpDepthMul(Math.hypot(i % D - GC, ((i / D) | 0) - GC)) * k));
 }
 
@@ -624,7 +623,7 @@ planetCv.width = planetCv.height = D;
 const planetCtx = planetCv.getContext("2d");
 function cellRgb(i){
   const m = ORIG[i];
-  return m && !DEAD[i] ? shade(CYBER ? MATS[m].cyRgb : MATS[m].rgb, LIGHT_K[lightLevel(i)] * (0.92 + hash2(i, 7, 99) * 0.16)) : null;
+  return m && !DEAD[i] ? shade(MATS[m].rgb, LIGHT_K[lightLevel(i)] * (0.92 + hash2(i, 7, 99) * 0.16)) : null;
 }
 function paintPlanet(){
   const img = planetCtx.createImageData(D, D), px = img.data;
@@ -659,11 +658,13 @@ function destroyCell(i){
 /* ---------- セーブ: 生まれたとき (GEN) との差のビットマップ 2 枚 (base64) ----------
    1 枚目 = 生まれたときは水以外のブロックで、いまは無いセル (壊した。水が流れ込んでいても立てる)
    2 枚目 = いま水があるセル (水は流れるので、いまの場所をそのまま持つ) */
-const PLANET_KEY = "bish-planet-v" + PLANET_VER + (STAGE ? "-s" + STAGE : "");   // (星ごとに分ける。はじまりの星は前の名前のまま)
+// 星 k の惑星のセーブの名前 (星ごとに分ける。はじまりの星は前の名前のまま・星の生成の版 gen が上がると前のセーブは読まない)
+const planetKeyOf = k => "bish-planet-v" + PLANET_VER + (k ? "-s" + k + (STARS[k].gen ? "g" + STARS[k].gen : "") : "");
+const PLANET_KEY = planetKeyOf(STAGE);
 const PLANET_BYTES = Math.ceil(NCELL / 8);
 function savePlanet(force){
   if (!planetDirty && !force) return;
-  const W = MAT_ID.water, bytes = new Uint8Array(PLANET_BYTES * 2);
+  const W = LIQ, bytes = new Uint8Array(PLANET_BYTES * 2);
   for (let i = 0; i < NCELL; i++){
     const g = GEN[i], alive = ORIG[i] !== 0 && DEAD[i] === 0;
     if (g && g !== W && !(alive && ORIG[i] === g)) bytes[i >> 3] |= 1 << (i & 7);
@@ -692,7 +693,7 @@ function loadPlanet(){
   else planetDirty = true;
   if (raw){
     try {
-      const bin = atob(raw), W = MAT_ID.water;
+      const bin = atob(raw), W = LIQ;
       if (bin.length !== PLANET_BYTES * 2) throw new Error("size");
       const bit = (o, i) => (bin.charCodeAt(o + (i >> 3)) >> (i & 7)) & 1;
       for (let i = 0; i < NCELL; i++){

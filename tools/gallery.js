@@ -1,7 +1,7 @@
 "use strict";
 /* =========================================================
    tools/gallery.js - アセット図鑑の中身
-   素材 (アイコン + ブロックのテクスチャの明るさ4段と奥の壁) / 自機と装備 (メインウェポン・サブウェポン・ボット・ボム) / 覚醒の段 (覚醒 3・6・最大の絵と追加効果の絵) / 宇宙基地 / 増設基地 / 化石 (博物館・標本・化石ボット) / UI アイコン / 全アセットの一覧 (大きさ)
+   素材 (星ごと。アイコン + ブロックのテクスチャの明るさ4段) / 自機と装備 (メインウェポン・サブウェポン・ボット・ボム) / 覚醒の段 (覚醒 3・6・最大の絵と追加効果の絵) / 宇宙基地 / 増設基地 / 化石 (博物館・標本・化石ボット) / UI アイコン / 全アセットの一覧 (大きさ)
    ========================================================= */
 
 (() => {
@@ -9,8 +9,12 @@
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
   // ---- 素材 ----
-  let html = `<h2 id="sec-mat">素材 <small>${MAT_LIST.length} 種 ・ アイコン (mat/キー) と、ブロックのテクスチャ (128px のシート / 明るさ4段 / 掘った跡の奥の壁)</small></h2><div class="grid mats">`;
-  for (const m of MAT_LIST){
+  let html = `<h2 id="sec-mat">素材 <small>${MAT_LIST.length} 種 ・ アイコン (mat/キー) と、ブロックのテクスチャ (128px のシート / 明るさ4段)</small></h2>`;
+  for (let k = 0; k < STARS.length; k++){
+    const ms = MAT_LIST.filter(m => m.star === k);
+    if (!ms.length) continue;
+    html += `<h3 class="sub">${esc(STARS[k].name)} <small>${ms.length} 種${STARS[k].liq ? " ・ 流れるもの: " + esc(MATS[MAT_ID[STARS[k].liq]].name) : ""}</small></h3><div class="grid mats">`;
+  for (const m of ms){
     html += `<div class="card mat" style="--mc:${m.color}">
       <div class="ico">${svgHas("mat/" + m.key) ? matIcon(m.key, "") : "?"}</div>
       <div>
@@ -20,7 +24,8 @@
       </div>
     </div>`;
   }
-  html += `</div>`;
+    html += `</div>`;
+  }
 
   // ---- 自機と装備 ----
   html += `<h2 id="sec-ship">自機と装備 <small>格納庫と同じ合成 (shipComposite) ・ 装備は単体でも表示</small></h2><div class="big">`;
@@ -150,11 +155,6 @@
     };
     box.appendChild(cv(sh.lv[0], 128));
     sh.lv.forEach((c, i) => { const w = document.createElement("div"); w.className = "lv"; w.append(cv(c, 40, 0, 0, TILE)); w.insertAdjacentHTML("beforeend", `<small>明${i}</small>`); box.appendChild(w); });
-    // ネオンの星 (サイバーパンクの星) での見た目: 回路の板のシートと、1 ブロック分
-    if (!m.cyN) cyColors(m);
-    const cy = bakeSheet(cyberPx(m.id), 0), cw = document.createElement("div");
-    cw.className = "lv"; cw.append(cv(cy, 40, 0, 0, TILE)); cw.insertAdjacentHTML("beforeend", "<small>ネオン</small>");
-    box.appendChild(cv(cy, 128)); box.appendChild(cw);
     document.getElementById("bake-" + m.key).textContent = `テクスチャを焼く時間 ${ms.toFixed(1)}ms`;
     document.getElementById("stat").textContent = `アセット ${Object.keys(SVG_ASSETS).length} 個 ・ テクスチャ ${texStats.mats}/${MAT_LIST.length} 素材 (${fmtMB(texStats.bytes)}、${texStats.bakeMs.toFixed(0)}ms)`;
     requestAnimationFrame(next);

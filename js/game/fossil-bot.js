@@ -31,7 +31,7 @@ const REX_SEEK_SEC = 0.35;     // ティラノが獲物を探す間かく
 const PTERA_NEAR = 70;         // 翼竜が港・持ち主に着いたとみなす距離
 // めずらしい素材 (三葉虫が印を付け、ティラノが先に狙う): 鉱石・化石・水晶・星核
 const FOS_WANT = new Uint8Array(MATS.length);
-for (const k of ["coal", "copper", "iron", "fossil", "crystal", "core"]) FOS_WANT[MAT_ID[k]] = 1;
+for (const k of ["coal", "copper", "iron", "fossil", "crystal", "core", "blackiron", "magistone", "relic", "mistcrystal", "mistcore"]) FOS_WANT[MAT_ID[k]] = 1;   // (ネオンの星の鉱石も)
 
 const sonar = {
   i: new Int32Array(SONAR_MAX).fill(-1), t: new Float64Array(SONAR_MAX), head: 0,
@@ -175,7 +175,7 @@ function triloSwarm(b, c, e, now){
 
 /* ---------- アンモナイト: 水を飲む ---------- */
 function ammoFind(b, o, range){
-  const r = Math.ceil(range / BS), cgx = w2g(o.x), cgy = w2g(o.y), r2 = range * range, W = MAT_ID.water;
+  const r = Math.ceil(range / BS), cgx = w2g(o.x), cgy = w2g(o.y), r2 = range * range, W = LIQ;
   let best = -1, bd = Infinity;
   for (let gy = cgy - r; gy <= cgy + r; gy++){
     for (let gx = cgx - r; gx <= cgx + r; gx++){
@@ -192,7 +192,7 @@ function ammoFind(b, o, range){
 }
 function ammoStep(b, c, e, o, live, dt, now){
   b.spin = (b.spin + dt * (1.5 + b.pull * 8)) % (Math.PI * 2);
-  const W = MAT_ID.water;
+  const W = LIQ;
   if (b.target >= 0 && (!cellAlive(b.target) || ORIG[b.target] !== W || !live)) b.target = -1;   // (持ち主の耐久が尽きたら飲まない)
   b.seekT -= dt;
   if (b.target < 0 && b.seekT <= 0 && live){ b.seekT = AMMO_SEEK_SEC; b.target = ammoFind(b, o, weaponStat(e, "range")); }   // (進化で泳ぐ範囲が広がる)
@@ -227,7 +227,7 @@ function ammoGulp(b, c, e, x, y, now){
   const B = awkOf(e, 2);
   if (!B || now < b.aw[0]) return;
   b.aw[0] = now + B.cd * 1000;
-  const W = MAT_ID.water, cgx = w2g(x), cgy = w2g(y), r = B.r, r2 = r * r;
+  const W = LIQ, cgx = w2g(x), cgy = w2g(y), r = B.r, r2 = r * r;
   let n = 0;
   for (let gy = cgy - r; gy <= cgy + r && n < B.max; gy++){
     for (let gx = cgx - r; gx <= cgx + r && n < B.max; gx++){

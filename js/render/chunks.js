@@ -25,7 +25,7 @@ const CK_BUDGET_MS = 3;            // 1 フレームに焼き直す時間の目�
 const CK_BUDGET_CELLS = 1536;      // 同じく、1 フレームに焼き直すブロックの数の上限 (速い端末でも 1 フレームに詰め込みすぎない)
 const CK_MEM = ((typeof navigator !== "undefined" && navigator.maxTouchPoints > 0) ? 64 : 128) * 1048576;   // 作り置きの画像の合計の上限 (スマホは小さく)
 const CK_KEEP_FRAMES = 120;        // 捨てるとき、まずこれだけのフレーム使っていない区画から
-const CK_WATER = MAT_ID.water;
+const CK_WATER = LIQ;   // 流れる素材 (水・霧)。コマごとの画像が要る
 const ckE = new Array(CKN * CKN).fill(null);   // 区画 → { v: [コマごとの画像], water: 水があるか, used: 最後に使ったフレーム }
 // off = 区画を使わない (点検で比べる用) / bytes = 画像の合計 / drawn = このフレームに貼った数 / baked = 焼き直した数
 // verify = 焼いたときのセルの様子を覚えておく (点検用: ckVerify で今のブロックと比べる)
@@ -191,7 +191,7 @@ function drawPlanetChunks(gx0, gx1, gy0, gy1, P, wf){
 /* 毎フレーム上に描くもの: ひび・霜 (render/blocks.js の blockMarks) と、光る素材の位置 (planetGlows)。
    見るのは見えているセルだけで、描くのは当てはまるセルだけ。角の丸いセルは丸く切り抜く (1 つずつ描くときと同じ) */
 function ckMarks(gx0, gx1, gy0, gy1, P){
-  const glows = planetGlows, rad = P / DPR >= ROUND_PX ? P * 0.34 : 0;
+  const glows = planetGlows, rad = P / DPR >= ROUND_PX && !NEON ? P * 0.34 : 0;   // (ネオンの星は角を丸めない)
   for (let gy = gy0; gy <= gy1; gy++){
     let Y = -1, H = 0;
     for (let gx = gx0; gx <= gx1; gx++){

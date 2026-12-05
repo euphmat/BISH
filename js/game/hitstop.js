@@ -48,7 +48,7 @@ function hitKill(i, dmg, now, e){
   if (hitOwn || state.fxLow || !e || e.pierce || e.slot === "bot") return;
   const x = g2w(i % D) + BS / 2, y = g2w((i / D) | 0) + BS / 2, m = ORIG[i], H = hitstop;
   if (!hitSeen(x, y)) return;
-  const hits = Math.max(1, MAXHP[i] / dmg), soft = m === MAT_ID.water || m === MAT_ID.cloud ? 0.3 : 1;
+  const hits = Math.max(1, MAXHP[i] / dmg), soft = m === LIQ || m === MAT_ID.cloud || m === MAT_ID.smog ? 0.3 : 1;
   hitPunch(x, y, (0.05 + 0.4 * Math.log10(hits)) * soft);
   const k = H.head; H.head = (k + 1) % HITFX_MAX;
   H.x[k] = x; H.y[k] = y; H.at[k] = H.lastAt = now;

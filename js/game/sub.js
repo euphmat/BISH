@@ -42,6 +42,9 @@
    - 動き: 道のセルの中心をたどり、見通せる所まで先を狙う。次のセルがブロックなら、武器をそちらへ向けて押し当てる
    - 帰り道では武器をしまう (s.stow。トンネルの壁を削って耐久を使わないように)。道がふさがっていて掘るときだけ出す
    - 回収: いくつか掘ったら・帰る前に、まわり (SUB_SWEEP_R) の見通せる落とし物を拾いに行く (出たばかりのものは少し待つ)
+   - 回収係 (ユーザーの指示: サブ機にフラワーボットを付けたら回収してほしい): 掘る武器が無くてもフラワーボットがあれば、星に落ちている山へ
+     空気の中だけを通って (掘れないので) 飛んで行き (NAV_GATHER の A*)、着いたらまわりを回収する (フラワーボットも拾う)。満杯・耐久・山が無くなったら帰る。
+     行き先は subGatherPick (数が多く・めずらしく・近い山。優先採掘の素材は 4 倍。ほかのサブ機が向かう山のそばは選ばない)
    - 詰まらない: 進めない時間が続いたら道を引き直す。掘りきれないブロックはしばらく避ける。何度も詰まったら基地へ引き戻す (積み荷は落とさない)
    スキル (フラグメントでサブ機ごとに搭載する。data/sub-skill.js。ユーザーの指示)
    - 優先採掘 (prio): 素材を 3 つまで優先の順に指定する (S.prio。まだ見つけていない素材も)。入港中と、掘り終えて次を選ぶときに、
@@ -59,7 +62,8 @@ const SUB_PAD_Y = BASE_Y + 104;                        // サブ機の発着台 
 const SUB_PAD_DX = [-28, 28, -84, 84];                 // 発着台の横の位置 (基地の中心から。買った順)
 const SUB_SPEED = BASE_SPEED;                          // 速さ (自機のふつうの速さ。高速移動はしない)
 const SUB_DIG_SPEED = 90;      // 掘っている間に押し当てる速さ
-const SUB_DIG_MAX = 12;        // 掘るのにこれより長くかかるブロックは通らない (秒。星全体から探すときは通る)
+const SUB_DIG_MAX = 12;        // 掘るのにこれより長くかかるブロックは通らない (秒。星全体から探すとき・優先の素材を探すときは通る)
+const SUB_REACH_TANK = 0.85;   // 優先採掘で選べる素材: その地層の平均のブロックを、満タンの耐久のこの割合で掘れる (残りは行き帰り: subCanReach)
 const SUB_DIG_W = 2;           // 掘る時間のコストの重み (掘っている間は耐久が 5 倍減る)
 const SUB_C = 4;               // 点数の分母に足す秒 (すぐそばの安いブロックばかり選ばない)
 const SUB_HOME_K = 1.4;        // 帰りに要る耐久の見積もりの倍率
@@ -78,7 +82,8 @@ const NAV_PATH_MAX = 4096, NAV_OPEN_MAX = 1 << 16;
 const NAV_STEP = BS / SUB_SPEED;   // 空気を 1 マス進む秒
 const NAV_CLAIM = 3;               // ほかのサブ機が向かっているブロックから、このマス以内は選ばない
 const SUB_M = { DOCK: 0, GO: 1, SWEEP: 2, HOVER: 3, HOME: 4, RESCUE: 5 };
-const NAV_MINE = 1, NAV_HOMEJ = 2, NAV_HOMEBG = 3;   // 道さがしの種類 (掘る所 / 帰り道 / 帰りの見積もり)
+const NAV_MINE = 1, NAV_HOMEJ = 2, NAV_HOMEBG = 3, NAV_GATHER = 4;   // 道さがしの種類 (掘る所 / 帰り道 / 帰りの見積もり / 回収係が落とし物の山へ)
+const SUB_GATHER_FAIL = 3;     // 回収係: 山へ続けてこれだけ道が引けなかったら、帰ってしばらく待つ
 
 /* ---------- 船 ---------- */
 const SHIP_MAIN = {
@@ -110,6 +115,8 @@ function subMake(k){
     // 優先採掘 (スキル): rank = 素材の番号 → 優先の順 (1〜3。0 = 優先ではない) / hunt = いま追いかけている優先の素材 (0 = ふだんどおり) /
     // prioMiss = この時刻 (ミリ秒) までは優先の素材を探さない (届く所に無かった) / hunted = 優先の素材を掘った数 (点検用)
     rank: new Uint8Array(MATS.length), hunt: 0, prioMiss: -1e9, hunted: 0,
+    // 回収係 (掘る武器が無く、フラワーボットがある): gather = いまの道は落とし物の山へ / gatherI = 向かっている山 (drops の枠) / gatherCell = そのセル / gatherFail = 続けて道が引けなかった数 / gathered = 回収に出た数 (点検用)
+    gather: false, gatherI: -1, gatherCell: -1, gatherFail: 0, gathered: 0,
   };
   s.ship = {
     id: k + 1, body: s, eq: () => s.S ? s.S.equip : SUB_NO_EQ, active: () => !!s.S,
@@ -138,6 +145,8 @@ function subHelpDmg(s){
 const subHasBot = s => { for (const q of BOT_SLOTS){ const e = EQUIPS[s.S.equip[q]]; if (e && e.dmg) return true; } return false; };
 const subHasBomb = s => !!EQUIPS[s.S.equip.bomb];
 const subCanMine = s => !!subTool(s) || subHelpDmg(s) > 1;
+// フラワーボット (回収の装備) を付けているか (掘る武器が無くても、落とし物を回収しに出る: 回収係)
+const subCanGather = s => { for (const q of BOT_SLOTS){ const e = EQUIPS[s.S.equip[q]]; if (e && e.grab) return true; } return false; };
 
 /* ---------- 読み込み (セーブの形を整える) ---------- */
 function subFresh(){ return { x: NaN, y: NaN, angle: Math.PI / 2, hp: NaN, equip: Object.assign({}, SUB_NO_EQ), cargo: {}, sk: {}, prio: subPrioBlank() }; }
@@ -224,17 +233,36 @@ function subPrioSync(s){
   if (s.hunt && !s.rank[s.hunt]) s.hunt = 0;   // 追いかけていた素材を外した: ふだんどおりに拾う
 }
 /* サブ機 k の優先 slot (0〜2) を素材 key にする ("" = 空ける)。ほかの枠にある同じ素材は、入れかわりにこの枠の素材へ。
+   新しく入れる素材は、いま取りに行けるものだけ (ユーザーの指示: subCanReach。もう入っている素材の入れかえ・空けるのはいつでも)。
    変えたら、すぐに探し直す (届かなかった記録を消す) */
 function subPrioSet(k, slot, key){
   const s = subs[k], S = s && s.S;
   if (!S || !S.sk.prio || slot < 0 || slot >= PRIO_N || (key && !MAT_ID[key])) return false;
   const was = S.prio[slot], at = key ? S.prio.indexOf(key) : -1;
   if (was === key) return false;
+  if (key && at < 0 && !subCanReach(s, MAT_ID[key])) return false;
   if (at >= 0) S.prio[at] = was;
   S.prio[slot] = key;
   s.prioMiss = -1e9;
   subPrioSync(s);
   return true;
+}
+/* サブ機 s が、いま素材 m を取りに行けるか (優先採掘で選べるか。ユーザーの指示: いま取りに行けない素材は選べない)。
+   その素材が残っている地層ごとに、道さがしと同じきまりで見る: いまの道具で、その地層の平均の硬さのブロックを SUB_DIG_MAX 秒までに掘れる
+   (装甲と地圧も引く。上の地層を掘り進むほど地圧が下がって届く)。ボットとボムだけなら、威力が装甲 + 地圧より大きい。武器が無ければ何も取りに行けない */
+function subCanReach(s, m){
+  if (!s.S || !m || MAT_LEFT[m] <= 0) return false;
+  const e = subTool(s), help = subHelpDmg(s), NM = MATS.length, tank = subMaxHp() * SUB_REACH_TANK / (ENERGY_TIME + ENERGY_WORK);
+  for (let k = 0; k < LAYERS.length; k++){
+    if (MAT_LEFT_L[k * NM + m] <= 0) continue;
+    const ar = MAT_AR[m] + layers.press[k];
+    if (e){   // 道さがしのコスト (掘る秒 × SUB_DIG_W × 深さの倍率) が、満タンの耐久で行ける遠さに収まる
+      const hp = MAT_HP_L[k * NM + m] * (layers.hard ? LAYERS[k].hp : 1), sec = Math.ceil(hp / Math.max(1, weaponDmg(e) - ar)) / weaponHitHz(e);
+      if (sec * SUB_DIG_W * NAV_LAYER_MUL[k] <= tank) return true;
+    }
+    if (help > ar) return true;
+  }
+  return false;
 }
 // いま追いかけているなら、優先の素材だけを拾う (game/drops.js の dropCanTake・subCargoAddN・回収)
 const subTakes = (s, m) => !s.hunt || s.rank[m] > 0;
@@ -307,6 +335,7 @@ const nav = {
 };
 // 深さの倍率 (耐久の減る速さ。data/ship.js の energyMul)。道のコストに掛ける
 const NAV_MUL = new Float32Array(NCELL);
+const NAV_LAYER_MUL = new Float32Array(LAYERS.length);   // 地層ごとの深さの倍率の平均 (優先採掘で選べる素材か: subCanReach)
 // 中心からの距離だけで決まる、残りのコストの下限 (A* の見積もり): NAV_MUL を中心から外へ足し合わせたもの
 const NAV_RAD = new Float32Array(NCELL);
 // 表を作る (起動したときと、耐圧コートを強化したとき: data/ship.js の coatUpgrade)
@@ -316,6 +345,10 @@ function navMulBuild(){
     NAV_MUL[j] = energyMulR(r);
     NAV_RAD[j] = r + (SEA * q - q * q / 2) / DEEP_PER * coatK;
   }
+  const n = new Int32Array(LAYERS.length);
+  NAV_LAYER_MUL.fill(0);
+  for (let j = 0; j < NCELL; j++) if (GEN[j]){ NAV_LAYER_MUL[LAYER[j]] += NAV_MUL[j]; n[LAYER[j]]++; }
+  for (let k = 0; k < n.length; k++) NAV_LAYER_MUL[k] = n[k] ? NAV_LAYER_MUL[k] / n[k] : 1;
 }
 navMulBuild();
 const navSolid = j => ORIG[j] !== 0 && DEAD[j] === 0;
@@ -330,7 +363,7 @@ function navEnter(j){
   if (nav.air || nav.avoid[j]) return -1;
   const t = navDigSec(j);
   if (t > SUB_DIG_MAX && !nav.full) return -1;
-  return (NAV_STEP + t * SUB_DIG_W * (ORIG[j] === MAT_ID.water ? 2 : 1)) * NAV_MUL[j];
+  return (NAV_STEP + t * SUB_DIG_W * (ORIG[j] === LIQ ? 2 : 1)) * NAV_MUL[j];
 }
 // セル j がセル i より惑星の中心に近いか (ボムは中心へ落ちる)
 function navBelow(i, j){
@@ -408,7 +441,8 @@ function navSetTool(s){
 function navBegin(kind, s, maxNodes){
   const N = nav;
   if (++N.stamp >= 0xffffffff){ N.mark.fill(0); N.stamp = 1; }
-  N.full = kind !== NAV_MINE || s.scope === 2; N.aim = N.full;   // (帰り道も、硬いブロックを通ってよい)
+  N.aim = kind !== NAV_MINE || s.scope === 2;   // 行き先が決まっている (A*)
+  N.full = N.aim || s.scope === 3;               // 硬いブロックも通る (帰り道も・優先の素材さがしも: 深い地層の優先の素材へも掘り進む。行ける遠さは耐久で決まる)
   navSetTool(s);
   N.job = kind; N.owner = s.k; N.resKind = 0; N.nodes = 0; N.maxNodes = maxNodes; N.best = -1; N.bestS = 0; N.bestM = 0; N.hn = 0;
   const gx = clamp(w2g(s.x), 1, D - 2), gy = clamp(w2g(s.y), 1, D - 2), st = gy * D + gx;
@@ -456,7 +490,7 @@ function navStart(s){
     navBegin(NAV_MINE, s, s.reqMax);
     nav.gMax = s.reqG;
   } else {
-    nav.goal = w2g(s.padY) * D + w2g(s.padX);
+    nav.goal = kind === NAV_GATHER ? s.gatherCell : w2g(s.padY) * D + w2g(s.padX);   // (回収係は落とし物の山へ。武器が無いので空気の中だけ)
     navBegin(kind, s, NAV_HOME);
   }
 }
@@ -674,7 +708,7 @@ function subGoHome(s, sweep){
 // 帰る頃か (出撃中に毎フレーム)。帰ることにしたら true
 function subCheckReturn(s){
   if (s.n >= subCap()) return subGoHome(s, false);                 // 満杯
-  if (!subCanMine(s)) return subGoHome(s, false);                  // 武器を外された
+  if (!subCanMine(s) && !subCanGather(s)) return subGoHome(s, false);   // 武器を外された (フラワーボットがあれば回収係として続ける)
   if (s.S.hp <= subHomeNeed(s)) return subGoHome(s, false);        // 耐久が帰りの分だけになった
   return false;
 }
@@ -746,7 +780,7 @@ function subFollow(s, dt, now){
 // 道さがしの結果 (kind の種類) を、たどる道にする
 function subAdopt(s, kind){
   s.pathN = nav.outN; s.path.set(nav.out.subarray(0, nav.outN)); s.pi = 1; s.aimT = 0; s.digCell = -1;
-  s.air = nav.air; s.target = kind === NAV_MINE && !nav.air;
+  s.air = nav.air; s.target = kind === NAV_MINE && !nav.air; s.gather = kind === NAV_GATHER;
   if (kind === NAV_MINE) s.hunt = nav.resPrio;   // 優先の素材を追いかける (ふだんの掘る所なら 0)
 }
 // いまの道具でブロック j を掘る秒 (道さがしの表を使わずに)
@@ -809,6 +843,50 @@ function subSweep(s, dt, now){
 // まわりに拾いに行く価値のある落とし物があるか (吸引範囲の外で、見通せる)
 function subSweepWorth(s, now){ return subFindDrop(s, now) >= 0 || s.young > 0; }
 
+/* 回収係: 星に落ちている山のうち、行って拾う点数がいちばん高いもの (無ければ -1)。
+   点数 = 数 × めずらしさ (優先採掘の素材は × 4) ÷ (飛んで行く秒 + SUB_C)。行き帰りの耐久で届く所だけ。
+   フラグメント・拾わない素材・基地の中・出たばかり・道が引けなかった山・ほかのサブ機が向かう山のそばは選ばない。
+   (行き先を考えるときだけ。落とし物の枠を全部見るが、毎フレームではない) */
+function subGatherPick(s, now){
+  const D_ = drops;
+  if (!D_.n) return -1;
+  const fly = Math.max(4, (s.S.hp - subHomeNeed(s)) / ENERGY_TIME / 2);   // 飛んで行ける秒 (行き帰り)
+  let best = -1, bs = 0;
+  for (let i = 0; i < DROP_MAX; i++){
+    if (D_.st[i] !== 2) continue;
+    const m = D_.m[i], x = D_.x[i], y = D_.y[i];
+    if (m === DROP_FRAG || state.skip[MATS[m].key] || now - D_.born[i] < DROP_WAIT_MS || insideBase(x, y) || subIgnored(i, now)) continue;
+    const gx = w2g(x), gy = w2g(y);
+    if (gx < 1 || gy < 1 || gx >= D - 1 || gy >= D - 1 || !navAir(gy * D + gx)) continue;
+    const sec = Math.hypot(x - s.x, y - s.y) / SUB_SPEED * (1 + NAV_MUL[gy * D + gx]) / 2;
+    if (sec > fly) continue;
+    let claimed = false;
+    for (let q = 0; q < SUB_MAX && !claimed; q++){ const o = subs[q]; if (o !== s && o.S && o.gather && o.pathN && o.gatherI >= 0 && Math.hypot(D_.x[o.gatherI] - x, D_.y[o.gatherI] - y) < SUB_SWEEP_R) claimed = true; }
+    if (claimed) continue;
+    const sc = D_.cnt[i] * (1 + MATS[m].xp / 25) * (s.rank[m] ? 4 : 1) / (sec + SUB_C);
+    if (sc > bs){ bs = sc; best = i; }
+  }
+  return best;
+}
+// 回収係: 次の山を選んで、そこへの道さがしを頼む。山が無ければ false
+function subGatherAsk(s, now){
+  const j = subGatherPick(s, now);
+  if (j < 0) return false;
+  s.gatherI = j; s.gatherCell = w2g(drops.y[j]) * D + w2g(drops.x[j]);
+  navAsk(s, NAV_GATHER);
+  return true;
+}
+// 回収係: 山への道さがしの結果を受け取る。true = 結果を受け取った (道があれば、それをたどる)
+function subGatherTake(s, now){
+  if (navPending(s, NAV_GATHER)){ s.holding = true; return false; }
+  s.wait = 0;
+  const r = navTake(s, NAV_GATHER);
+  if (r < 0) return false;
+  if (r === 1){ subAdopt(s, NAV_GATHER); s.gatherFail = 0; s.gathered++; }
+  else { subIgnoreDrop(s.gatherI, now); s.gatherFail++; }   // 道が引けない山 (ふさがった穴の中など): しばらく選ばない
+  return true;
+}
+
 /* ---------- 浮遊 (ボットとボムだけ): 掘れるブロックがまわりに残っているか ---------- */
 function subHelpNear(s){
   const r = 5, cgx = w2g(s.x), cgy = w2g(s.y), d = subHasBomb(s) ? Infinity : subHelpDmg(s);
@@ -843,7 +921,7 @@ function subRescueStart(s, now, keep){
 }
 // 入港した (壁の内側に入った)
 function subDock(s, now){
-  s.dockAt = now; s.debt = 0; s.work = 0; s.hunt = 0;
+  s.dockAt = now; s.debt = 0; s.work = 0; s.hunt = 0; s.gather = false;
   subBank(s, now);
   if (s.mode === SUB_M.HOME || s.mode === SUB_M.RESCUE){
     navDrop(s);
@@ -907,6 +985,12 @@ function subModeDock(s, dt, now){
   subMoveToward(s, s.padX, s.padY, SUB_SPEED * 0.6, dt, false);
   s.angle = turnToward(s.angle, Math.PI / 2, dt);
   if (s.S.hp < subMaxHp()) return;
+  if (s.wait === NAV_GATHER){   // 回収係: 山への道
+    if (!subGatherTake(s, now)) return;
+    if (s.gather){ s.mode = SUB_M.GO; s.homeE = -1; s.homeT = 1; s.stuckN = 0; s.sweepCnt = 0; s.allOut = false; }
+    else s.think = s.gatherFail >= SUB_GATHER_FAIL ? (s.gatherFail = 0, SUB_IDLE_RETRY) : 0.5;
+    return;
+  }
   if (s.wait === NAV_MINE){
     if (navPending(s, NAV_MINE)) return;
     s.wait = 0;
@@ -919,7 +1003,11 @@ function subModeDock(s, dt, now){
   }
   s.think -= dt;
   if (s.think > 0) return;
-  if (!subCanMine(s)){ s.think = 1; return; }   // 武器が無い: 待つ
+  if (!subCanMine(s)){   // 武器が無い: フラワーボットがあれば落とし物を回収しに出る (回収係)。無ければ待つ
+    if (!subCanGather(s)) s.think = 1;
+    else if (!subGatherAsk(s, now)) s.think = 3;
+    return;
+  }
   if (planetBroken >= PLANET_TOTAL){ s.think = SUB_IDLE_RETRY; return; }   // 全部壊した
   navAskMine(s, subPrioReady(s, now) ? 3 : 1);   // 優先採掘のスキルがあれば、まず優先の素材を探す
 }
@@ -929,6 +1017,12 @@ function subSearchReach(s){ return Math.max(4, (s.S.hp - subHomeNeed(s)) / (ENER
 // 出撃中: 道をたどって掘る。着いたら次の行き先を考える
 function subModeGo(s, dt, now){
   if (subCheckReturn(s)) return;
+  if (s.wait === NAV_GATHER){   // 回収係: 次の山への道
+    if (!subGatherTake(s, now)) return;
+    if (!s.gather && s.gatherFail >= SUB_GATHER_FAIL){ s.gatherFail = 0; subGoHome(s, true); }
+    return;
+  }
+  if (s.gather && s.pathN && drops.st[s.gatherI] === 0) s.pathN = 0;   // 向かっていた山はもう無い (だれかが拾った): 選び直す
   if (s.wait === NAV_MINE){
     if (navPending(s, NAV_MINE)){ s.holding = true; return; }
     s.wait = 0;
@@ -945,6 +1039,10 @@ function subModeGo(s, dt, now){
     else return;                                       // (結果を受け取りそこねた: 次のフレームで頼み直す)
   }
   if (!s.pathN){
+    if (!subCanMine(s)){   // 回収係: 次の山へ。もう無ければ、まわりを拾って帰る
+      if (subGatherAsk(s, now)) s.holding = true; else subGoHome(s, true);
+      return;
+    }
     if (s.sweepCnt >= SUB_SWEEP_EVERY && subSweepWorth(s, now)){ subSweepStart(s); return; }
     if (navPending(s, NAV_HOMEBG)) navDrop(s);   // 掘る所さがしを先に
     navAskMine(s, subPrioReady(s, now) ? 3 : s.allOut ? 2 : 0); s.holding = true;
@@ -953,6 +1051,7 @@ function subModeGo(s, dt, now){
   const st = subFollow(s, dt, now);
   if (st === 2){
     s.pathN = 0;
+    if (s.gather){ s.gather = false; subSweepStart(s); return; }   // 回収係: 山に着いた。まわりを回収する (フラワーボットも拾う)
     if (s.air){ s.mode = SUB_M.HOVER; s.hoverT = 0; s.hoverX = s.x; s.hoverY = s.y; return; }
     s.sweepCnt++; s.mined++;
     if (s.hunt){ s.hunted++; s.sweepCnt = SUB_SWEEP_EVERY; }   // 優先の素材を掘った: すぐ拾う
@@ -1059,6 +1158,6 @@ function subStatus(s){
     case M.SWEEP: return "sweep";
     case M.HOME: return "home";
     case M.RESCUE: return "sos";
-    default: return s.hunt ? "hunt" : "go";
+    default: return s.hunt ? "hunt" : s.gather || !subCanMine(s) ? "sweep" : "go";   // (回収係は「回収」)
   }
 }

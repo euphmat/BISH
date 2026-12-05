@@ -4,7 +4,7 @@
 
    奥から: 太陽電池パネル → 甲板 → 誘導路 → 倉庫 (区画・素材の山・素材の札) → 司令塔と大水晶 → 居住リング (回る) と発着台
            → 外壁 → 四隅の塔と門柱 → 灯 (点滅)・門の光の帯 → 入港の光 → 大水晶の光・かけら (render/crystal-fx.js)・表示板 (render/crystal-panel.js) → 倉庫へ吸い込まれる素材
-   倉庫: 素材ごとに1区画 (素材の順。まだ見つけていない素材の区画は空)。倉庫の個数が WH_TIERS を超えるごとに、
+   倉庫: いまの星の素材 (STAR_MATS。data/planet.js) ごとに1区画 (素材の順。まだ見つけていない素材の区画は空。ほかの星の素材の山は出さない)。倉庫の個数が WH_TIERS を超えるごとに、
          その素材のアイコン (mat/<キー>。積み荷の画面と同じ絵) が1つ増えて山になる (下の段 5 → 4 → 3 → 2 → 1 = 15 個まで)。
          増えたアイコンはぽんと置かれ、区画が素材の色に光る
    吸い込み (whSuck): 入港して積み荷が倉庫へ移ると、素材のアイコンがたくさん自機から飛び出し、それぞれの区画へ吸い込まれていく。
@@ -42,7 +42,7 @@ function whSuck(items, now, ox, oy){
   const F = whFly, px = (ox === undefined ? player.x : ox) - BASE_X, py = (oy === undefined ? player.y : oy) - BASE_Y, cap = state.fxLow ? WH_FLY_MAX / 2 : WH_FLY_MAX;
   let used = 0;
   for (let i = 0; i < items.length && used < cap; i++){
-    const j = MAT_LIST.findIndex(m => m.key === items[i].key);
+    const j = STAR_MATS.findIndex(m => m.key === items[i].key);
     if (j < 0 || j >= WH_N) continue;
     const k = Math.min(items[i].n, 5 + Math.floor(Math.sqrt(items[i].n) * 2.5), cap - used), span = Math.min(700, 45 * k);
     const tx = WH_BX[j] + WH_BAY_W / 2, ty = WH_BY[j] + WH_BAY_H * 0.62;
@@ -50,7 +50,7 @@ function whSuck(items, now, ox, oy){
       const f = F.head; F.head = (f + 1) % WH_FLY_MAX;
       if (!F.on[f]) F.n++;
       const a = Math.random() * Math.PI * 2, burst = 50 + Math.random() * 90;
-      F.on[f] = 1; F.m[f] = MAT_LIST[j].id; F.bay[f] = j;
+      F.on[f] = 1; F.m[f] = STAR_MATS[j].id; F.bay[f] = j;
       F.t0[f] = now + 120 + i * 95 + q * span / k; F.dur[f] = 650 + Math.random() * 350; F.rot[f] = (Math.random() - 0.5) * 6;
       F.x0[f] = px + (Math.random() - 0.5) * 16; F.y0[f] = py + (Math.random() - 0.5) * 16;
       F.cx[f] = px + Math.cos(a) * burst; F.cy[f] = py + Math.sin(a) * burst - 40;
@@ -218,7 +218,7 @@ function drawWarehouse(now, sx, sy, S, A){
   let seq = 0;
   // 山の数を見る (増えたら置く演出を始める)
   for (let j = 0; j < WH_N; j++){
-    const m = MAT_LIST[j], f = m && state.found[m.key] ? 1 : 0, W = whWing[j < WH_PER ? 0 : 1];
+    const m = STAR_MATS[j], f = m && state.found[m.key] ? 1 : 0, W = whWing[j < WH_PER ? 0 : 1];
     if (f !== whFound[j]){ whFound[j] = f; W.cur++; }
     if (!f) continue;
     const c = whCount(state.mats[m.key] || 0), c0 = whShown[j];
@@ -244,14 +244,14 @@ function drawWarehouse(now, sx, sy, S, A){
   uaEnd();
   // 山が増えたばかりの区画 / 吸い込んだ素材が届いた区画を、素材の色で光らせる
   for (let j = 0; j < WH_N; j++){
-    if (!MAT_LIST[j]) continue;
+    if (!STAR_MATS[j]) continue;
     const t = now - whAt[j], h = now - whHitAt[j];
     let a = 0;
     if (t >= 0 && t <= WH_FLASH_MS && whFrom[j] < whShown[j]) a = 0.4 * (1 - t / WH_FLASH_MS);
     if (h >= 0 && h < 240) a = Math.max(a, 0.3 * (1 - h / 240));
     if (a <= 0) continue;
     ctx.globalAlpha = a;
-    ctx.fillStyle = MAT_LIST[j].color;
+    ctx.fillStyle = STAR_MATS[j].color;
     ctx.fillRect(sx + WH_BX[j] * S, sy + WH_BY[j] * S, WH_BAY_W * S, WH_BAY_H * S);
   }
   ctx.globalAlpha = 1;
@@ -269,7 +269,7 @@ function whDrawWing(g, w, sx, sy, S, A, now){
   for (let j = w * WH_PER; j < (w + 1) * WH_PER; j++){
     const bx = sx + WH_BX[j] * S, by = sy + WH_BY[j] * S;
     uaXfTo(g, bx, by, 0); ok = uaImgTo(g, A.bay, 0, 0, S) && ok;
-    const m = MAT_LIST[j];
+    const m = STAR_MATS[j];
     if (!m || !whFound[j]) continue;
     const c = whShown[j], icon = whIcon[m.id] || (whIcon[m.id] = svgBake("mat/" + m.key, 1.3));
     const t = now - whAt[j];

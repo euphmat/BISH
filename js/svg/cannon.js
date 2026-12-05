@@ -90,25 +90,50 @@ defSVG("ui/cannon", [0, 0, 24, 24], `<path d="M4 9.6h16" stroke="#9fb6c8" stroke
     <circle cx="12" cy="6.4" r="4" fill="#ffd36e" stroke="#fff6c8" stroke-width="1"/><path d="M12 3.6l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" fill="#fff"/>`, { dom: true, canvas: true });
 
 /* ---------- 旅立ちの画面の星 ---------- */
-// ネオンの星: 夜の街の灯がまたたく、ネオンの格子に包まれた星と、シアンの環
+// ネオンの星: 霧に包まれた青緑の星。縁から尖塔と煙突が突き出し、尖塔の先の十字が光る。夜の街の琥珀の灯・緋の樹海・工場の赤い灯と、青白い月
 defSVG("star/neon", [-50, -50, 100, 100], () => {
-  let grid = "", lights = "";
-  for (let k = -3; k <= 3; k++) grid += `<ellipse cx="0" cy="${k * 8}" rx="${nf(Math.sqrt(Math.max(0, 31 * 31 - (k * 8) * (k * 8))))}" ry="${nf(2 + Math.abs(k) * 0.4)}" fill="none" stroke="#00f0ff" stroke-width=".45" opacity=".35"/>`;
-  for (let k = 0; k < 6; k++) grid += `<ellipse cx="0" cy="0" rx="${nf(31 * Math.abs(Math.cos(k * Math.PI / 6)))}" ry="31" fill="none" stroke="#ff4fd8" stroke-width=".45" opacity=".3"/>`;
-  for (let k = 0; k < 34; k++){
-    const a = k * 2.399, r = 27 * Math.sqrt((k + 0.5) / 34), x = Math.cos(a) * r, y = Math.sin(a) * r;
-    lights += `<circle cx="${nf(x)}" cy="${nf(y)}" r="${0.5 + (k % 3) * 0.3}" fill="${["#ff4fd8", "#00f0ff", "#ffe44a"][k % 3]}" opacity=".9"/>`;
+  let limb = "", lights = "", mist = "";
+  const R = 30.6;
+  // 縁の尖塔 (上の側) と煙突 (右の側)。[角度 (度), 高さ, 十字か]
+  for (const [a, h, cross] of [[-150, 4, 0], [-140, 6.5, 0], [-128, 9.5, 1], [-118, 5, 0], [-108, 7, 0], [-96, 12, 1], [-86, 6, 0], [-76, 8.5, 1], [-64, 4.6, 0], [-54, 6.4, 0], [-42, 9, 1], [-32, 4, 0]]){
+    limb += `<g transform="rotate(${a + 90}) translate(0 ${-R})"><path d="M-1.7 .6 V${nf(-h * 0.56)} L0 ${nf(-h)} L1.7 ${nf(-h * 0.56)} V.6Z" fill="#08181a" stroke="#3f8a80" stroke-width=".35"/><rect x="-1.1" y="${nf(-h * 0.5)}" width="2.2" height="1" fill="#ffb347" opacity=".85"/>`;
+    if (cross) limb += `<circle cy="${nf(-h - 2)}" r="2.2" fill="#8ff0dc" opacity=".3"/><path d="M0 ${nf(-h - 0.4)} V${nf(-h - 3.6)} M-1.1 ${nf(-h - 2.5)} H1.1" stroke="#c8fff4" stroke-width=".6" stroke-linecap="round"/>`;
+    limb += `</g>`;
   }
-  return `<defs>${SV.rad("at", 0, 0, 46, [[0.6, "#ff4fd8", 0.0], [0.7, "#ff4fd8", 0.35], [0.85, "#7a2cff", 0.18], [1, "#00f0ff", 0]])}
-    ${SV.rad("pl", -10, -12, 40, [[0, "#3a2a7a"], [0.5, "#160c3a"], [1, "#05030f"]])}${SV.lin("rg", -46, 0, 46, 0, [[0, "#00f0ff", 0.1], [0.5, "#00f0ff", 0.9], [1, "#ff4fd8", 0.2]])}
-    <clipPath id="$c"><circle r="31"/></clipPath></defs>
-  <circle r="46" fill="url(#$at)"/>
-  <path d="M-46 4A46 11 -14 0 1 46 -18" stroke="url(#$rg)" stroke-width="2.6" fill="none" transform="rotate(-14)" opacity=".55"/>
-  <circle r="31" fill="url(#$pl)"/>
-  <g clip-path="url(#$c)">${grid}${lights}<path d="M-31 6h12l4 -4h10l3 3h18" stroke="#00f0ff" stroke-width=".7" fill="none" opacity=".7"/><path d="M-20 -14h8l3 3h14l4 -4h10" stroke="#ff4fd8" stroke-width=".7" fill="none" opacity=".7"/></g>
-  <circle r="31" fill="none" stroke="#ff4fd8" stroke-width="1.1" opacity=".85"/>
-  <path d="M46 -18A46 11 0 0 1 -46 4" stroke="url(#$rg)" stroke-width="2.6" fill="none" transform="rotate(-14)"/>
-  ${SV.shine("M-20 -20Q-12 -28 0 -29", 1.4, 0.4)}`;
+  for (const [a, h] of [[12, 6], [22, 8], [30, 5.4]]){
+    limb += `<g transform="rotate(${a + 90}) translate(0 ${-R})"><rect x="-1.1" y="${-h}" width="2.2" height="${h + 0.6}" fill="#1e1414" stroke="#7a3a2a" stroke-width=".3"/><circle cy="${-h + 1}" r=".5" fill="#ff5a3a"/>
+      <circle cx="1.6" cy="${nf(-h - 2)}" r="1.7" fill="#6a6280" opacity=".55"/><circle cx="3.6" cy="${nf(-h - 4.4)}" r="2.3" fill="#6a6280" opacity=".4"/><circle cx="6.4" cy="${nf(-h - 6.4)}" r="2.8" fill="#6a6280" opacity=".25"/></g>`;
+  }
+  // 夜の街の灯 (左上の霧の下町)・工場の赤い灯 (右)
+  for (let k = 0; k < 30; k++){
+    const a = k * 2.399, r = 9 * Math.sqrt((k + 0.5) / 30);
+    lights += `<circle cx="${nf(-11 + Math.cos(a) * r * 1.4)}" cy="${nf(-13 + Math.sin(a) * r * 0.7)}" r="${0.4 + (k % 3) * 0.22}" fill="${k % 5 ? "#ffb347" : "#fff0c8"}" opacity=".9"/>`;
+  }
+  for (let k = 0; k < 14; k++){
+    const a = k * 2.399, r = 6 * Math.sqrt((k + 0.5) / 14);
+    lights += `<circle cx="${nf(16 + Math.cos(a) * r)}" cy="${nf(3 + Math.sin(a) * r * 0.8)}" r="${0.45 + (k % 2) * 0.3}" fill="${k % 3 ? "#ff5a3a" : "#ffb347"}" opacity=".85"/>`;
+  }
+  for (const [y, ry, o] of [[-22, 2.4, 0.22], [-4, 3.2, 0.2], [9, 2.6, 0.24], [21, 3, 0.18]]) mist += `<ellipse cx="${nf(y * 0.3)}" cy="${y}" rx="40" ry="${ry}" fill="#8ff0dc" opacity="${o}"/>`;
+  return `<defs>${SV.rad("at", 0, 0, 47, [[0.6, "#5fc9b4", 0], [0.68, "#5fc9b4", 0.42], [0.84, "#2e8a7a", 0.16], [1, "#1e6a60", 0]])}
+    ${SV.rad("pl", -11, -13, 42, [[0, "#3e7a72"], [0.45, "#163a3a"], [1, "#040c0e"]])}${SV.lin("rg", -46, 0, 46, 0, [[0, "#8ff0dc", 0.05], [0.5, "#c8fff4", 0.6], [1, "#8ff0dc", 0.08]])}
+    ${SV.rad("mo", 32, -36, 7, [[0, "#ffffff"], [0.7, "#e2efe9"], [1, "#9ab8ae"]])}${SV.rad("mh", 34, -34, 14, [[0, "#e6fffa", 0.4], [1, "#e6fffa", 0]])}
+    <clipPath id="$c"><circle r="${R}"/></clipPath></defs>
+  <circle r="47" fill="url(#$at)"/>
+  <circle cx="34" cy="-34" r="14" fill="url(#$mh)"/><circle cx="34" cy="-34" r="6.4" fill="url(#$mo)" stroke="#6e8a82" stroke-width=".4"/>
+  <g fill="#b4ccc4" opacity=".7"><circle cx="32" cy="-35.6" r="1.4"/><circle cx="36" cy="-32" r="1"/><circle cx="35.2" cy="-37" r=".6"/></g>
+  <path d="M-46 6A46 10 -12 0 1 46 -14" stroke="url(#$rg)" stroke-width="3.4" fill="none" stroke-dasharray="14 5 6 5" transform="rotate(-12)" opacity=".5"/>
+  ${limb}
+  <circle r="${R}" fill="url(#$pl)"/>
+  <g clip-path="url(#$c)">
+    <path d="M-30 6 C-24 2 -14 4 -10 10 C-6 16 -12 24 -22 22 C-28 20 -32 12 -30 6Z" fill="#8a2030" opacity=".55"/>
+    <g fill="#c23a4c" opacity=".6"><circle cx="-22" cy="10" r="1.4"/><circle cx="-17" cy="14" r="1.1"/><circle cx="-24" cy="16" r="1"/><circle cx="-14" cy="9" r=".9"/></g>
+    <path d="M2 14 C10 12 22 14 30 22 L30 32 L-4 32 C-6 24 -4 16 2 14Z" fill="#0e3a36" opacity=".7"/>
+    ${mist}${lights}
+    <path d="M-30 -2 C-18 -6 -6 0 6 -4 C14 -6.4 22 -4 30 -8" stroke="#c8fff4" stroke-width=".6" fill="none" opacity=".45"/>
+  </g>
+  <circle r="${R}" fill="none" stroke="#8ff0dc" stroke-width="1" opacity=".75"/>
+  <path d="M46 -14A46 10 0 0 1 -46 6" stroke="url(#$rg)" stroke-width="3.4" fill="none" stroke-dasharray="10 6 18 4" transform="rotate(-12)"/>
+  ${SV.shine("M-20 -20Q-12 -28 0 -29", 1.4, 0.35)}`;
 }, { dom: true });
 // まだ見つかっていない星
 defSVG("star/none", [-50, -50, 100, 100], `<defs>${SV.rad("pl", -10, -12, 40, [[0, "#2a3440"], [1, "#05070a"]])}</defs>

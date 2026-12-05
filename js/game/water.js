@@ -19,7 +19,7 @@
 
 const WATER_HZ = 16;       // 1 秒に流れる回数 (= 水が落ちる速さ。1 回に 1 マス)
 const WATER_MOVES = 400;   // 1 回に動かす水の数の上限 (大きな湖が抜けても重くならないように)
-const WATER_ID = MAT_ID.water;
+const WATER_ID = LIQ;   // いまの星の流れる素材 (はじまりの星 = 水・ネオンの星 = 霧。data/planet.js)
 // 調べる水のリング: 同じセルは 2 度入らないので、星の水の数より大きければあふれない (水は掘ると減るだけで増えない)
 const WATER_Q = (() => { let n = 0; for (let i = 0; i < NCELL; i++) if (GEN[i] === WATER_ID) n++; let q = 1024; while (q < n + 1024) q *= 2; return q; })();
 const water = {

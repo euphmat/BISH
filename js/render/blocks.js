@@ -8,7 +8,8 @@
    - 空気に面した辺: 上・左に光、下・右に影。角が2辺とも空気なら丸く削る (葉・雲・崖がやわらかく見える)
    - 掘った跡には何も描かない (奥の壁は廃止 = 宇宙が見える。ユーザーの指示)
    - 光る素材 (水晶・キノコ・星核) は加算合成でにじませる
-   - サイバーの星 (CYBER) は角を丸めず、空気に面した辺を素材のネオンの線で縁取る (cyberCell)・大気はマゼンタとシアン
+   - ネオンの星 (NEON) は角を丸めず (建物と石の四角さ)、空気に面した上・左の辺に霧に照らされた青緑の光 (neonCell)・
+     大気は青緑の霧・地表の上に霧の帯 (drawNeonFog)
    - ふだんは区画ごとに焼いておいた画像 (render/chunks.js) を貼るだけ。寄りすぎのときだけ 1 つずつ描く (blockCell は両方で同じ)
    - ひび・凍り・光は毎フレーム上に描く (変わりやすいので焼かない)
    引いているとき: 1セル1px の縮小画像 (data/planet.js) を1回で描く
@@ -23,9 +24,9 @@ const ROUND_PX = 14;        // これ以上の大きさのときだけ角を丸�
    画面がまるごと内側の円 (色が一定) に入っているときは、その色で塗るだけ */
 let atmoGrad = null;
 const ATMO_IN = 0.92, ATMO_OUT = 1.32;
-// 大気の色 (サイバーの星 = 内側はマゼンタ・外へ行くほどシアン)
-const ATMO_CORE = CYBER ? "rgba(255,60,200,.24)" : "rgba(120,200,255,.30)";
-const ATMO_STOPS = CYBER ? ["rgba(190,70,255,.14)", "rgba(60,230,255,.06)", "rgba(60,230,255,0)"] : ["rgba(90,170,255,.13)", "rgba(70,140,255,.04)", "rgba(70,140,255,0)"];
+// 大気の色 (ネオンの星 = 青緑の霧・外へ行くほど青く)
+const ATMO_CORE = NEON ? "rgba(70,190,168,.22)" : "rgba(120,200,255,.30)";
+const ATMO_STOPS = NEON ? ["rgba(60,170,150,.13)", "rgba(70,120,160,.05)", "rgba(70,120,160,0)"] : ["rgba(90,170,255,.13)", "rgba(70,140,255,.04)", "rgba(70,140,255,0)"];
 function drawAtmosphere(){
   const R = SEA * BS * zoom, cx = toScreenX(0), cy = toScreenY(0);
   const dc = Math.hypot(cx - CW / 2, cy - CH / 2), half = Math.hypot(CW, CH) / 2;
@@ -41,6 +42,27 @@ function drawAtmosphere(){
   ctx.setTransform(R * DPR, 0, 0, R * DPR, cx * DPR, cy * DPR);
   ctx.fillStyle = atmoGrad;
   ctx.beginPath(); ctx.arc(0, 0, ATMO_OUT, 0, Math.PI * 2); ctx.fill();
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+
+/* ネオンの星の霧の帯: 地表の少し上 (海面 − 2 〜 + 24 ブロック) に、青緑の霧が星をぐるりと包む。建物の足もとがかすむ。
+   大気と同じく単位の円のグラデを 1 つ作って使い回し、輪の形だけを塗る (画面がまるごと内側・外側なら何もしない) */
+const FOG_IN = (SEA - 2) / SEA, FOG_OUT = (SEA + 24) / SEA;
+let fogGrad = null;
+function drawNeonFog(){
+  const R = SEA * BS * zoom, cx = toScreenX(0), cy = toScreenY(0);
+  const dc = Math.hypot(cx - CW / 2, cy - CH / 2), half = Math.hypot(CW, CH) / 2;
+  if (dc - half > R * FOG_OUT || dc + half < R * FOG_IN) return;
+  if (!fogGrad){
+    fogGrad = ctx.createRadialGradient(0, 0, FOG_IN, 0, 0, FOG_OUT);
+    fogGrad.addColorStop(0, "rgba(120,220,200,0)");
+    fogGrad.addColorStop(0.2, "rgba(130,228,206,.13)");
+    fogGrad.addColorStop(0.45, "rgba(100,200,186,.08)");
+    fogGrad.addColorStop(1, "rgba(80,170,170,0)");
+  }
+  ctx.setTransform(R * DPR, 0, 0, R * DPR, cx * DPR, cy * DPR);
+  ctx.fillStyle = fogGrad;
+  ctx.beginPath(); ctx.arc(0, 0, FOG_OUT, 0, Math.PI * 2); ctx.arc(0, 0, FOG_IN, 0, Math.PI * 2, true); ctx.fill();
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
 
@@ -74,7 +96,7 @@ function drawPlanet(now){
 // 寄りすぎのとき: 見えるブロックを 1 つずつ描く (見えるブロックは少ない)
 function drawPlanetCells(gx0, gx1, gy0, gy1, bpx, wf){
   const edge = Math.max(1, Math.round(bpx * 0.09));
-  const rad = bpx >= ROUND_PX ? bpx * 0.34 : 0;
+  const rad = bpx >= ROUND_PX && !NEON ? bpx * 0.34 : 0;
   const glows = planetGlows;
   ctx.imageSmoothingEnabled = false;
   for (let gy = gy0; gy <= gy1; gy++){
@@ -100,7 +122,7 @@ const blockStat = { cells: 0, clips: 0 };   // このフレームに描いたブ
 const BLOCK_RADII = [0, 0, 0, 0];
 function blockCell(g, i, x0, y0, w, h, edge, rad, wf){
   const m = ORIG[i];
-  if (CYBER) return cyberCell(g, i, m, x0, y0, w, h, edge, wf);
+  if (NEON) return neonCell(g, i, m, x0, y0, w, h, edge, wf);
   const up = cellAlive(i - D), dn = cellAlive(i + D), lf = cellAlive(i - 1), rt = cellAlive(i + 1);
   const tl = rad && !up && !lf, tr = rad && !up && !rt, br = rad && !dn && !rt, bl = rad && !dn && !lf;
   const clip = !!(tl || tr || br || bl);
@@ -116,16 +138,17 @@ function blockCell(g, i, x0, y0, w, h, edge, rad, wf){
   if (LIGHT[i] === 1 && layers.press[LAYER[i]] > 0){ g.fillStyle = "rgba(8,4,26,.42)"; g.fillRect(x0, y0, w, h); }   // 地圧がかかっている (まだ歯が立たない) 地層: 掘り出した面を暗く
   return clip;
 }
-/* サイバーの星 (CYBER) のブロック: 角は丸めない (板の四角さを見せる)。空気に面した辺は素材のネオンの線
-   (上・左 = 明るい線・下・右 = うすい線。地形の輪郭がネオンで縁取られる)。地圧の暗さはふつうの星と同じ */
-function cyberCell(g, i, m, x0, y0, w, h, edge, wf){
-  const M = MATS[m], up = cellAlive(i - D), dn = cellAlive(i + D), lf = cellAlive(i - 1), rt = cellAlive(i + 1);
+/* ネオンの星 (NEON) のブロック: 角は丸めない (建物と切り石の四角さ)。空気に面した上・左の辺は霧に照らされた青緑の光
+   (光る素材は自分の光の色 = rim)、下・右は深い影 (霧の夜の濃い影)。地圧の暗さはふつうの星と同じ */
+const NEON_RIM = "rgba(150,240,222,.32)";
+for (const M of MAT_LIST) M.rim = M.glow ? `rgba(${M.glow},.8)` : NEON_RIM;
+function neonCell(g, i, m, x0, y0, w, h, edge, wf){
+  const up = cellAlive(i - D), dn = cellAlive(i + D), lf = cellAlive(i - 1), rt = cellAlive(i + 1);
   blockStat.cells++;
   g.drawImage(sheetOf(m, wf).lv[lightLevel(i)], (i % D & 3) * TILE, (((i / D) | 0) & 3) * TILE, TILE, TILE, x0, y0, w, h);
-  if (!dn || !rt){ g.fillStyle = "rgba(0,0,0,.4)"; if (!dn) g.fillRect(x0, y0 + h - edge * 2, w, edge * 2); if (!rt) g.fillRect(x0 + w - edge * 2, y0, edge * 2, h); }
-  if (!dn || !rt){ g.fillStyle = M.cyLo; if (!dn) g.fillRect(x0, y0 + h - edge, w, edge); if (!rt) g.fillRect(x0 + w - edge, y0, edge, h); }
-  if (!up || !lf){ g.fillStyle = M.cyHi; if (!up) g.fillRect(x0, y0, w, edge); if (!lf) g.fillRect(x0, y0, edge, h); }
-  if (LIGHT[i] === 1 && layers.press[LAYER[i]] > 0){ g.fillStyle = "rgba(8,4,26,.42)"; g.fillRect(x0, y0, w, h); }
+  if (!dn || !rt){ g.fillStyle = "rgba(2,8,12,.5)"; if (!dn) g.fillRect(x0, y0 + h - edge * 2, w, edge * 2); if (!rt) g.fillRect(x0 + w - edge * 2, y0, edge * 2, h); }
+  if (!up || !lf){ g.fillStyle = MATS[m].rim; if (!up) g.fillRect(x0, y0, w, edge); if (!lf) g.fillRect(x0, y0, edge, h); }
+  if (LIGHT[i] === 1 && layers.press[LAYER[i]] > 0){ g.fillStyle = "rgba(4,14,18,.42)"; g.fillRect(x0, y0, w, h); }
   return false;
 }
 // ブロックの上に毎フレーム描くもの: ひび (削れている) と霜 (凍っている)。ctx の (x0, y0, w, h) に

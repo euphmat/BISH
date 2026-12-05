@@ -9,10 +9,10 @@
    - 残りの HP は state.crystalHp にずっと覚えておく (セーブされる)。削った割合でひびが増える (CRYSTAL_CRACKS)
    - 自機はぶつかる (game/base.js の resolveBaseWalls)。壊れたら通り抜けられる
    - 当てるとフラグメント (専用の通貨) が出る。ただし削り放題にならないよう「共鳴」を通す (data/station.js の FRAG_*):
-     共鳴は積み荷を宇宙基地に持ち帰ったときだけ溜まり (fragCharge)、当てた 1 回ごとに FRAG_COST 使って FRAG_YIELD 個出る。
+     共鳴は積み荷を宇宙基地に持ち帰ったときだけ溜まり (fragCharge)、当てた 1 回ごとに FRAG_COST 使って fragYield() 個出る (掘り進んだ地層で 1 → 3 → 4)。
      威力によらず 1 回で 1 つ (強い武器でも一気に増えない)。
      共鳴が足りなければ削れない (ダメージも入らない・数字も出ない。ユーザーの指示)。削れたのは共鳴を使った回数だけ
-   - 出たフラグメントは素材と同じように飛び散り (game/drops.js の spawnFragDrop)、拾うと state.frag に入る (積み荷ではない)
+   - 出たフラグメントは素材と同じように飛び散り (game/drops.js の spawnFragDrop)、少しすると入港中の自機へ自動で吸い込まれて state.frag に入る (積み荷ではない)
    - 削れる数 (共鳴 ÷ FRAG_COST) と残りの HP は、大水晶の上の表示板にいつも出す (render/crystal-panel.js。右パネルには出さない)
    - 削る手ごたえ (ユーザーの指示: 爽快に。見た目と音だけ。出る数は変えない):
      勢い (crystal.flow) … 削り続けると CRYSTAL_FLOW_SEC 秒で満ち、止めると CRYSTAL_REST_MS で途切れる。かけら・光・音の高さが上がる
@@ -41,7 +41,7 @@ const crystal = {
   brokeAt: -1e9,   // 壊れた時刻 (演出)
   total: 0,        // 当てた回数 (点検用)
   fragAt: -1e9,    // 最後にフラグメントが出た時刻 (表示板のバーが光る)
-  fragN: 0,        // 削れた回数 (共鳴を使った数。出たフラグメントはこの FRAG_YIELD 倍。点検用)
+  fragN: 0,        // 削れた回数 (共鳴を使った数。出たフラグメントはこの fragYield() 倍。点検用)
   burstN: 0,       // 一片が割れてまとめて出たフラグメントの数 (点検用)
 };
 // 帰還の集計で、持ち帰った素材 n 個の分だけ共鳴を溜める (上限まで。game/cargo.js の bankCargo・game/sub.js)
@@ -71,7 +71,7 @@ function crystalHit(x, y, n, dmg, now, o, e){
   o.contactX = k > 1 ? CRYSTAL_X + dx / k : x; o.contactY = k > 1 ? CRYSTAL_Y + dy / k : y;
   o.contactMat = MAT_ID.crystal; o.contactI = CRYSTAL_CELL;
   if (n <= 0) return;
-  // 削れるのは共鳴が足りる回数だけ (当てた 1 回につき共鳴 FRAG_COST で、フラグメントが FRAG_YIELD 個出る)
+  // 削れるのは共鳴が足りる回数だけ (当てた 1 回につき共鳴 FRAG_COST で、フラグメントが fragYield() 個出る)
   const f = Math.min(n, fragReady());
   if (f <= 0){ crystal.denyAt = now; crystal.denied += n; sndCrystal(false, o.contactX, o.contactY, now); return; }   // 共鳴が無い: ダメージは入らない (鈍い「コッ」)
   const b = crystalFeel(o.contactX, o.contactY, f, now), t = f + b;   // b = 一片が割れて、まとめてはじけ出る数
@@ -80,8 +80,9 @@ function crystalHit(x, y, n, dmg, now, o, e){
   crystal.hitAt = now; crystal.total += t;
   const kill = state.crystalHp <= 0;
   state.fragCharge -= t * FRAG_COST; crystal.fragAt = now; crystal.fragN += t;
-  spawnFragDrop(o.contactX, o.contactY, CRYSTAL_X, CRYSTAL_Y, f * FRAG_YIELD, now);   // 素材と同じように飛び散る。拾うと state.frag へ (game/drops.js)
-  for (let k = 0; k < b; k++) spawnFragDrop(o.contactX, o.contactY, CRYSTAL_X, CRYSTAL_Y, FRAG_YIELD, now, 1.7);   // 1 回分ずつ、広く速くはじける
+  const fy = fragYield();
+  spawnFragDrop(o.contactX, o.contactY, CRYSTAL_X, CRYSTAL_Y, f * fy, now);   // 素材と同じように飛び散る。自機に吸い込まれて state.frag へ (game/drops.js)
+  for (let k = 0; k < b; k++) spawnFragDrop(o.contactX, o.contactY, CRYSTAL_X, CRYSTAL_Y, fy, now, 1.7);   // 1 回分ずつ、広く速くはじける
   crystal.burstN += b;
   spawnDmgPopAt(o.contactX, o.contactY, d, e ? e.popKind || e.kind : "", kill, now);
   if (kill) crystalBreak(now);

@@ -38,10 +38,10 @@ function setCargoModal(open){
   syncUiOpen();
 }
 
-// 並べる素材: 積んでいるもの (多い順) → 見つけたもの (素材の順)
+// 並べる素材: 積んでいるもの (多い順) → いまの星の見つけたもの (素材の順。拾わない素材を決められる)
 function cgmList(){
   const carried = MAT_LIST.filter(m => state.cargo[m.key] > 0).sort((a, b) => state.cargo[b.key] - state.cargo[a.key]);
-  return carried.concat(MAT_LIST.filter(m => state.found[m.key] && !(state.cargo[m.key] > 0)));
+  return carried.concat(STAR_MATS.filter(m => state.found[m.key] && !(state.cargo[m.key] > 0)));
 }
 function renderCargoModal(){
   const d = cgmDrag && cgmDrag.moving ? cgmDrag : null, cap = cargoCap();
