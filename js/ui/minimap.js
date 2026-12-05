@@ -3,7 +3,7 @@
    ui/minimap.js - ミニマップ
    惑星を中心に大きく映し (掘った跡も見える)、自機が惑星から離れたら宙域全体まで引く。
    宇宙基地はシアンの四角 (入港中は明るく)、残骸 (落とした積み荷) は点滅する赤い菱形、サブ機は紫の三角 (4 機まで。game/sub.js)
-   増設基地は基地の色の四角 (建てていない場所は点線の枠)・輸送便は点、三葉虫のソナーで見つけた鉱石は光る点 (game/fossil-bot.js)
+   増設基地は基地の色の四角 (建てていない場所は点線の枠)・輸送便は点、三葉虫の弱点看破の印は光る点 (game/fossil-bot.js)
 
    動かない部分 (宙域の縁・大気・惑星・宇宙基地) は別の画像 (mmBg) に描いておき、毎フレームはそれを貼って、
    動く印 (自機・サブ機・残骸・映っている範囲) だけを描く。描き直すのは、惑星の見た目が変わったとき (planetVer。
@@ -95,7 +95,7 @@ function drawMinimap(){
     mm.fillStyle = "#d9ceb4"; mm.fillRect(gx - 2, gy - 2, 4, 4);
     mm.strokeStyle = "#4cb06a"; mm.lineWidth = 1; mm.strokeRect(gx - 2.5, gy - 2.5, 5, 5);
   }
-  sonarMinimap(mm, c, k, now);   // 三葉虫のソナーで見つけた鉱石 (game/fossil-bot.js)
+  weakMinimap(mm, c, k, now);   // 三葉虫の弱点看破で装甲が消えているブロック (game/fossil-bot.js)
 
   // 残骸 (耐久切れで落とした積み荷): 点滅する赤い菱形
   if (hasWreck()){

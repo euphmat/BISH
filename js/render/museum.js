@@ -1,12 +1,12 @@
 "use strict";
 /* =========================================================
-   render/museum.js - 化石の博物館・化石ボット・ソナーの印を描く (絵は svg/fossil.js。動きは game/fossil.js・game/fossil-bot.js)
+   render/museum.js - 化石の博物館・化石ボット・三葉虫の削り跡と印を描く (絵は svg/fossil.js。動きは game/fossil.js・game/fossil-bot.js)
 
    博物館: 宇宙基地の上 (MUS_DY) にゆっくり上下して浮かぶ。陳列ケースの中に、見つけた部位だけ骨になった標本
      (見つけていない部位は青写真)。標本は部位のビットごとに初めて出たときに焼く (16 通り × 4 種類まで)。
      見つけたばかりの種類のケースは光り、太古の目覚めのあとは金の光とオーロラ・まんなかの卵がかえる
    化石ボット: EQUIP_ART に drawBot を足す (render/art.js と同じ形)。動く部分はコマを切り替える
-   ソナー: 三葉虫の音の輪と、見つけた鉱石の印 (素材の色の菱形が脈打つ)。ミニマップにも点 (sonarMinimap)
+   三葉虫: 層削ぎの削り跡 (面にそって光る線) と、弱点看破の印 = 装甲が消えているブロック (素材の色の菱形が脈打つ)。ミニマップにも点 (weakMinimap)
    化石の部位を見つけた所から、骨のアイコンが浮かんで消える (drawFossilFx)
    ========================================================= */
 
@@ -56,23 +56,25 @@ function drawFossilFx(now){
   ctx.globalAlpha = 1;
 }
 
-/* ---------- 三葉虫のソナー ---------- */
-function drawSonar(now){
-  const S = sonar;
-  for (let h = 0; h < SONAR_PING_MAX; h++){
-    const a = (now - S.pt[h]) / SONAR_PING_MS;
+/* ---------- 三葉虫: 層削ぎの削り跡と、弱点看破の印 ---------- */
+function drawTrilo(now){
+  const T = trilo;
+  // 削り跡: 削った列の端から端まで、シアンの線が光って消える
+  ctx.lineCap = "round";
+  for (let h = 0; h < TRILO_CUT_MAX; h++){
+    const a = (now - T.at[h]) / TRILO_CUT_MS;
     if (a < 0 || a >= 1) continue;
-    const r = S.pr[h] * (1 - (1 - a) * (1 - a)) * zoom;
-    ctx.globalAlpha = 0.55 * (1 - a); ctx.strokeStyle = "#7df9ff"; ctx.lineWidth = Math.max(1, 2.5 * zoom);
-    ctx.beginPath(); ctx.arc(toScreenX(S.px[h]), toScreenY(S.py[h]), r, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 0.75 * (1 - a); ctx.strokeStyle = "#7df9ff"; ctx.lineWidth = Math.max(1.5, (BS * 0.5 - a * BS * 0.3) * zoom);
+    ctx.beginPath(); ctx.moveTo(toScreenX(T.x0[h]), toScreenY(T.y0[h])); ctx.lineTo(toScreenX(T.x1[h]), toScreenY(T.y1[h])); ctx.stroke();
   }
-  ctx.lineWidth = 1; ctx.globalAlpha = 1;
-  const keep = sonarKeep(), h0 = BS * zoom * 0.62, beat = 0.55 + 0.45 * Math.sin(now / 260);
-  for (let k = 0; k < SONAR_MAX; k++){
-    if (!sonarAlive(k, now, keep)) continue;
-    const i = S.i[k], x = toScreenX(g2w(i % D) + BS / 2), y = toScreenY(g2w((i / D) | 0) + BS / 2);
+  ctx.lineCap = "butt"; ctx.lineWidth = 1; ctx.globalAlpha = 1;
+  // 弱点看破の印 (装甲が消えているブロック)
+  const keep = weakKeep(), h0 = BS * zoom * 0.62, beat = 0.55 + 0.45 * Math.sin(now / 260);
+  for (let k = 0; k < WEAK_MAX; k++){
+    if (!weakAlive(k, now, keep)) continue;
+    const i = T.i[k], x = toScreenX(g2w(i % D) + BS / 2), y = toScreenY(g2w((i / D) | 0) + BS / 2);
     if (x < -20 || x > CW + 20 || y < -20 || y > CH + 20) continue;
-    const fade = Math.min(1, (keep * 1000 - (now - S.t[k])) / 2000), h = Math.max(5, h0) * (0.9 + 0.12 * beat);
+    const fade = Math.min(1, (keep * 1000 - (now - T.t[k])) / 2000), h = Math.max(5, h0) * (0.9 + 0.12 * beat);
     ctx.globalAlpha = (0.5 + 0.5 * beat) * fade; ctx.strokeStyle = MATS[ORIG[i]].color; ctx.lineWidth = Math.max(1.5, 2 * zoom);
     ctx.beginPath(); ctx.moveTo(x, y - h); ctx.lineTo(x + h, y); ctx.lineTo(x, y + h); ctx.lineTo(x - h, y); ctx.closePath(); ctx.stroke();
     ctx.globalAlpha = 0.8 * fade; ctx.fillStyle = "#ffffff"; ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
@@ -80,11 +82,11 @@ function drawSonar(now){
   ctx.globalAlpha = 1; ctx.lineWidth = 1;
 }
 // ミニマップの点 (ui/minimap.js。c = 中心・k = 倍率)
-function sonarMinimap(g, c, k, now){
-  const S = sonar, keep = sonarKeep();
-  for (let q = 0; q < SONAR_MAX; q++){
-    if (!sonarAlive(q, now, keep)) continue;
-    const i = S.i[q];
+function weakMinimap(g, c, k, now){
+  const T = trilo, keep = weakKeep();
+  for (let q = 0; q < WEAK_MAX; q++){
+    if (!weakAlive(q, now, keep)) continue;
+    const i = T.i[q];
     g.fillStyle = MATS[ORIG[i]].color;
     g.fillRect(c + (g2w(i % D) + BS / 2) * k - 1, c + (g2w((i / D) | 0) + BS / 2) * k - 1, 2, 2);
   }
@@ -92,7 +94,7 @@ function sonarMinimap(g, c, k, now){
 
 /* ---------- 化石ボット (render/art.js の EQUIP_ART と同じ形) ---------- */
 Object.assign(EQUIP_ART, {
-  /* 三葉虫: 進む向きに体を向け、足を動かす。ソナーの音の輪は drawSonar */
+  /* 三葉虫: 壁に取り付いて岩の面を向き、足を動かす。削り跡は drawTrilo */
   bot_trilo: {
     f: [svgBake("equip/bot_trilo", 6, { f: 0 }), svgBake("equip/bot_trilo", 6, { f: 1 })], L: [[], []],
     drawBot(now, b){

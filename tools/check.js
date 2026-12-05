@@ -249,11 +249,11 @@ function boot(){
     trackFrameRate, setDprCap, dprCap: () => dprCap, dprTop: () => dprTop, applyPowerSave,
     fragChargeAdd, crystalHit, CRYSTAL_CHIP_N, CRYSTAL_BURST, CSH_MAX, crystalFxStat: () => ({ n: csh.n, shard: cfx.shard || [], glint: cfx.glint || {} }), spareEquips, onSub, isEquipped, waterTouchesPlayer, SUB_R, DROP_GET_R, renderEquipModal, drawSub, updatePanel,
     stickAxis, stickSnap, touchAxis, readMoveInput, STICK_DEAD, STICK_SNAP,
-    awk, awkClear, awkShots, awkZones, awkLater, AWK_SHOT_MAX, AWK_ZONE_MAX, AWK_LATER_MAX, AWK_FX, AWK_FX_ART, AWK_KEYS, AWK_GAIN, AWK_SUFFIX, AWAKE_TIERS, awakeTier, awkOf, equipArt, equipIcon, awakeTiers, awakeFragAt, awakeWord, FOS_LV, FOS_EVO_FRAG, FOS_EVO_DIG, fosFx, WEAK, shipWind, cellAr, sonarClear,
+    awk, awkClear, awkShots, awkZones, awkLater, AWK_SHOT_MAX, AWK_ZONE_MAX, AWK_LATER_MAX, AWK_FX, AWK_FX_ART, AWK_KEYS, AWK_GAIN, AWK_SUFFIX, AWAKE_TIERS, awakeTier, awkOf, equipArt, equipIcon, awakeTiers, awakeFragAt, awakeWord, FOS_LV, FOS_EVO_FRAG, FOS_EVO_DIG, fosFx, WEAK, shipWind, cellAr, weakClear,
     BOOST, BOOST_MULS, boostLv, boostMul, boostEnergy, boostUpgrade,
     SAVE_KEY, OUT_HALF_W, OUT_BOT, OUT_GAP, outBoxHas, outWX, outWY, craftItem, REX_POP, OUT_N, OUT_NAMES, OUT_COLORS, OUT_CAP, OUT_LOAD, OUT_REP, OUT_COST, OUT_X, OUT_Y, OUT_R, OUT_ANGS, OUT_WAIT, outpost, outLv, outBuilt, outCap, outRep, outUpgrade, siloCount, portAt, nearestPort, outBank, updateOutposts, outFlyAt, insideOut, depositMain,
     FOSSILS, FOS_BY_KEY, FOS_HOME, FOS_PARTS, FOS_FULL, FOS_EVERY, FOS_WAKE_MUL, fosMask, fosCount, fosDone, fosAllDone, fosMul, fosPow, fossil, fossilFound, fossilWake, biomeAt,
-    sonar, SONAR_MAX, fosBot, MUS_DY, setMuseum, get museumOpen(){ return museumOpen; }, renderMuseum,
+    trilo, WEAK_MAX, weakKeep, fosBot, MUS_DY, setMuseum, get museumOpen(){ return museumOpen; }, renderMuseum,
     NEWS, NEWS_TAGS, setNews, setSettings, get newsOpen(){ return newsOpen; }, get settingsOpen(){ return settingsOpen; },
     upFx, upgradeFx, spawnUpgradeFx, panelShown, panelEl, panelGo, PANEL_GROUPS, PANEL_ITEMS, PANEL_BRIEF, SHEET_MQ, setSheet, updateHUD, SUB_SKILLS, SKILL_KEYS, PRIO_N, PRIO_VAL, PRIO_RETRY, MAT_LEFT, subSkillBuy, canBuySkill, subSkillCount, subPrioSet, subPrioSync, subPrioReady, subTakes, subCanReach, MAT_LEFT_L, MAT_HP_L, setSkillModal, renderSkillModal, get skillOpen(){ return skillOpen; },
     volt, voltArcs, prism, mirrors, moss, mossFly, updateMoss, mossClear, mirrorsClear, SHIP_POW, hammer, hammerR, hammerHead, MOSS_MAX,
@@ -2260,15 +2260,15 @@ if (!QUICK){
       G.setMuseum(false); B.step(1);
       check(open && !G.museumOpen && !G.isPaused(), "化石の図鑑の画面: 4 種類が並び、見つけた部位の数が出る・開いている間は止まる");
       // 全部そろうと太古の目覚め: 化石ボットの性能が上がる
-      const pow0 = G.fosPow(G.EQUIPS.bot_trilo, 1);
+      const pow0 = G.fosPow(G.EQUIPS.bot_ammo, 1), fx0 = G.fosFx(G.EQUIPS.bot_trilo, 1);
       dig("ammo", need); dig("ptera", need); dig("rex", need);
-      check(G.fosAllDone() && S.fosWoke && G.fosMul() === G.FOS_WAKE_MUL && G.fosPow(G.EQUIPS.bot_trilo, 1) === pow0 * G.FOS_WAKE_MUL,
-        `4 種類がそろうと太古の目覚め: 化石ボットの性能が ×${G.FOS_WAKE_MUL} (三葉虫のソナー ${pow0} → ${G.fosPow(G.EQUIPS.bot_trilo, 1)} ブロック)`);
+      check(G.fosAllDone() && S.fosWoke && G.fosMul() === G.FOS_WAKE_MUL && G.fosPow(G.EQUIPS.bot_ammo, 1) === pow0 * G.FOS_WAKE_MUL && G.fosFx(G.EQUIPS.bot_trilo, 1) === Math.round(fx0 * G.FOS_WAKE_MUL),
+        `4 種類がそろうと太古の目覚め: 化石ボットの性能が ×${G.FOS_WAKE_MUL} (アンモナイトの水を飲む ${pow0} → ${G.fosPow(G.EQUIPS.bot_ammo, 1)} /秒・三葉虫の削る力 ${fx0} → ${G.fosFx(G.EQUIPS.bot_trilo, 1)})`);
       S.fosWoke = false;
       for (const f of G.FOSSILS){ S.owned[f.bot] = true; W[f.bot] = 1; }
     }
 
-    // 4) 化石ボット: ボットごとにちがう働き (ソナー / 水を飲む / 運び屋 / 大あご)。どれも耐久は使わない
+    // 4) 化石ボット: ボットごとにちがう働き (層削ぎ / 水を飲む / 運び屋 / 大あご)。どれも耐久は使わない
     {
       const E = G.EQUIPS, FB = G.fosBot, bt = G.bots[0];
       for (const s of G.SLOT_KEYS) G.unequipSlot(s);
@@ -2278,14 +2278,15 @@ if (!QUICK){
       const firstCell = (want, ok) => { for (let i = 0; i < G.NCELL; i++) if (G.cellAlive(i) && G.ORIG[i] === want && (!ok || ok(i))) return i; return -1; };
       const park = i => { const [x, y] = cellXY(i), l = Math.hypot(x, y); p.x = x + x / l * 60; p.y = y + y / l * 60; bt.x = p.x; bt.y = p.y; bt.vx = bt.vy = 0; };
       const hp0 = () => { S.hp = G.shipMaxHp(); G.energy.debt = 0; G.energy.work = 0; };
-      // 三葉虫: まわりのめずらしい素材 (鉱石・化石) に印を付ける
+      // 三葉虫: 壁に取り付いて、面にそって並ぶブロックを一列まとめて削る (ユーザーの指示: ソナーは弱すぎた → 層削ぎに)
       G.equipItem("bot_trilo", "bot"); hp0();
-      const ore = firstCell(G.MAT_ID.iron, i => G.LAYER[i] >= 1);
-      park(ore); bt.hitT = 0;
-      const p0 = G.sonar.pings, k0 = G.sonar.marks;
-      run(1.2);
-      check(G.sonar.pings > p0 && G.sonar.marks > k0 && G.sonar.on[ore] === 1 && S.hp === G.shipMaxHp(),
-        `三葉虫のソナー: ${60 / E.bot_trilo.ping} 秒ごとに音の輪を出し、まわり ${G.fosPow(E.bot_trilo)} ブロックの鉱石・化石に印を付ける (${G.sonar.marks - k0} 個)`);
+      const wall = firstCell(G.MAT_ID.stone, i => G.LIGHT[i] === 1 && G.LAYER[i] === 0);
+      park(wall); bt.hitT = 0;
+      const sc0 = G.trilo.scrapes, ce0 = G.trilo.cells, br0 = G.broken;
+      run(4);
+      const sc = G.trilo.scrapes - sc0, cells = G.trilo.cells - ce0;
+      check(sc >= 2 && cells >= sc * 2 && G.broken > br0 && S.hp === G.shipMaxHp() && G.energy.work === 0,
+        `三葉虫の層削ぎ: 壁に取り付いて 1 秒に ${E.bot_trilo.hz} 回、面にそって並ぶ ${Math.round(G.weaponStat(E.bot_trilo, "line"))} 個をまとめて削る (4 秒で ${sc} 回・${cells} ブロック)・耐久は使わない`);
       // アンモナイト: まわりの水のブロックを飲みほす (水の素材になる)
       G.unequipSlot("bot"); G.equipItem("bot_ammo", "bot"); hp0();
       const wet = firstCell(G.MAT_ID.water, i => G.LAYER[i] >= 1);
@@ -2325,17 +2326,21 @@ if (!QUICK){
       G.cutCircle(fx, fy, 2, 1, dmg, t, {}, fx, fy, G.REX_POP);
       check(fh - G.HP[fe] === Math.min(dmg, fh) && G.blockDmg(dmg, G.MAT_ID.iron) < dmg && G.FOSSILS.every(f => E[f.bot].fossil === f.key && E[f.bot].awake && G.weaponMaxLv(E[f.bot]) === G.FOS_LV && G.weaponMaxAwake(E[f.bot]) === 3),
         `ティラノは装甲を無視してかむ (鉄鉱石に ${fh - G.HP[fe]}。ふつうなら ${G.blockDmg(dmg, G.MAT_ID.iron)})・化石ボットは 4 種類とも ${G.FOS_LV} 段で、Lv10・20・30 で進化する`);
-      // 進化 (Lv20 = 進化 2): 弱点看破 = ソナーの印の鉄鉱石は、どの武器にも装甲が消える / 追い風 = 翼竜を付けた船が速くなる
+      // 進化 (Lv20 = 進化 2): 弱点看破 = 削った所のまわりのブロックは、どの武器にも装甲が消える / 追い風 = 翼竜を付けた船が速くなる
       G.unequipSlot("bot"); W.bot_trilo = 20; G.equipItem("bot_trilo", "bot"); hp0();
-      const ore2 = firstCell(G.MAT_ID.iron, i => G.LAYER[i] >= 1 && !G.sonar.on[i]), ar0 = G.cellAr(ore2);
-      park(ore2); bt.hitT = 0;
-      run(0.5);
-      const weak = G.WEAK[ore2] === 1 && G.cellAr(ore2) === ar0 - G.MAT_AR[G.MAT_ID.iron];
+      G.weakClear();
+      park(firstCell(G.MAT_ID.stone, i => G.LIGHT[i] === 1 && G.LAYER[i] === 0)); bt.hitT = 0;
+      run(1.5);
+      let mk = -1;
+      for (let k = 0; k < G.WEAK_MAX && mk < 0; k++){ const i = G.trilo.i[k]; if (i >= 0 && G.cellAlive(i) && G.MAT_AR[G.ORIG[i]] > 0) mk = i; }
+      const weak = mk >= 0 && G.WEAK[mk] === 1 && G.cellAr(mk) === 0 && G.trilo.on[mk] === 1;
+      const mkName = mk >= 0 ? G.MATS[G.ORIG[mk]].name : "", mkAr = mk >= 0 ? G.MAT_AR[G.ORIG[mk]] : 0;
       G.unequipSlot("bot"); W.bot_ptera = 20; G.equipItem("bot_ptera", "bot");
       const wind = G.shipWind(0);
       G.unequipSlot("bot");
       check(weak && wind === E.bot_ptera.awk[1].mul && G.shipWind(0) === 1 && G.awakeWord(E.bot_ptera) === "進化",
-        `化石ボットの進化 2: 三葉虫の印の鉄鉱石は装甲 ${G.MAT_AR[G.MAT_ID.iron]} が消える (弱点看破)・翼竜を付けると自機の速さ × ${wind} (追い風)`);
+        `化石ボットの進化 2: 三葉虫が削った所のまわりの印 (${G.trilo.n} 個) は装甲が消える (${mkName} の装甲 ${mkAr} → 0。弱点看破)・翼竜を付けると自機の速さ × ${wind} (追い風)`);
+      G.weakClear();
       W.bot_trilo = W.bot_ptera = 1;
       // 3 体同時でも重くない・描いても壊れない
       G.unequipSlot("bot"); G.equipItem("bot_trilo", "bot"); G.equipItem("bot_ammo", "bot2"); G.equipItem("bot_rex", "bot3"); hp0();
@@ -2344,7 +2349,7 @@ if (!QUICK){
       park(firstCell(G.MAT_ID.coal, i => G.LIGHT[i] === 1));
       const ms0 = performance.now(); run(5); const ms = (performance.now() - ms0) / 300;
       const c0 = B.calls.n; G.setZoom(1.2); G.draw(t); p.x = G.BASE_X; p.y = G.BASE_Y + 200; G.draw(t + 20);
-      check(ms < 0.3 && B.calls.n > c0 && !B.calls.bad.length, `化石ボット 3 体 (Lv10・太古の目覚め) の更新 ${ms.toFixed(3)}ms / フレーム・描く (博物館とソナーの印も)`);
+      check(ms < 0.3 && B.calls.n > c0 && !B.calls.bad.length, `化石ボット 3 体 (Lv10・太古の目覚め) の更新 ${ms.toFixed(3)}ms / フレーム・描く (博物館と三葉虫の削り跡も)`);
       for (const s of G.SLOT_KEYS) G.unequipSlot(s);
       S.fosWoke = false;
     }
@@ -3369,8 +3374,8 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
       const c0 = B2.calls.n; G2.draw(t + 16); dnMax = Math.max(dnMax, B2.calls.n - c0);
     }
     const F = G2.fosBot;
-    check(wet >= 0 && worst < BUDGET.updateMs && dnMax < BUDGET.drawCallsDetail && !B2.calls.bad.length && F.snatched > B0.snatched && F.stomps > B0.stomps && F.roars > B0.roars,
-      `化石ボットの進化 (最大の段): 飲んだ水 ${F.drank - B0.drank}・つかみ取り ${F.snatched - B0.snatched}・足音 ${F.stomps - B0.stomps}・咆哮 ${F.roars - B0.roars}・運んだ ${F.trips - B0.trips} 回 ${worst.toFixed(3)}ms / フレーム・描画命令 ${dnMax.toLocaleString()} 回`);
+    check(wet >= 0 && worst < BUDGET.updateMs && dnMax < BUDGET.drawCallsDetail && !B2.calls.bad.length && G2.trilo.scrapes > 0 && F.snatched > B0.snatched && F.stomps > B0.stomps && F.roars > B0.roars,
+      `化石ボットの進化 (最大の段): 削った列 ${G2.trilo.scrapes} (${G2.trilo.cells} ブロック)・飲んだ水 ${F.drank - B0.drank}・つかみ取り ${F.snatched - B0.snatched}・足音 ${F.stomps - B0.stomps}・咆哮 ${F.roars - B0.roars}・運んだ ${F.trips - B0.trips} 回 ${worst.toFixed(3)}ms / フレーム・描画命令 ${dnMax.toLocaleString()} 回`);
     for (const f of G.FOSSILS){ const a = G.EQUIPS[f.bot].awkI, b = G2.EQUIPS[f.bot].awkI; for (let q = 0; q < 3; q++) G.awk.fired[a * 3 + q] += G2.awk.fired[b * 3 + q]; }
     for (const k in store) delete store[k];
     Object.assign(store, snap);   // (このあとの点検は、ここまでのセーブのまま)

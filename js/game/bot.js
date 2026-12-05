@@ -114,13 +114,13 @@ function updateBot(dt, now){
   }
   hitOwn = 0;
   flowerFlyStep(now);
-  sonarSweep(now);   // 三葉虫のソナーの消えた印を外す (game/fossil-bot.js)
+  weakSweep(now);    // 三葉虫の弱点看破の消えた印を外す = 装甲が戻る (game/fossil-bot.js)
 }
 // 船 c のボット b
 function updateOneBot(b, c, dt, now){
   const e = equipOf(c.eq(), b.slot), o = c.body, live = c.live();
   if (!e || e.kind !== "bot"){ b.active = false; b.target = -1; b.drop = -1; b.worm = false; b.fos = 0; return; }
-  if (b.ek !== e.key){ b.ek = e.key; b.target = -1; b.drop = -1; b.seekT = 0; b.hitT = 0; b.fos = 0; b.aw.fill(0); }   // 付け替えた: 前のボットの狙い・間かく (三葉虫のソナーの 5 秒など) を持ち越さない
+  if (b.ek !== e.key){ b.ek = e.key; b.target = -1; b.drop = -1; b.seekT = 0; b.hitT = 0; b.fos = 0; b.aw.fill(0); }   // 付け替えた: 前のボットの狙い・間かく (三葉虫の削る間かくなど) を持ち越さない
   if (b.worm && !e.worm) b.worm = false;   // (ほかのボットに付け替えた)
   if (!b.active){ b.active = true; botPlace(b, o); }
   let dp = Math.hypot(b.x - o.x, b.y - o.y);

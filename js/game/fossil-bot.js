@@ -4,8 +4,8 @@
 
    game/bot.js の updateOneBot が、fossil のある装備をここへ回す (fossilBotStep)。どれもボットなので耐久は使わない。
    性能は data/fossil.js の fosPow (段の表 pow × 太古の目覚め)。絵は render/art.js の EQUIP_ART (svg/fossil.js)
-     三葉虫 (trilo)      ソナー: every 秒ごとに音の輪を出し、まわり pow ブロックのめずらしい素材 (鉱石・化石・水晶・星核) に印を付ける
-                         (keep 秒。画面の印は drawSonar・ミニマップは sonarMinimap)。地中の鉱石の場所がわかる
+     三葉虫 (trilo)      層削ぎ: 持ち主のまわり range の壁 (むき出しのブロック) のうち、面にそって長く並んでいる所に取り付き、
+                         1 秒に hz 回、その面にそって並ぶ line 個のブロックをまとめて削る (削り跡は drawTrilo)。壁を溝のように広げ、地層を掘りつくすのが速い
      アンモナイト (ammo) 水を飲む: 持ち主のまわりの水のブロックへ泳いで行き、1 秒に pow 個飲みほす (水の素材になって飛び散る)。
                          水の洞窟を抜ける・水鉄砲とフラワーボットの強化に使う水が集まる
      翼竜 (ptera)        運び屋: 持ち主の積み荷が take 割を超えると、pow 個をつかんでいちばん近い港 (宇宙基地か増設基地: game/outpost.js) へ運び、戻ってくる。
@@ -14,8 +14,8 @@
                          **装甲を無視する** (地圧は無視できない: data/planet.js の cellDmg)
    **進化** (ユーザーの指示: はじまりの星の装備は全部 3 段階に進化・化石も。Lv10・20・30): 進化ごとに data/equipment.js の awake の性能が上がり、
    段ごとのユニークな追加効果 (AWK。前の段の効果は残る) が付く。威力は fosFx (進化の追加効果の威力の表 × 太古の目覚め)。リングは game/awake.js のものを使う
-     三葉虫       共鳴音波 (ソナーの輪が印のブロックを揺さぶる。装甲を無視) / 弱点看破 (印のブロックは装甲が消える: WEAK。どの船の武器でも) /
-                  カンブリア爆発 (小さな三葉虫の群れが印のブロックへ泳いで、貫いてはじける)
+     三葉虫       共鳴音波 (削った列から音波が岩の奥へ響き、奥の列も揺さぶる。装甲を無視) / 弱点看破 (削った所のまわりは装甲が消える: WEAK。どの船の武器でも) /
+                  カンブリア爆発 (小さな三葉虫の群れが、まわりのむき出しのブロックへ泳いで、貫いてはじける)
      アンモナイト 泡ぶく (飲むたびに泡が空の側へのぼってはじける) / 一気飲み (まわりの水をまとめて飲みほす) / 殻の砲弾 (持ち主の前へ殻を撃ち出し、貫いて大きくはじける)
      翼竜         つかみ取り (持ち主のまわりのブロックへ急降下してつかみ取る) / 追い風 (持ち主の船が速くなる: shipWind) / 翼竜の群れ (仲間 2 羽と運ぶ = 1 回で 3 倍)
      ティラノ     狩りの昂り (かみ砕くたびに速くかむ) / 地鳴りの足音 (突進の足音でまわりが割れる) / 暴君の咆哮 (前へ扇に広がる咆哮で次々に砕く)
@@ -23,25 +23,34 @@
    ========================================================= */
 
 const FOS_ORBIT = 40;          // 用の無いときに持ち主のまわりを回る半径
-const SONAR_MAX = 240;         // 三葉虫のソナーの印の数 (リング。超えたら古いものから上書き)
-const SONAR_PING_MAX = 6;      // 広がる音の輪の数 (リング)
-const SONAR_PING_MS = 900;     // 音の輪が広がりきるまで
+const TRILO_SEEK_SEC = 0.3;    // 三葉虫が削る壁を探す間かく
+const TRILO_LINE_MAX = 16;     // 1 回に削るブロックの上限 (進化 3 の 9 個より多めに)
+const TRILO_CUT_MAX = 8;       // 削り跡の絵のリング
+const TRILO_CUT_MS = 240;      // 削り跡が消えるまで
+const TRILO_SND_MS = 90;       // 削る音の間かく (鳴らしすぎない)
+const WEAK_MAX = 160;          // 弱点看破の印の数 (リング。超えたら古いものから上書き = 装甲が戻る。画面がうるさくならない数に)
 const AMMO_SEEK_SEC = 0.3;     // アンモナイトが水を探す間かく
 const REX_SEEK_SEC = 0.35;     // ティラノが獲物を探す間かく
 const PTERA_NEAR = 70;         // 翼竜が港・持ち主に着いたとみなす距離
-// めずらしい素材 (三葉虫が印を付け、ティラノが先に狙う): 鉱石・化石・水晶・星核
+// めずらしい素材 (ティラノが先に狙う): 鉱石・化石・水晶・星核
 const FOS_WANT = new Uint8Array(MATS.length);
 for (const k of ["coal", "copper", "iron", "fossil", "crystal", "core", "blackiron", "magistone", "relic", "mistcrystal", "mistcore"]) FOS_WANT[MAT_ID[k]] = 1;   // (ネオンの星の鉱石も)
 
-const sonar = {
-  i: new Int32Array(SONAR_MAX).fill(-1), t: new Float64Array(SONAR_MAX), head: 0,
+const triloLine = new Int32Array(TRILO_LINE_MAX);   // いま削る列のセル (使い回す)
+const triloNear = new Float32Array(16);             // カンブリア爆発で狙う所までの距離 (近い順。使い回す)
+let triloAxis = 0;                                  // いま削っている列の向き (0 = 横・1 = 縦)
+const trilo = {
+  // 削り跡 (面にそって削った線。描画用のリング)
+  x0: new Float32Array(TRILO_CUT_MAX), y0: new Float32Array(TRILO_CUT_MAX), x1: new Float32Array(TRILO_CUT_MAX), y1: new Float32Array(TRILO_CUT_MAX),
+  at: new Float64Array(TRILO_CUT_MAX).fill(-1e9), head: 0, sndAt: -1e9,
+  // 弱点看破 (進化 2) の印 = 装甲が消えているセル (WEAK)
+  i: new Int32Array(WEAK_MAX).fill(-1), t: new Float64Array(WEAK_MAX), wh: 0,
   on: new Uint8Array(NCELL),                 // 印が付いているセル (同じセルに 2 つ付けない)
-  px: new Float32Array(SONAR_PING_MAX), py: new Float32Array(SONAR_PING_MAX), pr: new Float32Array(SONAR_PING_MAX), pt: new Float64Array(SONAR_PING_MAX).fill(-1e9), ph: 0,
   n: 0, sweepAt: 0,                          // 生きている印の数・次に消えた印を外す時刻
-  pings: 0, marks: 0,                        // 出した音の輪・付けた印 (点検用)
+  scrapes: 0, cells: 0, marks: 0,            // 削った回数・削ったブロックの数・付けた印 (点検用)
 };
 const fosBot = { drank: 0, bites: 0, trips: 0, carried: 0, snatched: 0, stomps: 0, roars: 0 };   // 点検用 (飲んだ水・かんだ回数・運んだ回数と数・つかみ取り・足音・咆哮)
-const SONAR_SWEEP_MS = 1000;   // 消えた印 (と弱点看破) を外す間かく (描いていない間も: updateBot から)
+const WEAK_SWEEP_MS = 1000;    // 消えた印 (弱点看破の装甲) を戻す間かく (描いていない間も: updateBot から)
 // 大水晶から十分はなれているか (進化の追加効果は大水晶に当てない: 共鳴をボットが勝手に使わない)
 const fosAwayCrystal = (x, y, reach) => !crystalAlive() || Math.hypot(x - CRYSTAL_X, y - CRYSTAL_Y) > reach + CRYSTAL_RX + 40;
 const FOS_PICK = new Int32Array(16);   // カンブリア爆発で狙う印 (群れの中で同じ印を狙わない。使い回す)
@@ -77,100 +86,203 @@ function fosOrbit(b, o, e, dt){
   fosSteer(b, gx, gy, e.speed + Math.max(0, Math.hypot(b.x - o.x, b.y - o.y) - FOS_ORBIT * 2) * 6, dt);
 }
 
-/* ---------- 三葉虫: ソナー ---------- */
+/* ---------- 三葉虫: 層削ぎ (ユーザーの指示: ソナーは弱すぎた → 強い別の働きに) ---------- */
 function triloStep(b, c, e, o, dt, now){
-  fosOrbit(b, o, e, dt);
-  if (Math.hypot(b.vx, b.vy) > 12) b.wa += wrapAng(Math.atan2(b.vy, b.vx) - b.wa) * Math.min(1, dt * 6);   // 進む向きに体を向ける (描画用)
+  const live = c.live() && c.active(), dmg = fosFx(e);
+  if (b.target >= 0 && (!cellAlive(b.target) || cellAr(b.target) >= dmg || !live)){ b.target = -1; b.seekT = 0; }   // (壊れた・硬すぎる・持ち主の耐久が尽きた → すぐ次の壁を探す)
+  b.seekT -= dt;
+  if (b.target < 0 && b.seekT <= 0 && live){ b.seekT = TRILO_SEEK_SEC; b.target = triloFind(b, o, e.range, dmg); }
   b.spin += dt * (2 + Math.hypot(b.vx, b.vy) * 0.03);   // 足の動き (描画用)
-  b.hitT -= dt;
-  if (!c.active()) return;
-  if (b.hitT <= 0){
-    b.hitT = 60 / weaponStat(e, "ping");   // (進化で 1 分に鳴らす回数が増える)
-    sonarPing(b, c, e, now);
+  b.pull = Math.max(0, b.pull - dt * 3);                // 削った勢い (描画用)
+  if (live) triloSwarm(b, c, e, now);                   // 進化 3 カンブリア爆発
+  if (b.target < 0){
+    fosOrbit(b, o, e, dt);
+    if (Math.hypot(b.vx, b.vy) > 12) b.wa += wrapAng(Math.atan2(b.vy, b.vx) - b.wa) * Math.min(1, dt * 6);   // 進む向きに体を向ける (描画用)
+    return;
   }
-  if (c.live()) triloSwarm(b, c, e, now);
+  // 壁に取り付く: ブロックの、いま自分がいる側のすぐ外に浮かぶ
+  const i = b.target, cx = cellCX(i), cy = cellCY(i);
+  let ax = b.x - cx, ay = b.y - cy;
+  const al = Math.hypot(ax, ay) || 1;
+  ax /= al; ay /= al;
+  fosSteer(b, cx + ax * 20, cy + ay * 20, e.speed, dt);
+  b.wa += wrapAng(Math.atan2(-ay, -ax) - b.wa) * Math.min(1, dt * 8);   // 岩の面を向く (描画用)
+  b.face = cx > b.x ? 1 : -1;
+  if (al > 44) return;
+  b.hitT -= dt;
+  if (b.hitT > 0) return;
+  b.hitT = 1 / weaponStat(e, "hz");
+  triloScrape(b, c, e, i, -ax, -ay, now);
 }
-// ソナーの音の輪: まわり pow ブロックのめずらしい素材に印。進化 1 = 共鳴音波 (揺さぶる)・進化 2 = 弱点看破 (装甲が消える)
-function sonarPing(b, c, e, now){
-  const S = sonar, h = S.ph, x = b.x, y = b.y, R = fosPow(e) * BS;
-  S.px[h] = x; S.py[h] = y; S.pr[h] = R; S.pt[h] = now; S.ph = (h + 1) % SONAR_PING_MAX; S.pings++;
-  const A = awkOf(e, 1), W = awkOf(e, 2), shake = A && c.live() && fosAwayCrystal(x, y, R) ? awkDmg(fosFx(e), A.mul) : 0;
-  const r = Math.ceil(R / BS), cgx = w2g(x), cgy = w2g(y), r2 = (R / BS) * (R / BS), ho = hitOwn;
-  let found = 0, shook = 0, weak = 0;
-  hitOwn = c.id;
+
+/* 取り付く壁を選ぶ: 持ち主 o から range 以内の **むき出しのブロック** (LIGHT = 1) のうち、面にそって長く並んでいる所 (一度にたくさん削れる所) を先に。
+   装甲 + 地圧 (cellAr) が威力に届かない硬いブロックは狙わない (1 ずつしか入らない: game/bot.js と同じきまり)。ほかのボットが狙っているブロックも狙わない */
+function triloFind(b, o, range, dmg){
+  const r = Math.ceil(range / BS), cgx = w2g(o.x), cgy = w2g(o.y), r2 = range * range;
+  let best = -1, bs = 0;
   for (let gy = cgy - r; gy <= cgy + r; gy++){
     for (let gx = cgx - r; gx <= cgx + r; gx++){
-      if ((gx - cgx) * (gx - cgx) + (gy - cgy) * (gy - cgy) > r2 || !blockAlive(gx, gy)) continue;
+      if (!blockAlive(gx, gy)) continue;
       const i = gy * D + gx;
-      if (!FOS_WANT[ORIG[i]]) continue;
-      if (!S.on[i]){
-        const k = S.head, old = S.i[k];
-        if (old >= 0){ S.on[old] = 0; WEAK[old] = 0; } else S.n++;
-        S.i[k] = i; S.t[k] = now; S.on[i] = 1; S.head = (k + 1) % SONAR_MAX; S.marks++;
-        found++;
-      }
-      if (W && !WEAK[i]){ WEAK[i] = 1; weak++; }
-      if (shake && shook < A.max){
-        const cx = g2w(gx) + BS / 2, cy = g2w(gy) + BS / 2;
-        damageBlock(i, cellDmg(shake, i, true), now, e);   // (装甲を無視する。地圧は無視できない)
-        awkFxAdd(AWK_FX.sonic, cx, cy, BS * 0.9, now, 420);
-        shook++;
-      }
+      if (LIGHT[i] !== 1 || cellAr(i) >= dmg) continue;
+      const cx = g2w(gx) + BS / 2, cy = g2w(gy) + BS / 2;
+      if ((cx - o.x) * (cx - o.x) + (cy - o.y) * (cy - o.y) > r2 || botTaken(b, i)) continue;
+      const run = Math.max(triloRun(gx, gy, 1, 0), triloRun(gx, gy, 0, 1));   // 面にそって並ぶ数 (横・縦)
+      const s = run / (Math.hypot(cx - b.x, cy - b.y) + 80);                  // たくさん削れて、近い所から
+      if (s > bs){ bs = s; best = i; }
+    }
+  }
+  return best;
+}
+// (gx, gy) から (dx, dy) の向きに並んでいるブロックの数 (両どなりへ・自分をふくむ・TRILO_LINE_MAX まで)
+function triloRun(gx, gy, dx, dy){
+  let n = 1;
+  for (let s = -1; s <= 1; s += 2) for (let q = 1; n < TRILO_LINE_MAX && blockAlive(gx + dx * q * s, gy + dy * q * s); q++) n++;
+  return n;
+}
+/* 削る列を作る (triloLine に入れて、入れた数を返す): 取り付いたブロックから、長く並んでいる向き (横か縦) へ、
+   両どなりへ交互に line 個まで。すきまが空いたらそこで止める (面にそって並んでいる分だけ) */
+function triloPick(i, line){
+  const gx = i % D, gy = (i / D) | 0;
+  triloAxis = triloRun(gx, gy, 1, 0) >= triloRun(gx, gy, 0, 1) ? 0 : 1;
+  const dx = triloAxis ? 0 : 1, dy = triloAxis ? 1 : 0;
+  triloLine[0] = i;
+  let n = 1;
+  for (let q = 1; n < line; q++){
+    let add = 0;
+    for (let s = -1; s <= 1 && n < line; s += 2){
+      const x = gx + dx * q * s, y = gy + dy * q * s;
+      if (!blockAlive(x, y)) continue;
+      triloLine[n++] = y * D + x; add++;
+    }
+    if (!add) break;
+  }
+  return n;
+}
+/* 面にそって並ぶブロックをまとめて削る (装甲と地圧はブロックごとに引く: cellDmg)。nx, ny = 岩の奥へ向かう向き。
+   ボットなので耐久は使わない (c.work() を呼ばない)。大水晶はブロックではないので削らない */
+function triloScrape(b, c, e, i, nx, ny, now){
+  const line = Math.min(TRILO_LINE_MAX, Math.max(1, Math.round(weaponStat(e, "line")))), dmg = fosFx(e);
+  const n = triloPick(i, line), ho = hitOwn;
+  let lo = Infinity, hi = -Infinity;
+  hitOwn = c.id;
+  for (let q = 0; q < n; q++){
+    const j = triloLine[q], m = ORIG[j], v = triloAxis ? (j / D) | 0 : j % D;
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+    damageBlock(j, cellDmg(dmg, j), now, e);
+    if (q < 3) spawnSparks(cellCX(j) - nx * BS * 0.4, cellCY(j) - ny * BS * 0.4, m, now, Math.atan2(-ny, -nx));
+  }
+  hitOwn = ho;
+  trilo.scrapes++; trilo.cells += n;
+  b.pull = 1; b.zapAt = now;
+  // 削り跡 (列の端から端まで。描画用)
+  const T = trilo, k = T.head, cx = cellCX(i), cy = cellCY(i), c0 = g2w(lo) + BS / 2, c1 = g2w(hi) + BS / 2;
+  T.head = (k + 1) % TRILO_CUT_MAX;
+  T.x0[k] = triloAxis ? cx : c0; T.y0[k] = triloAxis ? c0 : cy;
+  T.x1[k] = triloAxis ? cx : c1; T.y1[k] = triloAxis ? c1 : cy;
+  T.at[k] = now;
+  if (now - T.sndAt > TRILO_SND_MS){ T.sndAt = now; sfxAt("fossil/scrape", cx, cy, c.id ? 0.4 : 0.7); }
+  triloSonic(b, c, e, n, nx, ny, now);   // 進化 1 共鳴音波
+  triloWeak(e, cx, cy, now);             // 進化 2 弱点看破
+}
+/* 進化 1 共鳴音波: 削った列から音波が岩の奥へ響き、奥 depth 列のブロックも 威力 × mul で揺さぶる (装甲を無視する。地圧は無視できない) */
+function triloSonic(b, c, e, n, nx, ny, now){
+  const A = awkOf(e, 1);
+  if (!A) return;
+  const dmg = awkDmg(fosFx(e), A.mul), ho = hitOwn;
+  let hit = 0;
+  hitOwn = c.id;
+  for (let q = 0; q < n; q++){
+    const cx = cellCX(triloLine[q]), cy = cellCY(triloLine[q]);
+    for (let d = 1; d <= A.depth; d++){
+      const x = cx + nx * BS * d, y = cy + ny * BS * d;
+      if (!blockAlive(w2g(x), w2g(y))) continue;
+      const j = w2g(y) * D + w2g(x);
+      let dup = false;
+      for (let u = 0; u < n; u++) if (triloLine[u] === j){ dup = true; break; }   // (削った列には二重に当てない)
+      if (dup) continue;
+      damageBlock(j, cellDmg(dmg, j, true), now, e);
+      if (d === 1) awkFxAdd(AWK_FX.sonic, x, y, BS * 0.8, now, 360);
+      hit++;
     }
   }
   hitOwn = ho;
-  if (shook) awkCount(e, 1);
-  if (weak) awkCount(e, 2);
-  sfxAt("fossil/sonar", x, y, found ? 0.7 : 0.45);
+  if (hit) awkCount(e, 1);
 }
-// 印がまだ生きているか (keep 秒の間・ブロックが残っている間)。消えた印はここで外す (弱点看破も)
-function sonarAlive(k, now, keep){
-  const i = sonar.i[k];
+/* 進化 2 弱点看破: 削った所のまわり r ブロックは、sec 秒のあいだ装甲が消える (WEAK。どの船のどの武器でも。印が消えると戻る・セーブしない) */
+function triloWeak(e, x, y, now){
+  const B = awkOf(e, 2);
+  if (!B) return;
+  const r = B.r, cgx = w2g(x), cgy = w2g(y), r2 = r * r;
+  let n = 0;
+  for (let gy = cgy - r; gy <= cgy + r && n < B.max; gy++){
+    for (let gx = cgx - r; gx <= cgx + r && n < B.max; gx++){
+      if ((gx - cgx) * (gx - cgx) + (gy - cgy) * (gy - cgy) > r2 || !blockAlive(gx, gy)) continue;
+      const i = gy * D + gx;
+      if (trilo.on[i]) continue;
+      weakMark(i, now); n++;
+    }
+  }
+  if (n) awkCount(e, 2);
+}
+// 弱点看破の印を付ける (リング。超えたら古いものから外す = 装甲が戻る)
+function weakMark(i, now){
+  const T = trilo, k = T.wh, old = T.i[k];
+  if (old >= 0){ T.on[old] = 0; WEAK[old] = 0; } else T.n++;
+  T.i[k] = i; T.t[k] = now; T.on[i] = 1; WEAK[i] = 1; T.wh = (k + 1) % WEAK_MAX; T.marks++;
+}
+const weakKeep = () => EQUIPS.bot_trilo.awk[1].sec;
+// 印がまだ生きているか (sec 秒の間・ブロックが残っている間)。消えた印はここで外す (装甲が戻る)
+function weakAlive(k, now, keep){
+  const i = trilo.i[k];
   if (i < 0) return false;
-  if (now - sonar.t[k] > keep * 1000 || !cellAlive(i)){ sonar.on[i] = 0; WEAK[i] = 0; sonar.i[k] = -1; sonar.n--; return false; }
+  if (now - trilo.t[k] > keep * 1000 || !cellAlive(i)){ trilo.on[i] = 0; WEAK[i] = 0; trilo.i[k] = -1; trilo.n--; return false; }
   return true;
 }
-const sonarKeep = () => EQUIPS.bot_trilo.keep;
-// 印と音の輪を全部消す (弱点看破も。点検で時刻を巻き戻したとき)
-function sonarClear(){
-  const S = sonar;
-  for (let k = 0; k < SONAR_MAX; k++){ const i = S.i[k]; if (i >= 0){ S.on[i] = 0; WEAK[i] = 0; S.i[k] = -1; } }
-  S.n = 0; S.pt.fill(-1e9);
+// 印と削り跡を全部消す (装甲も戻す。点検で時刻を巻き戻したとき)
+function weakClear(){
+  const T = trilo;
+  for (let k = 0; k < WEAK_MAX; k++){ const i = T.i[k]; if (i >= 0){ T.on[i] = 0; WEAK[i] = 0; T.i[k] = -1; } }
+  T.n = 0; T.at.fill(-1e9);
 }
-// 消えた印をまとめて外す (1 秒に 1 回。描いていない間も弱点看破が残らないように。game/bot.js の updateBot から)
-function sonarSweep(now){
-  if (sonar.n <= 0 || now < sonar.sweepAt) return;
-  sonar.sweepAt = now + SONAR_SWEEP_MS;
-  const keep = sonarKeep();
-  for (let k = 0; k < SONAR_MAX; k++) if (sonar.i[k] >= 0) sonarAlive(k, now, keep);
+// 消えた印をまとめて外す (1 秒に 1 回。描いていない間も装甲が消えたままにならないように。game/bot.js の updateBot から)
+function weakSweep(now){
+  if (trilo.n <= 0 || now < trilo.sweepAt) return;
+  trilo.sweepAt = now + WEAK_SWEEP_MS;
+  const keep = weakKeep();
+  for (let k = 0; k < WEAK_MAX; k++) if (trilo.i[k] >= 0) weakAlive(k, now, keep);
 }
-// 進化 3 カンブリア爆発: cd 秒ごとに、小さな三葉虫の群れが印のブロック (近い順に n 個) へ泳いでいく (貫いて、最後にはじける)
+/* 進化 3 カンブリア爆発: cd 秒ごとに、小さな三葉虫の群れが、まわりのむき出しのブロック (近い順に n 個) へ泳いでいく (貫いて、最後にはじける) */
 function triloSwarm(b, c, e, now){
   const C = awkOf(e, 3);
   if (!C || now < b.aw[0]) return;
-  b.aw[0] = now + 500;   // (印が無ければ 0.5 秒後にまた見る)
-  if (sonar.n <= 0 || !fosAwayCrystal(b.x, b.y, C.range)) return;
-  const S = sonar, keep = sonarKeep(), dmg = awkDmg(fosFx(e), C.mul), n = Math.min(C.n, FOS_PICK.length);
+  b.aw[0] = now + 500;   // (狙う所が無ければ 0.5 秒後にまた見る)
+  if (!fosAwayCrystal(b.x, b.y, C.range)) return;
+  const max = Math.min(C.n, FOS_PICK.length), r = Math.ceil(C.range / BS), cgx = w2g(b.x), cgy = w2g(b.y), r2 = C.range * C.range;
   let sent = 0;
-  for (; sent < n; sent++){
-    let best = -1, bd = C.range * C.range;
-    for (let k = 0; k < SONAR_MAX; k++){
-      if (S.i[k] < 0 || !sonarAlive(k, now, keep)) continue;
-      let dup = false;
-      for (let q = 0; q < sent; q++) if (FOS_PICK[q] === k){ dup = true; break; }
-      if (dup) continue;
-      const dx = cellCX(S.i[k]) - b.x, dy = cellCY(S.i[k]) - b.y, d = dx * dx + dy * dy;
-      if (d < bd){ bd = d; best = k; }
+  for (let gy = cgy - r; gy <= cgy + r; gy++){   // 近い順に max 個 (同じブロックへ 2 匹は行かない)
+    for (let gx = cgx - r; gx <= cgx + r; gx++){
+      if (!blockAlive(gx, gy)) continue;
+      const i = gy * D + gx;
+      if (LIGHT[i] !== 1) continue;
+      const dx = g2w(gx) + BS / 2 - b.x, dy = g2w(gy) + BS / 2 - b.y, d = dx * dx + dy * dy;
+      if (d > r2 || (sent === max && d >= triloNear[max - 1])) continue;
+      let q = Math.min(sent, max - 1);
+      for (; q > 0 && triloNear[q - 1] > d; q--){ triloNear[q] = triloNear[q - 1]; FOS_PICK[q] = FOS_PICK[q - 1]; }
+      triloNear[q] = d; FOS_PICK[q] = i;
+      if (sent < max) sent++;
     }
-    if (best < 0) break;
-    FOS_PICK[sent] = best;
-    const i = S.i[best], a = Math.atan2(cellCY(i) - b.y, cellCX(i) - b.x);
-    awkShotAdd(c, e, b.x, b.y, a, C.speed * (0.9 + 0.03 * sent), Math.sqrt(bd) + BS * 2, C.r, dmg, C.pierce, AWK_FX.trilo, false, AWK_END.blast, C.endR, dmg, AWK_FX.sonic);
   }
   if (!sent) return;
+  const dmg = awkDmg(fosFx(e), C.mul);
+  for (let q = 0; q < sent; q++){
+    const i = FOS_PICK[q], a = Math.atan2(cellCY(i) - b.y, cellCX(i) - b.x);
+    awkShotAdd(c, e, b.x, b.y, a, C.speed * (0.9 + 0.03 * q), Math.sqrt(triloNear[q]) + BS * 2, C.r, dmg, C.pierce, AWK_FX.trilo, false, AWK_END.blast, C.endR, dmg, AWK_FX.sonic);
+  }
   b.aw[0] = now + C.cd * 1000;
   awkCount(e, 3);
-  sfxAt("fossil/sonar", b.x, b.y, 0.6, 1.6);
+  sfxAt("fossil/scrape", b.x, b.y, 0.5, 1.6);
 }
 
 /* ---------- アンモナイト: 水を飲む ---------- */

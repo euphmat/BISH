@@ -203,7 +203,7 @@ defSVG("fx/awk_swing", FXB, () => `<defs>${SV.radBox("g", [[0.7, "#c4b8d8", 0], 
 /* ---------- 化石ボットの進化 (game/fossil-bot.js。三葉虫・アンモナイト・翼竜・ティラノ) ---------- */
 // ギザギザの輪 (咆哮の音の波)
 const afZig = (r, n, amp) => { let d = ""; for (let k = 0; k < n; k++) d += (k ? "L" : "M") + npt(k * 360 / n, r + (k % 2 ? amp : -amp)); return d + "Z"; };
-// 共鳴音波: シアンの音の輪がはじける (ソナーの印のブロック)
+// 共鳴音波: シアンの音の輪がはじける (削った列の奥のブロック)
 defSVG("fx/awk_sonic", FXB, () => `<defs>${SV.radBox("g", [[0, "#ffffff", 0.9], [0.25, "#bffcff", 0.6], [0.6, "#7df9ff", 0.25], [1, "#7df9ff", 0]])}</defs>
   <circle r="16" fill="url(#$g)"/>
   <g fill="none" stroke="#7df9ff"><circle r="6" stroke-width="1.2" opacity=".9"/><circle r="10.5" stroke-width=".9" opacity=".6"/><circle r="14.5" stroke-width=".6" opacity=".35"/></g>

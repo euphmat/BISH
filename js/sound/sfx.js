@@ -318,12 +318,12 @@ sfxDef("fossil/wake", { bus: "ui", gain: 0.46, jit: 0, pri: 3 }, rnd => {
   dspGrains(o, rnd, { t: t + 0.1, len: 2, n: 48, notes: [31, 60], g: 0.06, amp: 0.15, kind: "tone", fall: 0.3 });
   return o;
 });
-// 三葉虫のソナー: やわらかい「ポーン」と、遅れて返る小さなこだま
-sfxDef("fossil/sonar", { bus: "sfx", gain: 0.14, jit: 0.02, pri: 1 }, rnd => {
-  const o = dspNew(1.4);
-  dspTone(o, rnd, { len: 0.9, f: [NOTE(12), NOTE(7)], glide: 0.5, a: 0.004, d: 0.3, amp: 0.7, vib: [7, 0.004] });
-  dspTone(o, rnd, { t: 0.32, len: 0.6, f: [NOTE(7)], a: 0.01, d: 0.18, amp: 0.22 });
-  dspTone(o, rnd, { t: 0.58, len: 0.5, f: [NOTE(7)], a: 0.01, d: 0.14, amp: 0.1 });
+// 三葉虫の層削ぎ: 殻が岩の面をこする「ジャリッ」と、削り取る低い響き
+sfxDef("fossil/scrape", { bus: "sfx", gain: 0.15, vars: 3, jit: 0.05, pri: 1 }, rnd => {
+  const o = dspNew(0.5);
+  dspNoise(o, rnd, { t: 0, len: 0.22, type: "bp", f: [2800, 900], q: 1.3, a: 0.004, d: 0.09, amp: 0.5 });
+  dspNoise(o, rnd, { t: 0.03, len: 0.14, type: "hp", f: [1500], q: 0.7, a: 0.002, d: 0.05, amp: 0.2 });
+  dspTone(o, rnd, { len: 0.18, f: [160, 70], glide: 0.07, a: 0.003, d: 0.07, amp: 0.4 });
   return o;
 });
 // 翼竜の羽ばたき: 2 回の「バサッ」

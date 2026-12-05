@@ -68,7 +68,7 @@ const PANEL_BRIEF = {
   drill_copper: "鉱脈に電気が走り、まとめて砕く", ray_prism: "壁で跳ね返り続ける光線", hammer_bedrock: "機体のまわりをハンマーが回る",
   bomb_moss: "苔をまき、耐久が戻る灯をともす",
   bot_cloud: "まわりを飛び、ブロックに雷を落とす", bot_flower: "散らばった素材を集めて届ける", bot_worm: "ブロックにもぐってかじり進む",
-  bot_trilo: "ソナーでめずらしい素材に印", bot_ammo: "まわりの水を飲みほす", bot_ptera: "積み荷を港へ運ぶ", bot_rex: "めずらしい素材を装甲ごとかむ",
+  bot_trilo: "岩の面を一列まとめて削る", bot_ammo: "まわりの水を飲みほす", bot_ptera: "積み荷を港へ運ぶ", bot_rex: "めずらしい素材を装甲ごとかむ",
   bomb_soil: "後ろにまき、落ちた所を吹き飛ばす", bomb_mushroom: "爆発のあと毒の雲が残る", bomb_fruit: "はじけた種も次々にはじける",
   hull: "耐久の上限が増える", cargo: "一度に持ち帰れる量が増える", coat: "深い所で耐久が減りにくくなる", boost: "高速移動が速くなる",
   subs: "自分で掘って帰ってくる僚機", sk_prio: "サブ機が選んだ素材を優先して掘る",
