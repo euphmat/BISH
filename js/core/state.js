@@ -94,6 +94,7 @@ let saveBlocked = false;   // セーブ削除中は、ページを離れる時�
 function saveState(){
   if (saveBlocked) return;
   if (typeof dropsSave === "function") dropsSave();
+  if (typeof golemSave === "function") golemSave();   // (遺跡のゴーレムが落としている途中のブロック → 読み込むとゴーレムの積み荷)
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { /* 容量不足・プライベートモード: 保存しないで続ける */ }
   if (typeof savePlanet === "function") savePlanet();
 }

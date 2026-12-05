@@ -259,8 +259,9 @@ function boot(){
     volt, voltArcs, prism, mirrors, moss, mossFly, updateMoss, mossClear, mirrorsClear, SHIP_POW, hammer, hammerR, hammerHead, MOSS_MAX,
     cannon, cannonLv, cannonDone, cannonCost, cannonBuild, cannonFire, updateCannon, cannonArmed, starTravel, starNext, STAGE, STARS, STAR, NEON, LIQ, STAR_MATS, planetKeyOf, PLANET_NAME, PLANET_KEY,
     CANNON_COST, CANNON_CHARGE, CANNON_DMG, CANNON_CD, CANNON_X, CANNON_Y, crystalAlive, crystalBreak, fragReady, setTravel, get travelOpen(){ return travelOpen; }, drawCannon, BIOMES,
-    GOLEM_COST, GOLEM_SPEED, GOLEM_BAG, GOLEM_DROP_WAIT_MS, GOLEM_AWAY, GOLEM_FLOAT_MAX, GOLEM_HOME_X, GOLEM_HOME_Y, GOLEM_REST, GOLEM_DROP, GOLEM_BLOCK, GOLEM_CARRY, GOLEM_HOME, GOLEM_THROW,
-    golem, gscan, gscanStep, golemComp, golemLandBelow, golemLandAt, golemLift, golemPlace, updateGolem, golemUpgrade, golemBuilt, golemLv, golemBag, golemSpeed, drawGolem, ruinsHere, RUINS_STAGE,
+    GOLEM_COST, GOLEM_SPEED, GOLEM_BAG, GOLEM_DROP_WAIT_MS, GOLEM_AWAY, GOLEM_FLOAT_MAX, GOLEM_HOME_X, GOLEM_HOME_Y, GOLEM_SEEK, GOLEM_MOVE, GOLEM_JUMP, GOLEM_LAND, GOLEM_HOME, GOLEM_THROW,
+    GOLEM_HOP_SEC, GOLEM_JUMP_SEC, GOLEM_SHOCK, golemShock, golemFallQ, golemFlyAdd, golemSave, golemFall, golemShockAt, sgGolem,
+    golem, gscan, gscanStep, golemComp, golemLandBelow, golemLandAt, golemLift, updateGolem, golemUpgrade, golemBuilt, golemLv, golemBag, golemSpeed, drawGolem, ruinsHere, RUINS_STAGE,
     GATE_COST, GATE_NAMES, GATE_N, GATE_EX, GATE_EY, GATE_IN, GATE_OUT, gate, gateBuild, gateBuilt, gateOn, gateLocked, updateGates, gateWarp, drawGates, PLANET_BYTES };})()`,
     context, { filename: "bish-bundle.js" });
   let t = 0;
@@ -2398,7 +2399,7 @@ if (!QUICK){
       goBase();
     }
 
-    // 2) 遺跡のゴーレム: 宇宙基地で作る。自機とは別に動き、外まわりの落とし物を拾って倉庫へ投げ入れ、浮いたブロックを下へ運ぶ
+    // 2) 遺跡のゴーレム: 宇宙基地で作る。自機とは別に外で働く: 落とし物を先に拾い、定期的に跳んで衝撃で浮いたブロックを落とし、積み荷がいっぱいになったら帰って投げ入れる
     {
       leaveBase(); const outside = !G.golemUpgrade();
       goBase();
@@ -2407,36 +2408,55 @@ if (!QUICK){
         `遺跡のゴーレムは宇宙基地でだけ作る (古代石 ${G.GOLEM_COST[0].ruin}・蔦 ${G.GOLEM_COST[0].vine})`);
       // ここからは時計を自分で進める (ゴーレムと落とし物だけを動かす)
       G.dropsClear(); S.fragCharge = 0;
-      const Gm = G.golem, cloudId = G.MAT_ID.cloud;
+      const Gm = G.golem, Q = G.golemFallQ, cloudId = G.MAT_ID.cloud, cap = G.golemBag(), HOP = G.GOLEM_HOP_SEC + G.GOLEM_JUMP_SEC;
       let cloud0 = 0;
       for (let i = 0; i < G.NCELL; i++) if (G.GEN[i] === cloudId && G.cellAlive(i) && G.ORIG[i] === cloudId) cloud0++;
-      let t = B.now() + 1000, maxMs = 0, sumMs = 0, nF = 0, carrySaved = false;
+      let t = B.now() + 1000, maxMs = 0, sumMs = 0, nF = 0, lastLand = Gm.landAt, outT = 0, gapMax = 0, gapAt = "", lands = 0, fallSeen = 0, maxN = 0;
       const tick = () => {
         t += 1000 / 60; G.updateDrops(1 / 60, t);
         const a = performance.now(); G.updateGolem(1 / 60, t); const ms = performance.now() - a;
         if (nF++ > 0){ maxMs = Math.max(maxMs, ms); sumMs += ms; }
-        if (Gm.bm && !carrySaved) carrySaved = S.golem.blk === G.MATS[Gm.bm].key;
+        fallSeen = Math.max(fallSeen, Q.n); maxN = Math.max(maxN, Gm.n);
+        // 外で働いている間の、着地から次の着地まで (定期的に跳ぶ)
+        if (Gm.mode === G.GOLEM_HOME || Gm.mode === G.GOLEM_THROW){ outT = 0; lastLand = Gm.landAt; }
+        else if (Gm.landAt !== lastLand){ lands++; lastLand = Gm.landAt; outT = 0; }
+        else { outT += 1 / 60; if (outT > gapMax){ gapMax = outT; gapAt = Gm.mode + ":" + Gm.kind; } }
       };
-      // 落とし物の山 (石炭 6 個) を、宇宙基地から離れた地表の上に落とす
-      const th = -Math.PI / 2 - 0.45, sr = (G.surfaceR(th) + 8) * G.BS, sx = Math.cos(th) * sr, sy = Math.sin(th) * sr;
-      const j = G.spawnDrop(sx, sy, G.MAT_ID.coal, t, 6);
-      Dr.x[j] = sx; Dr.y[j] = sy; Dr.vx[j] = Dr.vy[j] = 0;
-      while (Dr.st[j] !== 2 && t - Dr.born[j] < 5000) tick();
+      const pileAt = (th, m, n, old) => {   // 宇宙基地から離れた地表の上に落とし物の山 (old = 落ちてもう時間がたった)
+        const sr = (G.surfaceR(th) + 8) * G.BS, x = Math.cos(th) * sr, y = Math.sin(th) * sr, j = G.spawnDrop(x, y, m, old ? t - G.GOLEM_DROP_WAIT_MS - 1000 : t, n);
+        Dr.x[j] = x; Dr.y[j] = y; Dr.vx[j] = Dr.vy[j] = 0;
+        for (let f = 0; f < 60 * 5 && Dr.st[j] !== 2; f++) tick();
+        return j;
+      };
+      // a. 落とし物の山 (石炭 6 個): 落ちてすぐは拾わない・出撃中の自機のそばは拾わない → 飛んで行き、跳んだ着地で吸い寄せる。いっぱいになるまでは帰らない
+      const j = pileAt(-Math.PI / 2 - 0.45, G.MAT_ID.coal, 6, false);
       const gx = G.w2g(Dr.x[j]), gy = G.w2g(Dr.y[j]), rested = Dr.st[j] === 2 && G.LAYER[gy * G.D + gx] === 0;
       while (t - Dr.born[j] < G.GOLEM_DROP_WAIT_MS - 300) tick();
       const young = Gm.got === 0 && Dr.items === 6;
-      // 自機 (出撃中) のそばの山には手を出さない
       G.base.docked = false; p.x = Dr.x[j]; p.y = Dr.y[j] - 120;
       for (let f = 0; f < 60 * 3; f++) tick();
       const shy = Gm.got === 0 && Dr.items === 6;
       p.x = G.BASE_X; p.y = G.BASE_Y; G.base.docked = true;
-      const c0 = S.mats.coal || 0;
+      const c0 = S.mats.coal || 0, j0 = Gm.jumps;
       let sec = 0, far = 0;
-      for (; sec < 60 && !Gm.trips; sec += 1 / 60){ tick(); far = Math.max(far, Math.hypot(Gm.x - G.GOLEM_HOME_X, Gm.y - G.GOLEM_HOME_Y)); }
-      check(rested && young && shy && Gm.got === 6 && Gm.trips === 1 && S.mats.coal === c0 + 6 && S.fragCharge === 6 && !Gm.n && !Object.keys(S.golem.bag).length && Dr.items === 0 && far > 500,
-        `ゴーレムは外まわりに ${G.GOLEM_DROP_WAIT_MS / 1000} 秒落ちたままの山 (出撃中の自機のそばは除く) へ飛んで行き (${far.toFixed(0)} 離れる)、抱えて宇宙基地の上から倉庫へ投げ入れる (${sec.toFixed(1)} 秒・共鳴も溜まる)`
-        + (rested && young && shy ? "" : ` (止まった ${rested}・すぐは拾わない ${young}・自機のそばは拾わない ${shy})`));
-      // 浮いたブロック: 浅い層に 6 × 6 の穴を掘り、まんなかの 2 × 2 を宙に残す → ゴーレムが下へ運んで積む
+      for (; sec < 60 && Gm.got < 6; sec += 1 / 60){ tick(); far = Math.max(far, Math.hypot(Gm.x - G.GOLEM_HOME_X, Gm.y - G.GOLEM_HOME_Y)); }
+      for (let f = 0; f < 60 * 8; f++) tick();   // (いっぱいでないので、外で働き続ける)
+      const stays = Gm.trips === 0 && Gm.n === 6 && Gm.mode !== G.GOLEM_HOME && Math.hypot(Gm.x - G.GOLEM_HOME_X, Gm.y - G.GOLEM_HOME_Y) > 300;
+      check(rested && young && shy && Gm.got === 6 && Dr.items === 0 && far > 500 && Gm.jumps > j0 && stays,
+        `ゴーレムは外まわりに ${G.GOLEM_DROP_WAIT_MS / 1000} 秒落ちたままの山 (出撃中の自機のそばは除く) へ飛んで行き (${far.toFixed(0)} 離れる・${sec.toFixed(1)} 秒)、跳んだ着地で積み荷へ吸い寄せる。積み荷 6 / ${cap} では帰らず外で働き続ける`
+        + (rested && young && shy && stays ? "" : ` (止まった ${rested}・すぐは拾わない ${young}・自機のそばは拾わない ${shy}・外にいる ${stays} 帰った ${Gm.trips} 積み荷 ${Gm.n})`));
+      // b. 回収されていない素材がいちばん先: 見回りの途中でも、山 (石炭 70 個) が見つかれば山へ向きを変える → いっぱい (${cap}) になったら帰って投げ入れる
+      const jB = pileAt(-Math.PI / 2 + 0.6, G.MAT_ID.coal, 70, true);
+      let turn = 0;
+      for (; turn < 3 && !(Gm.kind === 1 && Gm.tj === jB && (Gm.mode === G.GOLEM_MOVE || Gm.mode === G.GOLEM_JUMP)); turn += 1 / 60) tick();
+      let sec3 = 0;
+      for (; sec3 < 90 && !Gm.trips; sec3 += 1 / 60) tick();
+      const leftB = Dr.st[jB] === 2 ? Dr.cnt[jB] : 0;
+      check(turn < 2.5 && Gm.trips === 1 && maxN === cap && S.mats.coal === c0 + cap && S.fragCharge === cap && !Gm.n && !Object.keys(S.golem.bag).length && leftB === 76 - cap,
+        `回収されていない素材がいつも先 (見つけて ${turn.toFixed(1)} 秒で山へ)。積み荷がいっぱい (${cap}) になってから宇宙基地へ帰り、倉庫へ投げ入れる (共鳴も溜まる・残り ${leftB} は次に)`
+        + ` (帰った ${Gm.trips}・いちばん積んだ ${maxN}・倉庫 +${(S.mats.coal || 0) - c0})`);
+      // c. 浮いたブロック: 浅い層に 6 × 6 の穴を掘り、まんなかの 2 × 2 を宙に残す → 跳んだ着地の衝撃で落ち、穴の底に積もる
+      G.dropsClear();
       let hole = null;
       for (let a = 0.3; a < 1.4 && !hole; a += 0.05) for (const sg of [1, -1]){
         const t2 = -Math.PI / 2 + sg * a, r = G.surfaceR(t2) - 14;
@@ -2453,32 +2473,52 @@ if (!QUICK){
       const inner = hole ? [cellOf(2, 2), cellOf(3, 2), cellOf(2, 3), cellOf(3, 3)] : [];
       const count = () => { const c = {}; for (let dy = -2; dy < 8; dy++) for (let dx = -2; dx < 8; dx++){ const i = cellOf(dx, dy); if (G.cellAlive(i)) c[G.ORIG[i]] = (c[G.ORIG[i]] || 0) + 1; } return JSON.stringify(Object.entries(c).sort()); };
       if (hole) for (let dy = 0; dy < 6; dy++) for (let dx = 0; dx < 6; dx++) if (dx < 2 || dx > 3 || dy < 2 || dy > 3) G.destroyCell(cellOf(dx, dy));
-      const before = hole ? count() : "", float0 = hole ? G.golemComp(inner[0]) : 0, b0 = Gm.blocks;
-      let sec2 = 0;
-      for (; hole && sec2 < 120 && !(inner.every(i => !G.cellAlive(i)) && !Gm.bm && Gm.mode !== G.GOLEM_CARRY); sec2 += 1 / 60) tick();
+      const before = hole ? count() : "", float0 = hole ? G.golemComp(inner[0]) : 0, f0 = Gm.falls;
+      // (浮いたかたまりを見つけたところで、まだ若い山があれば、山がいちばん先)
+      let sec2 = 0, prio = null;
+      for (; hole && sec2 < 30 && !G.gscan.candN; sec2 += 1 / 60) tick();
+      if (G.gscan.candN && G.cellAlive(inner[0])){
+        const jC = pileAt(-Math.PI / 2 - 1.2, G.MAT_ID.stone, 3, true), keep = { m: Gm.mode, h: Gm.hop };
+        Gm.mode = G.GOLEM_SEEK; Gm.look = 0; Gm.hop = 99; G.updateGolem(1 / 60, t);
+        prio = Gm.kind === 1 && Gm.tj === jC;
+        G.dropsClear(); Gm.mode = G.GOLEM_SEEK; Gm.look = 0; Gm.hop = keep.h;
+        lastLand = Gm.landAt; outT = 0;   // (跳んでいる途中を止めたので、ここから数え直す)
+      }
+      for (; hole && sec2 < 150 && !(inner.every(i => !G.cellAlive(i)) && !Q.n); sec2 += 1 / 60) tick();
       const placed = [];
       if (hole) for (let dy = 0; dy < 6; dy++) for (let dx = 0; dx < 6; dx++) if ((dx < 2 || dx > 3 || dy < 2 || dy > 3) && G.cellAlive(cellOf(dx, dy))) placed.push(cellOf(dx, dy));
       const grounded = placed.every(i => G.golemComp(i) === -1);
       let cloud1 = 0;
       for (let i = 0; i < G.NCELL; i++) if (G.GEN[i] === cloudId && G.cellAlive(i) && G.ORIG[i] === cloudId) cloud1++;
-      check(hole && float0 === 4 && placed.length === 4 && grounded && count() === before && Gm.blocks - b0 >= 4 && carrySaved && cloud1 === cloud0 && G.gscan.passes >= 1,
-        `掘って宙に浮いたブロック 4 つを、ゴーレムが 1 つずつ持ち上げて惑星の中心の側 (穴の底) へ運んで積む (${sec2.toFixed(1)} 秒・素材はそのまま・運んでいる途中もセーブに残る)。生まれたときから浮いている雲 (${cloud0.toLocaleString()}) は運ばない`
-        + (hole ? ` (浮いた ${float0}・積んだ ${placed.length}・地面とつながる ${grounded})` : " (穴を掘る場所が無い)"));
+      check(hole && float0 === 4 && prio && placed.length === 4 && grounded && count() === before && Gm.falls - f0 >= 4 && fallSeen >= 1 && cloud1 === cloud0 && G.gscan.passes >= 1,
+        `掘って宙に浮いたブロック 4 つは、ゴーレムが跳んだ着地の衝撃で落ちて、穴の底に積もる (${sec2.toFixed(1)} 秒・落ちていく様子が見える・素材はそのまま)。そのときも回収されていない素材が先。生まれたときから浮いている雲 (${cloud0.toLocaleString()}) は落とさない`
+        + (hole ? ` (浮いた ${float0}・山が先 ${prio}・積もった ${placed.length}・地面とつながる ${grounded}・落ちた ${Gm.falls - f0})` : " (穴を掘る場所が無い)"));
+      // d. 定期的に跳ぶ (外にいる間はいつも。行く途中でも)
+      check(lands >= 10 && gapMax <= HOP + 0.1, `ゴーレムは外にいる間、${G.GOLEM_HOP_SEC} 秒ごとに必ず跳んで衝撃を出す (着地 ${lands} 回・あいだは長くて ${gapMax.toFixed(2)} 秒${gapMax <= HOP + 0.1 ? "" : `: ${gapAt}`})`);
       // 重さ: つながり調べ (惑星の全部のセル) は 1 フレームに少しずつ
       check(maxMs < 3 && sumMs / Math.max(1, nF - 1) < 0.5, `ゴーレムの更新 (浮いたかたまりのつながり調べを少しずつ) 平均 ${(sumMs / Math.max(1, nF - 1)).toFixed(3)}ms・いちばん重いフレーム ${maxMs.toFixed(2)}ms / フレーム`);
-      // 惑星のセーブ: 運んだブロックも残る (読み込み直すと同じ星)
+      // 惑星のセーブ: 落としたブロックも残る。落ちている途中のブロックは、読み込むとゴーレムの積み荷になる
+      const n0 = Gm.n, soilId = G.MAT_ID.soil;
+      Q.n = 1; Q.m[0] = soilId; Q.x0[0] = Gm.x; Q.y0[0] = Gm.y; Q.ux[0] = 0; Q.uy[0] = 1; Q.len[0] = 1e9; Q.s[0] = 0; Q.v[0] = 0; Q.to[0] = 0; Q.hp[0] = 1;
       G.savePlanet(true); G.saveState();
       const B2 = boot(), G2 = B2.G;
       let diff = 0;
       for (let i = 0; i < G.NCELL; i++) if ((G.cellAlive(i) ? G.ORIG[i] : 0) !== (G2.cellAlive(i) ? G2.ORIG[i] : 0)) diff++;
-      check(!diff && placed.every(i => G2.cellAlive(i) && G2.MAXHP[i] === G2.cellMaxHp(i, G2.ORIG[i])) && G2.golemBuilt() && G2.golem.n === 0,
-        `運んだブロックは惑星のセーブに残る (読み込み直すと、どのセルも同じ${diff ? `: ${diff} セル違う` : ""})・ゴーレムもそのまま`);
-      // 描く (持ち上げている・投げる)
-      Gm.bm = G.MAT_ID.soil; Gm.n = 30; Gm.mode = G.GOLEM_THROW; Gm.t = 0.2;
+      check(!diff && placed.every(i => G2.cellAlive(i) && G2.MAXHP[i] === G2.cellMaxHp(i, G2.ORIG[i])) && G2.golemBuilt() && G2.golem.n === n0 + 1 && G2.state.golem.bag.soil >= 1 && !Object.keys(G2.state.golem.fall).length,
+        `落としたブロックは惑星のセーブに残る (読み込み直すと、どのセルも同じ${diff ? `: ${diff} セル違う` : ""})・落ちている途中のブロックは、読み込むとゴーレムの積み荷 (${G2.golem.n})`);
+      // 描く (かがむ・跳ぶ・着地の衝撃・飛ぶ・投げる・落ちているブロック・吸い寄せる素材・積み荷のゲージ)
+      Q.len[0] = 200; Q.s[0] = 60;
       p.x = Gm.x; p.y = Gm.y + 150; G.setZoom(1.2);
-      const d0 = B.calls.n; G.drawGolem(t); G.draw(t + 16);
-      check(B.calls.n > d0 && !B.calls.bad.length, "ゴーレムを描く (胴と腕・頭の上のブロック・背中の蔦の網) で NaN なし");
-      Gm.bm = 0; Gm.n = 0; Gm.mode = G.GOLEM_REST;
+      G.golemFlyAdd(Gm.x + 80, Gm.y, G.MAT_ID.coal, t - 100);
+      Gm.n = 30;
+      const d0 = B.calls.n;
+      for (const [mode, tt, land] of [[G.GOLEM_JUMP, 0.05, -1e9], [G.GOLEM_JUMP, 0.5, -1e9], [G.GOLEM_LAND, 0.1, t - 120], [G.GOLEM_MOVE, 0, -1e9], [G.GOLEM_THROW, 0.2, -1e9]]){
+        Gm.mode = mode; Gm.t = tt; Gm.landAt = land; Gm.h = mode === G.GOLEM_JUMP && tt > 0.3 ? 40 : 0;
+        G.drawGolem(t); G.draw(t + 16);
+      }
+      check(B.calls.n > d0 && !B.calls.bad.length && G.sgGolem.lCg.t1 === "30",
+        "ゴーレムを描く (かがむ・跳ぶ・着地の衝撃の輪・飛ぶ・投げる・落ちているブロック・吸い寄せる素材) と積み荷のゲージ (30 / " + cap + ") で NaN なし");
+      Q.n = 0; Gm.n = 0; Gm.h = 0; Gm.mode = G.GOLEM_SEEK; S.golem.bag = {};
     }
     for (const k in store) delete store[k];
     Object.assign(store, snap);   // (このあとの点検は、ここまでのセーブのまま)
@@ -2948,7 +2988,8 @@ if (!QUICK){
   const opened = G1.travelOpen;
   let reloaded = 0;
   // 遺跡のゴーレムとワープ門 (はじまりの星でだけ作れる): 作ったものは次の星でも動く。ゴーレムが抱えている素材と運んでいるブロックは倉庫へ
-  S.golem.lv = 2; S.golem.bag = { ruin: 4 }; S.golem.blk = "soil"; S.gate = [1, 0];
+  S.golem.lv = 2; S.golem.bag = { ruin: 4 }; S.gate = [1, 0];
+  { const Q = G1.golemFallQ; Q.n = 1; Q.m[0] = G1.MAT_ID.soil; }   // (落としている途中のブロック)
   const ru0 = S.mats.ruin || 0, so0 = S.mats.soil || 0;
   const went = G1.starTravel(() => { reloaded++; }), sv = JSON.parse(store[G1.SAVE_KEY] || "{}");
   check(broke && opened && went && reloaded === 1 && sv.stage === 1 && sv.cannon === 0 && sv.crystalHp === null && sv.mats.stone === 10 && !Object.keys(sv.cargo).length && sv.lv === 9 && sv.frag >= 1234 && !store[G1.PLANET_KEY],
@@ -2961,9 +3002,9 @@ if (!QUICK){
     const S2 = G2.state;
     S2.mats.ruin = 9999; S2.mats.vine = 999; S2.mats.iris = 999;
     const noMake = !G2.golemUpgrade() && !G2.gateBuild(1);
-    check(sv.mats.ruin === ru0 + 4 && sv.mats.soil === so0 + 1 && sv.golem.lv === 2 && !Object.keys(sv.golem.bag).length && !sv.golem.blk && G2.golemBuilt() && G2.gateBuilt(0)
+    check(sv.mats.ruin === ru0 + 4 && sv.mats.soil === so0 + 1 && sv.golem.lv === 2 && !Object.keys(sv.golem.bag).length && !Object.keys(sv.golem.fall || {}).length && G2.golemBuilt() && G2.gateBuilt(0)
       && !G2.ruinsHere() && noMake && G2.PANEL_ITEMS.golem && G2.PANEL_ITEMS.gate0 && !G2.PANEL_ITEMS.gate1 && G2.golemLv() === 2,
-      "遺跡のゴーレムとワープ門は、はじまりの星でだけ作れる。作ったものは次の星でも動く (旅立つとき、ゴーレムが抱えている素材は倉庫へ)・まだ作っていない門は次の星の右パネルに並ばない");
+      "遺跡のゴーレムとワープ門は、はじまりの星でだけ作れる。作ったものは次の星でも動く (旅立つとき、ゴーレムの積み荷と落としている途中のブロックは倉庫へ)・まだ作っていない門は次の星の右パネルに並ばない");
     S2.mats.ruin = 0; S2.mats.vine = 0; S2.mats.iris = 0;
   }
   let air = 0, wet = 0, diff = 0, top = Infinity, inside = 0;

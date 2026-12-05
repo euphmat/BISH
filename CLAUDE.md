@@ -52,7 +52,7 @@ BILLION SHOOTING の続編。機首のドリルで「はじまりの星」(約13
 js/core/    util (DOM・数値表示・ノイズ) / perf (重さの計測) / state (セーブ)
 js/svg/     kit (SVG の土台) / ship / equip / equip-nature (地表の素材の武器・耐圧コート) / equip-deep (掘り進んだ先の素材の武器) / awake-equip・awake-nature・awake-fossil (覚醒・進化の段の装備の絵。awake-fossil = 化石ボット) / awake-fx (覚醒の追加効果の絵) / awake-icons (覚醒の追加効果のバッジの枠とアイコン) / materials (素材アイコン) / materials-neon (ネオンの星の素材アイコン) / ui (UI アイコン) / base (宇宙基地の部品・大きさ・倉庫の区画) / outpost (増設基地・輸送便) / fossil (化石の標本・博物館・化石ボット) / cannon (星核砲・星の絵) / ruins (遺跡のゴーレム・ワープ門)   ← 絵はすべてここ
 js/data/    materials (素材: はじまりの星 29 種 + ネオンの星 30 種・装甲) / planet-neon (ネオンの星の地形と建物) / planet-origin (はじまりの星の飾り: 世界樹・まるい木・遺跡・浮島・虹晶・雲) / planet (星の生成・明るさ・保存・星 STARS) / equipment (スロット・装備・制作・強化・覚醒のフラグメント) / ship (耐久・船体と積載量の強化) / station (宇宙基地の施設・大水晶・サブ機の値段・星核砲) / sub-skill (サブ機のスキル・優先採掘の価値) / outpost (増設基地の段と費用) / ruins (遺跡のゴーレムとワープ門の数字・作る) / fossil (化石の図鑑の種類と部位) / news (アップデート情報の文)
-js/game/    input / view (キャンバス・ズーム) / physics (衝突) / base (宇宙基地・入港・修復) / cargo (積み荷・帰還の集計・救難・残骸・危なさ) / trip (帰還計・節目の知らせ) / outpost (増設基地・格納庫・輸送便・いちばん近い港) / gate (遺跡のワープ門) / player (移動) / drill (掘削・ダメージ・耐久・獲得・レベル) / hitstop (ヒットストップ・画面の揺れ・砕けた光) / crystal (司令塔の大水晶・フラグメント) / blade (サブウェポン) / bot (ボット) / bomb (ボム・毒の雲) / gun (飛び道具: 水鉄砲・サンドガンと弾) / frost (フロストレイ・凍ったブロック) / throw (ブーメラン・雪玉) / worm (ワームボット) / fossil (化石の部位が見つかる・太古の目覚め) / fossil-bot (化石ボットの働き) / awake (覚醒の段の攻撃の追加効果) / volt (導線ドリルの電気) / prism (プリズム砲) / moss (苔の灯) / hammer (岩盤ハンマー) / cannon (星核砲・次の星へ) / sub (サブ機の AI・道さがし・船の形 SHIPS) / drops (飛び散った素材・回収) / water (水の流れ) / golem (遺跡のゴーレム・浮いたかたまりのつながり調べ) / loop
+js/game/    input / view (キャンバス・ズーム) / physics (衝突) / base (宇宙基地・入港・修復) / cargo (積み荷・帰還の集計・救難・残骸・危なさ) / trip (帰還計・節目の知らせ) / outpost (増設基地・格納庫・輸送便・いちばん近い港) / gate (遺跡のワープ門) / player (移動) / drill (掘削・ダメージ・耐久・獲得・レベル) / hitstop (ヒットストップ・画面の揺れ・砕けた光) / crystal (司令塔の大水晶・フラグメント) / blade (サブウェポン) / bot (ボット) / bomb (ボム・毒の雲) / gun (飛び道具: 水鉄砲・サンドガンと弾) / frost (フロストレイ・凍ったブロック) / throw (ブーメラン・雪玉) / worm (ワームボット) / fossil (化石の部位が見つかる・太古の目覚め) / fossil-bot (化石ボットの働き) / awake (覚醒の段の攻撃の追加効果) / volt (導線ドリルの電気) / prism (プリズム砲) / moss (苔の灯) / hammer (岩盤ハンマー) / cannon (星核砲・次の星へ) / sub (サブ機の AI・道さがし・船の形 SHIPS) / drops (飛び散った素材・回収) / water (水の流れ) / golem (遺跡のゴーレム・跳ぶ衝撃・浮いたかたまりのつながり調べと落下) / loop
 js/render/  art (焼いた機体と装備を描く。覚醒の段の絵は tierArt) / art-nature (地表の素材の武器・霜・耐圧コート) / art-deep (掘り進んだ先の素材の武器) / awake-fx (覚醒の追加効果) / block-tex (ブロックのテクスチャ) / block-tex-neon (ネオンの星の素材のテクスチャ) / blocks (惑星・1 つのブロックの描き方 blockCell) / chunks (惑星の区画の作り置き) / fx (火花・破片) / dmg-pop (与ダメージの数字) / drops (飛び散った素材) / base (宇宙基地・倉庫の素材の山・吸い込み) / outpost (増設基地・輸送便) / ruins (遺跡のゴーレム・ワープ門) / museum (博物館・化石ボット・ソナーの印) / cannon (星核砲) / crystal-fx (大水晶を削る手ごたえ) / crystal-panel (大水晶の表示板) / sub (サブ機) / ship-gauge (自機とサブ機のまわりの計器: 耐久・積み荷・経験値) / draw (1 フレーム・星・ネオンの星の空の遠景)
 js/ui/      hud (危ないときの画面の縁・DOM を書き換える道具) / mats-modal (素材とフラグメント・I) / callout (節目の知らせ) / panel (機体カード・強化のタイルと詳細) / upgrade-fx (強化したときの演出) / bank (帰還の集計・SOS) / title / minimap / settings / news (アップデート情報) / museum (化石の図鑑・Z) / devhud (F3) / equip-modal (装備・E) / cargo-modal (積み荷・C) / sub-skill (優先採掘の設定) / travel (次の星への旅立ち) / mobile
 js/main.js  起動 (最後)
@@ -424,16 +424,23 @@ EQUIPS の `slot` はスロットの **種類** (nose / wing / bomb / bot)。SLO
 
 - 数字と作る関数は data/ruins.js。作る・強化するのは宇宙基地で、はじまりの星にいる間だけ (`ruinsHere()`)。作ったものは次の星でもそのまま動く (旅立つときゴーレムが抱えている素材は倉庫へ)。
   右パネル: ゴーレムは「ボット」の枠のいちばん後ろ (`golem`。付けるボットではない)・門は「基地」の枠 (`gate0` `gate1`)。ほかの星では作ったものだけを並べる (`RUIN_PANEL`)
-- **遺跡のゴーレム** (game/golem.js・svg/ruins.js・render/ruins.js。古代石と蔦で 5 段 = 速さ `GOLEM_SPEED` と抱えられる数 `GOLEM_BAG`): 自機とは別に、いつも独りで動く。ブロックは通り抜けて飛ぶ。耐久は無い
-  1. 外まわり (`LAYER` 0 = 地表の地層と空) に `GOLEM_DROP_WAIT_MS` 落ちたままの山を抱え、宇宙基地の上の外壁 (`GOLEM_HOME_X/Y`) から倉庫へ投げ入れる (`depositMain` = 倉庫の区画へ飛ぶ・共鳴も溜まる)。
+- **遺跡のゴーレム** (game/golem.js・svg/ruins.js・render/ruins.js。古代石と蔦で 5 段 = 速さ `GOLEM_SPEED`・積み荷の上限 `GOLEM_BAG`・衝撃の範囲 `GOLEM_SHOCK`): 自機とは別に、いつも独りで動く。ブロックは通り抜けて飛ぶ。耐久は無い。
+  ユーザーの指示: 積み荷のゲージがあり (render/ship-gauge.js の `drawGolemGauge`)、**外で働いて、積み荷がいっぱいになったら基地へ戻る**。立つのは地面の上 (`golemStandAt`)
+  1. 仕事を探す (`GOLEM_SEEK`): **回収されていない素材がいつもいちばん先** (ユーザーの指示): 外まわり (`LAYER` 0 = 地表の地層と空) に `GOLEM_DROP_WAIT_MS` 落ちたままの山 (`golemGoDrop`)
+     → 無ければ 浮いたかたまりの横 (`golemPickChunk`) → 無ければ 外まわりの見回り (`golemPatrol`)。かたまり・見回りへ行く途中でも山が見つかれば山へ。
      自機 (入港中は除く)・出撃中のサブ機のそば (`GOLEM_AWAY`) の山とブロックには手を出さない
-  2. 掘り進んで浮いたかたまり (`GOLEM_FLOAT_MAX` 個まで) を、いちばん中心に近いブロックから 1 つずつ持ち上げ (`golemLift`。壊さない・素材は落ちない)、真下の地面の上 (`golemLandBelow`) へ積む (`golemPlace`)。
-     見つけるのは **つながり調べ** (`gscan`): 惑星の全部のブロック (水は支えにならない) を 8 近傍のつながりごとに数える。1 フレームに `GSCAN_SLICE` セルずつ・終わったら `GSCAN_SEC` 秒あけて (`planetVer` が変わっていれば) また。
-     いちばん大きなかたまり = 本体。生まれたときから浮いているもの (雲・浮島 …) は、生まれたときの星 (`GEN`) を同じように数えて印 (`gscan.nat`) を付け、運ばない。運ぶ直前にも `golemComp` で確かめる
-  - 運んだブロックはやわらかい (data/planet.js の `cellMaxHp`: 地層の倍率は生まれたときからそこにある素材だけ)。惑星のセーブに残る (上の「セーブ」)
+  2. **跳ぶ** (`GOLEM_JUMP`): 行き先に着いたときと、外にいる間は `GOLEM_HOP_SEC` ごとに **いつも** (ユーザーの指示: 衝撃でブロックを落とすのは常に定期的に。行く途中でも)。
+     着地 (`golemLand`) の衝撃で、まわり `GOLEM_GRAB_R` の落とし物を積み荷へ吸い寄せ (`golemFly` のアイコンが飛ぶ)、`golemShock` に触れる浮いたかたまりを惑星へ落とす (`golemShockAt` → `golemFall`):
+     中心に近いブロックから順に持ち上げ (`golemLift`。壊さない・素材は落ちない)、真下の空いた所 (水の中は沈む。`golemFallTo`・落ちる先は `golemRes` で取っておく) へ
+     重力で落ちていき (`golemFallQ`。描くのはそのブロックのテクスチャ)、着くと積もる (`golemPut`)。画面が少し揺れる (`hitShake`。止めない)
+  3. 積み荷がいっぱい (か、`GOLEM_IDLE_HOME` 秒なにも拾わず落とさない間に積み荷がある) と帰り (`GOLEM_HOME`)、宇宙基地の上の外壁 (`GOLEM_HOME_X/Y`) から倉庫へ投げ入れる (`depositMain` = 倉庫の区画へ飛ぶ・共鳴も溜まる)
+  - 浮いたかたまりを見つけるのは **つながり調べ** (`gscan`): 惑星の全部のブロック (水は支えにならない) を 8 近傍のつながりごとに数える。1 フレームに `GSCAN_SLICE` セルずつ・終わったら `GSCAN_SEC` 秒あけて (`planetVer` が変わっていれば) また。
+    いちばん大きなかたまり = 本体。生まれたときから浮いているもの (雲・浮島 …) は、生まれたときの星 (`GEN`) を同じように数えて印 (`gscan.nat`) を付け、落とさない。落とす直前にも `golemComp` で確かめる (凍ったブロックをふくむかたまりも落とさない)
+  - 落としたブロックはやわらかい (data/planet.js の `cellMaxHp`: 地層の倍率は生まれたときからそこにある素材だけ)。惑星のセーブに残る (上の「セーブ」)。
+    セーブのときに落ちている途中のブロックは、ゴーレムが受け止めたことにする (`golemSave` → `state.golem.fall` → 読み込むと積み荷)
 - **遺跡のワープ門** (game/gate.js。古代石と虹晶。西・東の 2 つ): 口は 宇宙基地の外壁の左右の外 (太陽電池パネルのあいだ) と、西・東の増設基地の上 (起動時に、生まれたときのブロックが `GATE_CLEAR` 以内に無い所までずらす: `gatePlace`)。
   つながる増設基地を建ててから (`gateLocked`)。自機が口の `GATE_IN` に入ると、もう一方の口へ一瞬で移る (積み荷・耐久はそのまま)。着いた口は `GATE_OUT` より離れるまで使えない (`gate.lock`)。救難の間は使えない
-- check.js の「6. 遊び」で、建てる (宇宙基地でだけ・増設基地が先)・口のまわり・くぐる (行き帰り・戻らない)・ゴーレムが落とし物を投げ入れる・浮いたブロックを積む (雲は運ばない)・惑星のセーブ・重さを、別に起こしたゲームで見る。
+- check.js の「6. 遊び」で、建てる (宇宙基地でだけ・増設基地が先)・口のまわり・くぐる (行き帰り・戻らない)・ゴーレムが落とし物を先に拾う・積み荷がいっぱいで帰って投げ入れる・定期的に跳ぶ・衝撃で浮いたブロックが落ちて積もる (雲は落とさない)・惑星のセーブ・重さを、別に起こしたゲームで見る。
   ほかの星で作れない・旅立ちで抱えている素材が倉庫へ、は「星核砲と次の星」で見る
 
 ## 大水晶・星核砲と次の星 (ユーザーの指示)
@@ -563,7 +570,7 @@ EQUIPS の `slot` はスロットの **種類** (nose / wing / bomb / bot)。SLO
 - state に項目を足すときは `defaultState()` に既定値を足すだけでよい (読み込みは型が合うものだけ採る。入れ子のオブジェクトや配列 (`state.subs` など) は中身を読み込んだあとで整える: game/sub.js)
 - サブ機は位置・耐久・装備・積み荷・スキル (`sk`)・優先採掘の素材 (`prio`) を `state.subs[k]` に持つ。外にいたまま読み込むと、まず帰る (前の形の `state.sub` は 1 機目として読む)
 - 増設基地は `state.out[k]` = { lv, silo (格納庫), fly (飛んでいる輸送便の中身), p, t } (data/outpost.js が読み込んだあとで整える)。ブースターは `state.boostLv`。
-  遺跡のゴーレムは `state.golem` = { lv, x, y, bag (抱えている素材), blk (運んでいるブロック), bhp }・ワープ門は `state.gate` = [西, 東] (0 / 1)。data/ruins.js が整える
+  遺跡のゴーレムは `state.golem` = { lv, x, y, bag (積み荷), fall (セーブのときに落ちている途中だったブロック。読み込むと積み荷へ) }・ワープ門は `state.gate` = [西, 東] (0 / 1)。data/ruins.js が整える
   化石は `state.fos` (種類 → 見つけた部位のビット)・`state.fosDig` (種類 → その地方で掘った数)・`state.fosWoke` (太古の目覚め。data/fossil.js が整える)
 - 形を壊す変更は `SAVE_VERSION` を上げる (開発中は古いセーブを捨てて新しく始める)
 

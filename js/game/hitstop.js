@@ -87,6 +87,15 @@ function hitstopCommit(now){
   H.kick = 1 + 3.5 * amp; H.kickAt = now;
 }
 
+// 画面を揺らすだけ (止めない)。(x, y) が画面に見えている間だけ・自機から遠いほど小さく。いまの揺れより小さければ何もしない (遺跡のゴーレムの着地)
+function hitShake(x, y, k, now){
+  const H = hitstop;
+  if (state.fxLow || !hitSeen(x, y) || (now - H.kickAt < HITCAM_MS && H.kick > k)) return;
+  const dx = x - player.x, dy = y - player.y, l = Math.hypot(dx, dy);
+  H.dx = l > 1 ? dx / l : 0; H.dy = l > 1 ? dy / l : 1;
+  H.kick = k * clamp(1 - l / 900, 0.25, 1); H.kickAt = now;
+}
+
 // 画面の揺れ (当たった向きに跳ねて、すぐおさまる)。描く前に 1 回 (render/draw.js)
 function hitCam(now){
   const H = hitstop, t = now - H.kickAt;

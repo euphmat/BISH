@@ -16,6 +16,8 @@
    - サブ機 (ユーザーの指示: サブ機のまわりにも自機と同じように): 同じ形の弧と数 (経験値は無い)。救難の間は出さない。
      濃さの決め方も自機と同じ (掘っている・修復している・耐久が少ない・積み荷 80% ではっきり)。
      優先採掘 (サブ機のスキル) で素材を追いかけている間は、下のまん中 (自機の経験値のバーの所) にその素材のアイコン
+   - 遺跡のゴーレム (ユーザーの指示: 積み荷のゲージもある): 積み荷の弧と数だけ (耐久は無い)。積んでいる間ははっきり・空のときは控えめ。
+     いっぱいになると金色に光り、基地へ帰る
    字は小さな画像 (札) に焼いておき、変わったときだけ (SG_REDRAW_MS に 1 回まで) 焼き直す (毎フレーム fillText しない)
    ========================================================= */
 
@@ -32,6 +34,7 @@ const sgState = () => ({ hpA: 0, cgA: 0, xpA: 0, hpUntil: -1e9, cgUntil: -1e9, x
   lHp: sgLabel(12), lCg: sgLabel(12), lNote: sgLabel(14), lXp: sgLabel(10) });
 const sg = sgState();                                         // 自機
 const sgSubs = Array.from({ length: SUB_MAX }, sgState);      // サブ機 (game/sub.js の subs と同じ番号)
+const sgGolem = sgState();                                    // 遺跡のゴーレム (積み荷だけ)
 const sgV = { hp: 0, need: 0, cp: 0, risk: 0, heal: false, near: false, full: false, lose: 0 };   // 1 機分の値 (使い回す)
 const sgDash = [0, 0], sgNoDash = [];
 let sgArt = null;
@@ -126,6 +129,7 @@ function drawShipGauge(now){
   G.t = now;
   if (!sgArt) sgArt = { hp: svgBake("ui/energy", 3), cg: svgBake("ui/cargo", 3), full: svgBake("ui/full", 3) };
   drawSubGauges(now);
+  drawGolemGauge(now);
   const max = shipMaxHp(), cap = cargoCap(), risk = out ? riskLevel() : 0;
   V.hp = clamp(state.hp / max, 0, 1); V.cp = clamp(cargo.n / cap, 0, 1); V.risk = risk; V.heal = heal;
   V.near = V.cp >= CARGO_NEAR; V.full = V.cp >= 1; V.need = out ? clamp(trip.need / max, 0, 1) : 0;
@@ -205,5 +209,25 @@ function drawSubGauge(s, G, now){
       ctx.drawImage(A.lv[q], sx - iw / 2, sy + iy - ih / 2, iw, ih);
     }
   }
+  ctx.globalAlpha = 1; ctx.lineWidth = 1;
+}
+
+/* ---------- 遺跡のゴーレム (積み荷だけ) ---------- */
+function drawGolemGauge(now){
+  const G = sgGolem, V = sgV, Gm = golem, dt = clamp((now - G.t) / 1000, 0, 0.1);
+  G.t = now; G.hpA = 0;
+  if (!started || !golemBuilt()){ G.cgA = 0; G.n = -1; return; }
+  const cap = golemBag();
+  V.hp = 1; V.cp = clamp(Gm.n / cap, 0, 1); V.near = V.cp >= CARGO_NEAR; V.full = V.cp >= 1;
+  V.need = 0; V.lose = 0; V.risk = 0; V.heal = false;
+  if (Gm.n > G.n && G.n >= 0) G.gain = now;
+  G.n = Gm.n;
+  G.cgA = sgEase(G.cgA, Gm.n > 0 ? 1 : SG_REST, Math.min(1, dt * 7));
+  if (G.cgA < 0.02) return;
+  const S = Math.max(zoom, 0.3), lift = Gm.h, sx = toScreenX(Gm.x + Gm.ux * lift), sy = toScreenY(Gm.y + Gm.uy * lift), R = clamp(46 * S, 34, 84), m = R + 60;
+  if (sx < -m || sy < -m || sx > CW + m || sy > CH + m) return;
+  const ix = Math.cos(SG_A0) * R, iy = Math.sin(SG_A0) * R + 15;
+  sgSet(G.lCg, fmt(Gm.n), V.full ? "#ffe45c" : V.near ? "#ffd98a" : "#fff1da", "/" + fmt(cap), "", "", now);
+  sgArcs(G, V, sx, sy, R, ix, iy, now);
   ctx.globalAlpha = 1; ctx.lineWidth = 1;
 }

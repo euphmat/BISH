@@ -4,8 +4,10 @@
 
    ワープ門: 回る虹色の渦 (加算で重ねる) の上に石の環。増設基地の側は惑星の外を向くように回す。
             まだ建てていない門は青写真 (はじまりの星にいる間だけ)。くぐった瞬間は、出た口と着いた口に虹の輪が広がり、画面が一瞬白む
-   ゴーレム: 胴と頭・左右の腕を、向き (face) で鏡写しにして描く。腕の角度で 休む・すくう・持ち上げる・投げる を見せる。
-            運んでいるブロックは頭の上に (素材のアイコン)、抱えている素材は背中の蔦の網に。足もとに浮かぶ光
+   ゴーレム: 胴と頭・左右の腕を、立っている地面に合わせて回し (惑星の外が上)、向き (face) で鏡写しにして描く。
+            かがむ → 跳ぶ (腕を振り上げる) → 着地 (腕を振り下ろし、体がつぶれ、衝撃の輪と土ぼこり)。飛んで行く間は足もとに浮かぶ光・投げる。
+            抱えている素材は背中の蔦の網に (多いほど大きく)。吸い寄せた素材のアイコンがゴーレムへ飛ぶ。
+            衝撃で落ちているブロックは、そのブロックのテクスチャのまま描く。積み荷のゲージは render/ship-gauge.js
    焼くのは初めて描くとき。毎フレームは drawImage と簡単な図形だけ。配列やオブジェクトは毎フレーム作らない。画面の外は描かない
    ========================================================= */
 
@@ -67,65 +69,123 @@ function drawGates(now){
 }
 
 /* ---------- ゴーレム ---------- */
-// 部品 A を、ゴーレムの真ん中 (cx, cy) から体の座標 (ox, oy) の所に、体の傾き tilt + 部品の角度 a で描く (f = 向き。-1 で鏡写し)
-// (ox, oy は体の大きさ (S) で、ix, iy は部品の大きさ (s) で数える。素材のアイコンは左上が原点なので真ん中へずらす)
-function golemPart(cx, cy, f, tilt, ox, oy, a, A, s, S, ix, iy){
-  const t = f * tilt, c = Math.cos(t), sn = Math.sin(t), x = f * ox * S, y = oy * S;
-  uaXf(cx + x * c - y * sn, cy + x * sn + y * c, f * (tilt + a), f, 1);
+// 体の置き方 (毎フレーム使い回す): 真ん中 (画面)・惑星の外の向きの角度 rot・傾き lean・向き f (-1 で鏡写し)・大きさ S・縦の縮み sq
+const GXF = { cx: 0, cy: 0, rot: 0, lean: 0, f: 1, S: 1, sq: 1 };
+// 部品 A を、体の座標 (ox, oy) の所に、体の角度 a で描く (ox, oy は体の大きさ S で、ix, iy は部品の大きさ s で数える)
+function golemPart(ox, oy, a, A, s, ix, iy){
+  const P = GXF, S = P.S, lc = Math.cos(P.lean), ls = Math.sin(P.lean);
+  const bx = (ox * lc - oy * ls) * S * P.f, by = (ox * ls + oy * lc) * S * P.sq;   // 傾けて鏡写し
+  const c = Math.cos(P.rot), sn = Math.sin(P.rot);
+  uaXf(P.cx + bx * c - by * sn, P.cy + bx * sn + by * c, P.rot + P.f * (P.lean + a), P.f, 1);
   uaImg(A, (ix || 0) * s, (iy || 0) * s, s);
+}
+// 地面の上の楕円 (影・光)。(x, y) = 画面・rot = 惑星の外の向きの角度
+function golemOval(x, y, rx, ry, rot){
+  ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); ctx.fill();
 }
 function drawGolem(now){
   if (!golemBuilt()) return;
-  const G = golem, S = Math.max(zoom, 0.3), cx = toScreenX(G.x), cyb = toScreenY(G.y), R = 70 * S;
-  if (cx + R < 0 || cx - R > CW || cyb + R < 0 || cyb - R > CH) return;
-  const A = ruinArt(), f = G.face, moving = Math.abs(G.vx) + Math.abs(G.vy) > 20;
-  const bob = Math.sin(now / 420) * (moving ? 1.5 : 3), cy = cyb + bob * S;
-  const tilt = clamp(G.vx / 900, -0.22, 0.22) * f;
-  // 腕の角度 (体の座標。0 = まっすぐ下・負 = 前へ上げる)。休む / すくう / 持ち上げている / 投げる
-  const swing = Math.sin(now / 380) * 0.12, grab = (now - G.grabAt) / 320;
-  let aF = 0.15 + swing, aB = -0.1 - swing;
-  const lifting = G.bm || (G.mode === GOLEM_REST && G.wait > 0 && now - G.placeAt < 600);
-  if (lifting){ aF = -2.55; aB = 2.55; }
-  else if (G.mode === GOLEM_THROW){
+  drawGolemFalls();
+  const G = golem, S = Math.max(zoom, 0.3), ux = G.ux, uy = G.uy, rot = Math.atan2(ux, -uy);
+  const fx = G.x - ux * GOLEM_LEG, fy = G.y - uy * GOLEM_LEG;   // 足もと (ワールド)
+  const gfx = toScreenX(fx), gfy = toScreenY(fy), R = 90 * S + golemShock() * zoom;
+  const lt = now - G.landAt;
+  if (gfx + R < 0 || gfx - R > CW || gfy + R < 0 || gfy - R > CH){ drawGolemFly(now); return; }
+  const A = ruinArt(), f = G.face, mode = G.mode, standing = mode === GOLEM_JUMP || mode === GOLEM_LAND || mode === GOLEM_SEEK;
+  // 姿勢: 腕の角度 (0 = まっすぐ下・負 = 前へ上げる)・縦の縮み・傾き・浮く高さ
+  const swing = Math.sin(now / 380) * 0.12;
+  let aF = 0.15 + swing, aB = -0.1 - swing, sq = 1, lean = 0, bob = 0;
+  if (mode === GOLEM_JUMP){
+    const p = G.t / GOLEM_JUMP_SEC;
+    if (p < GOLEM_CROUCH){ const c = Math.sin(p / GOLEM_CROUCH * Math.PI / 2); sq = 1 - 0.2 * c; aF = aB = 0.2 + 0.6 * c; }   // かがんで腕を後ろへ
+    else {
+      const q = (p - GOLEM_CROUCH) / (1 - GOLEM_CROUCH);
+      sq = 1 + 0.1 * Math.max(0, 1 - q * 4);              // 跳びあがりで伸びる
+      aF = aB = q < 0.6 ? 0.8 - q / 0.6 * 3.6 : -2.8;     // 腕を振り上げて、頭の上で構える
+    }
+  } else if (lt >= 0 && lt < 420){   // 着地: 腕を振り下ろし、体がつぶれて戻る
+    const k = lt / 420;
+    aF = aB = -2.8 + Math.min(1, k * 5) * 2.5;
+    sq = 1 - 0.22 * Math.max(0, 1 - k * 1.6) * Math.cos(k * 9);
+  } else if (mode === GOLEM_MOVE || mode === GOLEM_HOME){
+    lean = 0.14; bob = Math.sin(now / 300) * 2;
+    aF = 0.5 + swing; aB = 0.35 - swing;                  // 腕を後ろへ流して飛ぶ
+  } else if (mode === GOLEM_THROW){
     const p = G.t / GOLEM_THROW_SEC;
     aF = p < 0.45 ? -2.9 + p * 0.6 : -2.6 + (p - 0.45) / 0.55 * 2.1;   // 振りかぶって、前へ投げ下ろす
     aB = 0.4;
-  } else if (grab >= 0 && grab < 1) aF = aB = -1.1 + grab * 1.2;
-  // 足もとの光 (浮いている)
-  ctx.globalCompositeOperation = "lighter";
-  ctx.globalAlpha = 0.35 + 0.1 * Math.sin(now / 260);
-  ctx.fillStyle = "#a9d6ff";
-  ctx.beginPath(); ctx.ellipse(cx, cy + 31 * S, 15 * S, 4 * S, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.globalAlpha = 0.25; ctx.fillStyle = "#b99aff";
-  ctx.beginPath(); ctx.ellipse(cx, cy + 31 * S, 9 * S, 2.4 * S, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
-  // 背中の蔦の網 (抱えている素材の量で大きく)
-  if (G.n > 0) golemPart(cx, cy, f, tilt, -17, -4, 0, A.bag, S * (0.75 + 0.5 * Math.min(1, G.n / golemBag())), S);
-  golemPart(cx, cy, f, tilt, -19, -8, aB, A.arm, S, S);   // 奥の腕
-  golemPart(cx, cy, f, tilt, 0, 0, 0, A.body, S, S);
-  golemPart(cx, cy, f, tilt, 19, -8, aF, A.arm, S, S);    // 手前の腕
-  // 頭の上に持ち上げたブロック
-  if (G.bm){
-    const icon = whIcon[G.bm] || (whIcon[G.bm] = svgBake("mat/" + MATS[G.bm].key, 1.3)), s = 0.5 * S;
-    golemPart(cx, cy, f, tilt, 0, -58, 0, icon, s, S, -24, -24);
-    uaEnd();
-    ctx.strokeStyle = MATS[G.bm].color; ctx.globalAlpha = 0.5; ctx.lineWidth = Math.max(1, 1.2 * S);
-    ctx.strokeRect(cx - 12 * S, cy - 70 * S, 24 * S, 24 * S);
+  } else bob = Math.sin(now / 520) * 1.2;
+  const lift = G.h + bob + (standing ? 0 : 4);
+  const cx = toScreenX(G.x + ux * lift), cy = toScreenY(G.y + uy * lift);
+  // 足もと: 跳んでいる間は地面の影 (高いほど小さく)・飛んでいる間は浮かぶ光
+  if (standing){
+    const k = 1 - Math.min(1, G.h / GOLEM_JUMP_H) * 0.5;
+    ctx.globalAlpha = 0.35 * k; ctx.fillStyle = "#0a0f14";
+    golemOval(gfx, gfy, 20 * S * k, 5 * S * k, rot);
+  } else {
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = 0.35 + 0.1 * Math.sin(now / 260); ctx.fillStyle = "#a9d6ff";
+    golemOval(cx - ux * 31 * S, cy - uy * 31 * S, 15 * S, 4 * S, rot);
+    ctx.globalAlpha = 0.25; ctx.fillStyle = "#b99aff";
+    golemOval(cx - ux * 31 * S, cy - uy * 31 * S, 9 * S, 2.4 * S, rot);
+    ctx.globalCompositeOperation = "source-over";
+  }
+  ctx.globalAlpha = 1;
+  // 着地の衝撃: 衝撃の届く範囲まで広がる輪 (石の色と虹晶の色)・土ぼこり
+  if (lt >= 0 && lt < 650 && !state.fxLow){
+    const p = lt / 650, e = 1 - (1 - p) * (1 - p), Rw = golemShock() * zoom;
+    ctx.globalAlpha = 0.7 * (1 - p); ctx.strokeStyle = "#e2d8bf"; ctx.lineWidth = Math.max(1.5, 4 * S * (1 - p));
+    ctx.beginPath(); ctx.arc(gfx, gfy, Math.max(1, Rw * e), 0, Math.PI * 2); ctx.stroke();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = 0.45 * (1 - p); ctx.strokeStyle = "#b99aff"; ctx.lineWidth = Math.max(1, 2.5 * S);
+    ctx.beginPath(); ctx.arc(gfx, gfy, Math.max(1, Rw * e * 0.72), 0, Math.PI * 2); ctx.stroke();
+    ctx.globalCompositeOperation = "source-over";
+    // 土ぼこり (地面に沿って左右へ)
+    const tx = -uy, ty = ux;
+    ctx.fillStyle = "#cbbd9c";
+    for (let q = 0; q < 6; q++){
+      const sd = q & 1 ? 1 : -1, d = (14 + (q >> 1) * 9 + e * (30 + q * 6)) * S, hgt = Math.sin(p * Math.PI) * (6 + q * 2) * S;
+      ctx.globalAlpha = 0.55 * (1 - p);
+      ctx.beginPath(); ctx.arc(gfx + tx * sd * d + ux * hgt, gfy + ty * sd * d + uy * hgt, (3 + (q >> 1) * 1.5) * S * (1 + p), 0, Math.PI * 2); ctx.fill();
+    }
     ctx.globalAlpha = 1; ctx.lineWidth = 1;
   }
+  // 体
+  // (縦につぶれる: 足もとを動かさないように、つぶれた分だけ体の真ん中を下げる)
+  const P = GXF, dn = GOLEM_LEG * S * (1 - sq);
+  P.cx = cx - dn * Math.sin(rot); P.cy = cy + dn * Math.cos(rot); P.rot = rot; P.lean = lean; P.f = f; P.S = S; P.sq = sq;
+  if (G.n > 0) golemPart(-17, -4, 0, A.bag, S * (0.75 + 0.6 * Math.min(1, G.n / golemBag())));   // 背中の蔦の網 (積み荷の量で大きく)
+  golemPart(-19, -8, aB, A.arm, S);    // 奥の腕
+  uaXf(P.cx, P.cy, rot + f * lean, f, sq); uaImg(A.body, 0, 0, S);   // 胴
+  golemPart(19, -8, aF, A.arm, S);     // 手前の腕
   uaEnd();
-  // 置いた所に土ぼこりの輪
-  const pl = (now - G.placeAt) / 500;
-  if (pl >= 0 && pl < 1){
-    const px = toScreenX(G.px), py = toScreenY(G.py);
-    ctx.globalAlpha = 0.6 * (1 - pl); ctx.strokeStyle = "#e2d8bf"; ctx.lineWidth = Math.max(1, 2 * S);
-    ctx.beginPath(); ctx.arc(px, py, (8 + pl * 22) * S, 0, Math.PI * 2); ctx.stroke();
-    ctx.globalAlpha = 1; ctx.lineWidth = 1;
+  drawGolemFly(now);
+}
+// 衝撃で落ちているブロック (そのブロックのテクスチャのまま)
+function drawGolemFalls(){
+  const Q = golemFallQ;
+  if (!Q.n) return;
+  const w = BS * zoom, e = Math.max(1, w / 14);
+  for (let k = 0; k < Q.n; k++){
+    const s = Q.s[k], x = toScreenX(Q.x0[k] + Q.ux[k] * s) - w / 2, y = toScreenY(Q.y0[k] + Q.uy[k] * s) - w / 2;
+    if (x + w < 0 || x > CW || y + w < 0 || y > CH) continue;
+    ctx.drawImage(sheetOf(Q.m[k], 0).lv[0], 0, 0, TILE, TILE, x, y, w, w);
+    ctx.fillStyle = "rgba(255,255,255,.22)"; ctx.fillRect(x, y, w, e); ctx.fillRect(x, y, e, w);
+    ctx.fillStyle = "rgba(0,0,0,.36)"; ctx.fillRect(x, y + w - e, w, e); ctx.fillRect(x + w - e, y, e, w);
   }
-  // すくったとき: 蔦の色の輪
-  if (grab >= 0 && grab < 1){
-    ctx.globalAlpha = 0.55 * (1 - grab); ctx.strokeStyle = "#5cc27a"; ctx.lineWidth = Math.max(1, 1.6 * S);
-    ctx.beginPath(); ctx.arc(cx + f * 22 * S, cy + 14 * S, (6 + grab * 18) * S, 0, Math.PI * 2); ctx.stroke();
-    ctx.globalAlpha = 1; ctx.lineWidth = 1;
+}
+// 着地で吸い寄せた素材のアイコンが、ゴーレムへ弧を描いて飛ぶ
+function drawGolemFly(now){
+  const F = golemFly, G = golem, S = Math.max(zoom, 0.3);
+  for (let k = 0; k < GOLEM_FLY_MAX; k++){
+    const t = now - F.at[k];
+    if (t < 0 || t >= GOLEM_FLY_MS) continue;
+    const p = t / GOLEM_FLY_MS, e = p * p, arc = Math.sin(p * Math.PI) * 40;
+    const x = toScreenX(F.x[k] + (G.x - F.x[k]) * e + G.ux * arc), y = toScreenY(F.y[k] + (G.y - F.y[k]) * e + G.uy * arc);
+    if (x < -40 || x > CW + 40 || y < -40 || y > CH + 40) continue;
+    const m = F.m[k], icon = whIcon[m] || (whIcon[m] = svgBake("mat/" + MATS[m].key, 1.3)), s = 0.42 * S * (1 - 0.4 * p);
+    ctx.globalAlpha = p < 0.85 ? 1 : (1 - p) / 0.15;
+    uaXf(x, y, 0); uaImg(icon, -24 * s, -24 * s, s); uaEnd();
   }
+  ctx.globalAlpha = 1;
 }

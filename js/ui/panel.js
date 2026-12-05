@@ -73,7 +73,7 @@ const PANEL_BRIEF = {
   hull: "耐久の上限が増える", cargo: "一度に持ち帰れる量が増える", coat: "深い所で耐久が減りにくくなる", boost: "高速移動が速くなる",
   subs: "自分で掘って帰ってくる僚機", sk_prio: "サブ機が選んだ素材を優先して掘る",
   dock: "宇宙基地での修復が速くなる", cannon: "大水晶を撃ち抜き、次の星へ", out0: "西の港。積み荷を下ろし、修復できる", out1: "東の港。積み荷を下ろし、修復できる", out2: "南の港。積み荷を下ろし、修復できる",
-  golem: "落とし物と浮いたブロックを運ぶ", gate0: "くぐると西の港へ。帰りも一瞬", gate1: "くぐると東の港へ。帰りも一瞬",
+  golem: "跳んで拾い、浮いた塊を落とす", gate0: "くぐると西の港へ。帰りも一瞬", gate1: "くぐると東の港へ。帰りも一瞬",
 };
 // 強化できるもの: キー → { key, kind, g (枠) }。kind = equip / hull / cargo / coat / boost / subs / fac / out (増設基地。n = 番号) / skill (サブ機のスキル。sk = スキルのキー) /
 //   golem (遺跡のゴーレム) / gate (遺跡のワープ門。n = 番号)
@@ -414,8 +414,8 @@ function renderDetail(){
   else if (t.kind === "coat") eff = effLine("深い所の消費", "−" + coatPct() + "%", cost ? "−" + coatPct(lv + 1) + "%" : "");
   else if (t.kind === "boost") eff = effLine("高速移動", "×" + boostMul(), cost ? "×" + boostMul(lv + 1) : "");
   else if (t.kind === "out") eff = effLine("格納庫", fmt(outCap(t.n)), cost ? fmt(outCap(t.n, lv + 1)) : "");
-  else if (t.kind === "golem") eff = own ? effLine("運べる数", fmt(golemBag(lv)), cost ? fmt(golemBag(lv + 1)) : "") + effLine("速さ", fmt(golemSpeed(lv)), cost ? fmt(golemSpeed(lv + 1)) : "")
-    : effLine("運べる数", fmt(golemBag(1)));
+  else if (t.kind === "golem") eff = own ? effLine("積み荷の上限", fmt(golemBag(lv)), cost ? fmt(golemBag(lv + 1)) : "") + effLine("衝撃の範囲", GOLEM_SHOCK[lv - 1], cost ? GOLEM_SHOCK[lv] : "")
+    : effLine("積み荷の上限", fmt(golemBag(1))) + effLine("衝撃の範囲", GOLEM_SHOCK[0]);
   else if (t.kind === "gate") eff = effLine("つながる港", OUT_NAMES[t.n]);
   else if (t.kind === "cannon"){   // 組み上げの段 → 完成したら 1 発の威力。大水晶を砕いたら旅立つボタン
     eff = cost ? effLine("組み上げ", lv + "/" + CANNON_COST.length, (lv + 1) + "/" + CANNON_COST.length) : effLine("1 発の威力", fmt(crystalDmg(CANNON_DMG)));

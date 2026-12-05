@@ -1,46 +1,79 @@
 "use strict";
 /* =========================================================
-   game/golem.js - 遺跡のゴーレム (ユーザーの指示: 少し変わったボット。自機とは別に、いつも独りで動く)
+   game/golem.js - 遺跡のゴーレム (ユーザーの指示: 少し変わったボット。自機とは別に、いつも独りで外で働く。
+   積み荷のゲージを持ち、素材を集めながらその場でジャンプして、着地の衝撃で浮いたブロックを惑星へ落とす。
+   積み荷がいっぱいになったら基地へ戻る。ちゃんと外で活躍してから戻る)
 
-   仕事は 2 つ (数字は data/ruins.js)。ボットと同じく、ブロックは通り抜けて飛ぶ。耐久は無い
-   1. 惑星の外まわり (地表の地層と空: LAYER 0) に落ちたままの素材をかき集め、宇宙基地の屋根の上から倉庫へ投げ入れる
-      - 落ちて GOLEM_DROP_WAIT_MS たった山だけ (まず自分で拾えるように)。自機・出撃しているサブ機のそば (GOLEM_AWAY) の山には手を出さない
-      - 抱えられるのは golemBag() 個まで。いっぱいになるか、拾う物が無くなったら基地の屋根へ帰って投げ入れる (倉庫へ入り、大水晶の共鳴も溜まる: depositMain)
-   2. 掘り進んで浮いてしまったブロック (地面から切り離された、GOLEM_FLOAT_MAX 個までのかたまり) を、惑星の中心の側へ運んで積む
-      - いちばん中心に近いブロックから 1 つずつ持ち上げ、その真下 (中心の向き) の、地面の上のいちばん下の空いたセルへ置く (重力で落ちるように)
-      - 生まれたときから浮いているもの (雲・浮島 …) は運ばない (gscan.nat)。水の上に乗っているだけのかたまりは置き場所が無いのでそのまま
-      - 運んだブロックの見た目は paintCell を通す (区画の作り置き)。積んだブロックは惑星のセーブに残る (data/planet.js の savePlanet)。
-        運んでいる途中のブロックは state.golem.blk に入る (セーブしても無くならない)
+   動き (数字は data/ruins.js)。行き先へはブロックを通り抜けて飛ぶ。耐久は無い。立つのは地面の上 (golemStandAt)
+   - 探す (SEEK): 回収されていない素材を **いつもいちばん先に** 拾いに行く (ユーザーの指示): 外まわりに落ちたままの山 → 無ければ 浮いたかたまり (近いもの)
+                  → どちらも無ければ 外まわりの見回り (となりの地面へ)。浮いたかたまりや見回りへ向かう途中でも、山が見つかれば山へ向きを変える。
+                  積み荷がいっぱいなら帰る。見回りのまま GOLEM_IDLE_HOME 秒たったら、積み荷があれば帰る (いつまでも抱えたままにしない)
+   - 跳ぶ (JUMP): 行き先に着いたとき と、外にいる間は GOLEM_HOP_SEC ごとに いつも (ユーザーの指示: 衝撃でブロックを落とすのは常に定期的に。
+       行く途中でも、その場でも) ジャンプする (かがんで → 跳んで → 着地)。着地 (golemLand) の衝撃で
+       1. まわり GOLEM_GRAB_R の落とし物 (落ちて GOLEM_DROP_WAIT_MS たった山だけ) を吸い寄せて積み荷へ (上限まで)
+       2. 衝撃の届く範囲 (golemShock) の浮いたかたまりを惑星へ落とす (golemShockAt → golemFall)。
+          いちばん中心に近いブロックから順に、真下 (中心の向き) の空いている所 (水の中は沈む) を決めて落ちていき、着いたらそこに積もる
+     → 行き先の手前なら そのまま進み、着いていれば少し止まって (LAND) また探す
+   - 帰る (HOME) → 投げ入れる (THROW): 宇宙基地の屋根の上から倉庫へ (depositMain: 倉庫の区画へ飛ぶ・大水晶の共鳴も溜まる) → また外へ
+   - 自機 (入港しているときは除く)・出撃しているサブ機のそば (GOLEM_AWAY) の落とし物と浮いたかたまりには手を出さない (取り合わない)
+   - 生まれたときから浮いているもの (雲・浮島 …) は落とさない (gscan.nat)
    浮いたかたまりを見つけるのは「つながり調べ」(gscan): 惑星の全部のブロック (水を除く) をつながりごとに数える。重くならないように
    1 フレームに GSCAN_SLICE セルずつ進め、終わったら GSCAN_SEC 秒あけて (星が変わっていれば) また数える。いちばん大きなかたまり = 惑星の本体。
-   運ぶ直前にもう一度、そのかたまりが本当に浮いているか (GOLEM_FLOAT_MAX 個以内で閉じているか) を確かめる (golemComp)
-   描画は render/ruins.js。毎フレームの処理では配列もオブジェクトも作らない
+   落とす直前にもう一度、そのかたまりが本当に浮いているか (GOLEM_FLOAT_MAX 個以内で閉じているか) を確かめる (golemComp)
+   落ちている途中のブロックは型付き配列 (golemFallQ。落ちる先は golemRes で取っておく)。見た目が変わるセルは paintCell を通す。
+   セーブするときは、落ちている途中のブロックをゴーレムが受け止めたことにする (golemSave → state.golem.fall → 読み込むと積み荷)
+   描画は render/ruins.js・積み荷のゲージは render/ship-gauge.js。毎フレームの処理では配列もオブジェクトも作らない
    ========================================================= */
 
-const GOLEM_HOME_X = BASE_X - 212, GOLEM_HOME_Y = BASE_Y + BASE_TOP - 40;   // 休む所 = 投げ入れる所 (宇宙基地の上の外壁の上)
-const GOLEM_REACH = 16;        // 着いたとする距離
-const GOLEM_LOOK_SEC = 0.5;    // 仕事を探す間かく
+const GOLEM_HOME_X = BASE_X - 212, GOLEM_HOME_Y = BASE_Y + BASE_TOP - 40;   // 投げ入れる所 (宇宙基地の上の外壁の上)
+const GOLEM_REACH = 8;         // 着いたとする距離
+const GOLEM_LOOK_SEC = 0.4;    // 仕事を探す間かく
 const GOLEM_THROW_SEC = 0.9, GOLEM_THROW_AT = 0.4;   // 投げ入れる動きの長さと、手を離す時刻
-const GOLEM_LIFT_SEC = 0.35;   // ブロックを持ち上げた・置いたあとに止まる間
+const GOLEM_CROUCH = 0.2;      // ジャンプのはじめの かがむ割合
+const GOLEM_LAND_SEC = 0.45;   // 着地のあと止まる秒
+const GOLEM_FOOT = 18;         // 立つ所: 地面の上のセルの真ん中から、外へこれだけ (足が地面に着く)
+const GOLEM_LEG = 30;          // 体の真ん中から足の裏まで (svg/ruins.js の golem/body)
+const GOLEM_PATROL = 7;        // 見回りで 1 回に進むブロックの数
+const GOLEM_HOP_SEC = 2.2;     // 外にいる間、この秒ごとに いつも跳ぶ (行く途中でも。衝撃でブロックを落とす)
+const GOLEM_FLOAT_REACH = 30 * BS;   // 浮いたかたまりの代表のセルが、衝撃の範囲からこれ以上離れていたら見ない (かたまりの大きさの分の余裕)
+const GOLEM_FALL_MAX = 512, GOLEM_FALL_G = 1500;   // 一度に落ちているブロックの数の上限・落ちる加速 (ワールド単位 / 秒²)
+const GOLEM_FLY_MAX = 32, GOLEM_FLY_MS = 420;      // 吸い寄せる素材のアイコン (見た目だけ)
+const GOLEM_SIDE = [4, -4, 6, -6, 2, -2];          // 浮いたかたまりの横の、立つ所を探す向きと距離 (ブロック)
 const GSCAN_SLICE = 3000;      // つながり調べで 1 フレームに見るセルの数 (惑星の全部で 50 フレームほど)
 const GSCAN_SEC = 6;           // つながり調べの間かく
 const GSCAN_SMALL = 512;       // 1 回のつながり調べで覚える小さなかたまりの数
-// 仕事の段: 休む・探す / 落とし物へ / 浮いたブロックへ / ブロックを運ぶ / 基地へ帰る / 投げ入れる
-const GOLEM_REST = 0, GOLEM_DROP = 1, GOLEM_BLOCK = 2, GOLEM_CARRY = 3, GOLEM_HOME = 4, GOLEM_THROW = 5;
+// 仕事の段: 探す / 行く / 跳ぶ / 着地 / 基地へ帰る / 投げ入れる
+const GOLEM_SEEK = 0, GOLEM_MOVE = 1, GOLEM_JUMP = 2, GOLEM_LAND = 3, GOLEM_HOME = 4, GOLEM_THROW = 5;
 
 const golem = {
   x: isFinite(state.golem.x) ? state.golem.x : GOLEM_HOME_X, y: isFinite(state.golem.y) ? state.golem.y : GOLEM_HOME_Y,
-  vx: 0, vy: 0, face: 1, mode: GOLEM_REST, t: 0, look: 0, wait: 0,
-  tj: -1, tm: 0, tx: 0, ty: 0,   // 向かっている落とし物の枠・素材・場所
-  ti: -1,                        // 向かっている浮いたブロックのセル
-  land: -1,                      // 運んでいるブロックを置くセル
-  n: 0,                          // 抱えている素材の数
-  bm: 0, bhp: 0,                 // 運んでいるブロックの素材 (0 = 無い) と HP
-  grabAt: -1e9, liftAt: -1e9, placeAt: -1e9, px: 0, py: 0,   // 演出の時刻と、置いた所
-  got: 0, blocks: 0, thrown: 0, trips: 0,   // これまでに拾った数・運んだブロック・投げ入れた数・投げ入れた回数 (点検用)
+  vx: 0, vy: 0, face: 1, mode: GOLEM_SEEK, t: 0, look: 0,
+  tx: 0, ty: 0, kind: 0,         // 行き先 (立つ所) と、用事 (0 = 見回り・1 = 落とし物・2 = 浮いたかたまり)
+  tj: -1, tm: 0,                 // 向かっている落とし物の枠・素材
+  h: 0, ux: 0, uy: -1,           // ジャンプの高さ・立っている所の「上」(惑星の外の向き)
+  idle: 0, pdir: 1,              // 仕事が見つからない秒・見回りの向き
+  hop: GOLEM_HOP_SEC, going: 0,  // 次に跳ぶまでの秒・行き先へ向かっている途中か
+  landAt: -1e9, lx: 0, ly: 0, sndAt: -1e9,   // 着地した時刻と足もと (衝撃の輪)・ブロックが積もる音の時刻
+  n: 0,                          // 積み荷の数
+  got: 0, falls: 0, jumps: 0, thrown: 0, trips: 0,   // 拾った数・落としたブロック・跳んだ回数・投げ入れた数・投げ入れた回数 (点検用)
 };
 for (const k in state.golem.bag) golem.n += state.golem.bag[k];
-if (state.golem.blk){ golem.bm = MAT_ID[state.golem.blk]; golem.bhp = state.golem.bhp; golem.mode = GOLEM_CARRY; }
+{ const r = Math.hypot(golem.x, golem.y) || 1; golem.ux = golem.x / r; golem.uy = golem.y / r; }
+
+// 落ちている途中のブロック (並びの前から n 個。着いたら最後のものと入れかえる)
+const golemFallQ = {
+  n: 0, x0: new Float32Array(GOLEM_FALL_MAX), y0: new Float32Array(GOLEM_FALL_MAX), ux: new Float32Array(GOLEM_FALL_MAX), uy: new Float32Array(GOLEM_FALL_MAX),
+  len: new Float32Array(GOLEM_FALL_MAX), s: new Float32Array(GOLEM_FALL_MAX), v: new Float32Array(GOLEM_FALL_MAX),
+  to: new Int32Array(GOLEM_FALL_MAX), m: new Uint8Array(GOLEM_FALL_MAX), hp: new Float64Array(GOLEM_FALL_MAX),
+};
+let golemRes = null;   // 落ちる先として取ってあるセル (1)。初めて使うときに作る
+// 吸い寄せる素材のアイコン (リング。render/ruins.js が描く)
+const golemFly = { x: new Float32Array(GOLEM_FLY_MAX), y: new Float32Array(GOLEM_FLY_MAX), m: new Uint8Array(GOLEM_FLY_MAX), at: new Float64Array(GOLEM_FLY_MAX).fill(-1e9), head: 0 };
+function golemFlyAdd(x, y, m, now){
+  const F = golemFly, k = F.head;
+  F.head = (k + 1) % GOLEM_FLY_MAX;
+  F.x[k] = x; F.y[k] = y; F.m[k] = m; F.at[k] = now;
+}
 
 /* ---------- つながり調べ (浮いたかたまりを見つける) ---------- */
 const GSCAN_NB = new Int32Array([-D - 1, -D, -D + 1, -1, 1, D - 1, D, D + 1]);   // となりの 8 マス
@@ -53,8 +86,8 @@ const gscan = {
   cur: 0, sp: 0, id: 0, base: 0, open: 0, size: 0, hasNat: 0, rep: 0,
   bigId: 0, bigN: 0,
   smallId: new Int32Array(GSCAN_SMALL), smallRep: new Int32Array(GSCAN_SMALL), smallN: 0,
-  cand: new Int32Array(GSCAN_SMALL), candN: 0,   // 浮いたかたまり (の 1 つのセル)。ゴーレムが運ぶ
-  // 運ぶ前の確かめ (golemComp)
+  cand: new Int32Array(GSCAN_SMALL), candN: 0,   // 浮いたかたまり (の 1 つのセル)。ゴーレムが落とす
+  // 落とす前の確かめ (golemComp)
   mark: null, stamp: 0, list: new Int32Array(GOLEM_FLOAT_MAX),
 };
 function gscanBegin(gen){
@@ -85,6 +118,7 @@ function gscanStep(dt){
   }
   if (F.phase === 0){
     F.nat = new Uint8Array(NCELL); F.lab = new Int32Array(NCELL); F.stk = new Int32Array(NCELL); F.mark = new Int32Array(NCELL);
+    golemRes = new Uint8Array(NCELL);
     gscanBegin(true);
   }
   if (F.phase === 2){   // 生まれたときの本体でないブロック = 生まれたときから浮いている (雲・浮島 …)
@@ -118,7 +152,7 @@ function gscanStep(dt){
   }
 }
 
-/* セル i をふくむかたまりが浮いているか確かめる: GOLEM_FLOAT_MAX 個以内で閉じていて、生まれたときから浮いているものをふくまない。
+/* セル i をふくむかたまりが浮いているか確かめる: GOLEM_FLOAT_MAX 個以内で閉じていて、生まれたときから浮いているもの・凍ったブロックをふくまない。
    浮いていれば数 (セルは gscan.list)、でなければ -1 */
 function golemComp(i){
   const F = gscan;
@@ -128,7 +162,7 @@ function golemComp(i){
   mark[i] = st; list[n++] = i;
   for (let h = 0; h < n; h++){
     const c = list[h];
-    if (F.nat[c] && ORIG[c] === GEN[c]) return -1;
+    if ((F.nat[c] && ORIG[c] === GEN[c]) || FROZEN[c]) return -1;
     for (let q = 0; q < 8; q++){
       const j = c + GSCAN_NB[q];
       if (mark[j] === st || !gsSolid(j)) continue;
@@ -174,6 +208,20 @@ function golemLandAt(x, y){
   return b >= 0 ? b : i;
 }
 const golemCellX = i => g2w(i % D) + BS / 2, golemCellY = i => g2w((i / D) | 0) + BS / 2;
+// セル c の上に立つ所を、行き先 (golem.tx, ty) にする
+function golemStandCell(c){
+  const cx = golemCellX(c), cy = golemCellY(c), r = Math.hypot(cx, cy) || 1;
+  golem.tx = cx + cx / r * GOLEM_FOOT; golem.ty = cy + cy / r * GOLEM_FOOT;
+}
+// (x, y) の真下の地面の上に立つ所を、行き先にする。立てなければ false
+function golemStandAt(x, y){
+  const c = golemLandAt(x, y);
+  if (c < 0) return false;
+  golemStandCell(c);
+  return true;
+}
+// (x, y) は外まわり (地表の地層と空) か
+const golemOuter = (x, y) => { const gx = w2g(x), gy = w2g(y); return gx < 0 || gy < 0 || gx >= D || gy >= D || LAYER[gy * D + gx] === 0; };
 // (x, y) のそばに自機か、出撃しているサブ機がいる (取り合わない。入港している自機は数えない)
 function golemNearShip(x, y){
   const R2 = GOLEM_AWAY * GOLEM_AWAY;
@@ -188,22 +236,31 @@ function golemNearShip(x, y){
 }
 
 /* ---------- 仕事を探す ---------- */
-// 浮いたかたまりのうち、運べるいちばん下のブロック (無ければ -1)
-function golemPickBlock(){
-  const F = gscan;
-  while (F.candN > 0){
-    const n = golemComp(F.cand[--F.candN]);
-    if (n <= 0) continue;
-    let best = -1, br = Infinity;
-    for (let q = 0; q < n; q++){
-      const c = F.list[q], x = c % D - GC + 0.5, y = ((c / D) | 0) - GC + 0.5, r = x * x + y * y;
-      if (r < br){ br = r; best = c; }
+// いちばん近い浮いたかたまりの横に立つ所を行き先にする (無ければ false)
+function golemPickChunk(){
+  const F = gscan, G = golem;
+  for (let tries = 0; tries < 6 && F.candN > 0; tries++){
+    let best = -1, bd = Infinity;
+    for (let q = 0; q < F.candN; q++){
+      const c = F.cand[q], x = golemCellX(c), y = golemCellY(c), d = Math.hypot(x - G.x, y - G.y);
+      if (d < bd && !golemNearShip(x, y)){ bd = d; best = q; }
     }
-    if (FROZEN[best] || golemLandBelow(best) < 0 || golemNearShip(golemCellX(best), golemCellY(best))) continue;   // 凍っている・水に乗っている・取り合う
-    if (n > 1) F.cand[F.candN++] = F.list[best === F.list[0] ? 1 : 0];   // (残りもまだ浮いているので、次もこのかたまりから)
-    return best;
+    if (best < 0) return false;
+    const n = golemComp(F.cand[best]);
+    if (n <= 0){ F.cand[best] = F.cand[--F.candN]; continue; }   // もう浮いていない
+    // いちばん中心に近いブロックの横 (真下に立つと、落ちてくるブロックに埋まる)
+    let low = F.list[0], lr = Infinity;
+    for (let q = 0; q < n; q++){ const r = golemR2(F.list[q]); if (r < lr){ lr = r; low = F.list[q]; } }
+    const lx = golemCellX(low), ly = golemCellY(low), l = Math.hypot(lx, ly) || 1, tx = -ly / l, ty = lx / l, R = golemShock() * 0.8;
+    for (let s = 0; s < GOLEM_SIDE.length; s++){
+      const k = GOLEM_SIDE[s];
+      if (golemStandAt(lx + tx * k * BS, ly + ty * k * BS) && Math.hypot(G.tx - lx, G.ty - ly) <= R) return true;
+    }
+    const b = golemLandBelow(low);   // (横に立てない: 真下)
+    if (b >= 0){ golemStandCell(b); return true; }
+    F.cand[best] = F.cand[--F.candN];
   }
-  return -1;
+  return false;
 }
 // 外まわりで止まっている落とし物の山のうち、多くて近いもの (無ければ -1)
 function golemFindDrop(x, y, now){
@@ -212,22 +269,21 @@ function golemFindDrop(x, y, now){
   let best = -1, bs = 0;
   for (let i = 0; i < DROP_MAX; i++){
     if (D_.st[i] !== 2 || D_.m[i] === DROP_FRAG || now - D_.born[i] < GOLEM_DROP_WAIT_MS) continue;
-    const px = D_.x[i], py = D_.y[i], gx = w2g(px), gy = w2g(py);
-    if (gx >= 0 && gy >= 0 && gx < D && gy < D && LAYER[gy * D + gx] !== 0) continue;   // 外まわり (地表の地層と空) だけ
+    const px = D_.x[i], py = D_.y[i];
+    if (!golemOuter(px, py)) continue;   // 外まわり (地表の地層と空) だけ
     const d = Math.hypot(px - x, py - y), s = D_.cnt[i] / (d + 600);
     if (s > bs && !golemNearShip(px, py)){ bs = s; best = i; }
   }
   return best;
 }
-// 次の仕事を決める。決まったら true
-function golemNext(now){
-  const G = golem;
-  if (G.bm){ G.mode = GOLEM_CARRY; G.land = -1; return true; }
-  if (G.n >= golemBag()){ G.mode = GOLEM_HOME; return true; }
-  const b = golemPickBlock();
-  if (b >= 0){ G.mode = GOLEM_BLOCK; G.ti = b; G.tm = ORIG[b]; return true; }
-  const j = golemFindDrop(G.x, G.y, now);
-  if (j >= 0){ G.mode = GOLEM_DROP; G.tj = j; G.tm = drops.m[j]; G.tx = drops.x[j]; G.ty = drops.y[j]; return true; }
+// 見回り: 外まわりの となりの地面へ (行けなければ向きを変える)
+function golemPatrol(){
+  const G = golem, r = Math.hypot(G.x, G.y) || 1;
+  for (let k = 0; k < 2; k++){
+    const th = Math.atan2(G.y, G.x) + G.pdir * GOLEM_PATROL * BS / r, R = (surfaceR(th) + 10) * BS;
+    if (golemStandAt(Math.cos(th) * R, Math.sin(th) * R)) return true;
+    G.pdir = -G.pdir;
+  }
   return false;
 }
 
@@ -239,10 +295,11 @@ function golemMove(tx, ty, dt){
   const sp = Math.min(golemSpeed(), 40 + d * 3), st = Math.min(d, sp * dt);
   G.x += dx / d * st; G.y += dy / d * st;
   G.vx = dx / d * sp; G.vy = dy / d * sp;
-  if (Math.abs(dx) > 3) G.face = dx > 0 ? 1 : -1;
+  const side = dx * -G.uy + dy * G.ux;   // 立っている所の「右」の向きの成分 (向きは地面に沿って決める)
+  if (Math.abs(side) > 3) G.face = side > 0 ? 1 : -1;
   return d - st;
 }
-// 落とし物の山 j を抱える (抱えられる数まで。残りはその場に)。抱えた数を返す
+// 落とし物の山 j を抱える (積み荷の上限まで。残りはその場に)。抱えた数を返す
 function golemTakeDrop(j){
   const D_ = drops, room = golemBag() - golem.n;
   if (room <= 0 || D_.st[j] !== 2) return 0;
@@ -253,11 +310,89 @@ function golemTakeDrop(j){
   golem.n += t; golem.got += t;
   return t;
 }
+
+/* ---------- 着地の衝撃 ---------- */
+function golemLand(now){
+  const G = golem, x = G.x, y = G.y, D_ = drops, R2 = GOLEM_GRAB_R * GOLEM_GRAB_R;
+  G.landAt = now; G.lx = x - G.ux * GOLEM_LEG; G.ly = y - G.uy * GOLEM_LEG;
+  // 1. まわりの落とし物を吸い寄せて積み荷へ
+  let got = 0;
+  if (D_.n) for (let i = 0; i < DROP_MAX && G.n < golemBag(); i++){
+    if (D_.st[i] !== 2 || D_.m[i] === DROP_FRAG || now - D_.born[i] < GOLEM_DROP_WAIT_MS) continue;
+    const px = D_.x[i], py = D_.y[i], dx = px - x, dy = py - y;
+    if (dx * dx + dy * dy > R2 || !golemOuter(px, py) || golemNearShip(px, py)) continue;
+    const m = D_.m[i], t = golemTakeDrop(i);
+    if (t > 0){ got += t; golemFlyAdd(px, py, m, now); }
+  }
+  // 2. 衝撃の届く浮いたかたまりを落とす
+  const fell = golemShockAt(G.lx, G.ly, golemShock());
+  if (got || fell) G.idle = 0;
+  sfxAt("hammer/hit", x, y, 0.75, 0.4);
+  if (fell) sfxAt("bomb/throw", x, y, 0.4, 0.5);
+  if (got) sfxAt("pickup", x, y, 0.35, 0.62, 0.12);
+  hitShake(G.lx, G.ly, fell ? 2.6 : 1.4, now);
+}
+// (x, y) から半径 R に届く浮いたかたまりを落とす。落としたブロックの数を返す
+function golemShockAt(x, y, R){
+  const F = gscan;
+  let fell = 0;
+  for (let q = F.candN - 1; q >= 0; q--){
+    if (q >= F.candN) continue;
+    const c = F.cand[q], cx = golemCellX(c), cy = golemCellY(c);
+    if (Math.hypot(cx - x, cy - y) > R + GOLEM_FLOAT_REACH || golemNearShip(cx, cy)) continue;
+    const n = golemComp(c);
+    if (n <= 0){ F.cand[q] = F.cand[--F.candN]; continue; }
+    let hit = false;
+    for (let k = 0; k < n && !hit; k++){ const dx = golemCellX(F.list[k]) - x, dy = golemCellY(F.list[k]) - y; hit = dx * dx + dy * dy <= R * R; }
+    if (!hit) continue;
+    const m = golemFall(n);
+    fell += m;
+    if (m >= n) F.cand[q] = F.cand[--F.candN];   // (全部落ちた。残りは次の着地で)
+  }
+  return fell;
+}
+// 中心からの距離の 2 乗 (セル)
+const golemR2 = i => { const x = i % D - GC + 0.5, y = ((i / D) | 0) - GC + 0.5; return x * x + y * y; };
+// gscan.list の n 個のブロックを落とす (中心に近い順に、落ちる先を取っていく)。落とし始めた数を返す
+function golemFall(n){
+  const L = gscan.list, Q = golemFallQ;
+  for (let a = 1; a < n; a++){   // (挿入ソート。n は GOLEM_FLOAT_MAX まで)
+    const c = L[a], r = golemR2(c);
+    let b = a - 1;
+    while (b >= 0 && golemR2(L[b]) > r){ L[b + 1] = L[b]; b--; }
+    L[b + 1] = c;
+  }
+  let k = 0;
+  for (; k < n && Q.n < GOLEM_FALL_MAX; k++){
+    const c = L[k], m = ORIG[c], hp = Math.max(1, HP[c]);
+    golemLift(c);
+    const to = golemFallTo(c);
+    if (to < 0){ golemPut(c, m, hp); continue; }   // (すぐ下がふさがっている: その場に戻す)
+    const q = Q.n++, x0 = golemCellX(c), y0 = golemCellY(c), dx = golemCellX(to) - x0, dy = golemCellY(to) - y0, len = Math.hypot(dx, dy) || 1;
+    Q.x0[q] = x0; Q.y0[q] = y0; Q.ux[q] = dx / len; Q.uy[q] = dy / len; Q.len[q] = len; Q.s[q] = 0; Q.v[q] = 0;
+    Q.to[q] = to; Q.m[q] = m; Q.hp[q] = hp;
+    golemRes[to] = 1;
+    golem.falls++;
+  }
+  return k;
+}
+// セル i から真下へ落ちたときに止まるセル (空気と水の中を通る。ほかのブロックの落ちる先の手前で止まる)。すぐ下がふさがっていれば -1
+function golemFallTo(i){
+  const x = i % D - GC + 0.5, y = ((i / D) | 0) - GC + 0.5, r = Math.hypot(x, y);
+  if (r < 2) return -1;
+  const ux = -x / r, uy = -y / r, R = golemRes;
+  let last = -1, prev = i;
+  for (let s = 0.5; s < r - 1; s += 0.5){
+    const j = Math.floor(y + uy * s + GC) * D + Math.floor(x + ux * s + GC);
+    if (j === prev) continue;
+    prev = j;
+    if (R[j] || !(isAir(j) || ORIG[j] === LIQ)) break;
+    last = j;
+  }
+  return last;
+}
 // セル i のブロックを持ち上げる (壊さない: 素材は落ちない)
 function golemLift(i){
-  const G = golem;
-  G.bm = ORIG[i]; G.bhp = Math.max(1, HP[i]);
-  state.golem.blk = MATS[G.bm].key; state.golem.bhp = G.bhp;
   DEAD[i] = 1; HP[i] = 0; WEAK[i] = 0;
   planetBroken++; planetDirty = true;
   layerCount(i, -1);
@@ -265,70 +400,114 @@ function golemLift(i){
   waterWakeAround(i);
   dropsWake(i % D, (i / D) | 0);
 }
-// 運んでいるブロックをセル j (空いている) に置く
-function golemPlace(j){
-  const G = golem, m = G.bm;
+// セル j に素材 m のブロックを置く (水があれば押しのける)
+function golemPut(j, m, hp){
+  if (cellAlive(j)) layerCount(j, -1);
+  else planetBroken = Math.max(0, planetBroken - 1);
   ORIG[j] = m; DEAD[j] = 0; FROZEN[j] = 0; WEAK[j] = 0;
-  MAXHP[j] = cellMaxHp(j, m); HP[j] = Math.max(1, Math.min(MAXHP[j], G.bhp));
-  planetBroken = Math.max(0, planetBroken - 1); planetDirty = true;
+  MAXHP[j] = cellMaxHp(j, m); HP[j] = Math.max(1, Math.min(MAXHP[j], hp));
+  planetDirty = true;
   layerCount(j, 1);
   relightFill(j); paintCell(j);
   dropsFlood(j % D, (j / D) | 0);
-  G.bm = 0; G.bhp = 0; state.golem.blk = ""; state.golem.bhp = 1;
-  G.blocks++;
+  golemRes[j] = 0;
+}
+// 落ちているブロックを動かす。着いたら積もる
+function golemFallStep(dt, now){
+  const Q = golemFallQ;
+  for (let k = 0; k < Q.n; k++){
+    Q.v[k] += GOLEM_FALL_G * dt; Q.s[k] += Q.v[k] * dt;
+    if (Q.s[k] < Q.len[k]) continue;
+    Q.s[k] = Q.len[k];
+    const to = Q.to[k];
+    if (waterTouchesPlayer(to)){ Q.v[k] = 0; continue; }   // 自機・サブ機がいる: どくのを待つ
+    const x = golemCellX(to), y = golemCellY(to);
+    if (isAir(to) || ORIG[to] === LIQ) golemPut(to, Q.m[k], Q.hp[k]);
+    else { golemRes[to] = 0; spawnDrop(x, y, Q.m[k], now, 1); }   // (ふさがった: 素材になってこぼれる。あとでゴーレムが拾う)
+    if (now - golem.sndAt > 70){ golem.sndAt = now; sfxAt("hammer/hit", x, y, 0.3, 0.7); }
+    const z = --Q.n;   // (最後のものと入れかえる)
+    if (k !== z){
+      Q.x0[k] = Q.x0[z]; Q.y0[k] = Q.y0[z]; Q.ux[k] = Q.ux[z]; Q.uy[k] = Q.uy[z]; Q.len[k] = Q.len[z]; Q.s[k] = Q.s[z]; Q.v[k] = Q.v[z];
+      Q.to[k] = Q.to[z]; Q.m[k] = Q.m[z]; Q.hp[k] = Q.hp[z];
+    }
+    k--;
+  }
+}
+// セーブ: 落ちている途中のブロックは、読み込むとゴーレムの積み荷になる (core/state.js の saveState が呼ぶ)
+function golemSave(){
+  const Q = golemFallQ, f = state.golem.fall = {};
+  for (let k = 0; k < Q.n; k++){ const key = MATS[Q.m[k]].key; f[key] = (f[key] || 0) + 1; }
+}
+
+// 跳びはじめる (行き先 tx, ty へ向かいながら)
+function golemJump(){
+  const G = golem;
+  G.mode = GOLEM_JUMP; G.t = 0; G.jumps++;
+}
+// いちばんよい落とし物の山のそばに立つ所を行き先にする (無ければ false)
+function golemGoDrop(now){
+  const G = golem;
+  if (G.n >= golemBag()) return false;
+  const j = golemFindDrop(G.x, G.y, now);
+  if (j < 0 || !golemStandAt(drops.x[j], drops.y[j])) return false;
+  G.tj = j; G.tm = drops.m[j];
+  return true;
 }
 
 function updateGolem(dt, now){
   if (!golemBuilt()) return;
   gscanStep(dt);
+  golemFallStep(dt, now);
   const G = golem;
   G.t += dt;
+  // 「上」(惑星の外の向き) は、いまの場所に合わせてなめらかに
+  { const r = Math.hypot(G.x, G.y) || 1, k = Math.min(1, dt * 6); G.ux += (G.x / r - G.ux) * k; G.uy += (G.y / r - G.uy) * k; const l = Math.hypot(G.ux, G.uy) || 1; G.ux /= l; G.uy /= l; }
+  const out = G.mode !== GOLEM_HOME && G.mode !== GOLEM_THROW;
+  if (out) G.idle += dt;   // (着地で何かを拾うか落とすと 0 に戻る)
+  if (out && G.mode !== GOLEM_JUMP){   // 外にいる間は、定期的に いつも跳ぶ (行く途中でも)
+    G.hop -= dt;
+    if (G.hop <= 0 && G.mode !== GOLEM_LAND){
+      if (G.mode === GOLEM_SEEK){ G.tx = G.x; G.ty = G.y; G.going = 0; }   // (その場で)
+      golemJump();
+    }
+  }
   switch (G.mode){
-    case GOLEM_REST: {
-      if (G.wait > 0){ G.wait -= dt; break; }
+    case GOLEM_SEEK: {
       G.look -= dt;
-      if (G.look <= 0){
-        G.look = GOLEM_LOOK_SEC;
-        if (golemNext(now)){ G.t = 0; break; }
-        if (G.n > 0){ G.mode = GOLEM_HOME; G.t = 0; break; }   // (拾う物が無い: 抱えている分を投げ入れに)
-      }
-      golemMove(GOLEM_HOME_X, GOLEM_HOME_Y, dt);
+      if (G.look > 0) break;
+      G.look = GOLEM_LOOK_SEC;
+      if (G.n >= golemBag() || (G.n > 0 && G.idle >= GOLEM_IDLE_HOME)){ G.mode = GOLEM_HOME; G.t = 0; break; }   // 積み荷がいっぱい (か、長く仕事が無い)
+      if (golemGoDrop(now)) G.kind = 1;      // 回収されていない素材が いちばん先
+      else if (golemPickChunk()) G.kind = 2;
+      else if (golemPatrol()) G.kind = 0;
+      else break;
+      G.mode = GOLEM_MOVE; G.t = 0; G.going = 1;
       break;
     }
-    case GOLEM_DROP: {
-      const j = G.tj, D_ = drops;
-      if (D_.st[j] !== 2 || D_.m[j] !== G.tm || Math.abs(D_.x[j] - G.tx) > 1 || Math.abs(D_.y[j] - G.ty) > 1){ G.mode = GOLEM_REST; G.look = 0; break; }   // 誰かが拾った・転がった
+    case GOLEM_MOVE: {
+      if (G.kind === 1 && (drops.st[G.tj] !== 2 || drops.m[G.tj] !== G.tm)){ G.mode = GOLEM_SEEK; G.look = 0; break; }   // 誰かが拾った
+      G.look -= dt;
+      if (G.kind !== 1 && G.look <= 0){ G.look = GOLEM_LOOK_SEC; if (golemGoDrop(now)) G.kind = 1; }   // 途中でも、山が見つかれば山へ
       if (golemMove(G.tx, G.ty, dt) > GOLEM_REACH) break;
-      if (golemTakeDrop(j) > 0){ G.grabAt = now; sfxAt("pickup", G.x, G.y, 0.3, 0.62); }
-      G.mode = GOLEM_REST; G.look = 0;
+      G.going = 0;
+      golemJump();   // 着いたら跳ぶ
       break;
     }
-    case GOLEM_BLOCK: {
-      const i = G.ti;
-      if (!gsSolid(i) || ORIG[i] !== G.tm || FROZEN[i]){ G.mode = GOLEM_REST; G.look = 0; break; }
-      const cx = golemCellX(i), cy = golemCellY(i);
-      if (golemMove(cx, cy, dt) > GOLEM_REACH) break;
-      if (golemComp(i) <= 0 || golemNearShip(cx, cy)){ G.mode = GOLEM_REST; G.look = 0; break; }   // (着くまでに地面とつながった・自機が来た)
-      golemLift(i);
-      G.land = golemLandAt(cx, cy);
-      G.liftAt = now; G.wait = GOLEM_LIFT_SEC; G.mode = GOLEM_CARRY; G.t = 0;
-      sfxAt("hammer/hit", G.x, G.y, 0.45, 0.55);
+    case GOLEM_JUMP: {
+      golemMove(G.tx, G.ty, dt);
+      const p = G.t / GOLEM_JUMP_SEC, q = (p - GOLEM_CROUCH) / (1 - GOLEM_CROUCH);
+      G.h = q > 0 && q < 1 ? 4 * GOLEM_JUMP_H * q * (1 - q) : 0;
+      if (p < 1) break;
+      G.h = 0; golemLand(now); G.hop = GOLEM_HOP_SEC;
+      if (G.going && Math.hypot(G.tx - G.x, G.ty - G.y) > GOLEM_REACH){ G.mode = GOLEM_MOVE; G.t = 0; }   // 行く途中: そのまま進む
+      else { G.going = 0; G.mode = GOLEM_LAND; G.t = 0; }
       break;
     }
-    case GOLEM_CARRY: {
-      if (G.wait > 0){ G.wait -= dt; break; }
-      if (G.land < 0 || !isAir(G.land)) G.land = G.land < 0 ? golemLandAt(G.x, G.y) : golemLandAt(golemCellX(G.land), golemCellY(G.land));
-      if (G.land < 0){ golemMove(G.x * 0.995, G.y * 0.995, dt); break; }   // (置き場所が見つからない: 少し中心へ寄ってまた探す)
-      const lx = golemCellX(G.land), ly = golemCellY(G.land);
-      if (golemMove(lx, ly, dt) > 2) break;
-      if (waterTouchesPlayer(G.land)) break;   // 自機・サブ機がいる: どくのを待つ
-      golemPlace(G.land);
-      G.placeAt = now; G.px = lx; G.py = ly; G.wait = GOLEM_LIFT_SEC; G.mode = GOLEM_REST; G.look = 0;
-      sfxAt("hammer/hit", lx, ly, 0.55, 0.42);
+    case GOLEM_LAND: {
+      if (G.t >= GOLEM_LAND_SEC){ G.mode = GOLEM_SEEK; G.look = 0; }
       break;
     }
     case GOLEM_HOME: {
-      if (G.bm){ G.mode = GOLEM_CARRY; G.land = -1; break; }
       if (golemMove(GOLEM_HOME_X, GOLEM_HOME_Y, dt) > 4) break;
       G.face = 1; G.mode = GOLEM_THROW; G.t = 0;
       break;
@@ -339,7 +518,7 @@ function updateGolem(dt, now){
         state.golem.bag = {}; G.n = 0; G.thrown += n; G.trips++;
         sfxAt("bomb/throw", G.x, G.y, 0.5, 0.7);
       }
-      if (G.t >= GOLEM_THROW_SEC){ G.mode = GOLEM_REST; G.look = 0; }
+      if (G.t >= GOLEM_THROW_SEC){ G.mode = GOLEM_SEEK; G.look = 0; G.idle = 0; G.hop = GOLEM_HOP_SEC; }
       break;
     }
   }
