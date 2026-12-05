@@ -114,6 +114,14 @@
   html += `<div class="card">${svgInline("out/shuttle", "", { c: OUT_COLORS[0] })}<div class="lbl"><code>out/shuttle</code> 輸送便</div></div>`;
   html += `</div>`;
 
+  // ---- 遺跡 (js/svg/ruins.js。遺跡の素材で作る ゴーレムとワープ門: render/ruins.js) ----
+  html += `<h2 id="sec-ruin">遺跡 <small>golem/* gate/* ・ 遺跡のゴーレム (胴・腕・背中の蔦の網) ・ ワープ門 (石の環と虹色の渦。西 = 緑・東 = 橙)</small></h2><div class="big">`;
+  html += `<div class="card">${svgCompose([-50, -80, 100, 116], [{ name: "golem/bag", transform: "translate(-17 -4)" }, { name: "golem/arm", transform: "translate(-19 -8) rotate(-6)" }, { name: "golem/body" }, { name: "golem/arm", transform: "translate(19 -8) rotate(9)" }])}<div class="lbl">遺跡のゴーレム (組み立て)</div></div>`;
+  html += `<div class="card">${svgCompose([-50, -80, 100, 116], [{ name: "golem/arm", transform: "translate(-19 -8) rotate(146)" }, { name: "golem/body" }, { name: "golem/arm", transform: "translate(19 -8) rotate(-146)" }])}<div class="lbl">持ち上げる腕</div></div>`;
+  for (const n of ["golem/body", "golem/arm", "golem/bag", "gate/swirl", "gate/site"]) html += `<div class="card">${svgInline(n, "")}<div class="lbl"><code>${n}</code></div></div>`;
+  OUT_COLORS.slice(0, 2).forEach((c, k) => { html += `<div class="card">${svgCompose([-58, -58, 116, 116], [{ name: "gate/swirl" }, { name: "gate/arch", args: { c } }])}<div class="lbl"><code>gate/arch</code> + <code>gate/swirl</code> ${["西", "東"][k]}</div></div>`; });
+  html += `</div>`;
+
   // ---- 化石 (js/svg/fossil.js。博物館は宇宙基地の上に浮かぶ: render/museum.js) ----
   html += `<h2 id="sec-fos">化石 <small>fos/* ・ 標本は見つけた部位だけ骨 (ほかは青写真) ・ 博物館と太古の卵 ・ 化石ボット (よみがえった古代の相棒) のコマ</small></h2><div class="big">`;
   {

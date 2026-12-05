@@ -299,11 +299,13 @@ function draw(now){
   if (NEON) drawNeonFog();   // 地表をかすませる霧の帯 (render/blocks.js)
   drawBase(now);      // 宇宙基地 (render/base.js)
   drawOutposts(now);  // 増設基地と輸送便 (render/outpost.js)
+  drawGates(now);     // 遺跡のワープ門 (宇宙基地の左右と、西・東の増設基地の上: render/ruins.js)
   drawMuseum(now);    // 化石の博物館 (宇宙基地の上: render/museum.js)
   drawCannon(now);    // 星核砲 (宇宙基地と博物館の間: render/cannon.js)
   drawSonar(now);     // 三葉虫のソナーの輪と、見つけた鉱石の印 (render/museum.js)
   drawWreck(now);
   drawDrops(now);     // 飛び散った素材 (render/drops.js)
+  drawGolem(now);     // 遺跡のゴーレム (render/ruins.js)
   drawWorldEdge();
   drawBoostFx(now);
   drawSub(now);       // サブ機 (render/sub.js)

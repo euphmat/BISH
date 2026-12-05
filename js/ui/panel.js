@@ -44,19 +44,21 @@ const SUB_ST_NAME = { dock: "修復", idle: "待機", go: "採掘", hunt: "優�
 const subHuntIcon = s => s.hunt ? matIcon(MATS[s.hunt].key, "sr-msvg") : "";
 
 const equipsOfSlot = slot => Object.keys(EQUIPS).filter(k => EQUIPS[k].slot === slot);
+// 遺跡のゴーレムとワープ門 (data/ruins.js): はじまりの星でだけ作れるので、ほかの星では作ったものだけを並べる (星が変わると読み込み直すので、起動時に決めてよい)
+const RUIN_PANEL = ["golem"].concat(GATE_NAMES.map((_, k) => "gate" + k)).filter(k => ruinsHere() || (k === "golem" ? golemBuilt() : gateBuilt(+k.slice(4))));
 // タイルの枠: slot = その種類の装備を並べる / items = 装備ではないもの (機体の強化・サブ機・基地の施設)
 const PANEL_GROUPS = [
   { key: "main", name: "メイン", icon: "g_main", slot: "nose" },
   { key: "sub",  name: "サブ",   icon: "g_sub",  slot: "wing" },
-  { key: "bot",  name: "ボット", icon: "g_bot",  slot: "bot" },
+  { key: "bot",  name: "ボット", icon: "g_bot",  slot: "bot", more: RUIN_PANEL.filter(k => k === "golem") },   // 遺跡のゴーレム (data/ruins.js) は付けないボット。装備のあと
   { key: "bomb", name: "ボム",   icon: "g_bomb", slot: "bomb" },
   { key: "hull", name: "機体", icon: "g_ship", items: ["hull", "cargo", "coat", "boost", "subs"].concat(SKILL_KEYS.map(k => "sk_" + k)) },   // サブ機のスキルはサブ機のとなり
-  { key: "base", name: "基地", icon: "base", items: FAC_KEYS.concat(OUT_NAMES.map((_, k) => "out" + k), ["cannon"]) },   // 修復ドック・増設基地 (西・東・南: data/outpost.js)・星核砲 (game/cannon.js)
+  { key: "base", name: "基地", icon: "base", items: FAC_KEYS.concat(OUT_NAMES.map((_, k) => "out" + k), ["cannon"], RUIN_PANEL.filter(k => k !== "golem")) },   // 修復ドック・増設基地 (西・東・南: data/outpost.js)・星核砲 (game/cannon.js)・遺跡のワープ門
 ];
 // タイルに出す短い名前 (数が多いので、絵だけでは見分けにくい。装備を足すときはここにも)
 const PANEL_SHORT = { drill_starter: "ドリル", gun_water: "水鉄砲", ray_ice: "フロスト", drill_copper: "導線", ray_prism: "プリズム", blade_leaf: "リーフ", gun_sand: "サンド", boom_coral: "コーラル", gun_snow: "雪玉", hammer_bedrock: "ハンマー",
   bot_cloud: "クラウド", bot_flower: "フラワー", bot_worm: "ワーム", bot_trilo: "三葉虫", bot_ammo: "アンモ", bot_ptera: "翼竜", bot_rex: "ティラノ",
-  bomb_soil: "土爆弾", bomb_mushroom: "キノコ", bomb_fruit: "フルーツ", bomb_moss: "苔の灯", hull: "船体", cargo: "積載量", coat: "コート", boost: "ブースト", subs: "サブ機", dock: "修復", out0: "西", out1: "東", out2: "南", cannon: "星核砲" };
+  bomb_soil: "土爆弾", bomb_mushroom: "キノコ", bomb_fruit: "フルーツ", bomb_moss: "苔の灯", hull: "船体", cargo: "積載量", coat: "コート", boost: "ブースト", subs: "サブ機", dock: "修復", out0: "西", out1: "東", out2: "南", cannon: "星核砲", golem: "ゴーレム", gate0: "西の門", gate1: "東の門" };
 for (const k of SKILL_KEYS) PANEL_SHORT["sk_" + k] = SUB_SKILLS[k].name;
 /* 詳細に出すひとことの説明 (ユーザーの指示: 非常に簡潔に、どんな強化か)。数字は書かない (効果の行に出る)。装備・強化を足すときはここにも (check.js が見る) */
 const PANEL_BRIEF = {
@@ -71,13 +73,15 @@ const PANEL_BRIEF = {
   hull: "耐久の上限が増える", cargo: "一度に持ち帰れる量が増える", coat: "深い所で耐久が減りにくくなる", boost: "高速移動が速くなる",
   subs: "自分で掘って帰ってくる僚機", sk_prio: "サブ機が選んだ素材を優先して掘る",
   dock: "宇宙基地での修復が速くなる", cannon: "大水晶を撃ち抜き、次の星へ", out0: "西の港。積み荷を下ろし、修復できる", out1: "東の港。積み荷を下ろし、修復できる", out2: "南の港。積み荷を下ろし、修復できる",
+  golem: "落とし物と浮いたブロックを運ぶ", gate0: "くぐると西の港へ。帰りも一瞬", gate1: "くぐると東の港へ。帰りも一瞬",
 };
-// 強化できるもの: キー → { key, kind, g (枠) }。kind = equip / hull / cargo / coat / boost / subs / fac / out (増設基地。n = 番号) / skill (サブ機のスキル。sk = スキルのキー)
+// 強化できるもの: キー → { key, kind, g (枠) }。kind = equip / hull / cargo / coat / boost / subs / fac / out (増設基地。n = 番号) / skill (サブ機のスキル。sk = スキルのキー) /
+//   golem (遺跡のゴーレム) / gate (遺跡のワープ門。n = 番号)
 const PANEL_ITEMS = {};
 for (const g of PANEL_GROUPS){
-  if (g.slot) g.items = equipsOfSlot(g.slot);
-  for (const k of g.items) PANEL_ITEMS[k] = { key: k, g, kind: EQUIPS[k] ? "equip" : FACILITIES[k] ? "fac" : /^out\d$/.test(k) ? "out" : /^sk_/.test(k) ? "skill" : k,
-    n: +k.slice(3) || 0, sk: /^sk_/.test(k) ? k.slice(3) : "" };
+  if (g.slot) g.items = equipsOfSlot(g.slot).concat(g.more || []);
+  for (const k of g.items) PANEL_ITEMS[k] = { key: k, g, kind: EQUIPS[k] ? "equip" : FACILITIES[k] ? "fac" : /^out\d$/.test(k) ? "out" : /^gate\d$/.test(k) ? "gate" : /^sk_/.test(k) ? "skill" : k,
+    n: +k.replace(/\D/g, "") || 0, sk: /^sk_/.test(k) ? k.slice(3) : "" };
 }
 const SUB_COST_MAPS = SUB_COSTS.map(n => ({ [FRAG_KEY]: n }));   // サブ機の値段を費用の表の形で
 // いま選んでいるもの (古いセーブのタブなど、無いものなら最初のもの)
@@ -94,6 +98,8 @@ function itemLv(t){
     case "boost": return boostLv();
     case "out": return outLv(t.n);   // 0 = まだ建てていない
     case "cannon": return cannonLv();   // 0 = まだ組み上げていない
+    case "golem": return golemLv();     // 0 = まだ作っていない
+    case "gate": return state.gate[t.n];   // 0 = まだ建てていない・1 = 建てた
     case "subs": return subCount();
     case "skill": return subSkillCount(t.sk);   // 搭載したサブ機の数
     default: return facLv(t.key);
@@ -109,6 +115,8 @@ function itemCostAt(t, lv){
     case "boost": return lv < BOOST.length ? BOOST[lv].cost : null;
     case "out": return lv < OUT_CAP.length ? OUT_COST[lv] : null;
     case "cannon": return lv < CANNON_COST.length ? CANNON_COST[lv] : null;
+    case "golem": return lv < GOLEM_COST.length ? GOLEM_COST[lv] : null;
+    case "gate": return lv < 1 ? GATE_COST : null;
     case "subs": return lv < subLimit() ? SUB_COST_MAPS[lv] : null;
     case "skill": return lv < Math.max(1, subCount()) ? SKILL_COST_MAPS[t.sk] : null;   // (サブ機が無いときも値段は見せる。搭載はできない: itemLocked)
     default: return lv < facMaxLv(t.key) ? FACILITIES[t.key].up[lv - 1] : null;
@@ -124,21 +132,28 @@ function itemBuy(t){
     case "boost": return boostUpgrade();
     case "out": return outUpgrade(t.n);
     case "cannon": return cannonBuild();
+    case "golem": return golemUpgrade();
+    case "gate": return gateBuild(t.n);
     case "subs": return subBuy();
     case "skill": return subSkillBuy(t.sk);
     default: return facUpgrade(t.key);
   }
 }
 const itemName = t => t.kind === "equip" ? EQUIPS[t.key].name : t.kind === "fac" ? FACILITIES[t.key].name : t.kind === "coat" ? "耐圧コート"
-  : t.kind === "boost" ? "ブースター" : t.kind === "cannon" ? "星核砲" : t.kind === "out" ? OUT_NAMES[t.n] : t.kind === "skill" ? SUB_SKILLS[t.sk].name : PANEL_SHORT[t.key];
-// まだ持っていない (制作・建設・搭載の前): 作っていない装備と、建てていない増設基地・星核砲と、どのサブ機にも搭載していないスキル
-const itemNone = t => (t.kind === "equip" || t.kind === "out" || t.kind === "cannon" || t.kind === "skill") && !itemLv(t);
+  : t.kind === "boost" ? "ブースター" : t.kind === "cannon" ? "星核砲" : t.kind === "out" ? OUT_NAMES[t.n] : t.kind === "skill" ? SUB_SKILLS[t.sk].name
+  : t.kind === "golem" ? "遺跡のゴーレム" : t.kind === "gate" ? GATE_NAMES[t.n] : PANEL_SHORT[t.key];
+// まだ持っていない (制作・建設・搭載の前): 作っていない装備と、建てていない増設基地・星核砲と、どのサブ機にも搭載していないスキルと、遺跡のゴーレム・ワープ門
+const itemNone = t => (t.kind === "equip" || t.kind === "out" || t.kind === "cannon" || t.kind === "skill" || t.kind === "golem" || t.kind === "gate") && !itemLv(t);
+// 建てる・作るのに要るもの: ワープ門 = つながる増設基地 / はじまりの星でだけ (遺跡の素材の機能)
+const itemNoOut = t => t.kind === "gate" ? !outBuilt(t.n) : false;
+const itemRuin = t => (t.kind === "golem" || t.kind === "gate") && !ruinsHere();
+const BUILD_KINDS = { out: 1, cannon: 1, gate: 1 };   // ボタンの名前が「建設」のもの
 function itemArt(t, cls){
   if (t.kind === "equip") return svgUse(equipIcon(EQUIPS[t.key]), cls);   // 覚醒の段の絵
   return t.kind === "subs" ? svgUse("ship/sub", cls) : uiIcon(t.kind === "fac" ? FACILITIES[t.key].icon : t.kind === "skill" ? SUB_SKILLS[t.sk].icon : t.key, cls);
 }
 // 強化のボタンの名前 (= 何をするか)。演出の札もこれで決まる (ui/upgrade-fx.js)
-const buyLabel = t => t.kind === "subs" ? "購入" : t.kind === "skill" ? "搭載" : !itemNone(t) ? "強化" : t.kind === "out" || t.kind === "cannon" ? "建設" : itemFossil(t) ? "復元" : "制作";
+const buyLabel = t => t.kind === "subs" ? "購入" : t.kind === "skill" ? "搭載" : !itemNone(t) ? "強化" : BUILD_KINDS[t.kind] ? "建設" : itemFossil(t) ? "復元" : "制作";
 // 素材がそろったか: 2 = 倉庫の分でそろう (いま強化できる) / 1 = 積み荷と合わせればそろう (帰れば) / 0
 const costReady = c => !c ? 0 : hasMats(c) ? 2 : hasMatsSoon(c) ? 1 : 0;
 /* 次の強化に要る掘り進み (data/equipment.js の upDig。覚醒の段も、ほかの段も。地層の番号 + 割合。要らなければ 0) と、まだ足りないか。
@@ -148,7 +163,7 @@ const itemDig = t => t.kind === "equip" && state.owned[t.key] ? upDig(EQUIPS[t.k
 const itemFossil = t => t.kind === "equip" && !state.owned[t.key] && EQUIPS[t.key].fossil ? EQUIPS[t.key].fossil : "";
 // サブ機のスキルは、サブ機を持ってから
 const itemNoSub = t => t.kind === "skill" && !subCount();
-const itemLocked = t => { const v = itemDig(t), f = itemFossil(t); return (v > 0 && !digAt(v)) || (!!f && !fosDone(f)) || itemNoSub(t); };
+const itemLocked = t => { const v = itemDig(t), f = itemFossil(t); return (v > 0 && !digAt(v)) || (!!f && !fosDone(f)) || itemNoSub(t) || itemNoOut(t) || itemRuin(t); };
 const itemReady = t => itemLocked(t) ? 0 : costReady(itemCost(t));
 function panelReadyMap(){
   const r = {};
@@ -224,7 +239,8 @@ function renderShipCard(){
 /* タブ: ジャンル (PANEL_GROUPS)。開いているのは選んでいるもののジャンル (別に覚えない) */
 const itemEquipped = t => t.kind === "equip" && !!state.owned[t.key] && (isEquipped(t.key) || !!onSub(t.key));
 // 使っているもの (付けている装備・機体と基地の強化) が先、付けていない装備があと。同じ順位ならジャンルの中の順のまま
-const inUseFirst = list => list.filter(t => t.kind !== "equip" || itemEquipped(t)).concat(list.filter(t => t.kind === "equip" && !itemEquipped(t)));
+// (装備のジャンルに足した装備でないもの = 遺跡のゴーレム は、いちばん後ろ)
+const inUseFirst = list => list.filter(t => t.kind !== "equip" ? !t.g.slot : itemEquipped(t)).concat(list.filter(t => t.kind === "equip" && !itemEquipped(t)), list.filter(t => t.kind !== "equip" && t.g.slot));
 const groupItems = g => inUseFirst(g.items.map(k => PANEL_ITEMS[k]));
 // タブの数の札: ジャンルで強化できる数 (金 = いま強化できるものがある)
 function readyBadge(keys, r){
@@ -258,7 +274,7 @@ const tileHTML = t => `<button class="ptab k-${t.kind}" id="ut-${t.key}" role="t
   + `<span class="pt-name">${PANEL_SHORT[t.key]}</span><span class="pt-cap"><em class="pt-lv" id="utl-${t.key}"></em><i class="pt-awk" id="uta-${t.key}"></i></span>`
   + `<span class="pt-need" id="utn-${t.key}"></span><i class="pt-dot"></i><span class="pt-bar"><i class="carry" id="utc-${t.key}"></i><i id="utb-${t.key}"></i></span></button>`;
 // タイルの Lv の字: サブ機 = 持っている数 / 解放できる数・まだ持っていない = 何をするか・いちばん上 = MAX
-const tileLvText = (t, lv, cost, own) => t.kind === "subs" ? `${lv}/${subLimit()}` : !own ? t.kind === "out" || t.kind === "cannon" ? "建設" : itemFossil(t) ? "復元" : t.kind === "skill" ? "搭載" : "制作"
+const tileLvText = (t, lv, cost, own) => t.kind === "subs" ? `${lv}/${subLimit()}` : !own ? BUILD_KINDS[t.kind] ? "建設" : itemFossil(t) ? "復元" : t.kind === "skill" ? "搭載" : "制作"
   : t.kind === "skill" ? `${lv}/${subCount()}` : cost ? "Lv" + lv : "MAX";
 // タイルの状態のクラス: on (選んでいる) / none (まだ持っていない) / now・soon (そろった) / max / wake (次の強化で覚醒) / lock (開いていない) / t1〜t3 (覚醒の段)
 function tileCls(t, lv, cost, own){
@@ -299,7 +315,7 @@ function setPanelGenre(key){
    返すのは目印のキー ("" / "ui:アイコン" / 素材のキー)。絵は変わったときだけ組む (tileNeedArt) */
 function tileNeed(t, c){
   if (panelEl.ready[t.key]) return "";
-  if (itemLocked(t)) return "ui:" + (itemFossil(t) ? "fossil" : itemNoSub(t) ? "sub" : "depth");
+  if (itemLocked(t)) return "ui:" + (itemFossil(t) ? "fossil" : itemNoSub(t) ? "sub" : itemNoOut(t) ? "out" + t.n : itemRuin(t) ? "planet" : "depth");
   let worst = "", f = 1;
   for (const m in c){ const v = (costHave(m) + costCarry(m)) / c[m]; if (v < f){ f = v; worst = m; } }
   return worst === FRAG_KEY ? "ui:frag" : worst;
@@ -339,6 +355,9 @@ function fosChip(k){
 }
 // サブ機の札 (サブ機のスキル。サブ機を持つまで搭載できない): サブ機のアイコン・持っている数 / 解放できる数
 const subChip = () => `<div class="mchip dig">${uiIcon("sub", "mc-ico")}<span class="mc-name">サブ機</span><span class="mc-n"><b>${subCount()}</b>/${subLimit()}</span><span class="mc-bar"><i></i></span></div>`;
+// 増設基地の札 (ワープ門。つながる増設基地を建てるまで建てられない) / 星の札 (遺跡の素材の機能。はじまりの星でだけ)
+const outChip = k => `<div class="mchip dig">${uiIcon("out" + k, "mc-ico")}<span class="mc-name">${OUT_NAMES[k]}</span><span class="mc-n"><b>0</b>/1</span><span class="mc-bar"><i></i></span></div>`;
+const starChip = () => `<div class="mchip dig">${uiIcon("planet", "mc-ico")}<span class="mc-name">${STARS[RUINS_STAGE].name}</span><span class="mc-n"></span><span class="mc-bar"><i></i></span></div>`;
 // 効果の行: 「耐久の上限 120 → 125」。次が無い (いちばん上・まだ作っていない) ときは、いまの値だけ
 const effLine = (k, v, nv, cls) => `<div class="uc-eff${cls || ""}">${k} <b>${v}</b>${nv !== "" && nv !== undefined ? `<i class="ue-arr"></i><b class="ue-nx">${nv}</b>` : ""}</div>`;
 // 武器のいちばん大事な効果: 威力 (回収の装備 = フラワーボットは回収範囲。ブロックの数で)。nlv = 次の段 (0 = 出さない)
@@ -395,6 +414,9 @@ function renderDetail(){
   else if (t.kind === "coat") eff = effLine("深い所の消費", "−" + coatPct() + "%", cost ? "−" + coatPct(lv + 1) + "%" : "");
   else if (t.kind === "boost") eff = effLine("高速移動", "×" + boostMul(), cost ? "×" + boostMul(lv + 1) : "");
   else if (t.kind === "out") eff = effLine("格納庫", fmt(outCap(t.n)), cost ? fmt(outCap(t.n, lv + 1)) : "");
+  else if (t.kind === "golem") eff = own ? effLine("運べる数", fmt(golemBag(lv)), cost ? fmt(golemBag(lv + 1)) : "") + effLine("速さ", fmt(golemSpeed(lv)), cost ? fmt(golemSpeed(lv + 1)) : "")
+    : effLine("運べる数", fmt(golemBag(1)));
+  else if (t.kind === "gate") eff = effLine("つながる港", OUT_NAMES[t.n]);
   else if (t.kind === "cannon"){   // 組み上げの段 → 完成したら 1 発の威力。大水晶を砕いたら旅立つボタン
     eff = cost ? effLine("組み上げ", lv + "/" + CANNON_COST.length, (lv + 1) + "/" + CANNON_COST.length) : effLine("1 発の威力", fmt(crystalDmg(CANNON_DMG)));
     if (!cost && !crystalAlive()) extra = `<button class="ud-travel" data-travel>${starNext() ? "旅立つ" : "星の海"}</button>`;
@@ -411,7 +433,8 @@ function renderDetail(){
   setHTML(udEl.eff, eff);
   setHTML(udEl.extra, extra);
   setHTML(udEl.who, eq && own ? whoRow(t.key) : "");
-  setHTML(udEl.mats, cost ? costChips(t.key, cost, dig ? digChip(dig) : itemFossil(t) ? fosChip(itemFossil(t)) : itemNoSub(t) ? subChip() : "") : "");
+  setHTML(udEl.mats, cost ? costChips(t.key, cost, dig ? digChip(dig) : itemFossil(t) ? fosChip(itemFossil(t)) : itemNoSub(t) ? subChip()
+    : itemRuin(t) ? starChip() : itemNoOut(t) ? outChip(t.n) : "") : "");
   // ボタンは作り直さない (押しっぱなしの指が外れない・押している途中で消えない)
   const multi = own && t.kind !== "subs" && t.kind !== "skill", dock = atBase();
   setText(udBtn.text, buyLabel(t));

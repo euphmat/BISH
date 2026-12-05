@@ -51,6 +51,7 @@ function frame(now){
       updateBase(g, now);    // 宇宙基地 (入港・修復・耐久の知らせ)
       updateCargo(g, now);   // 積み荷 (帰還の集計・救難・残骸)
       updateOutposts(g, now);   // 増設基地の輸送便 (game/outpost.js)
+      updateGates(g, now);   // 遺跡のワープ門 (くぐると、もう一方の門へ: game/gate.js)
       updateTrip(g, now);    // 帰りに要る耐久・節目の知らせ
       updateDrill(g, now);   // メインウェポン
       updateBlade(g, now);   // サブウェポン
@@ -61,6 +62,7 @@ function frame(now){
       updateMoss(g, now);    // 苔の灯の胞子と、灯の中の回復 (game/moss.js)
       updateCannon(g, now);  // 星核砲 (game/cannon.js)
       updateWater(g);        // 水の流れ (惑星の中心へ)
+      updateGolem(g, now);   // 遺跡のゴーレム (落とし物を集めて基地へ・浮いたブロックを運ぶ: game/golem.js)
       updateDrops(g, now);   // 飛び散った素材 (落ちる・吸い寄せて拾う)
       hitstopCommit(now);     // このフレームの手ごたえをまとめて、止める
     }

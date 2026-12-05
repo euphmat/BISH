@@ -258,7 +258,10 @@ function boot(){
     upFx, upgradeFx, spawnUpgradeFx, panelShown, panelEl, panelGo, PANEL_GROUPS, PANEL_ITEMS, PANEL_BRIEF, SHEET_MQ, setSheet, updateHUD, SUB_SKILLS, SKILL_KEYS, PRIO_N, PRIO_VAL, PRIO_RETRY, MAT_LEFT, subSkillBuy, canBuySkill, subSkillCount, subPrioSet, subPrioSync, subPrioReady, subTakes, subCanReach, MAT_LEFT_L, MAT_HP_L, setSkillModal, renderSkillModal, get skillOpen(){ return skillOpen; },
     volt, voltArcs, prism, mirrors, moss, mossFly, updateMoss, mossClear, mirrorsClear, SHIP_POW, hammer, hammerR, hammerHead, MOSS_MAX,
     cannon, cannonLv, cannonDone, cannonCost, cannonBuild, cannonFire, updateCannon, cannonArmed, starTravel, starNext, STAGE, STARS, STAR, NEON, LIQ, STAR_MATS, planetKeyOf, PLANET_NAME, PLANET_KEY,
-    CANNON_COST, CANNON_CHARGE, CANNON_DMG, CANNON_CD, CANNON_X, CANNON_Y, crystalAlive, crystalBreak, fragReady, setTravel, get travelOpen(){ return travelOpen; }, drawCannon, BIOMES };})()`,
+    CANNON_COST, CANNON_CHARGE, CANNON_DMG, CANNON_CD, CANNON_X, CANNON_Y, crystalAlive, crystalBreak, fragReady, setTravel, get travelOpen(){ return travelOpen; }, drawCannon, BIOMES,
+    GOLEM_COST, GOLEM_SPEED, GOLEM_BAG, GOLEM_DROP_WAIT_MS, GOLEM_AWAY, GOLEM_FLOAT_MAX, GOLEM_HOME_X, GOLEM_HOME_Y, GOLEM_REST, GOLEM_DROP, GOLEM_BLOCK, GOLEM_CARRY, GOLEM_HOME, GOLEM_THROW,
+    golem, gscan, gscanStep, golemComp, golemLandBelow, golemLandAt, golemLift, golemPlace, updateGolem, golemUpgrade, golemBuilt, golemLv, golemBag, golemSpeed, drawGolem, ruinsHere, RUINS_STAGE,
+    GATE_COST, GATE_NAMES, GATE_N, GATE_EX, GATE_EY, GATE_IN, GATE_OUT, gate, gateBuild, gateBuilt, gateOn, gateLocked, updateGates, gateWarp, drawGates, PLANET_BYTES };})()`,
     context, { filename: "bish-bundle.js" });
   let t = 0;
   // ms = 画面のリフレッシュの間隔 (省くと 60Hz)
@@ -1062,7 +1065,7 @@ if (!QUICK){
   const tileCls = k => (B.els["ut-" + k] || {}).className || "";
   // タイルに「そろった」の印 (▲) があるか (now = いま強化できる / soon = 帰ればできる)
   const tabDot = (attr, k) => /\b(now|soon)\b/.test(tileCls(k));
-  const TILES = Object.keys(G.EQUIPS).concat("hull", "cargo", "coat", "boost", "subs", G.SKILL_KEYS.map(k => "sk_" + k), G.FAC_KEYS, "out0", "out1", "out2", "cannon");
+  const TILES = Object.keys(G.EQUIPS).concat("golem", "hull", "cargo", "coat", "boost", "subs", G.SKILL_KEYS.map(k => "sk_" + k), G.FAC_KEYS, "out0", "out1", "out2", "cannon", "gate0", "gate1");
   // タブ: 6 つのジャンル (アイコンと名前)。タブを押すと、そのジャンルのタイルだけが並ぶ
   const genre = k => B.fire("panelGenre", "click", { target: fakeEl("[data-genre]", { genre: k }) });
   const genreOn = k => new RegExp(`class="pf g-${k} on"[^>]*data-genre="${k}"`).test(B.els.panelGenre._html || "");
@@ -2329,6 +2332,159 @@ if (!QUICK){
     audio.media = media0; audio.els = els0;
   }
 
+  /* ----- ユーザーの指示で足したもの: 遺跡のワープ門 (古代石と虹晶) / 遺跡のゴーレム (古代石と蔦)。どちらも はじまりの星でだけ作れる -----
+     ゴーレムはブロックを動かすので、ここまでのセーブから別のゲームを起こして試す (このあとの点検の地形を変えない) */
+  {
+    const snap = Object.assign({}, store), media0 = audio.media, els0 = audio.els;
+    const B = boot(), G = B.G;
+    B.fire("startBtn", "click", {}); B.step(2);
+    const p = G.player, S = G.state, Dr = G.drops;
+    const goBase = () => { p.x = G.BASE_X; p.y = G.BASE_Y; B.step(15); };
+    const leaveBase = () => { p.x = G.BASE_X; p.y = G.BASE_Y - 1500; B.step(15); };
+    const keys = c => Object.keys(c).sort().join();
+    check(G.ruinsHere() && G.GOLEM_COST.every(c => keys(c) === "ruin,vine") && keys(G.GATE_COST) === "iris,ruin" && ["ruin", "vine", "iris"].every(m => !G.MATS[G.MAT_ID[m]].deco)
+      && G.GATE_NAMES.length === 2 && ["golem", "gate0", "gate1"].every(k => G.PANEL_ITEMS[k] && G.PANEL_BRIEF[k]),
+      `遺跡のゴーレムは古代石と蔦 (${G.GOLEM_COST.length} 段)・ワープ門は古代石 ${G.GATE_COST.ruin}・虹晶 ${G.GATE_COST.iris} で西と東に 1 つずつ。右パネルの「ボット」「基地」に並ぶ`);
+
+    // 1) ワープ門: 宇宙基地の左右と、西・東の増設基地の上。つながる増設基地を建ててから・宇宙基地でだけ建てる
+    {
+      for (const o of S.out) o.lv = 0;
+      S.gate = [0, 0]; S.mats.ruin = 5000; S.mats.vine = 500; S.mats.iris = 500; S.mats.stone = 5000; S.mats.iron = 500;
+      goBase();
+      const noOut = !G.gateBuild(0) && G.gateLocked(0);
+      G.outUpgrade(0); G.outUpgrade(1);
+      leaveBase(); const outside = !G.gateBuild(0);
+      goBase();
+      const r0 = S.mats.ruin, i0 = S.mats.iris, ok = G.gateBuild(0) && G.gateBuild(1), again = !G.gateBuild(0);
+      check(noOut && outside && ok && again && G.gateOn(0) && G.gateOn(1) && S.mats.ruin === r0 - 2 * G.GATE_COST.ruin && S.mats.iris === i0 - 2 * G.GATE_COST.iris,
+        `ワープ門は、つながる増設基地を建ててから・宇宙基地でだけ建てる (2 つで 古代石 ${2 * G.GATE_COST.ruin}・虹晶 ${2 * G.GATE_COST.iris})`);
+      // 口のまわりにブロックが無い (着いたとたんに埋まらない)・宇宙基地の側は外壁の外・増設基地の側は港の外
+      const blocked = [];
+      for (let e = 0; e < G.GATE_N * 2; e++){
+        const x = G.GATE_EX[e], y = G.GATE_EY[e], R = G.PLAYER_R + G.BS;
+        for (let gy = G.w2g(y - R); gy <= G.w2g(y + R); gy++) for (let gx = G.w2g(x - R); gx <= G.w2g(x + R); gx++) if (G.blockAlive(gx, gy)){ blocked.push(e); gy = 1e9; break; }
+        if (G.portAt(x, y) !== -1) blocked.push("港" + e);
+      }
+      check(!blocked.length && G.GATE_EX[0] < G.BASE_X - G.BASE_HALF_W && G.GATE_EX[2] > G.BASE_X + G.BASE_HALF_W && Math.abs(G.GATE_EY[0] - G.BASE_Y) < G.BASE_BOT,
+        `ワープ門の口: 宇宙基地の外壁の左右の外と、西・東の増設基地の上。まわりにブロックは無く、港の中でもない${blocked.length ? ` (おかしい口: ${blocked.join(" ")})` : ""}`);
+      // くぐる: 宇宙基地の西の口 → 西の増設基地の口。着いた口からは、いちど離れるまで戻らない。積み荷はそのまま
+      S.cargo = { soil: 7 }; S.cargoXp = 0; G.cargoRecount();
+      const n0 = G.gate.n, dist = e => Math.hypot(p.x - G.GATE_EX[e], p.y - G.GATE_EY[e]);
+      p.x = G.GATE_EX[0]; p.y = G.GATE_EY[0]; B.step(2);
+      const went = dist(1) < 30 && G.gate.lock === 1;
+      B.step(40);
+      const stay = dist(1) < 60 && G.gate.n === n0 + 1;
+      const ox = G.GATE_EX[1], oy = G.GATE_EY[1], ol = Math.hypot(ox, oy);
+      p.x = ox + ox / ol * (G.GATE_OUT + 40); p.y = oy + oy / ol * (G.GATE_OUT + 40); B.step(2);
+      const freed = G.gate.lock === -1;
+      p.x = ox; p.y = oy; B.step(2);
+      const back = dist(0) < 30 && G.gate.n === n0 + 2;
+      // 東の門も
+      p.x = G.GATE_EX[2]; p.y = G.GATE_EY[2]; B.step(2);
+      const east = dist(3) < 30 && G.gate.n === n0 + 3;
+      check(went && stay && freed && back && east && G.cargo.n === 7 && !G.base.docked,
+        `くぐると一瞬で もう一方の口へ (宇宙基地 → 西の増設基地 → 宇宙基地・東も)。着いた口からは離れるまで戻らない・積み荷はそのまま`
+        + (went && stay && freed && back && east ? "" : ` (行き ${went}・とどまる ${stay}・離れる ${freed}・帰り ${back}・東 ${east})`));
+      // 建てていない門はくぐれない
+      S.gate[1] = 0; p.x = G.BASE_X; p.y = G.BASE_Y - 1500; B.step(2);
+      const n1 = G.gate.n; p.x = G.GATE_EX[2]; p.y = G.GATE_EY[2]; B.step(3);
+      check(G.gate.n === n1 && dist(2) < 30, "建てていない門は、口に入ってもくぐれない");
+      S.gate[1] = 1;
+      // 描く (渦と石の環・くぐった光)
+      G.setZoom(1); G.gate.at = B.now(); G.gate.from = 0; G.gate.to = 1; p.x = G.GATE_EX[0]; p.y = G.GATE_EY[0] - 200;
+      const c0 = B.calls.n; G.drawGates(B.now() + 100); G.draw(B.now() + 120);
+      check(B.calls.n > c0 && !B.calls.bad.length, "ワープ門を描く (石の環・回る渦・くぐった光) で NaN なし");
+      S.cargo = {}; G.cargoRecount();
+      goBase();
+    }
+
+    // 2) 遺跡のゴーレム: 宇宙基地で作る。自機とは別に動き、外まわりの落とし物を拾って倉庫へ投げ入れ、浮いたブロックを下へ運ぶ
+    {
+      leaveBase(); const outside = !G.golemUpgrade();
+      goBase();
+      const r0 = S.mats.ruin, v0 = S.mats.vine, ok = G.golemUpgrade();
+      check(outside && ok && G.golemLv() === 1 && S.mats.ruin === r0 - G.GOLEM_COST[0].ruin && S.mats.vine === v0 - G.GOLEM_COST[0].vine,
+        `遺跡のゴーレムは宇宙基地でだけ作る (古代石 ${G.GOLEM_COST[0].ruin}・蔦 ${G.GOLEM_COST[0].vine})`);
+      // ここからは時計を自分で進める (ゴーレムと落とし物だけを動かす)
+      G.dropsClear(); S.fragCharge = 0;
+      const Gm = G.golem, cloudId = G.MAT_ID.cloud;
+      let cloud0 = 0;
+      for (let i = 0; i < G.NCELL; i++) if (G.GEN[i] === cloudId && G.cellAlive(i) && G.ORIG[i] === cloudId) cloud0++;
+      let t = B.now() + 1000, maxMs = 0, sumMs = 0, nF = 0, carrySaved = false;
+      const tick = () => {
+        t += 1000 / 60; G.updateDrops(1 / 60, t);
+        const a = performance.now(); G.updateGolem(1 / 60, t); const ms = performance.now() - a;
+        if (nF++ > 0){ maxMs = Math.max(maxMs, ms); sumMs += ms; }
+        if (Gm.bm && !carrySaved) carrySaved = S.golem.blk === G.MATS[Gm.bm].key;
+      };
+      // 落とし物の山 (石炭 6 個) を、宇宙基地から離れた地表の上に落とす
+      const th = -Math.PI / 2 - 0.45, sr = (G.surfaceR(th) + 8) * G.BS, sx = Math.cos(th) * sr, sy = Math.sin(th) * sr;
+      const j = G.spawnDrop(sx, sy, G.MAT_ID.coal, t, 6);
+      Dr.x[j] = sx; Dr.y[j] = sy; Dr.vx[j] = Dr.vy[j] = 0;
+      while (Dr.st[j] !== 2 && t - Dr.born[j] < 5000) tick();
+      const gx = G.w2g(Dr.x[j]), gy = G.w2g(Dr.y[j]), rested = Dr.st[j] === 2 && G.LAYER[gy * G.D + gx] === 0;
+      while (t - Dr.born[j] < G.GOLEM_DROP_WAIT_MS - 300) tick();
+      const young = Gm.got === 0 && Dr.items === 6;
+      // 自機 (出撃中) のそばの山には手を出さない
+      G.base.docked = false; p.x = Dr.x[j]; p.y = Dr.y[j] - 120;
+      for (let f = 0; f < 60 * 3; f++) tick();
+      const shy = Gm.got === 0 && Dr.items === 6;
+      p.x = G.BASE_X; p.y = G.BASE_Y; G.base.docked = true;
+      const c0 = S.mats.coal || 0;
+      let sec = 0, far = 0;
+      for (; sec < 60 && !Gm.trips; sec += 1 / 60){ tick(); far = Math.max(far, Math.hypot(Gm.x - G.GOLEM_HOME_X, Gm.y - G.GOLEM_HOME_Y)); }
+      check(rested && young && shy && Gm.got === 6 && Gm.trips === 1 && S.mats.coal === c0 + 6 && S.fragCharge === 6 && !Gm.n && !Object.keys(S.golem.bag).length && Dr.items === 0 && far > 500,
+        `ゴーレムは外まわりに ${G.GOLEM_DROP_WAIT_MS / 1000} 秒落ちたままの山 (出撃中の自機のそばは除く) へ飛んで行き (${far.toFixed(0)} 離れる)、抱えて宇宙基地の上から倉庫へ投げ入れる (${sec.toFixed(1)} 秒・共鳴も溜まる)`
+        + (rested && young && shy ? "" : ` (止まった ${rested}・すぐは拾わない ${young}・自機のそばは拾わない ${shy})`));
+      // 浮いたブロック: 浅い層に 6 × 6 の穴を掘り、まんなかの 2 × 2 を宙に残す → ゴーレムが下へ運んで積む
+      let hole = null;
+      for (let a = 0.3; a < 1.4 && !hole; a += 0.05) for (const sg of [1, -1]){
+        const t2 = -Math.PI / 2 + sg * a, r = G.surfaceR(t2) - 14;
+        const gx0 = Math.round(Math.cos(t2) * r) + G.GC - 3, gy0 = Math.round(Math.sin(t2) * r) + G.GC - 3;
+        let good = true;
+        for (let dy = -3; dy < 9 && good; dy++) for (let dx = -3; dx < 9 && good; dx++){
+          const i = (gy0 + dy) * G.D + gx0 + dx, inBox = dx >= 0 && dx < 6 && dy >= 0 && dy < 6;
+          if (G.ORIG[i] === G.LIQ || G.GEN[i] === G.LIQ) good = false;   // (水のそばは掘らない: 流れ込む)
+          else if (inBox && (!G.cellAlive(i) || G.LAYER[i] < 1)) good = false;
+        }
+        if (good){ hole = { gx0, gy0 }; break; }
+      }
+      const cellOf = (dx, dy) => (hole.gy0 + dy) * G.D + hole.gx0 + dx;
+      const inner = hole ? [cellOf(2, 2), cellOf(3, 2), cellOf(2, 3), cellOf(3, 3)] : [];
+      const count = () => { const c = {}; for (let dy = -2; dy < 8; dy++) for (let dx = -2; dx < 8; dx++){ const i = cellOf(dx, dy); if (G.cellAlive(i)) c[G.ORIG[i]] = (c[G.ORIG[i]] || 0) + 1; } return JSON.stringify(Object.entries(c).sort()); };
+      if (hole) for (let dy = 0; dy < 6; dy++) for (let dx = 0; dx < 6; dx++) if (dx < 2 || dx > 3 || dy < 2 || dy > 3) G.destroyCell(cellOf(dx, dy));
+      const before = hole ? count() : "", float0 = hole ? G.golemComp(inner[0]) : 0, b0 = Gm.blocks;
+      let sec2 = 0;
+      for (; hole && sec2 < 120 && !(inner.every(i => !G.cellAlive(i)) && !Gm.bm && Gm.mode !== G.GOLEM_CARRY); sec2 += 1 / 60) tick();
+      const placed = [];
+      if (hole) for (let dy = 0; dy < 6; dy++) for (let dx = 0; dx < 6; dx++) if ((dx < 2 || dx > 3 || dy < 2 || dy > 3) && G.cellAlive(cellOf(dx, dy))) placed.push(cellOf(dx, dy));
+      const grounded = placed.every(i => G.golemComp(i) === -1);
+      let cloud1 = 0;
+      for (let i = 0; i < G.NCELL; i++) if (G.GEN[i] === cloudId && G.cellAlive(i) && G.ORIG[i] === cloudId) cloud1++;
+      check(hole && float0 === 4 && placed.length === 4 && grounded && count() === before && Gm.blocks - b0 >= 4 && carrySaved && cloud1 === cloud0 && G.gscan.passes >= 1,
+        `掘って宙に浮いたブロック 4 つを、ゴーレムが 1 つずつ持ち上げて惑星の中心の側 (穴の底) へ運んで積む (${sec2.toFixed(1)} 秒・素材はそのまま・運んでいる途中もセーブに残る)。生まれたときから浮いている雲 (${cloud0.toLocaleString()}) は運ばない`
+        + (hole ? ` (浮いた ${float0}・積んだ ${placed.length}・地面とつながる ${grounded})` : " (穴を掘る場所が無い)"));
+      // 重さ: つながり調べ (惑星の全部のセル) は 1 フレームに少しずつ
+      check(maxMs < 3 && sumMs / Math.max(1, nF - 1) < 0.5, `ゴーレムの更新 (浮いたかたまりのつながり調べを少しずつ) 平均 ${(sumMs / Math.max(1, nF - 1)).toFixed(3)}ms・いちばん重いフレーム ${maxMs.toFixed(2)}ms / フレーム`);
+      // 惑星のセーブ: 運んだブロックも残る (読み込み直すと同じ星)
+      G.savePlanet(true); G.saveState();
+      const B2 = boot(), G2 = B2.G;
+      let diff = 0;
+      for (let i = 0; i < G.NCELL; i++) if ((G.cellAlive(i) ? G.ORIG[i] : 0) !== (G2.cellAlive(i) ? G2.ORIG[i] : 0)) diff++;
+      check(!diff && placed.every(i => G2.cellAlive(i) && G2.MAXHP[i] === G2.cellMaxHp(i, G2.ORIG[i])) && G2.golemBuilt() && G2.golem.n === 0,
+        `運んだブロックは惑星のセーブに残る (読み込み直すと、どのセルも同じ${diff ? `: ${diff} セル違う` : ""})・ゴーレムもそのまま`);
+      // 描く (持ち上げている・投げる)
+      Gm.bm = G.MAT_ID.soil; Gm.n = 30; Gm.mode = G.GOLEM_THROW; Gm.t = 0.2;
+      p.x = Gm.x; p.y = Gm.y + 150; G.setZoom(1.2);
+      const d0 = B.calls.n; G.drawGolem(t); G.draw(t + 16);
+      check(B.calls.n > d0 && !B.calls.bad.length, "ゴーレムを描く (胴と腕・頭の上のブロック・背中の蔦の網) で NaN なし");
+      Gm.bm = 0; Gm.n = 0; Gm.mode = G.GOLEM_REST;
+    }
+    for (const k in store) delete store[k];
+    Object.assign(store, snap);   // (このあとの点検は、ここまでのセーブのまま)
+    audio.media = media0; audio.els = els0;
+  }
+
   /* ----- サブ機: フラグメントで買う (4 機まで)・装備を分け合う・自分で 採掘 → 帰還 → 修復 をくり返す (game/sub.js) -----
      サブ機は何分も掘り続けて地形を大きく変えるので、ここまでのセーブから別のゲームを起こして試す (このあとの点検の地形を変えない) */
   {
@@ -2791,6 +2947,9 @@ if (!QUICK){
   B1.step(60 * 3);
   const opened = G1.travelOpen;
   let reloaded = 0;
+  // 遺跡のゴーレムとワープ門 (はじまりの星でだけ作れる): 作ったものは次の星でも動く。ゴーレムが抱えている素材と運んでいるブロックは倉庫へ
+  S.golem.lv = 2; S.golem.bag = { ruin: 4 }; S.golem.blk = "soil"; S.gate = [1, 0];
+  const ru0 = S.mats.ruin || 0, so0 = S.mats.soil || 0;
   const went = G1.starTravel(() => { reloaded++; }), sv = JSON.parse(store[G1.SAVE_KEY] || "{}");
   check(broke && opened && went && reloaded === 1 && sv.stage === 1 && sv.cannon === 0 && sv.crystalHp === null && sv.mats.stone === 10 && !Object.keys(sv.cargo).length && sv.lv === 9 && sv.frag >= 1234 && !store[G1.PLANET_KEY],
     "大水晶が砕けると旅立ちの画面・次の星へ: 積み荷は倉庫へ、レベル・フラグメントはそのまま、星核砲と大水晶と惑星は新しく"
@@ -2798,6 +2957,15 @@ if (!QUICK){
   // 次の星 (ネオンの星) で起動: 地形が違う・しくみ (ブロック数・洞窟の水・基地のすきま) は同じ・サブ機は 2 機まで
   const B2 = boot(), G2 = B2.G;
   B2.fire("startBtn", "click", {}); B2.step(3);
+  {
+    const S2 = G2.state;
+    S2.mats.ruin = 9999; S2.mats.vine = 999; S2.mats.iris = 999;
+    const noMake = !G2.golemUpgrade() && !G2.gateBuild(1);
+    check(sv.mats.ruin === ru0 + 4 && sv.mats.soil === so0 + 1 && sv.golem.lv === 2 && !Object.keys(sv.golem.bag).length && !sv.golem.blk && G2.golemBuilt() && G2.gateBuilt(0)
+      && !G2.ruinsHere() && noMake && G2.PANEL_ITEMS.golem && G2.PANEL_ITEMS.gate0 && !G2.PANEL_ITEMS.gate1 && G2.golemLv() === 2,
+      "遺跡のゴーレムとワープ門は、はじまりの星でだけ作れる。作ったものは次の星でも動く (旅立つとき、ゴーレムが抱えている素材は倉庫へ)・まだ作っていない門は次の星の右パネルに並ばない");
+    S2.mats.ruin = 0; S2.mats.vine = 0; S2.mats.iris = 0;
+  }
   let air = 0, wet = 0, diff = 0, top = Infinity, inside = 0;
   for (let i = 0; i < G2.NCELL; i++){
     if (G2.BACK[i] && !G2.ORIG[i]) air++;
@@ -3746,15 +3914,18 @@ head("10. バランス (星核までの道のり)");
   for (let k = 0; k < G.OUT_NAMES.length; k++) G.OUT_COST.forEach(add);   // 増設基地 3 つ
   for (const f of Object.values(G.FACILITIES)) f.up.forEach(add);
   G.CANNON_COST.forEach(add);   // 星核砲 (星核)
+  G.GOLEM_COST.forEach(add);    // 遺跡のゴーレム (古代石・蔦)
+  for (let k = 0; k < G.GATE_NAMES.length; k++) add(G.GATE_COST);   // 遺跡のワープ門 2 つ (古代石・虹晶)
   const shares = Object.keys(need).map(m => [m, need[m] / (supply[m] || 0)]).sort((a, b) => b[1] - a[1]);
   const name = m => G.MATS[G.MAT_ID[m]].name, over = shares.filter(([, r]) => !(r <= BUDGET.costShare));
   check(!over.length, over.length ? `使う素材が星にある量の ${BUDGET.costShare * 100}% を超える: ${over.map(([m, r]) => `${name(m)} ${(r * 100).toFixed(0)}% (使う ${need[m].toLocaleString()} / 星 ${(supply[m] || 0).toLocaleString()})`).join("・")}`
     : `制作と強化に使う素材は、星にある量の ${BUDGET.costShare * 100}% 以内 (多いもの: ${shares.map(([m, r]) => `${name(m)} ${(r * 100).toFixed(0)}%`).join("・")})`);
   // 手に入る素材をフルに活用 (ユーザーの指示): 星にあるどの素材も、制作と強化で costMin より多く使う (使い道の無い素材・余りすぎる素材を作らない)
-  //   飾りの素材 (deco: 古代石・蔦・虹晶。ユーザーの指示で、武器などには使わないままでよい) は数えない。飾りの素材は強化の費用に使わない
+  //   飾りの素材 (deco) は数えない。飾りの素材は強化の費用に使わない (いまは無い: 古代石・蔦・虹晶 は遺跡のゴーレムとワープ門で使う = ユーザーの指示)
   const decoKeys = Object.keys(supply).filter(m => G.MATS[G.MAT_ID[m]].deco), decoUsed = decoKeys.filter(m => need[m]);
   check(!decoUsed.length, decoUsed.length ? `飾りの素材 (deco) を制作・強化に使っている: ${decoUsed.map(name).join("・")} (使うなら deco を外して 68〜75% に)`
-    : `飾りの素材 ${decoKeys.length} 種 (${decoKeys.map(m => `${name(m)} ${supply[m].toLocaleString()}`).join("・")}) は制作・強化に使わない`);
+    : decoKeys.length ? `飾りの素材 ${decoKeys.length} 種 (${decoKeys.map(m => `${name(m)} ${supply[m].toLocaleString()}`).join("・")}) は制作・強化に使わない`
+    : "飾りの素材 (使い道の無い素材) は無い (古代石・蔦・虹晶 は遺跡のゴーレムとワープ門で使う)");
   const under = Object.keys(supply).filter(m => !G.MATS[G.MAT_ID[m]].deco && !((need[m] || 0) / supply[m] >= BUDGET.costMin));
   check(!under.length, under.length ? `使いきれない素材 (星にある量の ${BUDGET.costMin * 100}% より少ない): ${under.map(m => `${name(m)} ${((need[m] || 0) / supply[m] * 100).toFixed(0)}%`).join("・")}`
     : `星にある ${Object.keys(supply).length - decoKeys.length} 種の素材 (飾りの素材のほか) はどれも、制作と強化で ${BUDGET.costMin * 100}% 以上使う (フルに活用。いちばん少ないもの: ${shares.slice(-3).map(([m, r]) => `${name(m)} ${(r * 100).toFixed(0)}%`).join("・")})`);

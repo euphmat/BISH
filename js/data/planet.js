@@ -335,10 +335,10 @@ function setIf(bx, by, m, test){ const i = cellAt(bx, by); if (i >= 0 && test(i)
 })();
 // 深さによる硬さの倍率 (地表 1 → 中心 4)
 function hpDepthMul(r){ return 1 + 3 * clamp(1 - r / SEA, 0, 1); }
-// セル i に素材 m があるときの最大 HP (1 以上の整数。水が流れ込んだときも使う)
-// 地層の倍率が掛かる (よそから流れ込んだ水はやわらかいまま)
+// セル i に素材 m があるときの最大 HP (1 以上の整数。水が流れ込んだとき・遺跡のゴーレムがブロックを積んだときも使う)
+// 地層の倍率が掛かるのは、生まれたときからそこにある素材だけ (よそから流れ込んだ水・ゴーレムが運んできたブロックはやわらかいまま)
 function cellMaxHp(i, m){
-  const k = layers.hard && (m !== LIQ || GEN[i] === m) ? LAYERS[LAYER[i]].hp : 1;
+  const k = layers.hard && GEN[i] === m ? LAYERS[LAYER[i]].hp : 1;
   return Math.max(1, Math.round(MATS[m].hp * hpDepthMul(Math.hypot(i % D - GC, ((i / D) | 0) - GC)) * k));
 }
 
@@ -462,18 +462,25 @@ function destroyCell(i){
 
 /* ---------- セーブ: 生まれたとき (GEN) との差のビットマップ 2 枚 (base64) ----------
    1 枚目 = 生まれたときは水以外のブロックで、いまは無いセル (壊した。水が流れ込んでいても立てる)
-   2 枚目 = いま水があるセル (水は流れるので、いまの場所をそのまま持つ) */
+   2 枚目 = いま水があるセル (水は流れるので、いまの場所をそのまま持つ)
+   そのあと = 運ばれたブロック (遺跡のゴーレムが積んだ: game/golem.js)。1 つ 4 バイト (セルの番号 3 バイト + 素材 1 バイト)。
+              無ければ書かない (前の形のセーブもそのまま読める) */
 // 星 k の惑星のセーブの名前 (星ごとに分ける。はじまりの星は前の名前のまま・星の生成の版 gen が上がると前のセーブは読まない)
 const planetKeyOf = k => "bish-planet-v" + PLANET_VER + (k ? "-s" + k + (STARS[k].gen ? "g" + STARS[k].gen : "") : "");
 const PLANET_KEY = planetKeyOf(STAGE);
 const PLANET_BYTES = Math.ceil(NCELL / 8);
 function savePlanet(force){
   if (!planetDirty && !force) return;
-  const W = LIQ, bytes = new Uint8Array(PLANET_BYTES * 2);
+  const W = LIQ;
+  let moved = 0;
+  for (let i = 0; i < NCELL; i++) if (ORIG[i] && !DEAD[i] && ORIG[i] !== GEN[i] && ORIG[i] !== W) moved++;
+  const bytes = new Uint8Array(PLANET_BYTES * 2 + moved * 4);
+  let o = PLANET_BYTES * 2;
   for (let i = 0; i < NCELL; i++){
     const g = GEN[i], alive = ORIG[i] !== 0 && DEAD[i] === 0;
     if (g && g !== W && !(alive && ORIG[i] === g)) bytes[i >> 3] |= 1 << (i & 7);
     if (alive && ORIG[i] === W) bytes[PLANET_BYTES + (i >> 3)] |= 1 << (i & 7);
+    else if (alive && ORIG[i] !== g){ bytes[o] = i & 255; bytes[o + 1] = (i >> 8) & 255; bytes[o + 2] = (i >> 16) & 255; bytes[o + 3] = ORIG[i]; o += 4; }   // 運ばれたブロック
   }
   let bin = "";
   for (let k = 0; k < bytes.length; k += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(k, k + 0x8000));
@@ -499,12 +506,18 @@ function loadPlanet(){
   if (raw){
     try {
       const bin = atob(raw), W = LIQ;
-      if (bin.length !== PLANET_BYTES * 2) throw new Error("size");
+      if (bin.length < PLANET_BYTES * 2 || (bin.length - PLANET_BYTES * 2) % 4) throw new Error("size");
       const bit = (o, i) => (bin.charCodeAt(o + (i >> 3)) >> (i & 7)) & 1;
       for (let i = 0; i < NCELL; i++){
         const g = GEN[i];
         if (bit(PLANET_BYTES, i)){ ORIG[i] = W; DEAD[i] = 0; HP[i] = MAXHP[i] = cellMaxHp(i, W); }   // 水がある (流れてきた所も)
         else if (g && (g === W || bit(0, i))){ DEAD[i] = 1; HP[i] = 0; }                            // 掘った・水が流れ去った
+      }
+      // 運ばれたブロック (遺跡のゴーレム)
+      for (let o = PLANET_BYTES * 2; o + 4 <= bin.length; o += 4){
+        const i = bin.charCodeAt(o) | (bin.charCodeAt(o + 1) << 8) | (bin.charCodeAt(o + 2) << 16), m = bin.charCodeAt(o + 3);
+        if (i >= NCELL || !MATS[m] || m === W) continue;
+        ORIG[i] = m; DEAD[i] = 0; HP[i] = MAXHP[i] = cellMaxHp(i, m);
       }
       let alive = 0;
       for (let i = 0; i < NCELL; i++) if (ORIG[i] && !DEAD[i]) alive++;

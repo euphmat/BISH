@@ -616,6 +616,7 @@ const SUB_USED = new Uint8Array(MATS.length);   // どこかの強化・制作�
   for (const k in EQUIPS){ add(EQUIPS[k].cost); (EQUIPS[k].up || []).forEach(add); }
   HULL.forEach(h => add(h.cost)); CARGO.forEach(c => add(c.cost));
   for (const k of FAC_KEYS) FACILITIES[k].up.forEach(add);
+  GOLEM_COST.forEach(add); add(GATE_COST);   // 遺跡のゴーレムとワープ門 (古代石・蔦・虹晶)
 })();
 function subWant(){
   const need = {};

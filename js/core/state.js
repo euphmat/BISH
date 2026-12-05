@@ -27,6 +27,8 @@ function defaultState(){
     fac: { dock: 1 },      // 宇宙基地の施設の段 (data/station.js の FACILITIES)
     stage: 0,              // いまの星 (data/planet.js の STARS の番号。0 = はじまりの星。星核砲で大水晶を砕くと次の星へ: game/cannon.js)
     cannon: 0,             // 星核砲の組み上がった段 (0 = まだ。data/station.js の CANNON_COST の数で完成。次の星へ旅立つと 0 に戻る)
+    golem: {},             // 遺跡のゴーレム: { lv (0 = まだ作っていない), x, y, bag (抱えている素材), blk (運んでいるブロックの素材のキー), bhp } (data/ruins.js が形を整える)
+    gate: [],              // 遺跡のワープ門 (西・東): 0 = まだ建てていない / 1 = 建てた (data/ruins.js)
     crystalHp: NaN,        // 司令塔の大水晶の残りの HP (整数。NaN = 無傷。0 = 壊した。game/crystal.js)
     frag: 0,               // フラグメント (大水晶を削ると手に入る通貨。整数。data/station.js)
     fragCharge: 0,         // 大水晶の共鳴 (積み荷を持ち帰ると溜まり、フラグメントが出るたびに減る。整数)

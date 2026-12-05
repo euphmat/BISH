@@ -67,6 +67,10 @@ function starTravel(reload){
   put(state.cargo); state.cargo = {}; state.cargoXp = 0;
   for (const S of state.subs){ put(S.cargo || {}); S.cargo = {}; S.x = S.y = NaN; S.hp = NaN; }
   for (const O of state.out){ if (!O) continue; put(O.silo || {}); put(O.fly || {}); O.silo = {}; O.fly = null; O.p = 0; O.t = 0; }
+  // 遺跡のゴーレムが抱えている素材と運んでいるブロックも倉庫へ (ゴーレムは新しい星の宇宙基地の上から)
+  const Gm = state.golem;
+  put(Gm.bag); if (Gm.blk) put({ [Gm.blk]: 1 });
+  Gm.bag = {}; Gm.blk = ""; Gm.x = Gm.y = NaN;
   state.wreckX = state.wreckY = NaN; state.wreckXp = 0; state.wreckMats = {};
   state.drops = "";
   state.px = state.py = NaN; state.angle = Math.PI / 2; state.hp = NaN;

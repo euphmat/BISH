@@ -84,6 +84,17 @@ function drawMinimap(){
     mm.globalAlpha = 1; mm.strokeStyle = "rgba(255,255,255,.75)"; mm.lineWidth = 1; mm.strokeRect(ox - h - 0.5, oy - h - 0.5, h * 2 + 1, h * 2 + 1);
     if (state.out[q].fly){ const P = outFlyAt(q, state.out[q].p); mm.fillStyle = OUT_COLORS[q]; mm.fillRect(c + P.x * k - 1.5, c + P.y * k - 1.5, 3, 3); }
   }
+  // 遺跡のワープ門 (建てた門の口): 虹晶の色の小さな輪 / 遺跡のゴーレム: 古代石の色の四角
+  for (let e = 0; e < GATE_N * 2; e++){
+    if (!gateOn(e >> 1)) continue;
+    mm.strokeStyle = "#a9d6ff"; mm.lineWidth = 1.2;
+    mm.beginPath(); mm.arc(c + GATE_EX[e] * k, c + GATE_EY[e] * k, 2.6, 0, Math.PI * 2); mm.stroke();
+  }
+  if (golemBuilt()){
+    const gx = c + golem.x * k, gy = c + golem.y * k;
+    mm.fillStyle = "#d9ceb4"; mm.fillRect(gx - 2, gy - 2, 4, 4);
+    mm.strokeStyle = "#4cb06a"; mm.lineWidth = 1; mm.strokeRect(gx - 2.5, gy - 2.5, 5, 5);
+  }
   sonarMinimap(mm, c, k, now);   // 三葉虫のソナーで見つけた鉱石 (game/fossil-bot.js)
 
   // 残骸 (耐久切れで落とした積み荷): 点滅する赤い菱形
