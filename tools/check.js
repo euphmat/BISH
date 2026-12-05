@@ -1472,10 +1472,24 @@ if (!QUICK){
     for (let f = 0; f < 60 * 3; f++) B.step(1);
     check(B0.n === 0, "宇宙基地の中では、共鳴が無ければボムをまかない (共鳴があれば大水晶へ投げる: 下の「ボットとボムも大水晶を削る」)");
     G.state.fragCharge = ch0;
-    const bx = 700; let y = -6000; while (G.locationAt(bx, y).depth < -0.8 && !G.blockAlive(G.w2g(bx), G.w2g(y))) y += 2;   // ほかの点検が掘っていない地面
+    // ほかの点検が掘っていない地面: 上の 3 段がやわらかいブロックだけで、その下まで 8 段つながっている所
+    // (宇宙基地のそばの土手は粘土の縞があり Lv6 では壊れないことがある・木の上の花はボムが下へ落ちていく)
+    const surf = x => { let y = -6000; while (G.locationAt(x, y).depth < -0.8 && !G.blockAlive(G.w2g(x), G.w2g(y))) y += 2; return y; };
+    const softTop = (x, y) => {
+      const gx = G.w2g(x), gy = G.w2g(y);
+      for (let dy = 0; dy < 8; dy++) for (let dx = -2; dx <= 2; dx++){
+        const i = (gy + dy) * G.D + gx + dx;
+        if (!G.blockAlive(gx + dx, gy + dy)){ if (dy > 0) return false; continue; }
+        if (dy < 3 && (G.HP[i] > 30 || G.MATS[G.ORIG[i]].ar > 0)) return false;
+      }
+      return true;
+    };
+    let bx = -1000;   // 宇宙基地の西 (東は飛び道具の点検・-900 はボットの雷の点検が使う)
+    while (bx > -4000 && !softTop(bx, surf(bx))) bx -= 24;
+    const y = surf(bx);
     p.x = bx; p.y = y - 30; p.angle = Math.PI / 2;
     G.unequipSlot("nose"); G.unequipSlot("wing"); G.unequipSlot("bot");   // ボムだけで壊せるか
-    G.state.wlv.bomb_soil = 6;   // Lv1 は威力 1 で壊せないので、強化した土爆弾 (威力 12) で見る (あとで戻す)
+    G.state.wlv.bomb_soil = 6;   // Lv1 は威力 1 で壊せないので、強化した土爆弾 (威力 8) で見る (あとで戻す)
     B.step(2);   // 基地を出たことにする
     G.state.hp = G.shipMaxHp(); G.energy.debt = 0; G.energy.work = 0;
     const b0 = G.broken, n0 = B0.total, hp0 = G.state.hp;
@@ -1701,7 +1715,8 @@ if (!QUICK){
       const b0 = G.broken, [fired, hits] = shoot(2);
       check(fired >= 2 * sg.hz * 2 - 2 && fired % 2 === 0 && hits >= fired / 3 && G.broken > b0,
         `サンドガン: 両翼から 1 秒に ${sg.hz} 組撃ち、前のブロックを壊す (2 秒で ${fired} 発・当たった ${hits}・壊した ${G.broken - b0})`);
-      W.gun_sand = 9; spot(-1160); const [n9] = shoot(0.5); W.gun_sand = 10; spot(-1080); const [n10] = shoot(0.5);   // 短く (掘り進むと届かなくなるので)
+      // 覚醒の前と後は、それぞれまだ撃っていない地面で短く (サンドガンの穴は広いので、となりではなく離れた所で)
+      W.gun_sand = 9; spot(-2680); const [n9] = shoot(0.5); W.gun_sand = 10; spot(-2200); const [n10] = shoot(0.5);
       check(G.weaponShots(sg, 10) === 4 && n9 > 0 && Math.abs(n10 - 2 * n9) <= 4, `サンドガンの覚醒: 1 つの筒から撃つ数 1 → ${G.weaponStat(sg, "count", 10)} (0.5 秒で ${n9} → ${n10} 発)`);
       // 同じ段なら、両翼で当て続けたリーフブレードより強い (ユーザーの指示)
       let weak = 0;
@@ -2161,9 +2176,11 @@ if (!QUICK){
       const docked = G.base.docked && G.base.port === 1 && !G.atBase(), hp1 = S.hp;
       B.step(60);
       const rep = S.hp - hp1, want = G.repairRate() * G.OUT_REP[0] / 100;
-      S.mats.gravel = 1e6; const up = G.upgradeItem("drill_starter"); delete S.mats.gravel;
-      check(docked && G.cargo.n === 0 && G.siloCount(0) === 60 && cumXp() - xp0 === 300 && sumMats() === m0 && Math.abs(rep - want) <= 1 && !up,
-        `西の基地に入港すると、積み荷 60 個を格納庫へ下ろし、経験値 300 が入る (倉庫はまだ増えない)・修復は宇宙基地の ${G.OUT_REP[0]}% (1 秒で ${rep})・強化はできない`);
+      const gv0 = S.mats.gravel; S.mats.gravel = 1e6; const up = G.upgradeItem("drill_starter");
+      if (gv0 === undefined) delete S.mats.gravel; else S.mats.gravel = gv0;   // ほかの点検の残りの砂利を消さない
+      const why = [!docked && "入港しない", G.cargo.n && `積み荷が ${G.cargo.n} 残る`, G.siloCount(0) !== 60 && `格納庫 ${G.siloCount(0)}`, cumXp() - xp0 !== 300 && `経験値 ${cumXp() - xp0}`,
+        sumMats() !== m0 && `倉庫が ${sumMats() - m0} 変わった`, Math.abs(rep - want) > 1 && `修復 ${rep} / ${want}`, up && "強化できた"].filter(Boolean).join("・");
+      check(!why, `西の基地に入港すると、積み荷 60 個を格納庫へ下ろし、経験値 300 が入る (倉庫はまだ増えない)・修復は宇宙基地の ${G.OUT_REP[0]}% (1 秒で ${rep})・強化はできない${why ? ` (${why})` : ""}`);
       // 格納庫の上限: あふれた分は積み荷に残る
       O[0].silo = {}; S.cargo = { soil: G.outCap(0) + 25 }; S.cargoXp = 0; G.cargoRecount();
       G.outBank(0, B.now());
