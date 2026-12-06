@@ -429,7 +429,8 @@ function renderDetail(){
       + (wake ? effLine(e.awake.name, awakeText(e, lv), awakeText(e, lv + 1), " awk")
               : awk && weaponAwake(e, lv) ? effLine(e.awake.name, awakeText(e, lv), "", " awk got") : "");   // 覚醒した効果はいつも出す
     if (awk) extra = awakeMeter(e, lv);
-  } else if (t.kind === "hull") eff = effLine("耐久の上限", fmt(shipMaxHp()), cost ? fmt(shipMaxHp(state.lv, lv + 1)) : "");
+    extra += gemSockRow(t.key, own);   // 宝石 (ジェム) の点の段 (ui/gem.js)
+  } else if (t.kind === "hull"){ eff = effLine("耐久の上限", fmt(shipMaxHp()), cost ? fmt(shipMaxHp(state.lv, lv + 1)) : ""); extra = gemSockRow(GEM_HULL, true); }
   else if (t.kind === "cargo") eff = effLine("積み荷の上限", fmt(cargoCap()), cost ? fmt(cargoCap(lv + 1)) : "");
   else if (t.kind === "coat") eff = effLine("深い所の消費", "−" + coatPct() + "%", cost ? "−" + coatPct(lv + 1) + "%" : "");
   else if (t.kind === "boost") eff = effLine("高速移動", "×" + boostMul(), cost ? "×" + boostMul(lv + 1) : "");

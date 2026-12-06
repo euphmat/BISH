@@ -182,6 +182,7 @@ function bombBoom(i, now){
   if (e.seeds) sfxAt("bomb/fruit", x, y, vol);
   else sfxAt(poi ? "bomb/spore" : e.spread ? "bomb/moss" : "bomb/boom", x, y, vol);
   if (e.seeds) bombSeeds(x, y, bomb.own[i], bomb.typ[i], bomb.dmg[i], weaponStat(e, "seeds"), 1, bomb.tier[i]);
+  if (!bomb.seed[i]) gemBombBoom(c, e, x, y, bomb.dmg[i], bomb.rad[i], now);   // 宝石 (胞子晶・蜜果晶・苔生晶: game/gem.js)
 }
 
 // 船 c が投げる: 耐久切れ (救難の間も) ではまかない。入港中は、宇宙基地で大水晶を削れるときだけ大水晶へ投げる
@@ -194,7 +195,7 @@ function bombThrowStep(c, dt){
   const aim = c.docked() && c.live() && shipAtCrystal(c);
   if ((!c.docked() || aim) && c.live()){
     w.cd = 1 / e.hz;
-    const n = weaponStat(e, "count");
+    const n = weaponStat(e, "count") + gemBombCount(e);   // 宝石 (土塊晶): まく数が増える (game/gem.js)
     for (let k = 0; k < n; k++) bombThrow(c, e, k, n, aim);
   }
   else w.cd = 0.1;

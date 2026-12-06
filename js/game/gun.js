@@ -49,7 +49,7 @@ const gunMake = () => ({ hitT: 0, on: false, flash: 0, aimed: false, rayX: 0, ra
 const gunsMake = () => ({ nose: gunMake(), wing: gunMake() });
 const guns = gunsMake();
 
-function shotsClear(){ shots.live.fill(0); shots.n = 0; awkClear(); }   // 覚醒の飛ぶもの・残るもの・少しあとの爆発も (game/awake.js)
+function shotsClear(){ shots.live.fill(0); shots.n = 0; awkClear(); gemClear(); }   // 覚醒の飛ぶもの・残るもの・少しあとの爆発と、宝石のリングも (game/awake.js・game/gem.js)
 
 // 船 c の銃口 m ([前, 横]) のワールドの位置 (out に書く)
 const gunOut = { x: 0, y: 0 };
@@ -127,6 +127,7 @@ function shotHit(i, now){
     c.work(); S.hits++;
     if (!S.own[i] && now - S.sndAt > 90){ S.sndAt = now; sndHit(2, S.contactMat, S.contactX, S.contactY, S.contactI); }
     if (!state.fxLow && Math.random() < 0.35) spawnSparks(S.contactX, S.contactY, S.contactMat, now, a + Math.PI);
+    gemNoseHit(c, e, S.dmg[i], now, S.contactX, S.contactY, S.contactI);   // 宝石 (機首の弾が当たった: game/gem.js)
   }
   awkShotLand(c, e, x, y, a, S.dmg[i], hit && n > 0, now);   // 覚醒: 水しぶき・水素爆発・砂つぶて (game/awake.js)
   const k = S.splHead; S.splHead = (k + 1) % SPLASH_MAX;

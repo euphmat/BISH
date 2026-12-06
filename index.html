@@ -169,6 +169,12 @@
         <div class="eqm-ship-box"><div id="eqmBotBay" class="eqm-botbay"></div><div id="eqmShip"></div><div id="eqmSockets"></div></div>
       </div>
       <div class="eqm-stat" id="eqmStat"></div>
+      <!-- 宝石 (ジェム) を挿す段 (ui/gem.js。持っている宝石が無い間は出さない) -->
+      <div class="gm-wrap" id="gemWrap" hidden>
+        <div class="gm-parts" id="gemParts"></div>
+        <div class="gm-shelf" id="gemShelf"></div>
+        <div class="gm-note" id="gemNote" hidden></div>
+      </div>
       <div class="eqm-inv-wrap" id="eqmInvWrap">
         <div class="eqm-inv" id="eqmInv"></div>
       </div>
@@ -332,6 +338,8 @@
 <script src="js/svg/awake-fossil.js"></script>
 <script src="js/svg/cannon.js"></script>
 <script src="js/svg/ruins.js"></script>
+<script src="js/svg/gems.js"></script>
+<script src="js/svg/gem-fx.js"></script>
 <script src="js/data/materials.js"></script>
 <script src="js/data/planet-neon.js"></script>
 <script src="js/data/planet-origin.js"></script>
@@ -339,6 +347,7 @@
 <script src="js/data/equipment.js"></script>
 <script src="js/data/ship.js"></script>
 <script src="js/data/station.js"></script>
+<script src="js/data/gem.js"></script>
 <script src="js/data/sub-skill.js"></script>
 <script src="js/data/outpost.js"></script>
 <script src="js/data/ruins.js"></script>
@@ -358,6 +367,7 @@
 <script src="js/game/gate.js"></script>
 <script src="js/game/player.js"></script>
 <script src="js/game/drill.js"></script>
+<script src="js/game/gem.js"></script>
 <script src="js/game/hitstop.js"></script>
 <script src="js/game/crystal.js"></script>
 <script src="js/game/blade.js"></script>
@@ -384,6 +394,7 @@
 <script src="js/render/art-nature.js"></script>
 <script src="js/render/art-deep.js"></script>
 <script src="js/render/awake-fx.js"></script>
+<script src="js/render/gem-fx.js"></script>
 <script src="js/render/block-tex.js"></script>
 <script src="js/render/block-tex-neon.js"></script>
 <script src="js/render/blocks.js"></script>
@@ -414,6 +425,7 @@
 <script src="js/ui/mats-modal.js"></script>
 <script src="js/ui/devhud.js"></script>
 <script src="js/ui/equip-modal.js"></script>
+<script src="js/ui/gem.js"></script>
 <script src="js/ui/cargo-modal.js"></script>
 <script src="js/ui/sub-skill.js"></script>
 <script src="js/ui/travel.js"></script>

@@ -267,6 +267,8 @@ function boot(){
     golem, gscan, gscanStep, golemComp, golemLandBelow, golemLandAt, golemLift, updateGolem, golemUpgrade, golemBuilt, golemLv, golemBag, golemSpeed, drawGolem, ruinsHere, RUINS_STAGE,
     GOLEM_LV, GOLEM_TIERS, GOLEM_EVO_FRAG, GOLEM_AWK, GOLEM_DMG, GOLEM_SHOCK_PCT, GOLEM_SHOCK_HIT, GOLEM_SHOCK_MAX, golemTier, golemAwk, golemDmg, golemShockDmg, golemFunDmg, golemFunN,
     golemFuns, GOLEM_FUN_MAX, GOLEM_FUN_MS, GOLEM_FIST_MS, golemShockHit, golemEvoMeter, golemIconKey,
+    GEM_ICONS, GEMS, GEM_KEYS, GEM_N, GEM_SOCKETS, GEM_AWAKE_AT, GEM_HULL_LV, GEM_HULL, GEM_JITTER, GEM_PART_NAME, GEM_PARTS, gemOf, gemsOfPart, gemInfo, gemHave, gemSocket, gemSlots, gemSlotNeed, gemFits, gemUsed, gemFree, gemOwnedKeys, gemPut, gemTake, gemFreeSlot, gemApply, gemLoad,
+    gem, gemNeed, gemRoll, gemGot, gemClear, updateGem, gemShots, GEM_SHOT_MAX, gemFx, gemArcs, GEM_FX, GEM_FX_ART, gemWard, gemBombCount, gemAny: () => gemAnyOn, gemEvery: () => gemEveryK, gemMag: () => gemMagK, drawGem, gemSockRow, gemRender, gemOwnerList, gemUiReset, spawnGemDrop, DROP_GEM, dropIsGem, dropPct,
     GATE_COST, GATE_NAMES, GATE_N, GATE_EX, GATE_EY, GATE_IN, GATE_OUT, gate, gateBuild, gateBuilt, gateOn, gateLocked, updateGates, gateWarp, drawGates, PLANET_BYTES };})()`,
     context, { filename: "bish-bundle.js" });
   let t = 0;
@@ -690,8 +692,44 @@ head("5. 抜け (素材・装備・コードで使っている名前)");
     });
     if (G.golemIconKey(G.GOLEM_TIERS[2]) !== "golem" + G.AWK_SUFFIX[3] || G.golemIconKey(1) !== "golem") missing.push("ゴーレムのタイルのアイコンが進化の段で変わる (ui/panel.js の golemIconKey)");
   }
+  /* 宝石 (ジェム。ユーザーの指示: 素材を破壊したときに超低確率で手に入り、装備と船体に挿す) ----
+     はじまりの星の素材 1 つに 1 種類・挿せる部位 (機首 / 両翼 / ボット / ボム / 機体) が決まっている。
+     絵 (gem/キー)・小さな解説 (12 字まで・数字なし・どれも別の文)・画面に出す数字・出る間かく・効果の絵がそろっているか */
+  let gemN = 0;
+  {
+    const gemDesc = new Set(), gemName = new Set(), parts = {};
+    for (const k of G.GEM_KEYS){
+      const g = G.GEMS[k], m = G.MATS[G.MAT_ID[k]], who = `宝石「${g.name}」`;
+      if (!m || m.star) missing.push(`${who}の素材 ${k} (はじまりの星の素材)`);
+      if (!G.SVG_ASSETS["gem/" + k]) missing.push(`${who}の絵 gem/${k} (js/svg/gems.js)`);
+      if (!G.GEM_PARTS.includes(g.part)) missing.push(`${who}の部位 ${g.part}`);
+      else if (g.part !== G.GEM_HULL && !G.SLOT_TYPES.includes(g.part)) missing.push(`${who}の部位 ${g.part} (スロットの種類ではない)`);
+      if (!g.desc || g.desc.length > 12 || /[0-9０-９]/.test(g.desc)) missing.push(`${who}の小さな解説「${g.desc}」は 12 字まで・数字は書かない`);
+      else if (gemDesc.has(g.desc)) missing.push(`宝石の解説「${g.desc}」が 2 つある (効果は全部ちがうもの)`);
+      else gemDesc.add(g.desc);
+      if (gemName.has(g.name)) missing.push(`宝石の名前「${g.name}」が 2 つある`);
+      gemName.add(g.name);
+      if (!G.gemInfo(g)) missing.push(`${who}の画面に出す数字 show: "${g.show}" (data/gem.js の gemInfo)`);
+      if (!Number.isInteger(g.every) || g.every < 1) missing.push(`${who}の出る間かく every = ${g.every}`);
+      if (!G.EQUIP_KINDS[g.pop]) missing.push(`${who}の与ダメージの数字の色 pop = ${g.pop} (data/equipment.js の EQUIP_KINDS)`);
+      const ic = G.GEM_ICONS[k];
+      if (!ic || ic[0] !== g.part || !m || ic[1] !== m.color) missing.push(`${who}の絵の部位と色 (js/svg/gems.js の GEM_ICONS: ${ic ? ic[0] + "・" + ic[1] : "無い"} / 表: ${g.part}・${m && m.color})`);
+      parts[g.part] = (parts[g.part] || 0) + 1;
+      gemN++;
+    }
+    for (const m of G.MAT_LIST) if (!m.star && !G.GEMS[m.key]) missing.push(`素材「${m.name}」の宝石 (data/gem.js の GEMS。はじまりの星の素材はどれも 1 種類)`);
+    for (const pt of G.GEM_PARTS) if (!parts[pt]) missing.push(`${G.GEM_PART_NAME[pt]}に挿せる宝石`);
+    if (G.GEM_AWAKE_AT.length !== G.GEM_SOCKETS || G.GEM_HULL_LV.length !== G.GEM_SOCKETS) missing.push(`ソケットが開く条件 GEM_AWAKE_AT・GEM_HULL_LV (${G.GEM_SOCKETS} 個分)`);
+    if (G.GEM_N > 32) missing.push(`宝石は 32 種まで (作り置きのビット GEM_BITS が 32 ビット): ${G.GEM_N} 種`);
+    // 効果の絵: GEM_FX と同じ番号で GEM_FX_ART (js/render/gem-fx.js) に並ぶ
+    const gfx = Object.keys(G.GEM_FX);
+    if (G.GEM_FX_ART.length !== gfx.length || gfx.some((f, i) => G.GEM_FX[f] !== i)) missing.push(`宝石の効果の絵の表 GEM_FX_ART (${G.GEM_FX_ART.length} 個) と GEM_FX (${gfx.length} 個) の番号`);
+    G.GEM_FX_ART.forEach((a, i) => { if (!G.SVG_ASSETS[a[0]] || !(a[1] > 0)) missing.push(`宝石の効果「${gfx[i]}」の絵 ${a[0]} (js/svg/gem-fx.js)`); });
+    for (const n of ["ui/gem", "ui/socket", "ui/socket_lock", "gem/bit", "gem/edge", "gem/weight"]) if (!G.SVG_ASSETS[n]) missing.push(`宝石の絵 ${n} (js/svg/gems.js)`);
+  }
   if (missing.length) missing.forEach(m => ng("無い: " + m));
-  else ok(`覚醒の段の絵とバッジのアイコン ${tierN} 枚 (覚醒 ${G.AWAKE_TIERS.join("・")} の 3 段)・攻撃の追加効果の絵 ${G.AWK_FX_ART.length} 種・効果の小さな解説 ${descN} 文がそろっている`), ok(`素材 ${G.MAT_LIST.length} 種・装備 ${Object.keys(G.EQUIPS).length} 種・コード中の SVG 名 ${used.size} 個・音の名前 ${usedSnd.size} 個がそろっている`);
+  else ok(`覚醒の段の絵とバッジのアイコン ${tierN} 枚 (覚醒 ${G.AWAKE_TIERS.join("・")} の 3 段)・攻撃の追加効果の絵 ${G.AWK_FX_ART.length} 種・効果の小さな解説 ${descN} 文がそろっている`),
+    ok(`宝石 ${gemN} 種 (はじまりの星の素材ごとに 1 つ): 絵・部位 (${G.GEM_PARTS.map(k => G.GEM_PART_NAME[k]).join("・")})・解説・数字・効果の絵 ${G.GEM_FX_ART.length} 種がそろっている`), ok(`素材 ${G.MAT_LIST.length} 種・装備 ${Object.keys(G.EQUIPS).length} 種・コード中の SVG 名 ${used.size} 個・音の名前 ${usedSnd.size} 個がそろっている`);
 }
 
 /* ===== 6. 遊び ===== */
@@ -2786,6 +2824,236 @@ if (!QUICK){
     audio.media = media0; audio.els = els0;
   }
 
+  /* ----- 宝石 (ジェム。ユーザーの指示: 素材を破壊したときに超低確率で手に入り、素材ごとに異なる効果。
+       装備画面から メインウェポン・サブウェポン・ボット・ボム・船体 に挿す) -----
+     宝石の効果はブロックを壊すので、ここまでのセーブから別のゲームを起こして試す (このあとの点検の地形を変えない) */
+  {
+    const snap = Object.assign({}, store), media0 = audio.media, els0 = audio.els;
+    const B = boot(), G = B.G;
+    softPlanet(G);
+    B.fire("startBtn", "click", {}); B.step(2);
+    const p = G.player, S = G.state, H = G.GEM_HULL;
+    const key = (k, down) => B.fire("window", down ? "keydown" : "keyup", { key: k, code: k === " " ? "Space" : "Key" + k.toUpperCase(), target: {}, preventDefault(){} });
+    const goBase = () => { p.x = G.BASE_X; p.y = G.BASE_Y; B.step(15); };
+    const leaveBase = () => { p.x = G.BASE_X + G.BASE_HALF_W + 300; p.y = G.BASE_Y; B.step(15); };
+    const clearSock = o => { for (let n = 0; n < G.GEM_SOCKETS; n++) G.gemTake(o, n); };
+    const ptr = (type, x, extra) => B.fire(type === "pointerdown" ? "gemWrap" : "window", type, Object.assign({ pointerId: 7, clientX: x, clientY: 0, preventDefault(){} }, extra));
+    G.dropsClear();
+
+    // a. 出方: 運によらず、その素材を every 個ほど掘るごとに必ず 1 つ (出るタイミングだけ ±GEM_JITTER でばらす)
+    {
+      S.gems = {}; S.socket = {}; S.gemDig = {}; G.gemLoad();
+      const g = G.GEMS.soil, need = G.gemNeed(g), lo = Math.ceil(need * (1 - G.GEM_JITTER)), hi = Math.ceil(need * (1 + G.GEM_JITTER)), at = [];
+      for (let r = 0; r < 3; r++){
+        const n0 = G.gem.rolled;
+        let i = 0;
+        while (G.gem.rolled === n0 && i < hi + 10){ i++; G.gemRoll(G.MAT_ID.soil, p.x, p.y, B.now()); }
+        at.push(i);
+      }
+      G.dropsClear();
+      check(at.every(v => v >= lo && v <= hi), `宝石は運によらない: 土を ${at.join(" / ")} 個壊すごとに 1 つ (${need.toLocaleString()} 個ごと・${lo.toLocaleString()}〜${hi.toLocaleString()} 個目までには必ず)`);
+      const every = G.GEM_KEYS.map(k => G.GEMS[k].every);
+      const miss = G.GEM_KEYS.filter(k => {
+        S.gemDig = {};
+        const n0 = G.gem.rolled, h = Math.ceil(G.gemNeed(G.GEMS[k]) * (1 + G.GEM_JITTER));
+        for (let i = 0; i < h && G.gem.rolled === n0; i++) G.gemRoll(G.MAT_ID[k], p.x, p.y, B.now());
+        return G.gem.rolled === n0;
+      });
+      G.dropsClear();
+      check(!miss.length, miss.length ? `出ない宝石: ${miss.join("・")}` : `${G.GEM_KEYS.length} 種とも、その素材を掘りつづければ必ず出る (${Math.min(...every).toLocaleString()}〜${Math.max(...every).toLocaleString()} 個ごと)`);
+    }
+
+    // b. 拾う: 宝石は積み荷ではなく持ち物 (state.gems) に入る。積載量を使わない・耐久が尽きても落とさない
+    {
+      S.gems = {}; S.gemDig = {}; S.cargo = { stone: G.cargoCap() }; G.cargoRecount(); G.dropsClear();
+      leaveBase();
+      const gd = G.spawnGemDrop(p.x, p.y, G.GEMS.soil.i, B.now());
+      let got = 0;
+      for (let f = 0; f < 60 * 8 && !got; f++){ p.x = G.drops.x[gd]; p.y = G.drops.y[gd] + 20; B.step(1); got = G.gemHave("soil"); }
+      check(got === 1 && G.cargo.n === G.cargoCap(), "飛び散った宝石を拾うと持ち物に入る (積み荷が満杯でも拾える・積載量を使わない)");
+      S.hp = 0;
+      B.step(60 * (G.RESCUE_SEC + 2));
+      check(G.gemHave("soil") === 1 && G.cargo.n < G.cargoCap(), "耐久が尽きて積み荷を落としても、宝石は落とさない");
+      S.cargo = {}; G.cargoRecount(); G.dropsClear(); S.hp = G.shipMaxHp();
+    }
+
+    // c. ソケット: 装備は覚醒の数で・船体は船体の段で 1 つずつ開く。宝石は部位専用で、同じ装備に同じ宝石は 1 つまで
+    {
+      S.gems = {}; S.socket = {}; G.gemLoad();
+      const k = "blade_leaf", e = G.EQUIPS[k];
+      S.owned[k] = true; S.wlv[k] = 1; S.hullLv = 1; G.equipItem(k); G.gemApply();
+      S.gems.leaves = 1; S.gems.clay = 1;
+      const open0 = G.gemSlots(k), hull0 = G.gemSlots(H), no = !G.gemPut("leaves", k, 0);
+      S.wlv[k] = G.AWAKE_EVERY * G.GEM_AWAKE_AT[0];
+      const open1 = G.gemSlots(k);
+      S.wlv[k] = G.AWAKE_EVERY * G.GEM_AWAKE_AT[G.GEM_SOCKETS - 1];
+      S.hullLv = G.GEM_HULL_LV[G.GEM_SOCKETS - 1];
+      check(open0 === 0 && hull0 === 0 && no && open1 === 1 && G.gemSlots(k) === G.GEM_SOCKETS && G.gemSlots(H) === G.GEM_SOCKETS
+        && G.gemSlotNeed(k, 1).includes(G.awakeWord(e)) && G.gemSlotNeed(H, 1).includes("船体"),
+        `ソケットは育てると開く: 装備は${G.awakeWord(e)} ${G.GEM_AWAKE_AT.join("・")} 回目・船体は Lv${G.GEM_HULL_LV.join("・")} で 1 つずつ (${G.GEM_SOCKETS} つまで。開いていないソケットには挿せない)`);
+      const put = G.gemPut("leaves", k, 0), bad = !G.gemPut("clay", k, 1), dup = !G.gemPut("leaves", k, 1), fits = G.gemFits("clay", H) && !G.gemFits("clay", k);
+      check(put && bad && dup && fits && G.gemFree("leaves") === 0 && G.gemSocket(k)[0] === "leaves",
+        "宝石は部位専用 (両翼の宝石は両翼にだけ・機体の宝石は船体にだけ)・同じ装備に同じ宝石は 1 つまで・持っている数より多くは挿せない");
+      // 宝石は装備そのものに挿す (機体ではない): 外しても・付け替えても一緒に動く
+      G.unequipSlot("wing");
+      const kept = G.gemSocket(k)[0] === "leaves";
+      G.equipItem(k);
+      check(kept && G.gemSocket(k)[0] === "leaves" && G.gemTake(k, 0) && !G.gemSocket(k)[0] && G.gemFree("leaves") === 1,
+        "宝石は装備そのものに挿すので、付け替えても一緒に動く。外すと持ち物に戻る");
+    }
+
+    // d. 装備画面の宝石の段 (ui/gem.js): 持っていない間は出さない・ドラッグとタップで挿す / 外す
+    {
+      const k = "blade_leaf";
+      S.gems = {}; S.socket = {}; G.gemLoad();
+      G.setEquipModal(true, "main");
+      const off = B.els.gemWrap.hidden;
+      S.gems.leaves = 1; S.gems.clay = 1;
+      G.renderEquipModal();
+      const parts = B.els.gemParts._html || "", shelf = B.els.gemShelf._html || "";
+      check(off && !B.els.gemWrap.hidden && parts.includes(`data-own="${k}"`) && parts.includes(`data-own="${H}"`) && parts.includes('#s_ui_socket"')
+        && shelf.includes('data-gkey="leaves"') && shelf.includes('data-gkey="clay"') && G.gemOwnerList().includes(H),
+        "装備画面の宝石の段: 持っていない間は出ない。持つと 挿す所 (装備と機体) と持っている宝石が並ぶ");
+      // タップ: 宝石 → 挿せる所が 1 つならそこへ / 挿してある点 → 外す
+      ptr("pointerdown", 0, { target: fakeEl(".gm-item", { gkey: "leaves" }) }); ptr("pointerup", 0);
+      const tapIn = G.gemSocket(k)[0] === "leaves";
+      ptr("pointerdown", 0, { target: fakeEl(".gm-dot", { own: k, n: "0" }) }); ptr("pointerup", 0);
+      const tapOut = !G.gemSocket(k)[0] && G.gemFree("leaves") === 1;
+      check(tapIn && tapOut, "タップで挿す (挿せる所が 1 つならそこへ) ・ 挿してある点をタップで外す");
+      // ドラッグ: 宝石 → 点 で挿す / 点 → 持っている宝石の段 で外す
+      ptr("pointerdown", 0, { target: fakeEl(".gm-item", { gkey: "leaves" }) });
+      hitUnderPointer = fakeEl(".gm-dot.fit", { own: k, n: "1" });
+      ptr("pointermove", 40); ptr("pointerup", 40);
+      const dragIn = G.gemSocket(k)[1] === "leaves";
+      ptr("pointerdown", 0, { target: fakeEl(".gm-dot", { own: k, n: "1" }) });
+      hitUnderPointer = fakeEl(".gm-shelf", {});
+      ptr("pointermove", 40); ptr("pointerup", 40);
+      hitUnderPointer = null;
+      check(dragIn && !G.gemSocket(k)[1] && G.gemFree("leaves") === 1, "ドラッグで点に落として挿す ・ 点から宝石の段へ出して外す");
+      // まだ開いていないソケットには挿せない (札に開く条件)
+      S.wlv[k] = 1; G.gemApply(); G.renderEquipModal();
+      ptr("pointerdown", 0, { target: fakeEl(".gm-dot", { own: k, n: "0" }) }); ptr("pointerup", 0);
+      const note = B.els.gemNote._html || "";
+      check(!G.gemSocket(k)[0] && note.includes(G.gemSlotNeed(k, 0)) && (B.els.gemParts._html || "").includes("#s_ui_socket_lock"),
+        "まだ開いていないソケットには挿せず、開く条件が札に出る");
+      S.wlv[k] = G.weaponMaxLv(G.EQUIPS[k]); G.gemApply();
+      G.setEquipModal(false);
+      // 強化の画面の詳細にも同じ点の段 (押すと装備画面へ)
+      const row = G.gemSockRow(k, true);
+      check(row.includes("data-gown=") && row.includes("#s_ui_socket") && !G.gemSockRow(k, false), "強化の詳細にも宝石の点の段が出る (まだ持っていないものには出さない)");
+    }
+
+    // e. 効果: 29 種とも、挿した部位でそれぞれの効果が出る (ソケットは 3 つなので、何回かに分けて挿す)
+    {
+      const PASSIVE = ["iron", "clay", "wood", "mud", "core", "iris"];   // 数字で効く宝石 (機体)
+      const want = { nose: "drill_starter", wing: "blade_leaf", bot: "bot_cloud", bomb: "bomb_soil" };
+      S.gems = {}; S.socket = {}; S.gemDig = {};
+      for (const q of G.GEM_KEYS) S.gems[q] = 1;
+      S.hullLv = G.GEM_HULL_LV[G.GEM_SOCKETS - 1];
+      for (const q of G.SLOT_KEYS) G.unequipSlot(q);
+      for (const sl in want){ const q = want[sl]; S.owned[q] = true; S.wlv[q] = G.weaponMaxLv(G.EQUIPS[q]); G.equipItem(q); }
+      G.gemLoad();
+      const byPart = {};
+      for (const q of G.GEM_KEYS) (byPart[G.GEMS[q].part] = byPart[G.GEMS[q].part] || []).push(q);
+      const rounds = Math.max(...Object.keys(byPart).map(pt => Math.ceil(byPart[pt].length / G.GEM_SOCKETS)));
+      const t0 = performance.now();
+      for (let r = 0; r < rounds; r++){
+        for (const pt in byPart){
+          const o = pt === "hull" ? H : want[pt];
+          clearSock(o);
+          byPart[pt].slice(r * G.GEM_SOCKETS, (r + 1) * G.GEM_SOCKETS).forEach((q, n) => G.gemPut(q, o, n));
+        }
+        goBase(); S.hp = G.shipMaxHp();
+        let ph = -1;
+        for (let f = 0; f < 60 * 12; f++){   // 掘る → 高速移動で掘る → 止まる (噴射の火・止まると戻る宝石のため)
+          const q = Math.floor(f / 90) % 3;
+          if (q !== ph){ key("s", q !== 2); key(" ", q === 1); ph = q; }
+          if (f % 30 === 0) S.hp = G.shipMaxHp();
+          B.step(1);
+        }
+        key("s", false); key(" ", false);
+      }
+      const ms = performance.now() - t0;
+      /* 機体の宝石: 体当たりはブロックに触れている間・噴射の火は高速移動している間に効く。
+         武器は道を開けてしまうので外して、地中のブロックに囲まれた所で見る */
+      {
+        clearSock(H); G.gemPut("stone", H, 0); G.gemPut("coal", H, 1);
+        for (const q of G.SLOT_KEYS) G.unequipSlot(q);
+        let ci = -1;   // 地中 (海面より下) で、まわりもブロックのセル。空の雲ではないこと
+        for (let i = G.D + 1; i < G.NCELL - G.D - 1 && ci < 0; i++){
+          if (!G.cellAlive(i) || !G.cellAlive(i - 1) || !G.cellAlive(i + 1) || !G.cellAlive(i - G.D) || !G.cellAlive(i + G.D)) continue;
+          if (Math.hypot(i % G.D - G.GC + 0.5, ((i / G.D) | 0) - G.GC + 0.5) < G.SEA - 3) ci = i;
+        }
+        const st0 = G.gem.fired[G.GEMS.stone.i], co0 = G.gem.fired[G.GEMS.coal.i], br0 = G.broken;
+        p.x = G.g2w(ci % G.D) + G.BS / 2; p.y = G.g2w((ci / G.D) | 0) + G.BS / 2;
+        B.step(2);
+        const x0 = p.x, y0 = p.y;
+        for (let f = 0; f < 60 * 5; f++){
+          if (f % 20 === 0) S.hp = G.shipMaxHp();
+          if (f === 60 * 2){ key("a", true); key(" ", true); }   // 2 秒めから、壁に押しつけて高速移動 (噴射の火)
+          B.step(1);
+        }
+        key("a", false); key(" ", false);
+        const ram = G.gem.fired[G.GEMS.stone.i] - st0, flame = G.gem.fired[G.GEMS.coal.i] - co0;
+        check(ram > 0 && flame > 0 && G.broken > br0,
+          `機体の宝石: 地中のブロックに囲まれていると、体当たりで ${ram} 回・高速移動の噴射の火で ${flame} 回 削る (壊した ${G.broken - br0} 個・動いた ${Math.hypot(p.x - x0, p.y - y0).toFixed(0)})`);
+      }
+      const dead = G.GEM_KEYS.filter(q => !PASSIVE.includes(q) && q !== "ruin" && !G.gem.fired[G.GEMS[q].i]);
+      check(!dead.length, dead.length ? `効果が出なかった宝石: ${dead.map(q => G.GEMS[q].name).join("・")}`
+        : `挿した ${G.GEM_KEYS.length - PASSIVE.length - 1} 種の宝石の効果がどれも出る (${rounds} 回に分けて ${(rounds * 12)} 秒・当てた ${G.gem.hits.toLocaleString()} 回・${(ms / (rounds * 720)).toFixed(3)}ms / フレーム)`);
+      // 古代晶: 1 回の出撃に 1 度だけ、耐久が尽きても救難にならずに耐える
+      clearSock(H); G.gemPut("ruin", H, 0);
+      goBase();              // (入港すると古代の守りがまた使える)
+      const w0 = G.gem.wards;
+      leaveBase(); S.hp = 1;
+      B.step(60 * 4);
+      const kept = !G.rescue.on && S.hp > 0 && G.gem.wards === w0 + 1, hpKept = S.hp;
+      S.hp = 0; B.step(30);
+      check(kept && G.rescue.on, `古代晶: 耐久が尽きても 1 度だけ耐える (守り ${G.gem.wards - w0} 回・耐えたあとの耐久 ${hpKept})。同じ出撃の 2 度目は救難になる`);
+      B.step(60 * (G.RESCUE_SEC + 2));
+      // 数字で効く宝石 (機体): 挿すと表の数字が変わる
+      clearSock(H);
+      const e0 = G.EQUIPS.drill_starter, base0 = [G.weaponDmg(e0), G.shipMaxHp(), G.cargoCap(), G.dropPct(), G.fragYield(), G.gemNeed(G.GEMS.soil)], v = {};
+      for (const q of PASSIVE){ clearSock(H); G.gemPut(q, H, 0); v[q] = [G.weaponDmg(e0), G.shipMaxHp(), G.cargoCap(), G.dropPct(), G.fragYield(), G.gemNeed(G.GEMS.soil)]; }
+      clearSock(H);
+      check(v.iron[0] === base0[0] + G.GEMS.iron.add && v.clay[1] > base0[1] && v.wood[2] > base0[2] && v.mud[3] < base0[3] && v.core[4] === base0[4] + G.GEMS.core.frag && v.iris[5] < base0[5],
+        `機体の宝石は数字で効く: 威力 ${base0[0]} → ${v.iron[0]}・耐久の上限 ${base0[1]} → ${v.clay[1]}・積載量 ${base0[2]} → ${v.wood[2]}・落とす積み荷 ${base0[3]}% → ${v.mud[3]}%・フラグメント ${base0[4]} → ${v.core[4]}・宝石が出る間かく ${base0[5].toLocaleString()} → ${v.iris[5].toLocaleString()}`);
+    }
+
+    // f. 宇宙基地では宝石の効果を出さない (大水晶を勝手に削って共鳴を使わない)
+    {
+      for (const q of G.SLOT_KEYS) G.unequipSlot(q);
+      G.equipItem("drill_starter"); G.equipItem("blade_leaf");
+      for (const o of [H, "drill_starter", "blade_leaf"]) clearSock(o);
+      G.gemPut("gravel", "drill_starter", 0); G.gemPut("leaves", "blade_leaf", 0);
+      G.gemPut("stone", H, 0); G.gemPut("coal", H, 1);
+      G.bombsClear(); G.dropsClear();
+      goBase();
+      S.crystalHp = G.CRYSTAL_HP; S.fragCharge = G.FRAG_CHARGE_MAX; S.hp = G.shipMaxHp();
+      const hit0 = G.gem.hits;
+      B.step(60 * 3);
+      check(S.crystalHp === G.CRYSTAL_HP && S.fragCharge === G.FRAG_CHARGE_MAX && G.gem.hits === hit0,
+        "入港中は宝石の効果を出さない (大水晶を削らない・共鳴を勝手に使わない)");
+    }
+
+    // g. 保存: 持っている宝石と挿してあるソケットは残る。読み込めない組み合わせ (持っていない・部位が合わない) は外す
+    {
+      for (const o of [H, "drill_starter", "blade_leaf"]) clearSock(o);
+      S.gems = { leaves: 1, clay: 1, soil: 1 };
+      G.gemPut("leaves", "blade_leaf", 0); G.gemPut("clay", H, 0);
+      S.socket.bomb_soil = ["soil", "leaves", ""];   // (部位の合わない宝石を混ぜる)
+      G.saveState();
+      const B2 = boot(); B2.step(1);
+      const G2 = B2.G;
+      check(G2.gemHave("leaves") === 1 && G2.gemSocket("blade_leaf")[0] === "leaves" && G2.gemSocket(H)[0] === "clay"
+        && G2.gemSocket("bomb_soil")[0] === "soil" && G2.gemSocket("bomb_soil")[1] === "",
+        "持っている宝石と挿してあるソケットは保存して読み込んでも残る (部位の合わない宝石は外れる)");
+    }
+    for (const q in store) delete store[q];
+    Object.assign(store, snap);   // (このあとの点検は、ここまでのセーブのまま)
+    audio.media = media0; audio.els = els0;
+  }
+
   /* ----- サブ機: フラグメントで買う (4 機まで)・装備を分け合う・自分で 採掘 → 帰還 → 修復 をくり返す (game/sub.js) -----
      サブ機は何分も掘り続けて地形を大きく変えるので、ここまでのセーブから別のゲームを起こして試す (このあとの点検の地形を変えない) */
   {
@@ -3492,6 +3760,47 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     }
     check(worst < BUDGET.updateMs && G.volt.cells > v0 && G.hammer.hits > h0 && G.moss.planted > m0 && G.prism.bounces > r0 && mostM <= G.MOSS_MAX + 128 && dnMax < BUDGET.drawCallsDetail && dworst < 8,
       `掘り進んだ先の素材の武器 (最大の段: 電気が走った ${(G.volt.cells - v0).toLocaleString()}・ハンマー ${(G.hammer.hits - h0).toLocaleString()} 回・苔の灯 ${G.moss.planted - m0}・光線の反射 ${(G.prism.bounces - r0).toLocaleString()}) ${worst.toFixed(3)}ms / フレーム・描画命令 ${dnMax.toLocaleString()} 回・JS ${dworst.toFixed(2)}ms`);
+    G.state.wlv = wlvKeep; Object.assign(G.state.equip, eqKeep); for (const k in G.state.owned) if (!(k in ownKeep)) delete G.state.owned[k];
+    p.x = px; p.y = py; G.shotsClear(); G.bombsClear(); G.throwsClear(); G.frostClear(); G.mossClear(); G.mirrorsClear();
+  }
+  /* 宝石 (ジェム) を全部の部位に挿して (3 つ × 5 = 15 個) 掘る: 小ドリル・小さな刃・分銅・弾・雷・かじる・種・毒・苔の灯・体当たり・噴射の火・蔦。描画も
+     (惑星の下の側で計る: 地表の上の側で計る落とし物の点検の地形を変えない) */
+  {
+    const px = p.x, py = p.y, wlvKeep = Object.assign({}, G.state.wlv), eqKeep = Object.assign({}, G.state.equip), ownKeep = Object.assign({}, G.state.owned);
+    const gemKeep = Object.assign({}, G.state.gems), sockKeep = JSON.stringify(G.state.socket), hullKeep = G.state.hullLv;
+    const SET = { drill_starter: ["gravel", "water", "crystal"], blade_leaf: ["leaves", "sand", "bedrock"], bot_cloud: ["cloud", "humus", "fossil"],
+                  bomb_soil: ["soil", "mushroom", "fruit"], hull: ["coal", "stone", "vine"] };
+    { let y = 6000; while (G.locationAt(-300, y).depth < depthAt) y -= 12; p.x = -300; p.y = y; }
+    for (const q of G.SLOT_KEYS) G.unequipSlot(q);
+    G.state.hullLv = G.GEM_HULL_LV[G.GEM_SOCKETS - 1];
+    for (const o in SET){
+      if (o !== G.GEM_HULL){ G.state.owned[o] = true; G.state.wlv[o] = G.weaponMaxLv(G.EQUIPS[o]); G.equipItem(o); }
+      for (let n = 0; n < G.GEM_SOCKETS; n++) G.gemTake(o, n);
+      SET[o].forEach((k, n) => { G.state.gems[k] = 1; G.gemPut(k, o, n); });
+    }
+    G.gem.fired.fill(0);
+    key("w", true);
+    const M = 600, h0 = G.gem.hits, t1 = performance.now();
+    let t = 160000, most = 0;
+    for (let i = 0; i < M; i++, t += 16.7){
+      G.updatePlayer(1 / 60, t); G.updateBase(1 / 60, t); G.updateCargo(1 / 60, t); G.updateDrill(1 / 60, t); G.updateBlade(1 / 60, t); G.updateGun(1 / 60, t);
+      G.updateBot(1 / 60, t); G.updateBomb(1 / 60, t); G.updateMoss(1 / 60, t); G.updateGem(1 / 60, t); G.updateDrops(1 / 60, t);
+      most = Math.max(most, G.gemShots.n);
+      G.state.hp = 1e6;
+    }
+    key("w", false);
+    const ms = (performance.now() - t1) / M;
+    G.draw(t);   // 1 回目は焼くので数えない
+    const c0 = B.calls.n, t2 = performance.now(); G.draw(t + 16); const dms = performance.now() - t2, dn = B.calls.n - c0;
+    const fired = G.gem.fired.reduce((a, b) => a + (b ? 1 : 0), 0);
+    let fxN = 0; for (let q = 0; q < G.gemFx.at.length; q++) if (t - G.gemFx.at[q] < 600) fxN++;
+    for (let q = 0; q < G.gemArcs.at.length; q++) if (t - G.gemArcs.at[q] < 600) fxN++;
+    check(ms < BUDGET.updateMs && G.gem.hits > h0 && fired >= 9 && most <= G.GEM_SHOT_MAX && fxN <= G.gemFx.at.length + G.gemArcs.at.length
+      && dn < BUDGET.drawCallsDetail && dms < 8,
+      `宝石 15 個 (全部の部位に 3 つずつ): 効果 ${fired} 種が出て 当てた ${(G.gem.hits - h0).toLocaleString()} 回・弾は同時に ${most} 個 (上限 ${G.GEM_SHOT_MAX})・絵 ${fxN} 個 ${ms.toFixed(3)}ms / フレーム (目安 ${BUDGET.updateMs}ms)・描画命令 ${dn.toLocaleString()} 回・JS ${dms.toFixed(2)}ms`);
+    // 片づけ (このあとの点検は宝石なしで)
+    for (const o in SET) for (let n = 0; n < G.GEM_SOCKETS; n++) G.gemTake(o, n);
+    G.state.gems = gemKeep; Object.assign(G.state.socket, JSON.parse(sockKeep)); G.state.hullLv = hullKeep; G.gemApply(); G.gemClear();
     G.state.wlv = wlvKeep; Object.assign(G.state.equip, eqKeep); for (const k in G.state.owned) if (!(k in ownKeep)) delete G.state.owned[k];
     p.x = px; p.y = py; G.shotsClear(); G.bombsClear(); G.throwsClear(); G.frostClear(); G.mossClear(); G.mirrorsClear();
   }

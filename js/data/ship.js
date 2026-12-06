@@ -44,9 +44,12 @@ const HULL_COST = rampCost(HULL_HP.length - 1, { soil: [40, 1600], clay: [32, 13
 });
 const HULL = HULL_HP.map((hp, i) => i ? { hp, cost: HULL_COST[i - 1] } : { hp });
 
+/* 宝石 (粘土晶 = 耐久の上限・年輪晶 = 積載量) の倍率 (data/gem.js の gemApply が書き直す。挿していなければ 1) */
+let gemHpK = 1, gemCapK = 1;
+
 const hullLv = () => clamp(Math.floor(state.hullLv) || 1, 1, HULL.length);
 // 耐久の上限 (lv = 自機のレベル、hl = 船体の段。省くといまの値)
-const shipMaxHp = (lv, hl) => HULL_BASE + HULL_PER_LV * ((lv || state.lv) - 1) + HULL[(hl || hullLv()) - 1].hp;
+const shipMaxHp = (lv, hl) => Math.round((HULL_BASE + HULL_PER_LV * ((lv || state.lv) - 1) + HULL[(hl || hullLv()) - 1].hp) * gemHpK);
 // 次の段へ上げる素材 (いちばん上なら null)
 const hullCost = () => hullLv() < HULL.length ? HULL[hullLv()].cost : null;
 const canHullUp = () => { const c = hullCost(); return !!c && hasMats(c); };
@@ -65,7 +68,7 @@ const CARGO_CAP = [60, 65, 80, 100, 105, 125, 150, 160, 185, 220, 230, 260, 300,
 const CARGO_COST = rampCost(CARGO_CAP.length - 1, { wood: [54, 268] });   // なだらかに (少しずつ大きくなるように。前は 18 → 336 で、はじめの段が安すぎた)
 const CARGO = CARGO_CAP.map((cap, i) => i ? { cap, cost: CARGO_COST[i - 1] } : { cap });
 const cargoLv = () => clamp(Math.floor(state.cargoLv) || 1, 1, CARGO.length);
-const cargoCap = lv => CARGO[(lv || cargoLv()) - 1].cap;
+const cargoCap = lv => Math.round(CARGO[(lv || cargoLv()) - 1].cap * gemCapK);
 const cargoUpCost = () => cargoLv() < CARGO.length ? CARGO[cargoLv()].cost : null;
 const canCargoUp = () => { const c = cargoUpCost(); return !!c && hasMats(c); };
 function cargoUpgrade(){

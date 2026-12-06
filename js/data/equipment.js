@@ -414,7 +414,10 @@ for (const k in EQUIPS) EQUIPS[k].key = k;
 const weaponMaxLv = e => (e.dmg || e.grab || e.pow).length;   // (化石ボットは pow の表)
 const weaponLv = e => clamp(Math.floor(state.wlv[e.key]) || 1, 1, weaponMaxLv(e));
 // 1回の威力 (1 以上の整数)。lv を省くといまの段。攻撃しない装備 (フラワーボット) は 0
-const weaponDmg = (e, lv) => e.dmg ? e.dmg[(lv || weaponLv(e)) - 1] : 0;
+/* 宝石 (鉄芯晶) の分の上乗せ (data/gem.js の gemApply が書き直す。挿していなければ 0)。
+   どの武器の威力にも足す固定値なので、硬い装甲に効く */
+let gemAddDmg = 0;
+const weaponDmg = (e, lv) => e.dmg ? e.dmg[(lv || weaponLv(e)) - 1] + gemAddDmg : 0;
 // 覚醒の数 (強化の段が AWAKE_EVERY の倍数に届くごとに 1)。lv を省くといまの段
 const AWAKE_EVERY = 10;
 const weaponAwake = (e, lv) => e.awake ? Math.floor((lv || weaponLv(e)) / AWAKE_EVERY) : 0;

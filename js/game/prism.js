@@ -29,7 +29,7 @@ function prismPt(g, x, y){
 function prismFire(c, e, now){
   const b = c.body, g = c.guns.nose, o = gunMuzzle(c, e.muzzles[0]), dmg = weaponDmg(e), P = prism, live = c.live();
   const bounce = weaponStat(e, "bounce"), A = awkOf(e, 1), B = awkOf(e, 2);
-  let dx = Math.cos(b.angle), dy = Math.sin(b.angle), x = o.x, y = o.y, left = bounce + 1, dist = e.shot.range + bounce * PRISM_LEG, hits = 0, glow = 0;
+  let dx = Math.cos(b.angle), dy = Math.sin(b.angle), x = o.x, y = o.y, left = bounce + 1, dist = e.shot.range + bounce * PRISM_LEG, hits = 0, glow = 0, lastI = -1;
   g.pN = 0; g.pAt = now;
   prismPt(g, x, y);
   const ho = hitOwn;
@@ -42,7 +42,7 @@ function prismFire(c, e, now){
     if (!blockAlive(gx, gy)){ x = nx; y = ny; continue; }
     // 当てる
     const i = gy * D + gx, m = ORIG[i];
-    left--; hits++; P.hits++;
+    left--; hits++; P.hits++; lastI = i;
     if (live){
       damageBlock(i, cellDmg(dmg, i), now, e);
       if (!state.fxLow && hits <= 3) spawnSparks(x, y, m, now, Math.atan2(-dy, -dx));
@@ -67,6 +67,7 @@ function prismFire(c, e, now){
   P.fired++;
   if (hits && live){
     c.work();
+    gemNoseHit(c, e, dmg, now, x, y, lastI);   // 宝石 (機首の光線が当たった: game/gem.js)
     const C = awkOf(e, 3);
     if (C && now >= c.awk[AWK_Q.mirror]){ c.awk[AWK_Q.mirror] = now + C.cd * 1000; mirrorAdd(c, e, x - dx * 6, y - dy * 6, C, dmg, now); }
   }

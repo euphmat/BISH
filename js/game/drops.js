@@ -52,6 +52,10 @@ const DROP_GRID = Math.ceil(WORLD_R * 2 / DROP_CHUNK) + 2;   // 区画の数 (�
 
 // フラグメントの落とし物 (素材の番号の代わり。MATS には無い番号)
 const DROP_FRAG = 255;
+/* 宝石 (ジェム) の落とし物: DROP_GEM + 宝石の番号 (data/gem.js の GEM_KEYS の番号)。
+   拾うと積み荷ではなく持ち物 (state.gems) に入る (積載量を使わない・耐久切れでも落とさない)。拾えるのは自機とサブ機 */
+const DROP_GEM = 160;
+const dropIsGem = m => m >= DROP_GEM && m < DROP_GEM + 64;
 const DROP_FRAG_WAIT_MS = 380;   // フラグメントがはじけ出てから、自機へ吸い込まれ始めるまで (はじけるのを見せる)
 const DROP_FRAG_PULL = 1.6;      // フラグメントを吸い込む強さ (素材の何倍。基地の端からでもすぐ届く)
 let dropFragAll = false;         // いま基地の中のフラグメントを全部、自機へ吸い込むか (自機が宇宙基地の中にいる。dropColSet が書く)
@@ -65,38 +69,47 @@ const DROP_COLS = DROP_SHIPS * (1 + BOT_SLOTS.length);
 const dropFlowerCol = (ship, k) => DROP_SHIPS + ship * BOT_SLOTS.length + k;
 // on = 素材を拾えるか (持ち主の積み荷に空きがある) / frag = フラグメントを拾えるか (自機だけ。積み荷とは別) /
 // hunt = 持ち主のサブ機が優先採掘で素材を追いかけている (優先の素材だけ拾う: game/sub.js の subTakes)
-const dropCol = { x: new Float32Array(DROP_COLS), y: new Float32Array(DROP_COLS), r: new Float32Array(DROP_COLS), own: new Uint8Array(DROP_COLS), on: new Uint8Array(DROP_COLS), frag: new Uint8Array(DROP_COLS), hunt: new Uint8Array(DROP_COLS) };
+const dropCol = { x: new Float32Array(DROP_COLS), y: new Float32Array(DROP_COLS), r: new Float32Array(DROP_COLS), own: new Uint8Array(DROP_COLS), on: new Uint8Array(DROP_COLS), frag: new Uint8Array(DROP_COLS), gem: new Uint8Array(DROP_COLS), suck: new Uint8Array(DROP_COLS), hunt: new Uint8Array(DROP_COLS) };
 for (let c = 0; c < DROP_COLS; c++) dropCol.own[c] = c < DROP_SHIPS ? c : ((c - DROP_SHIPS) / BOT_SLOTS.length) | 0;
 function dropColSet(){
   const C = dropCol;
-  C.x[0] = player.x; C.y[0] = player.y; C.on[0] = !rescue.on && !cargoFull() ? 1 : 0; C.frag[0] = !rescue.on ? 1 : 0; C.r[0] = DROP_MAG_R;
+  // 宝石 (蔦晶) が挿してあると、蔦が伸びている間だけ吸引範囲が広がる (game/gem.js の gemMagK)
+  const magR = DROP_MAG_R * gemMagK;
+  C.x[0] = player.x; C.y[0] = player.y; C.on[0] = !rescue.on && !cargoFull() ? 1 : 0; C.frag[0] = !rescue.on ? 1 : 0; C.r[0] = magR;
+  C.gem[0] = !rescue.on ? 1 : 0;   // 宝石は積み荷が満杯でも拾える
   dropFragAll = C.frag[0] === 1 && insideBase(player.x, player.y);
   for (let k = 0; k < SUB_MAX; k++){
     C.on[k + 1] = subDropCol(subs[k], C, k + 1) ? 1 : 0;   // game/sub.js (位置も書く)
-    C.frag[k + 1] = 0; C.r[k + 1] = DROP_MAG_R; C.hunt[k + 1] = subs[k].hunt ? 1 : 0;
+    C.frag[k + 1] = 0; C.gem[k + 1] = subs[k].S && !subs[k].stow ? 1 : 0; C.r[k + 1] = magR; C.hunt[k + 1] = subs[k].hunt ? 1 : 0;
   }
   // フラワーボット: 飛んでいて、持ち主が拾えるときだけ
   for (let s = 0; s < DROP_SHIPS; s++){
     const sh = SHIPS[s], L = sh.bots, eq = sh.active() ? sh.eq() : null;
     for (let k = 0; k < L.length; k++){
       const c = dropFlowerCol(s, k), b = L[k], e = eq ? equipOf(eq, b.slot) : null;
-      C.frag[c] = 0; C.hunt[c] = C.hunt[s];
-      if (!e || !e.grab || !b.active){ C.on[c] = 0; continue; }
-      C.on[c] = C.on[s]; C.x[c] = b.x; C.y[c] = b.y; C.r[c] = grabSuck(e) * awkSuck(e, b);   // 覚醒: 花の香り・花吹雪 (game/awake.js)
-      if (C.on[c]) C.r[s] = Math.max(C.r[s], DROP_MAG_R * awkMag(e));                        // 覚醒: 花畑 (持ち主の吸引範囲)
+      const gs = gemBotSuck(e);   // 宝石 (花蜜晶): フラワーボット以外のボットも落とし物を拾う (game/gem.js)
+      C.frag[c] = C.gem[c] = C.suck[c] = 0; C.hunt[c] = C.hunt[s];
+      if (!e || (!e.grab && !gs) || !b.active){ C.on[c] = 0; continue; }
+      if (!e.grab) C.suck[c] = 1;   // 宝石 (花蜜晶) だけで拾う者になったボット
+      C.on[c] = C.on[s]; C.x[c] = b.x; C.y[c] = b.y;
+      C.r[c] = e.grab ? grabSuck(e) * awkSuck(e, b) : gs;   // 覚醒: 花の香り・花吹雪 (game/awake.js)
+      if (C.on[c] && e.grab) C.r[s] = Math.max(C.r[s], magR * awkMag(e));                    // 覚醒: 花畑 (持ち主の吸引範囲)
     }
   }
 }
 // 拾う者 c が、いま素材 m (番号。DROP_FRAG も) を拾えるか。サブ機 (とそのフラワーボット) は、優先の素材を追いかけている間はそれだけ (game/sub.js の subTakes)
-const dropCanTake = (c, m) => m === DROP_FRAG ? dropCol.frag[c] === 1 : dropCol.on[c] === 1 && !state.skip[MATS[m].key] && (dropCol.hunt[c] === 0 || dropHuntTakes(c, m));
+const dropCanTake = (c, m) => m === DROP_FRAG ? dropCol.frag[c] === 1 : dropIsGem(m) ? dropCol.gem[c] === 1
+  : dropCol.on[c] === 1 && !state.skip[MATS[m].key] && (dropCol.hunt[c] === 0 || dropHuntTakes(c, m));
 const dropHuntTakes = (c, m) => subs[dropCol.own[c] - 1].rank[m] > 0;
-// 拾わない素材か (フラグメントは拾わないにできない)
-const dropSkipped = m => m !== DROP_FRAG && !!state.skip[MATS[m].key];
+// 拾わない素材か (フラグメント・宝石は拾わないにできない)
+const dropSkipped = m => m !== DROP_FRAG && !dropIsGem(m) && !!state.skip[MATS[m].key];
 // 拾う者 c に素材 m を n 個積む。積めた数を返す。フラグメントは積み荷ではなく、そのまま持ち物 (state.frag) へ
-function dropColAdd(c, m, n){
+function dropColAdd(c, m, n, x, y, now){
   if (m === DROP_FRAG){ state.frag += n; return n; }
-  const o = dropCol.own[c];
-  return o ? subCargoAddN(subs[o - 1], MATS[m], n) : cargoAddN(MATS[m], n);
+  if (dropIsGem(m)) return gemGot(m - DROP_GEM, n, x, y, now);   // 宝石は持ち物へ (game/gem.js)
+  const o = dropCol.own[c], got = o ? subCargoAddN(subs[o - 1], MATS[m], n) : cargoAddN(MATS[m], n);
+  if (got > 0 && dropCol.suck[c]) gemSucked();   // 宝石 (花蜜晶) で拾ったボット (game/gem.js)
+  return got;
 }
 /* フラワーボット (拾う者 c) の行き先: 持ち主 (ox, oy) から R 以内で止まっている山のうち、ボット (bx, by) にいちばん近いもの (無ければ -1)
    待ち時間が過ぎていて、拾えるもの。持ち主の吸引範囲のすぐそばのものは持ち主が拾うので選ばない。区画のリストを見るだけ (何も作らない) */
@@ -220,6 +233,14 @@ function spawnFragDrop(x, y, x0, y0, n, now, k = 1){
   return i;
 }
 
+// 宝石が 1 つ飛び散る (game/gem.js の gemRoll から。上へ高く跳ね上がって目につく)
+function spawnGemDrop(x, y, gi, now){
+  const i = spawnDrop(x, y, DROP_GEM + gi, now), D_ = drops;
+  const len = Math.hypot(x, y) || 1, sp = 150 + Math.random() * 90, a = Math.random() * Math.PI * 2;
+  D_.vx[i] = Math.cos(a) * sp * 0.4 + x / len * sp; D_.vy[i] = Math.sin(a) * sp * 0.4 + y / len * sp;
+  return i;
+}
+
 const dropSolidAt = (x, y) => blockAlive(w2g(x), w2g(y));
 // 宇宙基地の壁の内側か (ローカル座標。フラグメントはここでは重力が無く、壁で跳ねる)
 const FRAG_BX = BASE_HALF_W - BASE_WALL - DROP_R, FRAG_BY0 = BASE_TOP + BASE_WALL + DROP_R, FRAG_BY1 = BASE_BOT - BASE_WALL - DROP_R;
@@ -333,7 +354,7 @@ function updateDrops(dt, now){
 
   // 1. 拾う者のまわりの区画で止まっているもの: 吸引範囲に入っていたら吸い寄せ始める
   for (let c = 0; c < DROP_COLS; c++){
-    if (!C.on[c] && !C.frag[c]) continue;
+    if (!C.on[c] && !C.frag[c] && !C.gem[c]) continue;
     const px = C.x[c], py = C.y[c], R = C.r[c], R2 = R * R;
     const cx0 = dropChunkC(px - R), cx1 = dropChunkC(px + R), cy0 = dropChunkC(py - R), cy1 = dropChunkC(py + R);
     for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++){
@@ -381,9 +402,9 @@ function updateDrops(dt, now){
     const m = D_.m[i], all = m === DROP_FRAG && dropFragAll;   // (基地の中のフラグメントは、どれだけ離れていても吸い込む)
     if (!dropCanTake(c, m) || (!all && d2 > R * R * K2)){ D_.st[i] = 1; D_.vx[i] *= 0.3; D_.vy[i] *= 0.3; continue; }
     if (d2 < get2){
-      const n = D_.cnt[i], t = dropColAdd(c, m, n);   // 積めた数 (game/cargo.js・game/sub.js。フラグメントは state.frag へ)
+      const n = D_.cnt[i], t = dropColAdd(c, m, n, D_.x[i], D_.y[i], now);   // 積めた数 (game/cargo.js・game/sub.js。フラグメントは state.frag・宝石は state.gems へ)
       if (t > 0 && c >= DROP_SHIPS){ flowerGot(c, m, t, now); if (!C.own[c]) panelDirty = true; }   // フラワーボット: 持ち主の船へ飛ばして見せる (音は届いたとき: game/bot.js)
-      else if (t > 0 && !c){ if (m === DROP_FRAG) frag += t; else { got += t; if (MATS[m].rare) rare = 1; } }
+      else if (t > 0 && !c){ if (m === DROP_FRAG) frag += t; else if (!dropIsGem(m)){ got += t; if (MATS[m].rare) rare = 1; } }   // (宝石を拾う音は game/gem.js の gemGot)
       if (t >= n){ dropActRemove(i); dropFree(i); }
       else { D_.cnt[i] = n - t; D_.items -= t; D_.st[i] = 1; D_.dirty = true; if (!t){ C.on[c] = 0; C.on[C.own[c]] = 0; } }   // 積みきれなかった分は、その場に落ちる
       continue;
@@ -429,7 +450,7 @@ function dropsLoad(){
   const v = new DataView(b.buffer);
   for (let o = 0; o + DROP_REC <= b.length && D_.n < DROP_MAX; o += DROP_REC){
     const x = v.getInt16(o, true), y = v.getInt16(o + 2, true), m = v.getUint8(o + 4), c = v.getUint16(o + 5, true);
-    if ((!MATS[m] && m !== DROP_FRAG) || !c) continue;
+    if ((!MATS[m] && m !== DROP_FRAG && !(dropIsGem(m) && GEM_KEYS[m - DROP_GEM])) || !c) continue;
     const i = dropAlloc();
     D_.x[i] = x; D_.y[i] = y; D_.vx[i] = D_.vy[i] = 0; D_.m[i] = m; D_.cnt[i] = c;
     D_.ph[i] = Math.random() * 6.28; D_.born[i] = -1e9; D_.items += c;

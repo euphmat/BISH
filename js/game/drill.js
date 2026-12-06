@@ -86,7 +86,14 @@ function drillStep(c, dt, now){
     touch = cutCircle(tx, ty, e.radius, n, dmg, now, w, b.x, b.y, e);
     if (awkDrillBits(c, e, n, dmg, now)) touch = true;   // 覚醒: ツインドリル・トライドリル (game/awake.js)
     w.on = touch && live;   // 耐久が尽きたら空回り
-    if (w.on){ c.work(); w.hitN = n; if (n > 0){ awkDrillShock(c, e, n, dmg, now); if (e.volt) voltStep(c, e, n, dmg, now); } }   // 覚醒: 衝撃波 / 導線ドリルの電気 (game/volt.js)
+    if (w.on){
+      c.work(); w.hitN = n;
+      if (n > 0){
+        awkDrillShock(c, e, n, dmg, now);   // 覚醒: 衝撃波 (game/awake.js)
+        if (e.volt) voltStep(c, e, n, dmg, now);   // 導線ドリルの電気 (game/volt.js)
+        gemNoseHit(c, e, dmg, now, w.contactX, w.contactY, w.contactI);   // 宝石: 氷結晶・導銅晶・水脈晶・星屑晶 (game/gem.js)
+      }
+    }
     hitSpend(w, hz, n, w.on);
   }
   // 回転: 削っている間は速く、移動中は中くらい、止まっていてもゆっくり回る
@@ -113,6 +120,7 @@ function breakBlock(i, now){
   const cx = g2w(gx) + BS / 2, cy = g2w(gy) + BS / 2;
   // 素材はその場に飛び散る。自機が近づくと拾って積み荷へ (満杯・拾わない素材は残る。game/drops.js)。経験値も積み荷と一緒に、宇宙基地で入る
   spawnDrop(cx, cy, m, now);
+  gemRoll(m, cx, cy, now);   // 宝石 (ジェム): その素材を決まった数だけ掘ると 1 つ出る (game/gem.js)
   dropsWake(gx, gy);   // このブロックに乗っていた素材は、また落ちる
   if (!state.found[mat.key]){
     state.found[mat.key] = true;

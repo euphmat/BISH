@@ -310,7 +310,7 @@ function golemFindDrop(x, y, now){
   if (!D_.n) return -1;
   let best = -1, bs = 0;
   for (let i = 0; i < DROP_MAX; i++){
-    if (D_.st[i] !== 2 || D_.m[i] === DROP_FRAG || now - D_.born[i] < GOLEM_DROP_WAIT_MS) continue;
+    if (D_.st[i] !== 2 || D_.m[i] === DROP_FRAG || dropIsGem(D_.m[i]) || now - D_.born[i] < GOLEM_DROP_WAIT_MS) continue;   // (フラグメントと宝石は自機だけが拾う)
     const px = D_.x[i], py = D_.y[i];
     const d = Math.hypot(px - x, py - y), s = D_.cnt[i] / (d + 600);
     if (s > bs && !golemNearShip(px, py, GOLEM_DROP_AWAY)){ bs = s; best = i; }
@@ -364,7 +364,7 @@ function golemSuck(R, now){
   for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++){
     for (let j = D_.head[cy * DROP_GRID + cx], nx = -1; j >= 0; j = nx){
       nx = D_.nx[j];   // (拾うとリストから外れるので、先に次を覚える)
-      if (D_.m[j] === DROP_FRAG || now - D_.born[j] < GOLEM_DROP_WAIT_MS) continue;
+      if (D_.m[j] === DROP_FRAG || dropIsGem(D_.m[j]) || now - D_.born[j] < GOLEM_DROP_WAIT_MS) continue;
       const px = D_.x[j], py = D_.y[j], dx = px - x, dy = py - y;
       if (dx * dx + dy * dy > R2 || golemNearShip(px, py, GOLEM_DROP_AWAY)) continue;
       const m = D_.m[j], t = golemTakeDrop(j);

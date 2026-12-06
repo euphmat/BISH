@@ -65,6 +65,7 @@ body.rescuing #riskEdge { opacity:1; background:radial-gradient(ellipse at cente
 .co-t { font-size:25px; font-weight:900; letter-spacing:.2em; margin-right:-.1em; white-space:nowrap; text-shadow:0 0 16px var(--cc), 0 2px 4px #000; }
 .co-n { font-size:25px; font-weight:900; font-variant-numeric:tabular-nums; color:var(--cc); text-shadow:0 2px 4px #000; }
 .co-n[hidden] { display:none; }
+.co-card.k-gem { --cc:#b99aff; }
 .co-card.k-crit { --cc:#ff5a4d; } .co-card.k-near { --cc:#e8a64a; } .co-card.k-full { --cc:#ffd60a; } .co-card.k-fossil { --cc:#e9d9b0; } .co-card.k-wake { --cc:#ffd27a; }
 .co-card.k-near { padding-top:5px; padding-bottom:5px; } .co-card.k-near .co-t, .co-card.k-near .co-n { font-size:18px; } .co-card.k-near .co-svg { width:24px; height:24px; }
 @keyframes coA { 0% { opacity:0; transform:scaleX(1.35); } 9% { opacity:1; transform:none; } 78% { opacity:1; } 100% { opacity:0; transform:translateY(-8px); } }
@@ -339,6 +340,56 @@ body.rescuing #riskEdge { opacity:1; background:radial-gradient(ellipse at cente
 .eqm-ghost .inv-svg { width:100px; height:52px; }
 #equipOverlay.dragging, #equipOverlay.dragging * { cursor:grabbing !important; }
 
+/* ---------- 宝石 (ジェム) を挿す段 (ui/gem.js。装備モーダルの中 = ゲームは止まっている) ----------
+   上 = 挿す所 (装備と機体。点が 3 つ) / 下 = 持っている宝石 / いちばん下 = 選んだ宝石の札 */
+.gm-wrap { display:flex; flex-direction:column; gap:7px; }
+.gm-wrap[hidden] { display:none; }
+.gm-parts { display:flex; flex-wrap:wrap; gap:6px; }
+.gm-chip { flex:1 1 96px; min-width:0; display:flex; flex-direction:column; align-items:center; gap:3px; padding:5px 4px 4px;
+  border:1px solid rgba(185,154,255,.22); border-radius:9px; background:linear-gradient(180deg, rgba(185,154,255,.07), rgba(0,0,0,.25)); }
+.gm-chip.hull { border-color:rgba(125,249,255,.22); background:linear-gradient(180deg, rgba(125,249,255,.06), rgba(0,0,0,.25)); }
+.gm-top { display:flex; align-items:center; gap:3px; max-width:100%; }
+.gm-eq { width:28px; height:17px; flex:none; }
+.gm-top b { font-size:10px; color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.gm-dots { display:flex; gap:4px; }
+.gm-dot { width:28px; height:28px; padding:0; display:grid; place-items:center; cursor:pointer; touch-action:none;
+  border:1px solid transparent; border-radius:8px; background:rgba(0,0,0,.38); transition:border-color .12s, transform .12s, background .12s; }
+.gm-dot.on { cursor:grab; }
+.gm-dot.on:hover { border-color:#b99aff; transform:translateY(-1px); }
+.gm-dot.em:hover { border-color:var(--warn); }
+.gm-dot.lk { cursor:default; opacity:.5; }
+.gm-dot.lifted { opacity:.3; }
+.gm-dot.fit { border-color:#b99aff; box-shadow:0 0 10px rgba(185,154,255,.4); animation:gmFit .8s ease-in-out infinite alternate; }
+.gm-dot.sel { border-color:var(--cyan); background:rgba(125,249,255,.14); animation:gmFit .8s ease-in-out infinite alternate; }
+.gm-dot.over { border-color:#fff; background:rgba(185,154,255,.3); animation:none; }
+@keyframes gmFit { from { transform:translateY(0); } to { transform:translateY(-2px); } }
+.gm-dsvg { width:24px; height:24px; display:block; }
+.gm-dot.on .gm-dsvg { width:26px; height:26px; }
+.gm-need { font-size:9.5px; letter-spacing:.04em; color:var(--mute); }
+.gm-shelf { display:flex; flex-wrap:wrap; gap:5px; padding:6px; min-height:56px;
+  border:1px dashed rgba(185,154,255,.2); border-radius:9px; transition:border-color .12s, background .12s; }
+.gm-shelf.over { border-color:#b99aff; background:rgba(185,154,255,.07); }
+.gm-item { position:relative; width:64px; display:flex; flex-direction:column; align-items:center; padding:3px 2px 2px; cursor:grab; touch-action:none;
+  border:1px solid rgba(255,255,255,.14); border-radius:8px; background:linear-gradient(180deg, #191430, #07080f); transition:border-color .12s, transform .12s; }
+.gm-item:hover { border-color:#b99aff; transform:translateY(-1px); }
+.gm-item.used { opacity:.42; }
+.gm-item.lifted { opacity:.3; }
+.gm-item.sel { border-color:var(--cyan); box-shadow:0 0 12px rgba(125,249,255,.35); }
+.gm-item.fit { border-color:#b99aff; box-shadow:0 0 12px rgba(185,154,255,.4); animation:gmFit .8s ease-in-out infinite alternate; }
+.gm-svg { width:36px; height:36px; display:block; }
+.gm-item b { max-width:100%; font-size:9.5px; line-height:1.2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.gm-item em { position:absolute; right:-3px; top:-6px; font-style:normal; font-size:9.5px; font-weight:700; line-height:1.5; color:#0b0714;
+  background:#b99aff; border-radius:7px; padding:0 4px; font-variant-numeric:tabular-nums; }
+.gm-note { display:flex; align-items:center; justify-content:center; gap:8px; min-height:17px; font-size:11px; }
+.gm-note[hidden] { display:none; }
+.gm-note b { color:#d7c7ff; letter-spacing:.06em; }
+.gm-note small { font-size:10.5px; color:var(--dim); }
+.gm-note em { font-style:normal; font-weight:700; color:#fff; font-variant-numeric:tabular-nums; }
+/* ドラッグ中に指 (カーソル) について来る宝石 */
+.gm-ghost { position:fixed; left:0; top:0; z-index:100; pointer-events:none; margin:-22px 0 0 -22px;
+  filter:drop-shadow(0 6px 10px rgba(0,0,0,.7)) drop-shadow(0 0 8px rgba(185,154,255,.6)); }
+.gm-gsvg { width:44px; height:44px; display:block; }
+
 /* ---------- 積み荷の画面 (ui/cargo-modal.js) ----------
    素材のタイルを「捨てる」のハッチへドラッグ (タップでも) で捨てる。右上の丸で拾わない素材を決める */
 #cargoOverlay { position:absolute; inset:0; z-index:55; display:flex; align-items:center; justify-content:center; background:rgba(0,4,8,.74); -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px); }
@@ -579,6 +630,14 @@ body.rescuing #riskEdge { opacity:1; background:radial-gradient(ellipse at cente
   box-shadow:0 -10px 24px rgba(0,0,0,.5); scrollbar-width:thin; }
 .up-card { display:flex; flex-direction:column; gap:9px; }
 .ud-extra:empty, .ud-whobox:empty, .ud-matbox:empty { display:none; }
+/* 宝石 (ジェム) の点の段: 挿してある宝石を読むだけ (押すと装備画面が開く。ui/gem.js) */
+.ud-gems { display:flex; align-items:center; gap:4px; width:100%; margin-top:1px; padding:3px 6px; cursor:pointer;
+  border:1px solid rgba(185,154,255,.22); border-radius:8px; background:rgba(185,154,255,.05); transition:border-color .12s; }
+.ud-gems:hover { border-color:#b99aff; }
+.ug-ico { width:14px; height:14px; margin-right:2px; opacity:.8; }
+.ug-dot { display:grid; place-items:center; width:22px; height:22px; border-radius:6px; background:rgba(0,0,0,.3); }
+.ug-dot.lk { opacity:.45; }
+.ug-svg { width:19px; height:19px; display:block; }
 .ud-head { display:flex; align-items:center; gap:12px; min-height:64px; }
 .uc-art { position:relative; flex:none; width:96px; height:64px; display:flex; align-items:center; justify-content:center; border-radius:11px;
   border:1px solid rgba(255,255,255,.09); background:radial-gradient(ellipse 70% 62% at 50% 55%, rgba(125,249,255,.17), transparent 75%), linear-gradient(180deg, #0f1b26, #060c12);

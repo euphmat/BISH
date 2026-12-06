@@ -88,7 +88,7 @@ const SUB_GATHER_FAIL = 3;     // 回収係: 山へ続けてこれだけ道が�
 /* ---------- 船 ---------- */
 const SHIP_MAIN = {
   id: 0, body: player, eq: () => state.equip, active: () => true, live: () => state.hp > 0,
-  docked: () => base.docked, work: markWork, drill, blade, guns, bombW: bomb, bots, awk: awkMake(),
+  docked: () => base.docked, work: markWork, drill, blade, guns, bombW: bomb, bots, awk: awkMake(), gem: gemMake(),
 };
 // サブ機 k の動きの状態 (セーブしない)。S = state.subs[k] (持っていなければ null)
 function subMake(k){
@@ -122,7 +122,7 @@ function subMake(k){
     id: k + 1, body: s, eq: () => s.S ? s.S.equip : SUB_NO_EQ, active: () => !!s.S,
     live: () => !!s.S && s.S.hp > 0 && s.mode !== SUB_M.RESCUE && !s.stow, docked: () => s.docked,
     work: () => { s.work = WORK_HOLD; },
-    drill: drillMake(), blade: bladeMake(), guns: gunsMake(), bombW: { cd: 0, reload: 1 }, bots: BOT_SLOTS.map((_, q) => botMake(q)), awk: awkMake(),
+    drill: drillMake(), blade: bladeMake(), guns: gunsMake(), bombW: { cd: 0, reload: 1 }, bots: BOT_SLOTS.map((_, q) => botMake(q)), awk: awkMake(), gem: gemMake(),
   };
   return s;
 }
@@ -813,7 +813,7 @@ function subFindDrop(s, now){
   for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++){
     for (let j = D_.head[cy * DROP_GRID + cx]; j >= 0; j = D_.nx[j]){
       const dx = D_.x[j] - x, dy = D_.y[j] - y, d2 = dx * dx + dy * dy;
-      if (d2 >= R2 || D_.m[j] === DROP_FRAG || state.skip[MATS[D_.m[j]].key] || !subTakes(s, D_.m[j])) continue;   // フラグメントは拾わない (自機だけ)・追いかけている間は優先の素材だけ
+      if (d2 >= R2 || D_.m[j] === DROP_FRAG || dropIsGem(D_.m[j]) || state.skip[MATS[D_.m[j]].key] || !subTakes(s, D_.m[j])) continue;   // フラグメントと宝石は取りに行かない (通りがかりに拾うだけ)・追いかけている間は優先の素材だけ
       if (now - D_.born[j] < DROP_WAIT_MS){ s.young++; continue; }
       if (d2 < bd && !subIgnored(j, now) && navClear(x, y, D_.x[j], D_.y[j])){ bd = d2; best = j; }
     }
@@ -823,7 +823,7 @@ function subFindDrop(s, now){
     const j = D_.act[k];
     if (D_.st[j] !== 1) continue;
     const dx = D_.x[j] - x, dy = D_.y[j] - y, d2 = dx * dx + dy * dy;
-    if (d2 >= R2 || D_.m[j] === DROP_FRAG || state.skip[MATS[D_.m[j]].key] || !subTakes(s, D_.m[j])) continue;
+    if (d2 >= R2 || D_.m[j] === DROP_FRAG || dropIsGem(D_.m[j]) || state.skip[MATS[D_.m[j]].key] || !subTakes(s, D_.m[j])) continue;
     if (now - D_.born[j] < DROP_WAIT_FLY_MS){ s.young++; continue; }
     if (d2 < bd && !subIgnored(j, now) && navClear(x, y, D_.x[j], D_.y[j])){ bd = d2; best = j; }
   }
@@ -864,7 +864,7 @@ function subGatherPick(s, now){
   for (let i = 0; i < DROP_MAX; i++){
     if (D_.st[i] !== 2) continue;
     const m = D_.m[i], x = D_.x[i], y = D_.y[i];
-    if (m === DROP_FRAG || state.skip[MATS[m].key] || now - D_.born[i] < DROP_WAIT_MS || insideBase(x, y) || subIgnored(i, now)) continue;
+    if (m === DROP_FRAG || dropIsGem(m) || state.skip[MATS[m].key] || now - D_.born[i] < DROP_WAIT_MS || insideBase(x, y) || subIgnored(i, now)) continue;
     const gx = w2g(x), gy = w2g(y);
     if (gx < 1 || gy < 1 || gx >= D - 1 || gy >= D - 1 || !navAir(gy * D + gx)) continue;
     const sec = Math.hypot(x - s.x, y - s.y) / SUB_SPEED * (1 + NAV_MUL[gy * D + gx]) / 2;
@@ -913,7 +913,7 @@ function subHelpNear(s){
 function subRescueStart(s, now, keep){
   const S = s.S;
   if (!keep){
-    const pct = DROP_PCT;
+    const pct = dropPct();
     for (const k in S.cargo){
       const n = S.cargo[k], d = Math.min(n, Math.ceil(n * pct / 100));
       if (d <= 0) continue;

@@ -18,6 +18,10 @@ const RESCUE_SEC = 1.6;    // 救難: 耐久が尽きてから宇宙基地に着
 const WRECK_R = 36;        // 残骸を拾える距離 (ワールド単位)
 const BANK_XP_SEC = 1.8;   // 帰還の集計: 経験値を入れ切るまでの秒
 const DROP_PCT = 50;       // 救難: 積み荷のうち落とす割合 (%)
+// 宝石 (封泥晶) の分の倍率 (data/gem.js の gemApply が書き直す。挿していなければ 1)
+let gemLossK = 1;
+// いま救難で落とす割合 (%)
+const dropPct = () => Math.max(0, Math.round(DROP_PCT * gemLossK));
 
 const cargo = { n: 0, fullT: 0 };                                // n = 積み荷の個数 (state.cargo の合計)
 const rescue = { on: false, t: 0, at: -1e9, lost: 0, x: 0, y: 0 };   // 救難の途中か・落とした個数
@@ -130,7 +134,7 @@ function bankFlush(now){
 
 /* ---------- 救難 (耐久切れ) ---------- */
 function startRescue(now){
-  const pct = DROP_PCT;
+  const pct = dropPct();
   let lost = 0, lostXp = 0;
   const mats = {};
   for (const k in state.cargo){
@@ -203,7 +207,7 @@ function riskLevel(){
   return 0;
 }
 // 耐久が尽きたら落とす個数 (HUD の警告)
-function dropCount(){ let n = 0; const p = DROP_PCT; for (const k in state.cargo) n += Math.min(state.cargo[k], Math.ceil(state.cargo[k] * p / 100)); return n; }
+function dropCount(){ let n = 0; const p = dropPct(); for (const k in state.cargo) n += Math.min(state.cargo[k], Math.ceil(state.cargo[k] * p / 100)); return n; }
 
 function updateCargo(dt, now){
   cargo.fullT -= dt;
@@ -212,7 +216,10 @@ function updateCargo(dt, now){
     if (rescue.t <= 0) rescueArrive();
     return;
   }
-  if (!base.docked && state.hp <= 0){ startRescue(now); return; }
+  if (!base.docked && state.hp <= 0){
+    if (gemWard(now)) return;   // 宝石 (古代晶): 1 回の出撃に 1 度だけ、耐久が尽きても耐える (game/gem.js)
+    startRescue(now); return;
+  }
   if (hasWreck()) wreckTouch();
   if (!base.docked) return;
   if (cargo.n){ const s = base.port ? outBank(base.port - 1, now) : bankCargo(now); if (s) showBank(s); }   // 入港したまま積んだ分 (基地の近くの残骸) も集計する

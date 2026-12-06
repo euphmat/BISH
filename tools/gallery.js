@@ -151,6 +151,20 @@
   html += `<div class="card">${svgInline("equip/bot_rex_jaw", "")}<div class="lbl"><code>equip/bot_rex_jaw</code> 下あご</div></div>`;
   html += `</div>`;
 
+  // ---- 宝石 (ジェム。素材を壊すと超低確率で出る。部位ごとに効果がちがう) ----
+  html += `<h2 id="sec-gem">宝石 <small>${GEM_KEYS.length} 種 ・ 素材ごとに 1 種類 ・ 挿す部位 (機首 / 両翼 / ボット / ボム / 機体) で切り方がちがう</small></h2><div class="grid">`;
+  for (const k of GEM_KEYS){
+    const g = GEMS[k];
+    html += `<div class="card"><div class="ico">${svgInline("gem/" + k, "")}</div><div class="lbl"><b>${esc(g.name)}</b> <code>gem/${k}</code>
+      <div class="meta">${esc(GEM_PART_NAME[g.part])} ・ ${esc(g.desc)}<br>${esc(gemInfo(g))} ・ ${g.every.toLocaleString()} 個ごと</div></div></div>`;
+  }
+  html += `</div><div class="grid">`;
+  for (const n of ["ui/gem", "ui/socket", "ui/socket_lock", "gem/bit", "gem/edge", "gem/weight"])
+    html += `<div class="card">${svgInline(n, "")}<div class="lbl"><code>${n}</code></div></div>`;
+  for (const n of Object.keys(SVG_ASSETS).filter(n => n.startsWith("fx/gem_")))
+    html += `<div class="card fx">${svgInline(n, "")}<div class="lbl">宝石の効果 <code>${n}</code></div></div>`;
+  html += `</div>`;
+
   // ---- UI アイコン ----
   const uiNames = Object.keys(SVG_ASSETS).filter(n => n.startsWith("ui/"));
   html += `<h2 id="sec-ui">UI アイコン <small>${uiNames.length} 個</small></h2><div class="grid icons">`;

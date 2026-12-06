@@ -71,9 +71,10 @@ function voltStep(c, e, n, dmg, now){
 }
 
 // s から電気を走らせる。m = 素材 (s はもう壊れていてもよい)
-function voltFire(c, e, s, m, dmg, now){
+/* gm = 宝石 (導銅晶) から呼ばれたとき (data/gem.js の GEMS.copper。走る数と威力の % はこちら。武器の覚醒の効果は乗らない) */
+function voltFire(c, e, s, m, dmg, now, gm){
   if (++voltGen === 0xffffffff){ voltSeen.fill(0); voltGen = 1; }
-  const cap = Math.min(VOLT_MAX, weaponStat(e, "volt")), A = awkOf(e, 1), B = awkOf(e, 2);
+  const cap = Math.min(VOLT_MAX, gm ? gm.volt : weaponStat(e, "volt")), A = gm ? null : awkOf(e, 1), B = gm ? null : awkOf(e, 2);
   let n = voltGather(s, m, 0, cap);
   // 飛び火: 走った先 (遠いものから) のとなりに別の素材のブロックがあれば、そちらの鉱脈へ飛び移る
   let jumpAt = -1, from = s;
@@ -94,13 +95,13 @@ function voltFire(c, e, s, m, dmg, now){
     jumpAt = j0;
   }
   if (!n) return;
-  const live = c.live(), ho = hitOwn, d = Math.max(1, Math.round(dmg * e.voltPct / 100));
+  const live = c.live(), ho = hitOwn, d = Math.max(1, Math.round(dmg * (gm ? gm.pct : e.voltPct) / 100));
   hitOwn = c.id;
   for (let q = 0; q < n; q++){
     const j = voltQ[q];
     voltArcAdd(voltFrom[q], j, q >= jumpAt && jumpAt >= 0, now);
     if (!live || !cellAlive(j)) continue;
-    damageBlock(j, cellDmg(d, j), now, e);
+    damageBlock(j, cellDmg(d, j), now, gm ? gm.popO : e);
     if (B && q < B.max && cellAlive(j)) awkLaterAdd(c, e, cellCX(j), cellCY(j), B.r, awkDmg(d, B.mul), B.delay + q * 0.03, AWK_FX.volt);
   }
   hitOwn = ho;

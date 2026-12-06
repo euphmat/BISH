@@ -33,7 +33,7 @@ const eqmEq = () => { const s = eqmSub(); return s ? s.S.equip : state.equip; };
 // who = 開くときの機体 ("main" で自機・数でサブ機 k。省くと前のまま。そのサブ機を持っていなければ自機)
 function setEquipModal(open, who){
   if (who !== undefined) who = who === "main" ? "main" : String(who);
-  if (open && who !== undefined && who !== eqmWho && equipOpen){ eqmWho = who; eqmPick = null; if (!eqmSub()) eqmWho = "main"; renderEquipModal(); return; }
+  if (open && who !== undefined && who !== eqmWho && equipOpen){ eqmWho = who; eqmPick = null; gemUiReset(); if (!eqmSub()) eqmWho = "main"; renderEquipModal(); return; }
   if (open === equipOpen) return;
   if (who !== undefined) eqmWho = who;
   if (!eqmSub()) eqmWho = "main";
@@ -49,7 +49,7 @@ function setEquipModal(open, who){
   sfx(open ? "eq/open" : "eq/close");
   eqmEl.root.hidden = !open;
   eqmPick = null;
-  if (open){ clearInput(); if (window.mobileStickReset) mobileStickReset(); renderEquipModal(); }
+  if (open){ clearInput(); if (window.mobileStickReset) mobileStickReset(); gemUiReset(); renderEquipModal(); }
   else eqmEndDrag();
   syncUiOpen();
 }
@@ -106,6 +106,7 @@ function renderEquipModal(justSlot){
   eqmEl.stat.innerHTML = p
     ? `掘る力 <b>${fmt(p)}</b><small>/秒</small>${eqmPreview && p !== now ? `<em class="${p > now ? "up" : "down"}">${p > now ? "▲" : "▼"} ${fmt(Math.abs(p - now))}</em>` : ""}`
     : `<span class="none">武器が無いと掘れない</span>`;
+  gemRender();   // 宝石 (ジェム) を挿す段 (ui/gem.js)
 }
 
 // 付け替えを確定する。sound = うまくいったときの音 (付けた: スロットの音 / 外した: eq/detach)
@@ -218,7 +219,7 @@ eqmEl.inv.addEventListener("click", e => {
 eqmEl.who.addEventListener("click", e => {
   const b = e.target.closest("[data-who]");
   if (!b || b.dataset.who === eqmWho || eqmDrag) return;
-  eqmWho = b.dataset.who; eqmPick = null; eqmPreview = null;
+  eqmWho = b.dataset.who; eqmPick = null; eqmPreview = null; gemUiReset();
   sfx("ui/tab", 1, dspSemi(eqmWho === "main" ? 0 : [5, 7, 9, 12][+eqmWho] || 5));
   renderEquipModal();
 });

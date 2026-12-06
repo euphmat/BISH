@@ -62,7 +62,9 @@ const FRAG_COST = 1;            // フラグメント 1 つに使う共鳴 (= �
 //   ユーザーの声「序盤のフラグメントが余りすぎ」: やわらかい地表ではたくさん持ち帰れるので少なく、硬い地中ほど多く。
 //   星全部の素材を持ち帰って出るフラグメント (約 40 万) で、はじまりの星の装備をほぼ全部 3 段階まで進化できる (覚醒・進化の値段 AWAKE_FRAG / FOS_EVO_FRAG と合わせる。check.js の「10. バランス」)
 const FRAG_YIELDS = [1, 3, 4, 4];
-const fragYield = () => FRAG_YIELDS[digLayer()];
+// 宝石 (星核晶) の分の上乗せ (data/gem.js の gemApply が書き直す。挿していなければ 0)
+let gemFragN = 0;
+const fragYield = () => FRAG_YIELDS[digLayer()] + gemFragN;
 const FRAG_CHARGE_MAX = 2400;   // 溜められる共鳴の上限 (削れる 2,400 回分。積載量の最大 1300 の 2 回分ほど)
 /* サブ機の値段 (フラグメント。1 機目から順に。4 機まで。ユーザーの指示。宇宙基地で買う: game/sub.js の subBuy)
    2・3 機目は、はじまりの星で解放できるようにしたとき 10,000 / 30,000 から下げた (ユーザーの指示):
