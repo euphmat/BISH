@@ -96,3 +96,32 @@ defSVG("fx/gem_vine", [0, -4.4, 16, 8.8], () => `<defs>${SV.lin("v", 0, 0, 16, 0
     <path d="M8.4 1.2C9.4 3.6 11.4 3.8 12.2 2.6C12.8 1.6 11.2 0.2 8.4 1.2Z"/>
   </g>
   <circle cx="16" r="1.5" fill="#9ae08a" stroke="#1f5d2a" stroke-width=".35"/>`, { canvas: true });
+
+/* ---------- 宝石を見つけたときの豪華な演出 (ユーザーの指示。game/gem.js の gemBorns・render/gem-fx.js) ----------
+   どれも色を持たない (白〜淡い紫) ので、どの宝石でも使える。キャンバスでは加算合成で重ねる */
+const GFR = [-64, -64, 128, 128];   // 大きく広がるもの (半径 64)
+
+// 放射する光条 (回しながら大きくする)。長短を交互に・根もとは細く
+const gmRay = (a, L, w, r0) => {
+  const t = a * Math.PI / 180, cx = Math.cos(t), cy = Math.sin(t);
+  return `M${nf(cx * L)} ${nf(cy * L)}L${nf(cx * r0 - cy * w)} ${nf(cy * r0 + cx * w)}L${nf(cx * r0 + cy * w)} ${nf(cy * r0 - cx * w)}Z`;
+};
+defSVG("fx/gem_rays", GFR, () => `<defs>
+  ${SV.lin("ry", 0, -62, 0, -6, [[0, "#ffffff", 0], [0.35, "#f1e6ff", 0.85], [1, "#ffffff", 0.95]])}
+  ${SV.radBox("rc", [[0, "#ffffff", 0.9], [0.4, "#e7d8ff", 0.45], [1, "#b99aff", 0]])}</defs>
+  <circle r="26" fill="url(#$rc)"/>
+  <g fill="url(#$ry)">${avRing(16, 0, (x, y, k, a) => `<path d="${gmRay(a, k % 2 ? 36 : 62, k % 2 ? 2.2 : 3.6, 7)}"/>`, 0)}</g>
+  <g fill="#ffffff" opacity=".9">${avRing(4, 0, (x, y, k, a) => `<path d="${gmRay(a, 60, 1.2, 14)}"/>`, 45)}</g>`, { canvas: true, dom: true });
+
+// やわらかい光の球と二重の輪 (光条の下に重ねる)
+defSVG("fx/gem_halo", GFR, () => `<defs>
+  ${SV.radBox("hb", [[0, "#ffffff", 0.95], [0.22, "#f2e8ff", 0.6], [0.52, "#a98fff", 0.28], [1, "#8f7cff", 0]])}</defs>
+  <circle r="62" fill="url(#$hb)"/>
+  <circle r="38" fill="none" stroke="#f4ecff" stroke-width="1.6" opacity=".55"/>
+  <circle r="50" fill="none" stroke="#c9b4ff" stroke-width="1" opacity=".4"/>
+  <g fill="#ffffff">${avRing(12, 44, (x, y, k) => `<circle cx="${nf(x)}" cy="${nf(y)}" r="${1 + (k % 3) * 0.7}" opacity="${0.5 + (k % 2) * 0.4}"/>`, 15)}</g>`, { canvas: true, dom: true });
+
+// 小さなきらめき (四芒星。まわりで点滅させる)
+defSVG("fx/gem_twinkle", [-10, -10, 20, 20], () => `<defs>${SV.radBox("tw", [[0, "#ffffff", 0.9], [1, "#ffffff", 0]])}</defs>
+  <circle r="4.4" fill="url(#$tw)"/>
+  <path d="M0 -9.6L1.5 -1.5L9.6 0L1.5 1.5L0 9.6L-1.5 1.5L-9.6 0L-1.5 -1.5Z" fill="#ffffff"/>`, { canvas: true, dom: true });

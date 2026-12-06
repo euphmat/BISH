@@ -73,6 +73,50 @@ body.rescuing #riskEdge { opacity:1; background:radial-gradient(ellipse at cente
 
 .ui-ico { width:15px; height:15px; flex:none; }
 
+/* ---------- 宝石を手に入れたときの札 (ui/gem.js。ユーザーの指示: 豪華な演出) ----------
+   光条が回り、宝石が大きく飛び出して、名前・部位・解説・数字が開く。3 秒で消える (動きは CSS だけ・あとに残らない) */
+#gemGet { position:absolute; left:0; right:0; top:23%; z-index:5; pointer-events:none; display:flex; justify-content:center; }
+.gg-card {
+  --gc:#b99aff; position:relative; width:max-content; max-width:min(420px, 84vw); padding:14px 30px 13px;
+  display:grid; grid-template-columns:auto 1fr; grid-template-areas:"art tag" "art name" "art meta" "art info";
+  column-gap:16px; row-gap:1px; align-items:center; opacity:0; color:#fff; isolation:isolate;
+  background:radial-gradient(120% 140% at 18% 50%, rgba(80,54,140,.5), rgba(6,10,20,.9) 70%);
+  border:1.5px solid transparent;
+  border-image:linear-gradient(100deg, transparent, var(--gc) 20% 80%, transparent) 1;
+  box-shadow:0 0 44px rgba(185,154,255,.28), 0 10px 30px rgba(0,0,0,.55);
+}
+.gg-card.a { animation:ggIn 3s cubic-bezier(.2,.8,.3,1) forwards; }
+.gg-card.b { animation:ggIn2 3s cubic-bezier(.2,.8,.3,1) forwards; }
+/* 後ろの光条 (宝石の裏で回る) */
+/* 宝石の絵 (左 30px・上 14px・76px 四角) の中心に重ねる (回すので transform は動きだけに使う) */
+.gg-rays { position:absolute; left:-7px; top:-23px; width:150px; height:150px; z-index:-1; opacity:0; }
+.gg-card.a .gg-rays { animation:ggRay 3s cubic-bezier(.2,.8,.3,1) forwards; }
+.gg-card.b .gg-rays { animation:ggRay2 3s cubic-bezier(.2,.8,.3,1) forwards; }
+.gg-rsvg { width:100%; height:100%; display:block; filter:drop-shadow(0 0 10px rgba(185,154,255,.7)); }
+.gg-art { grid-area:art; width:76px; height:76px; display:block; }
+.gg-card.a .gg-art { animation:ggArt 3s cubic-bezier(.18,1.5,.4,1) forwards; }
+.gg-card.b .gg-art { animation:ggArt2 3s cubic-bezier(.18,1.5,.4,1) forwards; }
+.gg-svg { width:100%; height:100%; display:block; filter:drop-shadow(0 0 14px rgba(230,216,255,.85)); }
+.gg-tag { grid-area:tag; font-size:11px; font-weight:800; letter-spacing:.34em; color:var(--gc); text-shadow:0 0 10px rgba(185,154,255,.8); }
+.gg-name { grid-area:name; font-size:27px; font-weight:900; letter-spacing:.06em; white-space:nowrap; text-shadow:0 0 18px rgba(185,154,255,.75), 0 2px 4px #000; }
+.gg-meta { grid-area:meta; display:flex; align-items:center; gap:8px; min-width:0; }
+.gg-part { font-size:11px; font-weight:800; font-style:normal; padding:2px 7px; border-radius:3px; color:#1a1030; background:var(--gc); }
+.gg-desc { font-size:13px; color:#d7cdf2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.gg-info { grid-area:info; font-size:14px; font-weight:800; color:#ffd60a; font-variant-numeric:tabular-nums; text-shadow:0 1px 3px #000; }
+/* 「演出を控えめにする」: 光条を出さず、出入りだけ */
+.gg-card.low .gg-rays { display:none; }
+@keyframes ggIn { 0% { opacity:0; transform:translateY(10px) scale(.94); } 7% { opacity:1; transform:none; } 80% { opacity:1; } 100% { opacity:0; transform:translateY(-10px); } }
+@keyframes ggIn2 { 0% { opacity:0; transform:translateY(10px) scale(.94); } 7% { opacity:1; transform:none; } 80% { opacity:1; } 100% { opacity:0; transform:translateY(-10px); } }
+@keyframes ggRay { 0% { opacity:0; transform:rotate(-40deg) scale(.4); } 10% { opacity:.95; } 100% { opacity:0; transform:rotate(90deg) scale(1.1); } }
+@keyframes ggRay2 { 0% { opacity:0; transform:rotate(-40deg) scale(.4); } 10% { opacity:.95; } 100% { opacity:0; transform:rotate(90deg) scale(1.1); } }
+@keyframes ggArt { 0% { opacity:0; transform:scale(.3) rotate(-18deg); } 16% { opacity:1; transform:scale(1.12) rotate(4deg); } 30% { transform:none; } 86% { opacity:1; } 100% { opacity:0; } }
+@keyframes ggArt2 { 0% { opacity:0; transform:scale(.3) rotate(-18deg); } 16% { opacity:1; transform:scale(1.12) rotate(4deg); } 30% { transform:none; } 86% { opacity:1; } 100% { opacity:0; } }
+@media (prefers-reduced-motion:reduce) {
+  .gg-card.a, .gg-card.b { animation-duration:3s; animation-name:ggIn; }
+  .gg-card .gg-rays, .gg-card .gg-art { animation:none; }
+  .gg-card .gg-rays { display:none; } .gg-card .gg-art { opacity:1; }
+}
+
 /* ---------- 帰還の集計 (入港したとき。ui/bank.js) ----------
    積み荷の合計・経験値 (1 行) → 素材ごとの数 (アイコンが自機から飛んで来る) → 次の強化までのバー。数秒で消える
    場所は画面の下半分 (自機より下): 大水晶の表示板 (削れる数) はいつも自機より上なので、隠さない */
@@ -972,6 +1016,38 @@ svg.unk { filter:brightness(0) drop-shadow(0 0 1.4px rgba(199,155,255,.95)); }
 .mt-tile.unk { border-style:dashed; border-color:rgba(255,255,255,.12); background:linear-gradient(180deg, #0b131b, #05090d); }
 .mt-tile.unk .mt-ico { filter:brightness(0) drop-shadow(0 0 1px rgba(125,249,255,.35)); opacity:.6; }
 .mt-tile.unk .mt-name, .mt-tile.unk .mt-n { color:var(--mute); }
+
+/* 素材の画面のタブ (素材 | 宝石。ユーザーの指示: 右上の素材ボタンから宝石の一覧も) */
+.mtm-tabs { display:flex; gap:6px; }
+.mtm-tab {
+  flex:1 1 0; display:flex; align-items:center; justify-content:center; gap:6px; padding:7px 4px; border-radius:7px;
+  font-size:12px; font-weight:800; letter-spacing:.14em; color:var(--mute); cursor:pointer;
+  border:1px solid rgba(255,255,255,.1); background:linear-gradient(180deg, #0c151d, #060b10);
+}
+.mtm-tab:hover { color:#dfeaf3; border-color:rgba(125,249,255,.3); }
+.mtm-tab.on { color:#06121a; background:linear-gradient(180deg, #a8f3ff, #5fd8ea); border-color:#7df9ff; }
+.mtm-tsvg { width:16px; height:16px; display:block; }
+.mtm-tab.on .mtm-tsvg { filter:brightness(0) saturate(0); }
+
+/* 宝石の一覧 (素材の画面の「宝石」のタブ)。絵・名前・解説・数字と、持っている数 / 挿してある数 */
+.gt-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(128px, 1fr)); gap:6px; }
+.gt-tile {
+  --mc:#b99aff; position:relative; display:grid; grid-template-columns:auto 1fr; grid-template-areas:"art name" "art desc" "art info";
+  column-gap:8px; row-gap:0; align-items:center; padding:7px 8px; border-radius:8px;
+  border:1px solid color-mix(in srgb, var(--mc) 40%, rgba(255,255,255,.06));
+  background:radial-gradient(circle at 16% 50%, color-mix(in srgb, var(--mc) 26%, transparent), transparent 64%), linear-gradient(180deg, #0e1923, #060b10);
+}
+.gt-art { grid-area:art; width:40px; height:40px; }
+.gt-svg { width:100%; height:100%; display:block; filter:drop-shadow(0 3px 4px rgba(0,0,0,.6)); }
+.gt-name { grid-area:name; font-size:12px; font-weight:800; letter-spacing:.04em; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.gt-desc { grid-area:desc; font-size:10px; color:#bfc9e0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.gt-info { grid-area:info; font-size:10.5px; font-style:normal; font-weight:800; color:#ffd98a; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.gt-n { position:absolute; top:4px; right:6px; font-size:11px; font-weight:800; color:#e6d8ff; font-variant-numeric:tabular-nums; }
+.gt-in { position:absolute; bottom:4px; right:5px; display:flex; align-items:center; gap:1px; font-size:9.5px; font-weight:800; color:#b99aff; font-variant-numeric:tabular-nums; }
+.gt-isvg { width:11px; height:11px; display:block; }
+.gt-tile.unk { grid-template-areas:"art name"; border-style:dashed; border-color:rgba(255,255,255,.12); background:linear-gradient(180deg, #0b131b, #05090d); }
+.gt-tile.unk .gt-svg { filter:brightness(0) drop-shadow(0 0 1px rgba(185,154,255,.4)); opacity:.6; }
+.gt-tile.unk .gt-name { color:var(--mute); }
 
 /* ---------- 化石の図鑑 (ui/museum.js。中身は data/fossil.js) ---------- */
 #museumOverlay { position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.72); z-index:60; }

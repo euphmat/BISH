@@ -332,6 +332,7 @@ function draw(now){
   drawHitFx(now);     // 砕けたブロックの光 (game/hitstop.js)
   drawFx(now);
   drawFossilFx(now);  // 化石の部位を見つけた所に浮かぶ骨 (render/museum.js)
+  drawGemBorn(now);   // 宝石を見つけたときの豪華な演出 (render/gem-fx.js)
   drawCrystalGlint(now);   // 大水晶を削る接点の光 (render/crystal-fx.js)
   if (player.boosting && !state.fxLow) drawSpeedLines(now);
   drawDmgPops(now);   // 与ダメージの数字 (render/dmg-pop.js)

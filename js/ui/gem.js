@@ -245,3 +245,22 @@ $("tabBody").addEventListener("click", e => {
   const o = b.dataset.gown, k = o === GEM_HULL ? 0 : onSub(o);
   setEquipModal(true, o === GEM_HULL ? undefined : k ? k - 1 : "main");
 });
+
+/* ---------- 宝石を手に入れたときの札 (ユーザーの指示: 豪華な演出) ----------
+   画面のまん中あたりに 3 秒ほど出て消える。光条が回り、宝石が大きく飛び出し、名前・部位・解説・数字が並ぶ。
+   動きは CSS だけ (節目の知らせと同じ a / b のクラスの入れ替えで、出すたびにはじめから動かす)。
+   タイマーも毎フレームの JS も無く、終わると何も残らない。キャンバスの光は render/gem-fx.js の drawGemBorn */
+const ggEl = { card: $("ggCard"), rays: $("ggRays"), art: $("ggArt"), name: $("ggName"), part: $("ggPart"),
+               desc: $("ggDesc"), info: $("ggInfo"), alt: false, last: "", n: 0 };
+function gemGetCard(g, n){
+  const E = ggEl;
+  if (!E.card) return;
+  E.alt = !E.alt; E.last = g.key; E.n++;
+  setHTML(E.art, svgUse("gem/" + g.key, "gg-svg"));
+  if (!E.rays.firstChild) setHTML(E.rays, svgUse("fx/gem_rays", "gg-rsvg"));
+  setText(E.name, g.name);
+  setText(E.part, GEM_PART_NAME[g.part]);
+  setText(E.desc, g.desc);
+  setText(E.info, n > 1 ? `${gemInfo(g)} ×${n}` : gemInfo(g));
+  E.card.className = `gg-card ${E.alt ? "a" : "b"}${state.fxLow ? " low" : ""}`;
+}

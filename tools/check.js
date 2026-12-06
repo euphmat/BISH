@@ -269,6 +269,7 @@ function boot(){
     golemFuns, GOLEM_FUN_MAX, GOLEM_FUN_MS, GOLEM_FIST_MS, golemShockHit, golemEvoMeter, golemIconKey,
     GEM_ICONS, GEMS, GEM_KEYS, GEM_N, GEM_SOCKETS, GEM_AWAKE_AT, GEM_HULL_LV, GEM_HULL, GEM_JITTER, GEM_PART_NAME, GEM_PARTS, gemOf, gemsOfPart, gemInfo, gemHave, gemSocket, gemSlots, gemSlotNeed, gemFits, gemUsed, gemFree, gemOwnedKeys, gemPut, gemTake, gemFreeSlot, gemApply, gemLoad,
     gem, gemNeed, gemRoll, gemGot, gemClear, updateGem, gemShots, GEM_SHOT_MAX, gemFx, gemArcs, GEM_FX, GEM_FX_ART, gemWard, gemBombCount, gemAny: () => gemAnyOn, gemEvery: () => gemEveryK, gemMag: () => gemMagK, drawGem, gemSockRow, gemRender, gemOwnerList, gemUiReset, spawnGemDrop, DROP_GEM, dropIsGem, dropPct,
+    gemBorns, gemBornAdd, GEM_BORN_MAX, GEM_BORN_MS, drawGemBorn, gemGetCard, ggEl, renderMatsModal, get matsTab(){ return matsTab; },
     GATE_COST, GATE_NAMES, GATE_N, GATE_EX, GATE_EY, GATE_IN, GATE_OUT, gate, gateBuild, gateBuilt, gateOn, gateLocked, updateGates, gateWarp, drawGates, PLANET_BYTES };})()`,
     context, { filename: "bish-bundle.js" });
   let t = 0;
@@ -726,6 +727,8 @@ head("5. 抜け (素材・装備・コードで使っている名前)");
     if (G.GEM_FX_ART.length !== gfx.length || gfx.some((f, i) => G.GEM_FX[f] !== i)) missing.push(`宝石の効果の絵の表 GEM_FX_ART (${G.GEM_FX_ART.length} 個) と GEM_FX (${gfx.length} 個) の番号`);
     G.GEM_FX_ART.forEach((a, i) => { if (!G.SVG_ASSETS[a[0]] || !(a[1] > 0)) missing.push(`宝石の効果「${gfx[i]}」の絵 ${a[0]} (js/svg/gem-fx.js)`); });
     for (const n of ["ui/gem", "ui/socket", "ui/socket_lock", "gem/bit", "gem/edge", "gem/weight"]) if (!G.SVG_ASSETS[n]) missing.push(`宝石の絵 ${n} (js/svg/gems.js)`);
+    // 手に入れたときの豪華な演出の絵 (キャンバスと、画面のまん中の札の両方で使う)
+    for (const n of ["fx/gem_rays", "fx/gem_halo", "fx/gem_twinkle"]) if (!G.SVG_ASSETS[n]) missing.push(`宝石を見つけた演出の絵 ${n} (js/svg/gem-fx.js)`);
   }
   if (missing.length) missing.forEach(m => ng("無い: " + m));
   else ok(`覚醒の段の絵とバッジのアイコン ${tierN} 枚 (覚醒 ${G.AWAKE_TIERS.join("・")} の 3 段)・攻撃の追加効果の絵 ${G.AWK_FX_ART.length} 種・効果の小さな解説 ${descN} 文がそろっている`),
@@ -3049,6 +3052,61 @@ if (!QUICK){
         && G2.gemSocket("bomb_soil")[0] === "soil" && G2.gemSocket("bomb_soil")[1] === "",
         "持っている宝石と挿してあるソケットは保存して読み込んでも残る (部位の合わない宝石は外れる)");
     }
+    /* h. 手に入れたときの豪華な演出 (ユーザーの指示) と、素材の画面の宝石の一覧 (ユーザーの指示: 右上の素材ボタンから) */
+    {
+      S.gems = {}; S.socket = {}; S.gemDig = {}; G.gemLoad(); G.gemClear(); G.dropsClear();
+      leaveBase();
+      // 出た瞬間: 演出のリングに入り、キャンバスに描ける (光の球・光条・きらめき・輪・大きな宝石)
+      const bn0 = G.gem.born;
+      S.gemDig.soil = Math.ceil(G.gemNeed(G.GEMS.soil) * (1 + G.GEM_JITTER)) - 1;   // (次の 1 個で必ず出る所まで掘った)
+      G.gemRoll(G.MAT_ID.soil, p.x + 40, p.y, B.now());
+      const born = G.gem.born > bn0, at = G.gemBorns.at[(G.gemBorns.head - 1 + G.GEM_BORN_MAX) % G.GEM_BORN_MAX];
+      let drew = 0;
+      for (const t of [0, 120, 600, 1200]){ const c = B.calls.n; G.draw(at + t); drew += B.calls.n - c; }
+      const d1 = B.calls.n; G.drawGemBorn(at + 300); const only = B.calls.n - d1;   // 演出だけの描画命令
+      check(born && only > 12 && drew > only && !B.calls.bad.length && G.GEM_BORN_MAX >= 2,
+        `宝石が出ると豪華な演出 (光の球・回る光条・きらめき・走る輪・大きな宝石で 描画命令 ${only} 回・NaN なし)`);
+      // 「演出を控えめにする」では光条ときらめきを出さない (軽くなる・落ちない)
+      S.fxLow = true;
+      const l0 = B.calls.n; G.drawGemBorn(at + 300); const lowN = B.calls.n - l0;
+      S.fxLow = false;
+      check(lowN > 0 && lowN < only && !B.calls.bad.length, `「演出を控えめにする」では光の球と輪だけ (描画命令 ${only} → ${lowN} 回)`);
+      // 拾った瞬間: 画面のまん中の札 (名前・部位・解説・数字)
+      G.dropsClear();
+      const n0 = G.ggEl.n;
+      G.gemGot(G.GEMS.coral.i, 1, p.x, p.y, B.now());
+      const card = G.ggEl.card, nm = B.els.ggName, pt = B.els.ggPart, art = B.els.ggArt._html || "";
+      check(G.ggEl.n === n0 + 1 && G.ggEl.last === "coral" && nm._text === G.GEMS.coral.name && pt._text === G.GEM_PART_NAME.wing
+        && art.includes("#s_gem_coral") && /\bgg-card (a|b)\b/.test(card.className || ""),
+        `宝石を手に入れると画面のまん中に札 (絵・名前「${G.GEMS.coral.name}」・部位・解説・数字。3 秒で消える)`);
+      // 素材の画面: 持っていない間は宝石のタブを出さない
+      S.gems = {}; S.socket = {}; G.gemLoad();
+      G.setMatsModal(true);
+      const tabOff = B.els.mtmTabs.hidden;
+      S.gems = { coral: 2, soil: 1 }; G.gemLoad();
+      G.renderMatsModal();
+      const bodyMat = B.els.mtmBody._html || "", tabOn = !B.els.mtmTabs.hidden;
+      // 宝石のタブへ
+      B.fire("mtmTabs", "click", { target: fakeEl("[data-mtab]", { mtab: "gem" }) });
+      const bodyGem = B.els.mtmBody._html || "";
+      const seen = G.GEM_KEYS.filter(k => bodyGem.includes("#s_gem_" + k)).length;
+      check(tabOff && tabOn && bodyMat.includes("#s_mat_soil") && G.matsTab === "gem" && seen === G.GEM_KEYS.length
+        && bodyGem.includes(G.GEMS.coral.name) && bodyGem.includes("×2") && bodyGem.includes("？？？")
+        && G.GEM_PARTS.every(q => bodyGem.includes(G.GEM_PART_NAME[q])),
+        `素材の画面の「宝石」のタブ: 手に入れた宝石は 絵・名前・解説・数字と持っている数、ほかは影と？？？ (${G.GEM_KEYS.length} 種・部位ごとに ${G.GEM_PARTS.length} 段)`);
+      // 挿してある数も出る。素材のタブへ戻せる
+      S.owned.boom_coral = true; S.wlv.boom_coral = G.weaponMaxLv(G.EQUIPS.boom_coral); G.gemApply();
+      const put = G.gemPut("coral", "boom_coral", 0);
+      G.renderMatsModal();
+      const used = (B.els.mtmBody._html || "").includes("#s_ui_socket");
+      B.fire("mtmTabs", "click", { target: fakeEl("[data-mtab]", { mtab: "mat" }) });
+      const back = G.matsTab === "mat" && (B.els.mtmBody._html || "").includes("#s_mat_soil");
+      G.setMatsModal(false);
+      check(put && used && back, "挿してある宝石には印が付く ・ タブで素材の一覧に戻れる");
+      delete S.owned.boom_coral; delete S.wlv.boom_coral;
+      S.gems = {}; S.socket = {}; G.gemLoad(); G.gemClear(); G.dropsClear();
+    }
+
     for (const q in store) delete store[q];
     Object.assign(store, snap);   // (このあとの点検は、ここまでのセーブのまま)
     audio.media = media0; audio.els = els0;

@@ -5,6 +5,9 @@
    数字はすべて data/gem.js の GEMS。絵は js/svg/gems.js・js/svg/gem-fx.js、描画は js/render/gem-fx.js、挿す画面は js/ui/gem.js
    - **手に入り方** (gemRoll。game/drill.js の breakBlock から): その素材を every 個 (虹光晶で短く) 掘るごとに必ず 1 つ出る。
      出る所だけ乱数でばらす (GEM_JITTER) ので、遊んでいる体感は「超低確率でふいに出た」。落とし物として飛び散る (game/drops.js の spawnGemDrop)
+   - **豪華な演出** (ユーザーの指示): 出た瞬間は 光の球・回る光条・きらめき・走る輪と、大きな宝石がゆっくり昇る (gemBorns → render/gem-fx.js の drawGemBorn)。
+     強い手ごたえ (hitPunch) と画面の揺れ・素材の色のかけら・音を 3 つ重ねる。拾うと 画面のまん中に札 (ui/gem.js の gemGetCard)。
+     手に入れた宝石の一覧は 素材の画面の「宝石」のタブ (ui/mats-modal.js)
    - **効果** は 5 つの部位ごと: 機首・両翼 = 挿した武器に別の得意技を足す / ボット = そのボットに / ボム = 爆発に / 機体 = 船そのものに。
      威力はどれも「挿した装備の威力 × pct %」(機体は その船のいちばん強い武器)。整数 1 以上 (ダメージのきまり)
    - 当てるのは gemCut / gemBlast だけ (装甲・地圧・凍ったブロックは cellDmg がみる)。耐久が尽きた船は当てない。
@@ -33,9 +36,14 @@ function gemRoll(m, x, y, now){
   state.gemDig[mat.key] = 0;
   spawnGemDrop(x, y, g.i, now);   // game/drops.js (拾うと state.gems へ)
   gem.rolled++;
+  gemBornAdd(0, x, y, g.i, now);  // 豪華な演出 (ユーザーの指示。光の柱・光条・輪・大きな宝石: render/gem-fx.js)
   gemFxAdd(GEM_FX.shine, x, y, 26, now, 620);
-  hitPunch(x, y, 0.5);            // 手ごたえ (はじめての素材と同じくらい: game/hitstop.js)
-  sfxAt("discover", x, y, 0.8, 1.18);
+  if (!state.fxLow) for (let q = 0; q < 3; q++) spawnSparks(x, y, m, now, q * 2.094);   // 素材の色のかけらが全方向へ (render/fx.js)
+  hitPunch(x, y, 1.6);            // 強い手ごたえ (スローの余韻。game/hitstop.js。上限は HITSTOP_SHARE で守られる)
+  hitShake(x, y, 0.5, now);
+  sfxAt("crystal/chip", x, y, 0.9, 1.3);
+  sfxAt("discover", x, y, 0.9, 1.18, 0.07);
+  sfxAt("charged", x, y, 0.55, 1.12, 0.16);
 }
 
 /* 宝石を拾った (game/drops.js の dropColAdd から。積み荷ではなく持ち物 state.gems へ・積載量を使わない) */
@@ -45,10 +53,13 @@ function gemGot(gi, n, x, y, now){
   state.gems[g.key] = gemHave(g.key) + n;
   gem.got += n;
   panelDirty = true;
+  gemBornAdd(1, x, y, g.i, now);   // 自機に吸い込まれた所で光がはじける (render/gem-fx.js)
   gemFxAdd(GEM_FX.shine, x, y, 30, now, 700);
-  showCallout("gem", "gem", g.name, n > 1 ? n : 0);   // ui/callout.js
+  if (typeof gemGetCard === "function") gemGetCard(g, n);   // 画面のまん中の札 (ui/gem.js。節目の知らせより豪華)
+  hitPunch(x, y, 0.9);
   sfx("pickup_rare", 1, 1.3);
-  sfx("discover", 0.75, 1.25, 0, 0.09);
+  sfx("awaken", 0.5, 1.15, 0, 0.06);
+  sfx("discover", 0.75, 1.25, 0, 0.14);
   return n;
 }
 
@@ -69,12 +80,22 @@ const gemFx = { x: new Float32Array(GEM_FX_MAX), y: new Float32Array(GEM_FX_MAX)
 const gemArcs = { x0: new Float32Array(GEM_ARC_MAX), y0: new Float32Array(GEM_ARC_MAX), x1: new Float32Array(GEM_ARC_MAX), y1: new Float32Array(GEM_ARC_MAX),
                   at: new Float64Array(GEM_ARC_MAX).fill(-1e9), typ: new Uint8Array(GEM_ARC_MAX), head: 0, last: -1e9 };
 const GEM_ARC_MS = 260;
+/* 宝石を見つけたときの豪華な演出 (ユーザーの指示)。kind 0 = ブロックから出た / 1 = 拾った。
+   描くのは render/gem-fx.js の drawGemBorn。数が少ないので小さなリングで足りる (同時に 4 つまで) */
+const GEM_BORN_MAX = 4, GEM_BORN_MS = 1500;
+const gemBorns = { x: new Float32Array(GEM_BORN_MAX), y: new Float32Array(GEM_BORN_MAX), at: new Float64Array(GEM_BORN_MAX).fill(-1e9),
+                   gi: new Uint8Array(GEM_BORN_MAX), kind: new Uint8Array(GEM_BORN_MAX), head: 0, last: -1e9 };
+function gemBornAdd(kind, x, y, gi, now){
+  const B = gemBorns, i = B.head++ % GEM_BORN_MAX;
+  B.x[i] = x; B.y[i] = y; B.at[i] = now; B.gi[i] = gi; B.kind[i] = kind; B.last = now;
+  gem.born++;
+}
 /* 見た目の番号 (render/gem-fx.js の GEM_FX_ART と同じ並び)。もとの装備と同じ絵は使い回す */
 const GEM_FX = { shine: 0, drop: 1, splash: 2, ice: 3, beam: 4, grain: 5, puff: 6, coral: 7, snow: 8, snowpop: 9,
                  bolt: 10, bite: 11, ghost: 12, seed: 13, pop: 14, flame: 15, crush: 16, heal: 17, ward: 18 };
 const gemHitO = { contactX: 0, contactY: 0, contactMat: 0, contactI: -1 };   // cutCircle が書く接点
 // 点検用の数 (check.js。fired = 宝石ごとに効果が出た数)
-const gem = { rolled: 0, got: 0, hits: 0, shots: 0, blasts: 0, vineOn: 0, vineT: 0, ward: 1, wards: 0, sndAt: -1e9, fired: new Uint32Array(GEM_N) };
+const gem = { rolled: 0, got: 0, born: 0, hits: 0, shots: 0, blasts: 0, vineOn: 0, vineT: 0, ward: 1, wards: 0, sndAt: -1e9, fired: new Uint32Array(GEM_N) };
 const gemFired = g => { gem.fired[g.i]++; };
 // 船ごとの時計 (game/sub.js の船が持つ c.gem)
 const GQ = { water: 0, beam: 1, volt: 2, sand: 3, coral: 4, snow: 5, flame: 6, ram: 7, bit: 8, edge: 9, weight: 10, spin: 11 };
@@ -85,6 +106,7 @@ const gemBotMake = () => new Float64Array(3);
 
 function gemClear(){
   gemShots.live.fill(0); gemShots.n = 0;
+  gemBorns.at.fill(-1e9); gemBorns.last = -1e9;
   gem.vineOn = gem.vineT = 0; gem.ward = 1;
   for (const c of SHIPS){ c.gem.fill(0); for (const b of c.bots) b.gm.fill(0); }
 }

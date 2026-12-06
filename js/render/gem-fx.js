@@ -150,3 +150,79 @@ function drawGemParts(now){
   }
   uaEnd();
 }
+
+/* ---------- 宝石を見つけたときの豪華な演出 (ユーザーの指示。game/gem.js の gemBorns) ----------
+   kind 0 = ブロックから出た: 光の球がはじけ、光条が回りながら広がり、輪が 2 つ走り、
+            大きな宝石がゆっくり昇って消える (あとには飛び散った宝石そのものが残る)
+   kind 1 = 自機に吸い込まれた: 同じ絵を小さく・短く (画面のまん中の札は ui/gem.js)
+   絵は 3 枚 (光の球・光条・きらめき) と宝石のアイコンだけ。はじめて出たときに焼き、毎フレームは drawImage だけ。
+   「演出を控えめにする」(state.fxLow) では 光の球と輪だけにする */
+const gemBornArt = { halo: null, rays: null, tw: null, icon: new Array(GEM_N).fill(null) };
+const GEM_BORN_TW = 7;   // まわりのきらめきの数
+
+function drawGemBorn(now){
+  const B = gemBorns;
+  if (now - B.last >= GEM_BORN_MS) return;
+  const low = !!state.fxLow, z = Math.max(zoom, SHIP_MIN_ZOOM * 0.8);
+  for (let k = 0; k < GEM_BORN_MAX; k++){
+    const age = (now - B.at[k]) / GEM_BORN_MS;
+    if (age < 0 || age >= 1) continue;
+    const x = toScreenX(B.x[k]), y = toScreenY(B.y[k]);
+    if (x < -260 || y < -260 || x > CW + 260 || y > CH + 260) continue;
+    const big = B.kind[k] === 0, R = (big ? 86 : 52) * z;
+    const ease = 1 - Math.pow(1 - age, 3), fade = 1 - age * age, pop = Math.min(1, age * 9);
+    ctx.globalCompositeOperation = "lighter";
+    // 光の球 (はじめはまぶしく、すぼまりながら消える)
+    if (!gemBornArt.halo) gemBornArt.halo = svgBake("fx/gem_halo", 2.2);
+    ctx.globalAlpha = fade * (big ? 0.95 : 0.7);
+    uaXf(x, y, 0);
+    uaImg(gemBornArt.halo, 0, 0, R * (0.3 + ease * 0.75) / 62);
+    // 光条 (回りながら広がる)
+    if (!low){
+      if (!gemBornArt.rays) gemBornArt.rays = svgBake("fx/gem_rays", 2.2);
+      ctx.globalAlpha = pop * (1 - ease) * (big ? 1 : 0.8);
+      uaXf(x, y, (big ? 1 : -1) * age * 1.3);
+      uaImg(gemBornArt.rays, 0, 0, R * (0.35 + ease * 1.05) / 62);
+    }
+    uaEnd();
+    // まわりのきらめき (角度は番号から決める = 乱数も配列も使わない)
+    if (!low){
+      if (!gemBornArt.tw) gemBornArt.tw = svgBake("fx/gem_twinkle", 4);
+      for (let q = 0; q < GEM_BORN_TW; q++){
+        const a = (k * 1.7 + q * 2.693), d = R * (0.45 + ease * 0.95) * (0.7 + (q % 3) * 0.18);
+        const tw = Math.max(0, Math.sin(age * Math.PI) * (0.55 + 0.45 * Math.sin(now / 90 + q * 2.1)));
+        if (tw <= 0.05) continue;
+        ctx.globalAlpha = tw * fade;
+        uaXf(x + Math.cos(a) * d, y + Math.sin(a) * d, a);
+        uaImg(gemBornArt.tw, 0, 0, z * (big ? 1.5 : 1) * (0.9 + (q % 2) * 0.5));
+      }
+      uaEnd();
+    }
+    ctx.globalCompositeOperation = "source-over";
+    // 走る輪 (2 本目は少し遅れて)
+    for (let q = 0; q < (big ? 2 : 1); q++){
+      const t = (age - q * 0.16) / (1 - q * 0.16);
+      if (t <= 0 || t >= 1) continue;
+      const e = 1 - Math.pow(1 - t, 3);
+      ctx.strokeStyle = q ? `rgba(255,255,255,${(0.5 * (1 - t)).toFixed(3)})` : `rgba(185,154,255,${(0.75 * (1 - t)).toFixed(3)})`;
+      ctx.lineWidth = (q ? 1.6 : 2.6) * (1 - t) + 0.5;
+      ctx.beginPath(); ctx.arc(x, y, Math.max(3, R * (0.25 + e * 1.35)), 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.lineWidth = 1;
+    // 大きな宝石 (出た時だけ。ゆっくり昇って、回って、消える)
+    if (big){
+      const gi = B.gi[k], key = GEM_KEYS[gi];
+      const A = gemBornArt.icon[gi] || (gemBornArt.icon[gi] = svgBake("gem/" + key, 3.5));
+      if (A && A.ready){
+        // 絵は 48x48 (左上が原点) なので、中心に置くために半分ずらす。半径はブロック 2 つぶん → 1 つぶん
+        const rad = z * (26 - 14 * ease), sc = rad / 24, rise = -R * 0.5 * ease;
+        ctx.globalAlpha = Math.min(1, pop * 1.2) * (age < 0.6 ? 1 : 1 - (age - 0.6) / 0.4);
+        uaXf(x, y + rise, Math.sin(age * 3.4) * 0.22);
+        uaImg(A, -24 * sc, -24 * sc, sc);
+        uaEnd();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+  ctx.globalAlpha = 1;
+}

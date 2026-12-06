@@ -24,6 +24,18 @@
     <!-- 危ないときの画面の縁の光 / 節目の知らせ (そろそろ帰還・満載) / 帰還の集計 / 救難 (ui/hud.js・ui/bank.js) -->
     <div id="riskEdge" aria-hidden="true"></div>
     <div id="callout" aria-live="polite"><div class="co-card" id="coCard"><span class="co-ico" id="coIco"></span><b class="co-t" id="coText"></b><span class="co-n" id="coNum"></span></div></div>
+
+  <!-- 宝石を手に入れたときの札 (ui/gem.js。豪華な演出: 光条が回り、宝石が大きく出る) -->
+  <div id="gemGet" aria-live="polite">
+    <div class="gg-card" id="ggCard">
+      <span class="gg-rays" id="ggRays"></span>
+      <span class="gg-art" id="ggArt"></span>
+      <span class="gg-tag">宝石</span>
+      <b class="gg-name" id="ggName"></b>
+      <span class="gg-meta"><em class="gg-part" id="ggPart"></em><small class="gg-desc" id="ggDesc"></small></span>
+      <span class="gg-info" id="ggInfo"></span>
+    </div>
+  </div>
     <div id="bank" hidden aria-live="polite"></div>
     <div id="sos" hidden role="alert"></div>
 
@@ -211,6 +223,10 @@
       <div class="mtm-top">
         <div class="mtm-frag"><span class="mtm-fico" id="mtmFragIco"></span><span class="mtm-fk">フラグメント</span><b id="mtmFrag">0</b></div>
         <div class="mtm-sum"><span class="mtm-sk">倉庫</span><b id="mtmStock">0</b><span class="mtm-sk">積み荷</span><b id="mtmLoad">0</b></div>
+      </div>
+      <div class="mtm-tabs" id="mtmTabs" role="tablist" aria-label="一覧" hidden>
+        <button class="mtm-tab on" id="mtmTabM" data-mtab="mat" role="tab"><span class="mtm-tico" id="mtmTabMat"></span>素材</button>
+        <button class="mtm-tab" id="mtmTabG" data-mtab="gem" role="tab"><span class="mtm-tico" id="mtmTabGem"></span>宝石</button>
       </div>
       <div class="mtm-body" id="mtmBody"></div>
     </div>
