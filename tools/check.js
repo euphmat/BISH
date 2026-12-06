@@ -262,7 +262,7 @@ function boot(){
     volt, voltArcs, prism, mirrors, moss, mossFly, updateMoss, mossClear, mirrorsClear, SHIP_POW, hammer, hammerR, hammerHead, MOSS_MAX,
     cannon, cannonLv, cannonDone, cannonCost, cannonBuild, cannonFire, updateCannon, cannonArmed, starTravel, starNext, STAGE, STARS, STAR, NEON, LIQ, STAR_MATS, planetKeyOf, PLANET_NAME, PLANET_KEY,
     CANNON_COST, CANNON_CHARGE, CANNON_DMG, CANNON_CD, CANNON_X, CANNON_Y, crystalAlive, crystalBreak, fragReady, setTravel, get travelOpen(){ return travelOpen; }, drawCannon, BIOMES,
-    GOLEM_COST, GOLEM_SPEED, GOLEM_BAG, GOLEM_DROP_WAIT_MS, GOLEM_AWAY, GOLEM_DROP_AWAY, GOLEM_GRAB_R, GOLEM_LAND_GRAB, GOLEM_HOP_WAIT, golemJumpWorth, golemSuck, GOLEM_FLOAT_MAX, GOLEM_WORK, GOLEM_WORK_SEC, golemWorkHere, golemCanAttack, GOLEM_HOME_X, GOLEM_HOME_Y, GOLEM_SEEK, GOLEM_MOVE, GOLEM_JUMP, GOLEM_LAND, GOLEM_HOME, GOLEM_THROW,
+    GOLEM_COST, GOLEM_SPEED, GOLEM_BAG, GOLEM_DROP_WAIT_MS, GOLEM_AWAY, GOLEM_DROP_AWAY, GOLEM_GRAB_R, GOLEM_SEEK_DROP_R, golemFindDrop, GOLEM_LAND_GRAB, GOLEM_HOP_WAIT, golemJumpWorth, golemSuck, GOLEM_FLOAT_MAX, GOLEM_WORK, GOLEM_WORK_SEC, golemWorkHere, golemCanAttack, GOLEM_HOME_X, GOLEM_HOME_Y, GOLEM_SEEK, GOLEM_MOVE, GOLEM_JUMP, GOLEM_LAND, GOLEM_HOME, GOLEM_THROW,
     GOLEM_HOP_SEC, GOLEM_JUMP_SEC, GOLEM_SHOCK, golemShock, golemFallQ, golemFlyAdd, golemSave, golemFall, golemShockAt, sgGolem,
     golem, gscan, gscanStep, golemComp, golemLandBelow, golemLandAt, golemLift, updateGolem, golemUpgrade, golemBuilt, golemLv, golemBag, golemSpeed, drawGolem, ruinsHere, RUINS_STAGE,
     GOLEM_LV, GOLEM_TIERS, GOLEM_EVO_FRAG, GOLEM_AWK, GOLEM_DMG, GOLEM_SHOCK_PCT, GOLEM_SHOCK_HIT, GOLEM_SHOCK_MAX, golemTier, golemAwk, golemDmg, golemShockDmg, golemFunDmg, golemFunN,
@@ -2522,35 +2522,55 @@ if (!QUICK){
         for (let f = 0; f < 60 * 5 && Dr.st[j] !== 2; f++) tick();
         return j;
       };
-      /* a. 落とし物の山 (石炭 6 個): 落ちてすぐは拾わない・出撃中の自機の すぐそばは拾わない
-            → 飛んで行き、**跳ばなくても近づいただけで** 吸い寄せる (ユーザーの指示: 回収の効率を格段に上げる)。いっぱいになるまでは帰らない */
+      // ゴーレムを (th の地表の上 + up ブロック) に置く
+      const placeAt = (th, up) => {
+        const r = (G.surfaceR(th) + up) * G.BS;
+        Gm.x = Math.cos(th) * r; Gm.y = Math.sin(th) * r; Gm.ux = Math.cos(th); Gm.uy = Math.sin(th); Gm.vx = Gm.vy = 0; Gm.h = 0;
+        Gm.mode = G.GOLEM_SEEK; Gm.kind = 0; Gm.look = 0; Gm.going = 0; Gm.idle = 0; Gm.workT = 0;
+      };
+      const above = (j, d) => {   // ゴーレムを山 j の外 d (ワールド単位) に置く
+        const l = Math.hypot(Dr.x[j], Dr.y[j]) || 1;
+        placeAt(Math.atan2(Dr.y[j], Dr.x[j]), 0); Gm.x = Dr.x[j] + Dr.x[j] / l * d; Gm.y = Dr.y[j] + Dr.y[j] / l * d;
+      };
+      const stepTh = (th, dist) => th + dist / ((G.surfaceR(th) + 2) * G.BS);   // 地表にそって dist (ワールド単位) 進んだ角度
+      /* a. 落とし物の山 (石炭 6 個): 落ちてすぐは拾わない・出撃中の自機の すぐそばは拾わない・遠く (まわり ${GOLEM_SEEK_DROP_R} の外) は拾いに行かない
+            → 近くなら飛んで行き、跳ばなくても近づいただけで吸い寄せる → ほかに拾う素材が無いので、すぐ持って帰る (ユーザーの指示) */
       noHop = true;   // (跳ばせない: 吸い寄せるだけで拾えることを見る)
-      const j = pileAt(-Math.PI / 2 - 0.45, G.MAT_ID.coal, 6, false);
+      const thA = -Math.PI / 2 - 0.45;
+      const j = pileAt(thA, G.MAT_ID.coal, 6, false);
       const gx = G.w2g(Dr.x[j]), gy = G.w2g(Dr.y[j]), rested = Dr.st[j] === 2 && G.LAYER[gy * G.D + gx] === 0;
+      const farOff = Math.hypot(Dr.x[j] - G.GOLEM_HOME_X, Dr.y[j] - G.GOLEM_HOME_Y) > G.GOLEM_SEEK_DROP_R;
+      placeAt(stepTh(thA, 320), 2);
       while (t - Dr.born[j] < G.GOLEM_DROP_WAIT_MS - 300) tick();
       const young = Gm.got === 0 && Dr.items === 6;
       G.base.docked = false; p.x = Dr.x[j]; p.y = Dr.y[j] - 120;
       for (let f = 0; f < 60 * 3; f++) tick();
       const shy = Gm.got === 0 && Dr.items === 6;
       p.x = G.BASE_X; p.y = G.BASE_Y; G.base.docked = true;
+      const notFar = G.golemFindDrop(G.GOLEM_HOME_X, G.GOLEM_HOME_Y, t) === -1;   // (宇宙基地の上からは遠すぎて拾いに行かない)
+      placeAt(stepTh(thA, 320), 2);
       const c0 = S.mats.coal || 0, j0 = Gm.jumps;
-      let sec = 0, far = 0;
-      for (; sec < 60 && Gm.got < 6; sec += 1 / 60){ tick(); far = Math.max(far, Math.hypot(Gm.x - G.GOLEM_HOME_X, Gm.y - G.GOLEM_HOME_Y)); }
+      let sec = 0;
+      for (; sec < 30 && Gm.got < 6; sec += 1 / 60) tick();
       const jAtGot = Gm.jumps;   // 拾いきったときに跳んだ回数 (跳ばずに吸い寄せた = j0 のまま)
-      for (let f = 0; f < 60 * 8; f++) tick();   // (いっぱいでないので、外で働き続ける)
-      const stays = Gm.trips === 0 && Gm.n === 6 && Gm.mode !== G.GOLEM_HOME && Math.hypot(Gm.x - G.GOLEM_HOME_X, Gm.y - G.GOLEM_HOME_Y) > 300;
-      check(rested && young && shy && Gm.got === 6 && Dr.items === 0 && far > 500 && jAtGot === j0 && stays,
-        `ゴーレムは ${G.GOLEM_DROP_WAIT_MS / 1000} 秒落ちたままの山 (出撃中の自機の すぐそば ${G.GOLEM_DROP_AWAY} は除く) へ飛んで行き (${far.toFixed(0)} 離れる・${sec.toFixed(1)} 秒)、跳ばなくても まわり ${G.GOLEM_GRAB_R} を積み荷へ吸い寄せる。積み荷 6 / ${cap} では帰らず外で働き続ける`
-        + (rested && young && shy && jAtGot === j0 && stays ? "" : ` (止まった ${rested}・すぐは拾わない ${young}・自機のそばは拾わない ${shy}・拾うまでに跳んだ ${jAtGot - j0}・外にいる ${stays} 帰った ${Gm.trips} 積み荷 ${Gm.n})`));
-      // b. 回収されていない素材がいちばん先: 見回りの途中でも、山 (石炭 70 個) が見つかれば山へ向きを変える → いっぱい (${cap}) になったら帰って投げ入れる
+      let home = 0;
+      for (; home < 3 && Gm.mode !== G.GOLEM_HOME && Gm.mode !== G.GOLEM_THROW && !Gm.trips; home += 1 / 60) tick();
+      for (let f = 0; f < 60 * 40 && !Gm.trips; f++) tick();
+      check(rested && farOff && notFar && young && shy && Gm.got === 6 && Dr.items === 0 && jAtGot === j0 && home < 1.5 && Gm.trips === 1 && S.mats.coal === c0 + 6,
+        `ゴーレムは まわり ${G.GOLEM_SEEK_DROP_R} の内の ${G.GOLEM_DROP_WAIT_MS / 1000} 秒落ちたままの山 (出撃中の自機の すぐそば ${G.GOLEM_DROP_AWAY} は除く・遠くの山は拾いに行かない) へ飛んで行き (${sec.toFixed(1)} 秒)、`
+        + `跳ばなくても まわり ${G.GOLEM_GRAB_R} を積み荷へ吸い寄せる。ほかに拾う素材が無ければ ${home.toFixed(1)} 秒で持って帰る (積み荷 6 / ${cap})`
+        + (rested && farOff && notFar && young && shy && jAtGot === j0 && home < 1.5 && Gm.trips === 1 ? "" : ` (止まった ${rested}・遠い山 ${farOff}/${notFar}・すぐは拾わない ${young}・自機のそばは拾わない ${shy}・拾うまでに跳んだ ${jAtGot - j0}・帰るまで ${home.toFixed(1)} 秒・帰った ${Gm.trips})`));
+      // b. 近くの大きな山 (石炭 70 個) → 積み荷がいっぱい (${cap}) になったら帰って投げ入れる (残りは次に)
       const jB = pileAt(-Math.PI / 2 + 0.6, G.MAT_ID.coal, 70, true);
+      for (let f = 0; f < 60 * 20 && Dr.st[jB] !== 2; f++) tick();
+      above(jB, 320);
       let turn = 0;
       for (; turn < 3 && !(Gm.kind === 1 && Gm.tj === jB && (Gm.mode === G.GOLEM_MOVE || Gm.mode === G.GOLEM_JUMP)); turn += 1 / 60) tick();
       let sec3 = 0;
-      for (; sec3 < 90 && !Gm.trips; sec3 += 1 / 60) tick();
+      for (; sec3 < 90 && Gm.trips < 2; sec3 += 1 / 60) tick();
       const leftB = Dr.st[jB] === 2 ? Dr.cnt[jB] : 0;
-      check(turn < 2.5 && Gm.trips === 1 && maxN === cap && S.mats.coal === c0 + cap && S.fragCharge === cap && !Gm.n && !Object.keys(S.golem.bag).length && leftB === 76 - cap,
-        `回収されていない素材がいつも先 (見つけて ${turn.toFixed(1)} 秒で山へ)。積み荷がいっぱい (${cap}) になってから宇宙基地へ帰り、倉庫へ投げ入れる (共鳴も溜まる・残り ${leftB} は次に)`
+      check(turn < 2.5 && Gm.trips === 2 && maxN === cap && S.mats.coal === c0 + 6 + cap && S.fragCharge === 6 + cap && !Gm.n && !Object.keys(S.golem.bag).length && leftB === 70 - cap,
+        `近くの山へ (見つけて ${turn.toFixed(1)} 秒)。積み荷がいっぱい (${cap}) になったら宇宙基地へ帰り、倉庫へ投げ入れる (共鳴も溜まる・残り ${leftB} は次に)`
         + ` (帰った ${Gm.trips}・いちばん積んだ ${maxN}・倉庫 +${(S.mats.coal || 0) - c0})`);
       noHop = false;   // (ここからは跳ぶ)
       // c. 浮いたブロック: 浅い層に 6 × 6 の穴を掘り、まんなかの 2 × 2 を宙に残す → 跳んだ着地の衝撃で落ち、穴の底に積もる
@@ -2576,10 +2596,11 @@ if (!QUICK){
       let sec2 = 0, prio = null;
       for (; hole && sec2 < 30 && !G.gscan.candN; sec2 += 1 / 60) tick();
       if (G.gscan.candN && G.cellAlive(inner[0])){
-        const jC = pileAt(-Math.PI / 2 - 1.2, G.MAT_ID.stone, 3, true), keep = { m: Gm.mode, h: Gm.hop };
+        const jC = pileAt(-Math.PI / 2 - 1.2, G.MAT_ID.stone, 3, true), keep = { m: Gm.mode, h: Gm.hop, x: Gm.x, y: Gm.y };
+        above(jC, 320);
         Gm.mode = G.GOLEM_SEEK; Gm.look = 0; Gm.hop = 99; G.updateGolem(1 / 60, t);
         prio = Gm.kind === 1 && Gm.tj === jC;
-        G.dropsClear(); Gm.mode = G.GOLEM_SEEK; Gm.look = 0; Gm.hop = keep.h;
+        G.dropsClear(); Gm.mode = G.GOLEM_SEEK; Gm.look = 0; Gm.hop = keep.h; Gm.x = keep.x; Gm.y = keep.y;
         lastLand = Gm.landAt;   // (跳んでいる途中を止めたので、ここから数え直す)
       }
       for (; hole && sec2 < 150 && !(inner.every(i => !G.cellAlive(i)) && !Q.n); sec2 += 1 / 60) tick();
@@ -2629,6 +2650,7 @@ if (!QUICK){
         const under = layU >= 1 && !underWorth && Gm.jumps === jU && Gm.hop > 0;
         // 4) 素材を拾いに行く途中は跳ばない (回収が先)
         const jd = pileAt(-Math.PI / 2 + 1.1, G.MAT_ID.coal, 4, true);
+        placeAt(stepTh(-Math.PI / 2 + 1.1, -340), 2);
         Gm.mode = G.GOLEM_SEEK; Gm.look = 0; Gm.hop = 99;
         let goT = 0;
         for (; goT < 4 && !(Gm.kind === 1 && Gm.mode === G.GOLEM_MOVE); goT += 1 / 60) tick();
@@ -2650,6 +2672,8 @@ if (!QUICK){
           Dr.x[jj] = dx; Dr.y[jj] = dy; Dr.vx[jj] = Dr.vy[jj] = 0;
           for (let f = 0; f < 60 * 3 && Dr.st[jj] !== 2; f++) tick();
           deepLay = G.LAYER[G.w2g(Dr.y[jj]) * G.D + G.w2g(Dr.x[jj])];
+          { const l = Math.hypot(Dr.x[jj], Dr.y[jj]) || 1, ux = Dr.x[jj] / l, uy = Dr.y[jj] / l;   // (穴の上の外へ 9 ブロック = まわり ${GOLEM_SEEK_DROP_R} の内)
+            Gm.x = Dr.x[jj] + ux * 9 * G.BS; Gm.y = Dr.y[jj] + uy * 9 * G.BS; Gm.ux = ux; Gm.uy = uy; Gm.h = 0; Gm.mode = G.GOLEM_SEEK; Gm.kind = 0; Gm.going = 0; }
           const g0 = Gm.got, jd0 = Gm.jumps;
           Gm.look = 0;
           for (; deepSec < 40 && Gm.got < g0 + 5; deepSec += 1 / 60) tick();
@@ -2700,8 +2724,8 @@ if (!QUICK){
         };
         const run = sec => { for (let f = 0; f < Math.round(sec * 60); f++) tickT(); };
         // 宇宙基地から離れた地表の上に立たせて、その場から跳ばせる
-        const stand = () => {
-          const th = -Math.PI / 2 - 0.5, r = (G.surfaceR(th) + 1.5) * G.BS;
+        const stand = (th = -Math.PI / 2 - 0.5) => {
+          const r = (G.surfaceR(th) + 1.5) * G.BS;
           Gm.x = Math.cos(th) * r; Gm.y = Math.sin(th) * r;
           const l = Math.hypot(Gm.x, Gm.y) || 1;
           Gm.ux = Gm.x / l; Gm.uy = Gm.y / l; Gm.vx = Gm.vy = 0;
@@ -2733,11 +2757,11 @@ if (!QUICK){
         run(8);
         check(Gm.fists > f0 && G.broken > br0 && G.golemAwk(1) && !G.golemAwk(2),
           `進化 1「${G.GOLEM_AWK[0].name}」で攻撃を覚える: 8 秒で ${Gm.fists - f0} 回たたき、ブロックを ${G.broken - br0} 個壊した (威力 ${G.golemDmg()}・拾った ${Gm.got})`);
-        /* 3b) 拾う素材が無いときは、見回りに出ずに その場に立って攻撃し続ける (ユーザーの指示: 石の拳で殴る・ファンネルで撃つ)。
-               素材が落ちたら、攻撃をやめて拾いに行くのが先・1 か所に長くいすぎたら次の所へ */
+        /* 3b) ブロックの攻撃がメイン (ユーザーの指示): その場に立って攻撃し続け、素材が落ちても攻撃をやめない。
+               攻撃を終えたら (GOLEM_WORK_SEC) まわりの素材を拾い、拾う物が無ければ すぐ持って帰る */
         G.dropsClear(); S.golem.bag = {}; Gm.n = 0;
         S.golem.lv = 1;
-        const noAtk = !G.golemCanAttack();   // (進化していなければ攻撃は無い = いままでどおり見回る)
+        const noAtk = !G.golemCanAttack();   // (進化していなければ攻撃は無い = 見回って跳ぶ)
         S.golem.lv = 3;
         stand();
         const fw = Gm.fists;
@@ -2748,25 +2772,36 @@ if (!QUICK){
           else if (Gm.mode === G.GOLEM_MOVE) mv++;
         }
         const stays3 = work > mv && Gm.fists > fw && G.golemCanAttack();
-        // 素材が落ちたら、攻撃をやめて拾いに行く
-        const thp = -Math.PI / 2 - 1.25, rp = (G.surfaceR(thp) + 8) * G.BS, px = Math.cos(thp) * rp, py = Math.sin(thp) * rp;
+        // 素材が落ちても、攻撃をやめない (たたける物が残っている新しい所で)
+        G.dropsClear(); S.golem.bag = {}; Gm.n = 0;
+        for (let a = 0.85; a < 2.5; a += 0.07){ stand(-Math.PI / 2 - a); if (G.golemWorkHere()) break; }   // (たたける物が残っている所)
+        const thp = Math.atan2(Gm.y, Gm.x) + 300 / ((G.surfaceR(Math.atan2(Gm.y, Gm.x)) + 8) * G.BS), rp = (G.surfaceR(thp) + 8) * G.BS, px = Math.cos(thp) * rp, py = Math.sin(thp) * rp;
         const jp = G.spawnDrop(px, py, G.MAT_ID.coal, t - G.GOLEM_DROP_WAIT_MS - 1000, 9);
         Dr.x[jp] = px; Dr.y[jp] = py; Dr.vx[jp] = Dr.vy[jp] = 0;
+        Gm.workT = 0;
         for (let f = 0; f < 60 * 3 && Dr.st[jp] !== 2; f++) tickT();
-        let toDrop = 0;
-        for (; toDrop < 4 && !(Gm.kind === 1 && (Gm.mode === G.GOLEM_MOVE || Gm.got > 0)); toDrop += 1 / 60) tickT();
-        const leaves = Gm.kind === 1;
-        // 1 か所に長くいすぎたら、次の所へ移る
+        let keepT = 0;
+        for (; keepT < 2 && Gm.kind === 3 && (Gm.mode === G.GOLEM_WORK || Gm.mode === G.GOLEM_JUMP || Gm.mode === G.GOLEM_LAND); keepT += 1 / 60) tickT();
+        const keeps = keepT >= 2 && Dr.st[jp] === 2 && Dr.cnt[jp] === 9;
+        // 攻撃を終えたら、まわりの素材を拾って帰る
+        Gm.workT = G.GOLEM_WORK_SEC;
+        const tr0 = Gm.trips;
+        let toDrop = 0, toHome = 0;
+        for (; toDrop < 4 && Gm.kind !== 1; toDrop += 1 / 60) tickT();
+        for (; toHome < 20 && Gm.mode !== G.GOLEM_HOME && Gm.mode !== G.GOLEM_THROW && Gm.trips === tr0; toHome += 1 / 60) tickT();
+        const picked = !(Dr.st[jp] === 2 && Dr.cnt[jp] === 9);
+        const goesHome = toHome < 20;
+        // 積み荷が空で、攻撃しきったら次の所へ移る
         G.dropsClear(); S.golem.bag = {}; Gm.n = 0;
         stand();
         Gm.workT = G.GOLEM_WORK_SEC;
         let moves = 0;
-        for (; moves < 3 && Gm.mode !== G.GOLEM_MOVE; moves += 1 / 60) tickT();
-        const movesOn = Gm.mode === G.GOLEM_MOVE;
-        check(noAtk && stays3 && leaves && movesOn,
-          `拾う素材が無いときは、その場に立ってブロックを攻撃する (8 秒のうち 立って攻撃 ${(work / 60).toFixed(1)} 秒・飛んでいる ${(mv / 60).toFixed(1)} 秒・${Gm.fists - fw} 回たたいた)。`
-          + `素材が落ちたら ${toDrop.toFixed(1)} 秒で拾いに向かい、同じ所に ${G.GOLEM_WORK_SEC} 秒いたら次の所へ移る (進化していなければ攻撃は無く、いままでどおり見回る)`
-          + (noAtk && stays3 && leaves && movesOn ? "" : ` (進化なしは攻撃なし ${noAtk}・立って攻撃 ${stays3}・素材が先 ${leaves}・次の所へ ${movesOn})`));
+        for (; moves < 3 && Gm.mode !== G.GOLEM_MOVE && Gm.mode !== G.GOLEM_HOME; moves += 1 / 60) tickT();
+        const movesOn = Gm.mode === G.GOLEM_MOVE || Gm.mode === G.GOLEM_HOME;
+        check(noAtk && stays3 && keeps && toDrop < 4 && picked && goesHome && movesOn,
+          `ブロックの攻撃がメイン: その場に立って攻撃する (8 秒のうち 立って攻撃 ${(work / 60).toFixed(1)} 秒・飛んでいる ${(mv / 60).toFixed(1)} 秒・${Gm.fists - fw} 回たたいた)。`
+          + `素材が落ちても攻撃をやめず、${G.GOLEM_WORK_SEC} 秒攻撃したら まわりの素材を拾い (${toDrop.toFixed(1)} 秒で向かう)、拾う物が無くなれば ${toHome.toFixed(1)} 秒で持って帰る (進化していなければ攻撃は無く、見回って跳ぶ)`
+          + (noAtk && stays3 && keeps && toDrop < 4 && picked && goesHome && movesOn ? "" : ` (進化なしは攻撃なし ${noAtk}・立って攻撃 ${stays3}・攻撃をやめない ${keeps}(${keepT.toFixed(1)})・拾った ${picked}・帰る ${goesHome}・次の所へ ${movesOn})`));
         // 4) 進化 2 = 高速移動: 飛ぶ速さが上がる (同じ所へ飛ぶと遠くまで進む)
         const far = th => { const r = (G.surfaceR(th) + 40) * G.BS; return [Math.cos(th) * r, Math.sin(th) * r]; };
         const dash = lv => {
