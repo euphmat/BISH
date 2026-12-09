@@ -159,10 +159,9 @@ const golemIconKey = lv => "golem" + AWK_SUFFIX[golemTier(lv)];
 const buyLabel = t => t.kind === "subs" ? "購入" : t.kind === "skill" ? "搭載" : !itemNone(t) ? "強化" : BUILD_KINDS[t.kind] ? "建設" : itemFossil(t) ? "復元" : "制作";
 // 素材がそろったか: 2 = 倉庫の分でそろう (いま強化できる) / 1 = 積み荷と合わせればそろう (帰れば) / 0
 const costReady = c => !c ? 0 : hasMats(c) ? 2 : hasMatsSoon(c) ? 1 : 0;
-/* 次の強化に要る掘り進み (data/equipment.js の upDig。覚醒の段も、ほかの段も。地層の番号 + 割合。要らなければ 0) と、まだ足りないか。
-   足りない間は素材 (フラグメント) がそろっていても強化できない (▲ も出さない。ユーザーの指示: 掘り進むほど少しずつ強化できる) */
-const itemDig = t => t.kind === "equip" ? (state.owned[t.key] ? upDig(EQUIPS[t.key], itemLv(t)) : 0)
-  : t.kind === "subs" ? (itemLv(t) < subStarMax() ? SUB_DIG[itemLv(t)] : 0) : 0;   // サブ機は次の 1 機を解放する掘り進み (data/station.js の SUB_DIG)
+/* 次の 1 機を解放する掘り進み (サブ機だけ。data/station.js の SUB_DIG。地層の番号 + 割合。要らなければ 0) と、まだ足りないか。
+   武器の強化・覚醒に掘り進みの条件は無い (ユーザーの指示: 地表の制限を完全廃止) */
+const itemDig = t => t.kind === "subs" ? (itemLv(t) < subStarMax() ? SUB_DIG[itemLv(t)] : 0) : 0;
 // 化石ボットの復元は、図鑑でその種類の部位がそろってから (data/fossil.js)
 const itemFossil = t => t.kind === "equip" && !state.owned[t.key] && EQUIPS[t.key].fossil ? EQUIPS[t.key].fossil : "";
 // サブ機のスキルは、サブ機を持ってから
@@ -188,7 +187,7 @@ function bulkCount(t){
   let lv = itemLv(t), n = 0;
   for (;; n++, lv++){
     const c = itemCostAt(t, lv);
-    if (!c || c[FRAG_KEY] || (t.kind === "equip" && upLocked(EQUIPS[t.key], lv))) return n;   // (掘り進みが足りない段の手前で止まる)
+    if (!c || c[FRAG_KEY]) return n;
     for (const m in c){ sum[m] = (sum[m] || 0) + c[m]; if (sum[m] > costHave(m)) return n; }
   }
 }
@@ -345,7 +344,7 @@ function costChips(id, cost, more){
   }).join("")}${more || ""}</div>`;
 }
 /* 掘り進みの札 (次の強化に掘り進みが要るとき): 地層のアイコン・地層の名前・掘った % / 要る %・バー。数は panelTick が書く。届いたら緑 (ok)
-   v = upDig の値 (2.6 = 深い層を 60%)・サブ機は SUB_DIG の値 (0.9999 = 地表を掘りつくす → 「100%」と出る) */
+   v = サブ機の SUB_DIG の値 (0.9999 = 地表を掘りつくす → 「100%」と出る) */
 function digChip(v){
   const k = Math.floor(v), need = Math.round((v - k) * 100);
   panelEl.dig = { k, need, v };

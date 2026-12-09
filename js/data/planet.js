@@ -111,8 +111,7 @@ function layerRecount(){
 // いま掘っている地層 (上から見て、まだ残っている最初の地層)
 function layerNow(){ let k = 0; while (k < LAYERS.length - 1 && layers.left[k] <= 0) k++; return k; }
 /* 掘り進んだ所 v = 地層の番号 + その地層を掘った割合 (0.3 = 地表を 30%・1.9 = 浅い層を 90%)。
-   武器の強化できる段と覚醒の条件 (data/equipment.js の lvDig・AWAKE_DIG。ユーザーの声「地表 5% 刻みくらいで、強化できる幅を制限」
-   「星核にたどり着くころに、ようやく最大の覚醒ができるように」)。上の地層は地圧があるので先に掘ってある (地層 k の割合だけを見る) */
+   サブ機の解放の条件 (data/station.js の SUB_DIG)。上の地層は地圧があるので先に掘ってある (地層 k の割合だけを見る) */
 const layerDug = k => layers.total[k] ? 1 - layers.left[k] / layers.total[k] : 1;   // 地層 k の掘った割合 (0〜1)
 const digAt = v => { const k = Math.floor(v); return layerDug(k) >= v - k - 1e-9; };   // v まで掘ったか
 // 掘り進んだ地層の番号 (上の地層を DIG_NEXT まで掘ったら次の地層)。大水晶から出るフラグメントの数を決める (data/station.js の fragYield)

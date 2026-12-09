@@ -78,11 +78,9 @@ const BUDGET = {
   subGain: 1.1,              // サブ機なしだと、星核までの見積もりがこの倍より長い (サブ機が前提: ユーザーの指示)
   coreHours: [12, 24],         // 星核にたどり着くまでの見積もり (むだなく動いたとき)。地層を上から全部掘る硬さにした (ユーザーの指示) ので 12〜24 時間 (実際のプレイで 30 時間ほど)
   // 少しずつ強くなる (ユーザーの声「クラウドボットが強化しやすすぎ・ドリルが強化しづらい・レベルアップが連続しすぎてインフレ」)。どれも見積もりの上で見る
-  lvPerHour: 25,             // どの武器も、1 時間に上がる段はこれまで (前は 1 時間に 50 段以上上がっていた)
   drillBehind: 10,           // 地表を掘る間、ドリル (はじめから持っている主役の武器) がほかの武器より遅れる段はこれまで (覚醒の 1 つ分)
   mePerHour: 3,              // 自機のレベルが 1 時間に上がる数はこれまで (前は 1 時間に 6)
   meSurface: 0.5,            // 地表を掘りつくすころの自機のレベルは、星核に着くころのこの割合まで (前は 13 / 17 で、地表の間にほとんど上がりきっていた)
-  awakeLate: 0.8,            // 最大の覚醒が開くのは、星核までの見積もりのこの割合より後 (ユーザーの声「星核にたどり着くころに、ようやく最大の覚醒」)
   // 最終バランス (ユーザーの指示: 手に入る素材をフルに活用・フラグメントもフルに活用)
   costMin: 0.68,             // どの素材も、制作と強化で星にある量のこの割合より多く使う (上は costShare)
   fragUse: [0.85, 1],        // 覚醒・進化・サブ機・スキルの値段の合計 ÷ 星全部の素材を持ち帰って出るフラグメント (全部を 3 段階まで進化できて、余りすぎない)
@@ -244,7 +242,7 @@ function boot(){
     drops, DROP_MAX, DROP_FRAG, DROP_MAG_R, DROP_MAG_KEEP, DROP_STACK_MAX, DROP_DRAW_CAP, dropMagR, dropArt, spawnDrop, updateDrops, drawDrops, dropsSave, dropsLoad, dropsClear, dropsWake, saveState, saveSoon, cargoFull, cargoAddN,
     LAYER, LAYERS, PRESS_MAX, SURFACE_D, layers, layerRecount, layerNow, cellAr, cellDmg, cellMaxHp, ANG_H, angIdx, GEN, BACK, DEAD, isAir, savePlanet, loadPlanet, water, updateWater, waterWakeAll, WATER_HZ, WATER_MOVES, destroyCell, BASE_LOW, BASE_CLEAR_ANG, surfaceR, get planetCv(){ return planetCv; },
     subs, SHIPS, SUB_M, SUB_MAX, SUB_COSTS, SUB_STAGE_MAX, SUB_DIG, subLimit, subStarMax, digFull, DIG_FULL, subBuy, canBuySub, subNextCost, subCount, updateSubs, subMaxHp, subCap, subStatus, subRescueStart, nav, NAV_WALL, SUB_PAD_Y, FRAG_COST, FRAG_YIELDS, fragYield, digLayer, DIG_NEXT, FRAG_CHARGE_MAX,
-    FRAG_KEY, AWAKE_FRAG, AWAKE_DIG, awakeDigAt, upDig, upLocked, lvDig, LV_FREE, DIG_STEP, upgradeTargets, digAt, layerDug, rampCost, costHave, SLOT_KEYS, grabRange, grabSuck, dropCol, dropColSet, dropFlowerCol, dropNearestFor, flowerFly,
+    FRAG_KEY, AWAKE_FRAG, upgradeTargets, digAt, layerDug, rampCost, costHave, SLOT_KEYS, grabRange, grabSuck, dropCol, dropColSet, dropFlowerCol, dropNearestFor, flowerFly,
     hitstop, hitKill, hitPunch, hitstopStep, hitstopCommit, hitCam, drawHitFx, HITSTOP_SHARE, HITSTOP_TANK, HITSTOP_MAX, setHitOwn: n => { hitOwn = n; }, hitOwnNow: () => hitOwn, hitCamNow: () => [camX, camY],
     frost, FROZEN, FROST_MAX, frostClear, freezeCell, updateFrost, rang, RANG_MAX, snowB, SNOWB_MAX, throwsClear, updateThrows, gunRange, WORM_MAX, COAT, coatLv, coatPct, coatStage, coatUpgrade, coatApply, navMulBuild,
     shots, guns, updateGun, updateShots, shotsClear, SHOT_MAX, spores, SPORE_MAX, poisonDmg, weaponShots, weaponHitHz, GUN_KEYS, BOMB_KEYS,
@@ -252,7 +250,7 @@ function boot(){
     trackFrameRate, setDprCap, dprCap: () => dprCap, dprTop: () => dprTop, applyPowerSave,
     fragChargeAdd, crystalHit, CRYSTAL_CHIP_N, CRYSTAL_BURST, CSH_MAX, crystalFxStat: () => ({ n: csh.n, shard: cfx.shard || [], glint: cfx.glint || {} }), spareEquips, onSub, isEquipped, waterTouchesPlayer, SUB_R, DROP_GET_R, renderEquipModal, drawSub, updatePanel,
     stickAxis, stickSnap, touchAxis, readMoveInput, STICK_DEAD, STICK_SNAP,
-    awk, awkClear, awkShots, awkZones, awkLater, AWK_SHOT_MAX, AWK_ZONE_MAX, AWK_LATER_MAX, AWK_FX, AWK_FX_ART, AWK_KEYS, AWK_GAIN, AWK_SUFFIX, AWAKE_TIERS, awakeTier, awkOf, equipArt, equipIcon, awakeTiers, awakeFragAt, awakeWord, FOS_LV, FOS_EVO_FRAG, FOS_EVO_DIG, fosFx, WEAK, shipWind, cellAr, weakClear,
+    awk, awkClear, awkShots, awkZones, awkLater, AWK_SHOT_MAX, AWK_ZONE_MAX, AWK_LATER_MAX, AWK_FX, AWK_FX_ART, AWK_KEYS, AWK_GAIN, AWK_SUFFIX, AWAKE_TIERS, awakeTier, awkOf, equipArt, equipIcon, awakeTiers, awakeFragAt, awakeWord, FOS_LV, FOS_EVO_FRAG, fosFx, WEAK, shipWind, cellAr, weakClear,
     BOOST, BOOST_MULS, boostLv, boostMul, boostEnergy, boostUpgrade,
     SAVE_KEY, OUT_HALF_W, OUT_BOT, OUT_GAP, outBoxHas, outWX, outWY, craftItem, REX_POP, OUT_N, OUT_NAMES, OUT_COLORS, OUT_CAP, OUT_LOAD, OUT_REP, OUT_COST, OUT_X, OUT_Y, OUT_R, OUT_ANGS, OUT_WAIT, outpost, outLv, outBuilt, outCap, outRep, outUpgrade, siloCount, portAt, nearestPort, outBank, updateOutposts, outFlyAt, insideOut, depositMain,
     FOSSILS, FOS_BY_KEY, FOS_HOME, FOS_PARTS, FOS_FULL, FOS_EVERY, FOS_WAKE_MUL, fosMask, fosCount, fosDone, fosAllDone, fosMul, fosPow, fossil, fossilFound, fossilWake, biomeAt,
@@ -593,24 +591,7 @@ head("5. 抜け (素材・装備・コードで使っている名前)");
     // 覚醒する段 (Lv 10n − 1 → 10n) はフラグメントだけ・ほかの段にフラグメントは無い (ユーザーの指示)
     (e.up || []).forEach((c, i) => { const awk = !!e.awake && (i + 2) % G.AWAKE_EVERY === 0, keys = Object.keys(c);
       if (awk ? !(keys.length === 1 && keys[0] === G.FRAG_KEY) : keys.includes(G.FRAG_KEY)) missing.push(`装備「${e.name}」の Lv${i + 2} への強化: 覚醒の段はフラグメントだけ (${keys.join("・")})`); });
-    if (e.awake && (G.AWAKE_FRAG.length < G.weaponMaxAwake(e) || G.AWAKE_DIG.length < G.weaponMaxAwake(e))) missing.push(`装備「${e.name}」の覚醒 ${G.weaponMaxAwake(e)} 回分の値段 AWAKE_FRAG・掘り進み AWAKE_DIG`);
-  }
-  // 覚醒の掘り進み (AWAKE_DIG): 1 回目は地表の早いうち (30% まで)・あとほど深く・最大の覚醒は星核の地層 (地底) の 1 つ上を 80% 以上掘ってから (ユーザーの声「星核にたどり着くころに、ようやく最大の覚醒」)
-  { const D = G.AWAKE_DIG, NL = G.LAYERS.length, last = D[D.length - 1];
-    if (!(D[0] > 0 && D[0] <= 0.3) || D.some((v, i) => i && !(v > D[i - 1])) || D.some(v => !(v >= 0 && v < NL - 1)) || Math.floor(last) !== NL - 2 || last - Math.floor(last) < 0.8)
-      missing.push(`覚醒の掘り進み AWAKE_DIG = ${D.join(", ")} (地表の 30% までから増えていき、最後は ${G.LAYERS[NL - 2].name}を 80% 以上)`); }
-  // 強化できる段 (lvDig。ユーザーの声「地表 5% 刻みくらいで、強化できる幅を制限」): Lv LV_FREE まではいつでも・段が上がるほど深く・DIG_STEP 刻み・
-  //   地層のちょうど 100% (整数) にはしない (digAt が いつでも 真 になる)・覚醒の段はその覚醒の深さ
-  for (const [k, e] of Object.entries(G.EQUIPS)){
-    if (!e.awake) continue;
-    let prev = 0, bad = "";
-    for (let L = 2; L <= G.weaponMaxLv(e) && !bad; L++){
-      const v = G.lvDig(e, L), q = v / G.DIG_STEP, n = L % G.AWAKE_EVERY ? 0 : L / G.AWAKE_EVERY;
-      if (L <= G.LV_FREE ? v !== 0 : !(v >= prev && v > 0 && Math.abs(q - Math.round(q)) < 1e-6 && v !== Math.round(v))) bad = `Lv${L} = ${v}`;
-      else if (n && n <= G.weaponMaxAwake(e) && Math.abs(v - G.awakeDigAt(e, n)) > G.DIG_STEP + 1e-9) bad = `覚醒 ${n} の Lv${L} = ${v} (${G.awakeDigAt(e, n)})`;
-      prev = v;
-    }
-    if (bad) missing.push(`装備「${e.name}」の強化できる段の掘り進み lvDig (${bad})`);
+    if (e.awake && G.AWAKE_FRAG.length < G.weaponMaxAwake(e)) missing.push(`装備「${e.name}」の覚醒 ${G.weaponMaxAwake(e)} 回分の値段 AWAKE_FRAG`);
   }
   // コードの中で文字列で指定している SVG の名前
   const used = new Set();
@@ -1214,22 +1195,14 @@ if (!QUICK){
     const n3 = B.els.udBulkN._text, on3 = !B.els.udBulk.disabled;
     B.fire("udBulk", "click", {});
     check(n3 === "×3" && on3 && G.weaponLv(e) === 5 && G.state.mats.leaves === 1 && B.els.udBulk.disabled, "「まとめて ×3」で、素材の分だけ一度に強化できる (Lv2 → 5)");
-    // 強化できる段は掘り進んだ所まで (ユーザーの声「地表 5% 刻みくらいで、強化できる幅を制限」): 素材があっても、その先は掘り進みの札
-    const left0 = G.layers.left[0], digTo = v => { G.layers.left[0] = Math.min(left0, Math.floor(G.layers.total[0] * (1 - v))); };
-    { const L6 = G.LV_FREE + 1, v6 = G.lvDig(e, L6), v7 = G.lvDig(e, L6 + 1);
-      G.layers.left[0] = G.layers.total[0]; G.state.wlv.blade_leaf = G.LV_FREE; G.state.mats.leaves = 999999; B.step(15); tab("blade_leaf");
-      const lock0 = buyOff() && B.els.udBulk.disabled && /mchip dig"/.test(B.els.tabBody._html || "") && !G.upgradeTargets().some(t => t.name.startsWith(e.name));
-      digTo(v6); B.step(15); tab("blade_leaf");
-      B.fire("udBulk", "click", {});
-      const at6 = G.weaponLv(e), lock6 = buyOff() && B.els.udBulk.disabled;
-      check(G.LV_FREE >= 2 && v6 > 0 && v7 > v6 && lock0 && at6 === L6 && lock6,
-        `強化できる段は掘り進んだ所まで: Lv${G.LV_FREE} まではいつでも・Lv${L6} は地表を ${Math.round(v6 * 100)}%・Lv${L6 + 1} は ${Math.round(v7 * 100)}% 掘ってから (素材があっても掘り進みの札。「まとめて」もそこで止まる)`); }
-    G.state.wlv.blade_leaf = 5; digTo(G.lvDig(e, G.AWAKE_EVERY));   // (覚醒 1 の深さまで掘った: 「まとめて」は覚醒の手前で止まる)
+    // 強化に掘り進みの条件は無い (ユーザーの指示: 地表の制限を完全廃止): 地表を 0% のままでも、素材があれば覚醒の手前まで上げられる
+    const left0 = G.layers.left[0];
+    G.layers.left[0] = G.layers.total[0]; G.state.wlv.blade_leaf = 5;
     G.state.mats.leaves = 999999; G.state.frag = 999999; B.step(15); tab("blade_leaf");
     const fxN = G.upFx.n;
     B.fire("udBulk", "click", {});
     const cls9 = tileCls("blade_leaf"), fx9 = G.upFx.last || {};
-    check(G.weaponLv(e) === 9 && G.state.frag === 999999 && !buyOff() && B.els.udBulk.disabled, "「まとめて」は覚醒の手前 (Lv9) で止まり、フラグメントは使わない");
+    check(G.weaponLv(e) === 9 && G.state.frag === 999999 && !buyOff() && B.els.udBulk.disabled && !/mchip dig/.test(B.els.tabBody._html || ""), "地表を 0% のままでも強化できる (掘り進みの札は無い)・「まとめて」は覚醒の手前 (Lv9) で止まり、フラグメントは使わない");
     check(G.upFx.n === fxN + 1 && fx9.kind === "bulk" && fx9.key === "blade_leaf" && fx9.n === 4 && /\bwake\b/.test(cls9),
       `まとめての強化は演出が 1 回 (${fx9.kind} +${fx9.n})・次の強化で覚醒する (1 回目も) タイルに覚醒の印 (${cls9})`);
     // 押しっぱなし: 続けて強化する。離したあとの click は数えない。覚醒の手前で止まる
@@ -1688,7 +1661,6 @@ if (!QUICK){
     {
       const keep = G.state.wlv.drill_starter, mats = Object.assign({}, G.state.mats), tab0 = G.state.tab, left0 = G.layers.left[0];
       G.state.wlv.drill_starter = 9;
-      G.layers.left[0] = Math.min(left0, Math.floor(G.layers.total[0] * (1 - G.upDig(d, 9))));   // 覚醒 1 の深さまで掘った
       goBase();
       const c = G.upCost("drill_starter"), frag0 = G.state.frag;
       G.state.frag = c[G.FRAG_KEY] || 0;
@@ -1717,24 +1689,17 @@ if (!QUICK){
       G.state.wlv.drill_starter = keep; G.state.mats = mats; G.state.frag = frag0; G.layers.left[0] = left0;
       tab(tab0);
     }
-    // 覚醒は掘り進むほど先まで開く (ユーザーの声「星核にたどり着くころに、ようやく最大の覚醒」): 掘りたりない間は、フラグメントがあっても強化できない
+    // 覚醒に掘り進みの条件は無い (ユーザーの指示: 地表の制限を完全廃止): 地表を 0% のままでも、フラグメントがあれば覚醒できる
     {
       const keep = G.state.wlv.drill_starter, frag0 = G.state.frag, tab0 = G.state.tab, left0 = G.layers.left[0], lv = 2 * A - 1;
-      const v = G.upDig(d, lv), need = Math.round(v * 100);
       G.state.wlv.drill_starter = lv;
       goBase();
       G.state.frag = G.upCost("drill_starter")[G.FRAG_KEY];
       G.layers.left[0] = G.layers.total[0];   // 地表を 0% 掘った
       tab("drill_starter");
-      const h0 = B.els.tabBody._html || "", lock = G.upLocked(d, lv) && !G.canUpgrade("drill_starter") && buyOff() && /mchip dig"/.test(h0) && h0.includes(`${G.LAYERS[0].name}</span>`);
+      const h0 = B.els.tabBody._html || "", open = G.canUpgrade("drill_starter") && !buyOff() && !/mchip dig/.test(h0);
       upgrade("drill_starter");
-      const kept = G.weaponLv(d) === lv && G.state.frag > 0;
-      G.layers.left[0] = Math.floor(G.layers.total[0] * (1 - v));   // 地表を v まで掘った
-      tab("drill_starter");
-      const open = !G.upLocked(d, lv) && !buyOff() && /mchip dig ok/.test(B.els.tabBody._html || "");
-      upgrade("drill_starter");
-      check(Math.floor(v) === 0 && v > 0 && lock && kept && open && G.weaponAwake(d) === 2 && G.state.frag === 0,
-        `覚醒 2 は地表を ${need}% 掘るまで開かない (フラグメントがあっても強化のボタンが押せず、掘り進みの札が出る)・掘れば覚醒できる`);
+      check(open && G.weaponAwake(d) === 2 && G.state.frag === 0, "覚醒 2 は地表を 0% のままでもできる (掘り進みの札は出ない)");
       G.layers.left[0] = left0; G.state.wlv.drill_starter = keep; G.state.frag = frag0;
       tab(tab0);
     }
@@ -4548,7 +4513,7 @@ head("9. アセット図鑑");
      最後の地底は星核まで一直線に掘る (幅 2 ブロック)
    - 1 回の出撃 (自機の積載量ぶん。地層の 1% まで) ごとに、拾った素材で買えるもの (制作・強化・機体・基地) を、持っている量に比べて安い順に買う。
      フラグメント (持ち帰った素材 FRAG_COST 個で、掘り進んだ地層の FRAG_YIELDS 個) は、はじめの EST_SUB_SAVE 機のサブ機を貯めて先に買い、そのあとは覚醒に使う。
-     強化できる段は掘り進んだ所まで (data/equipment.js の lvDig。5% ごとに開く)。覚醒は、掘り進んだ所までの分のうち、フラグメント 1 つあたりで船団の掘る速さがいちばん上がるものから。足りなければ貯める
+     強化・覚醒に掘り進みの条件は無い。覚醒は、フラグメント 1 つあたりで船団の掘る速さがいちばん上がるものから。足りなければ貯める
    - 船の掘る速さ = 付けている武器の合計 (1 つの地層の平均のブロック)。武器は、みんなの合計がいちばん速くなるように自機とサブ機で分け合う
        1 回に触れるブロックの数 (刃の大きさ・爆発の半径・飛び道具のはじけ) は目安の数を掛ける。移動があるので 1 秒に 3 個 (サブ機は 1.5 個) まで
    - 耐久と積載量の先に尽きた方で帰る。行き帰り 20 秒 + 深さ 1 ブロックに 0.2 秒 (サブ機は高速移動しないので 45 秒 + 0.3 秒) と、修復の時間
@@ -4627,7 +4592,7 @@ function estimateCore(G, maxSubs){
         for (const c in cost){ const have = inv[G.MAT_ID[c]]; if (have < cost[c]) return; w = Math.max(w, cost[c] / have); }
         if (!best || w < best.w) best = { w, cost, fn };
       };
-      for (const key of wk){ const e = E[key], l = lv[key]; if (!l) see(e.cost, () => { lv[key] = 1; }); else if (l < G.weaponMaxLv(e) && !isAwake(e, l) && G.lvDig(e, l + 1) <= dig + 1e-9) see(e.up[l - 1], () => { lv[key]++; }); }   // (強化できる段は掘り進んだ所まで: lvDig)
+      for (const key of wk){ const e = E[key], l = lv[key]; if (!l) see(e.cost, () => { lv[key] = 1; }); else if (l < G.weaponMaxLv(e) && !isAwake(e, l)) see(e.up[l - 1], () => { lv[key]++; }); }
       if (S.hull < G.HULL.length) see(G.HULL[S.hull].cost, () => { S.hull++; });
       if (S.cargo < G.CARGO.length) see(G.CARGO[S.cargo].cost, () => { S.cargo++; });
       if (S.coat < G.COAT.length) see(G.COAT[S.coat].cost, () => { S.coat++; });
@@ -4640,16 +4605,16 @@ function estimateCore(G, maxSubs){
         S.frag -= G.SUB_COSTS[S.subs]; S.subs++; subAt.push(S.t / 3600);
         continue;
       }
-      // 覚醒: 掘り進んだ所 (dig。lvDig) までの分のうち、フラグメント 1 つあたりで船団の掘る速さがいちばん上がるもの
+      // 覚醒: フラグメント 1 つあたりで船団の掘る速さがいちばん上がるもの
       //   (覚醒のあとの段も素材で強化できるとして、次の覚醒の手前まで上げて比べる)。足りなければ貯める。
       //   フラグメントは全部の武器を覚醒しきるほどは無いので、よく効く武器にしぼることになる (使っていない武器は覚醒しない)
       const fleet = () => { const r = rates(k); return r.main + r.sub; }, now = fleet();
       let aw = null;
       for (const key of wk){
         const e = E[key], l = lv[key];
-        if (!l || !isAwake(e, l) || G.lvDig(e, l + 1) > dig + 1e-9) continue;
+        if (!l || !isAwake(e, l)) continue;
         const c = e.up[l - 1][FK];
-        let to = l + 1; while (to < Math.min(l + G.AWAKE_EVERY, G.weaponMaxLv(e)) && G.lvDig(e, to + 1) <= dig + 1e-9) to++;   // (覚醒のあとの段も、掘り進んだ所まで)
+        const to = Math.min(l + G.AWAKE_EVERY, G.weaponMaxLv(e));
         lv[key] = to; const g = (fleet() - now) / c; lv[key] = l;
         if (g > 0 && (!aw || g > aw.g)) aw = { key, c, g };
       }
@@ -4740,13 +4705,11 @@ head("10. バランス (星核までの道のり)");
   check(solo.hours > est.hours * BUDGET.subGain, `サブ機が前提の硬さ: サブ機なしだと 約 ${solo.hours.toFixed(1)} 時間 (${(solo.hours / est.hours * 100 - 100).toFixed(0)}% 長い。目安 ${Math.round(BUDGET.subGain * 100 - 100)}% 以上)`);
   const [lo, hi] = BUDGET.coreHours;
   check(est.hours >= lo && est.hours <= hi, `星核にたどり着くまで 約 ${est.hours.toFixed(1)} 時間 (むだなく動いたとき。目安 ${lo}〜${hi} 時間。実際のプレイはこの 1.5〜2 倍・計算 ${ms.toFixed(0)}ms)`);
-  // 最大の覚醒は星核にたどり着くころ (ユーザーの声): 開くのは星核までの BUDGET.awakeLate より後・1 つの武器に注げば星核までのフラグメントで払える
+  // 1 つの武器に注げば、星核までのフラグメントで覚醒しきれる (強化・覚醒に掘り進みの条件は無い: ユーザーの指示で地表の制限を廃止)
   {
-    const D = G.AWAKE_DIG, lastAt = (est.trace.find(r => r.dig >= D[D.length - 1] - 1e-9) || { t: Infinity }).t;
     const nSave = Math.min(EST_SUB_SAVE, G.subLimit()), spare = frags - G.SUB_COSTS.slice(0, nSave).reduce((a, b) => a + b, 0);
-    console.log(`    覚醒が開く: ${D.map((v, i) => `${i + 1} 回目 ${(est.trace.find(r => r.dig >= v - 1e-9) || { t: NaN }).t.toFixed(1)}h`).join("・")}・星核までの覚醒 ${Object.keys(est.trace[est.trace.length - 1].lv).reduce((a, k) => a + G.weaponAwake(G.EQUIPS[k], est.trace[est.trace.length - 1].lv[k] || 1), 0)} 回`);
-    check(lastAt >= est.hours * BUDGET.awakeLate && perAwk <= spare,
-      `最大の覚醒は星核のころ: 開くのは 約 ${lastAt.toFixed(1)} 時間 (星核までの ${(lastAt / est.hours * 100).toFixed(0)}%。目安 ${BUDGET.awakeLate * 100}% より後)・1 つの武器の覚醒しきり ${perAwk.toLocaleString()} は星核までのフラグメント (サブ機 ${nSave} 機のあと ${spare.toLocaleString()}) で払える`);
+    console.log(`    星核までの覚醒 ${Object.keys(est.trace[est.trace.length - 1].lv).reduce((a, k) => a + G.weaponAwake(G.EQUIPS[k], est.trace[est.trace.length - 1].lv[k] || 1), 0)} 回`);
+    check(perAwk <= spare, `1 つの武器の覚醒しきり ${perAwk.toLocaleString()} は星核までのフラグメント (サブ機 ${nSave} 機のあと ${spare.toLocaleString()}) で払える`);
   }
   // 10-3. 少しずつ強くなるか (見積もりの出撃ごとの記録 est.trace で見る)
   {
@@ -4762,7 +4725,7 @@ head("10. バランス (星核までの道のり)");
     }
     const at = h => tr.find(r => r.t >= h) || tr[tr.length - 1], end0 = tr.filter(r => r.k === 0).pop(), last = tr[tr.length - 1];
     console.log(`    経過: ${[1, 2, 3, 5].map(h => { const r = at(h); return `${h}h ドリル ${r.lv.drill_starter}・${nm("bot_cloud")} ${r.lv.bot_cloud}・自機 Lv${r.me}`; }).join(" / ")}`);
-    check(most[0] <= BUDGET.lvPerHour, `武器は少しずつ強くなる: 1 時間に上がる段は いちばん多くて ${most[0]} 段 (${nm(most[1])}・${most[2].toFixed(1)}h から。目安 ${BUDGET.lvPerHour} 段まで)`);
+    console.log(`    1 時間に上がる武器の段は いちばん多くて ${most[0]} 段 (${nm(most[1])}・${most[2].toFixed(1)}h から。強化に掘り進みの条件が無いので点検はしない: ユーザーの指示)`);
     check(behind[0] <= BUDGET.drillBehind, `地表を掘る間、ドリルは素材の強化でほかの武器より ${BUDGET.drillBehind} 段以上は遅れない (いちばん遅れて ${behind[0]} 段: ${behind[1] ? nm(behind[1]) : "-"}・${behind[2].toFixed(1)}h)`);
     check(me[0] <= BUDGET.mePerHour && end0.me <= last.me * BUDGET.meSurface,
       `自機のレベルは少しずつ上がる: 1 時間に いちばん多くて ${me[0]} (目安 ${BUDGET.mePerHour} まで)・地表を掘りつくすころ Lv${end0.me} → 星核のころ Lv${last.me} (地表の間は ${BUDGET.meSurface * 100}% まで)`);

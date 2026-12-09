@@ -36,8 +36,7 @@
        水鉄砲・サンドガン = 発射数 (count) / マッシュルームボム = 毒 (poison) と範囲 (radius) / フラワーボット = 回収範囲 (grabMul)
        導線ドリル = 電気が走る数 (volt) / プリズム砲 = 反射 (bounce) / 苔の灯 = 胞子の数 (spread) / 岩盤ハンマー = 回る輪と大きさ (orbit・radius)
      覚醒する段の強化は、素材ではなくフラグメントだけで払う (AWAKE_FRAG。ユーザーの指示)。
-     覚醒は惑星を深く掘り進むほど先まで開く (AWAKE_DIG。最大の覚醒は星核の手前。ユーザーの声「星核にたどり着くころに、ようやく最大の覚醒」)
-     強化の段も、掘り進むほど少しずつ開く (lvDig。ユーザーの指示: 地表 5% 刻みくらいで、強化できる幅を広げる。覚醒の間の段はその間の深さに)
+     強化・覚醒に掘り進みの条件は無い (ユーザーの指示: 地表の制限を完全廃止。素材とフラグメントがあればいつでも)
 
    回収の装備 (grab がある装備: フラワーボット。ユーザーの指示): 攻撃はしない (dmg も hz も無い)。
      grab: 強化の段ごとの回収範囲の表 (ワールド単位。dmg の代わりに段の数を決める)。持ち主からこの距離までの落とし物へ、ボットが自分で取りに行く
@@ -99,7 +98,7 @@ const EQUIP_KINDS = {
    **少しずつ強くなる** (ユーザーの声「クラウドボットが強化しやすすぎ・ドリルが強化しづらい・レベルアップが連続しすぎてインフレ」で作り直した):
      - 地表にしか無い素材 (雲・葉・氷 …) の武器は、最初の段から 1〜2 回の出撃の分ほどかかり、最後の段でも 3 倍ほどのなだらかな表にする
        (前は最初の段が安すぎて、1 回の出撃で 5〜10 段まとめて上がった)。地表の素材は地表を掘る間に全部集まるので、
-       その先の伸びは覚醒のフラグメント (AWAKE_FRAG) と掘り進み (AWAKE_DIG) が決める
+       その先の伸びは覚醒のフラグメント (AWAKE_FRAG) が決める
      - 制作は 1 つずつ (ユーザーの声「連続して超強化はしづらく」): 雲 → 葉 → 水 → 土 → 砂・キノコ → 花 → 地表の素材の武器 (氷・珊瑚・雪・腐葉土・果実)。
        地表の素材の武器は、その素材を星の 3 割ほど集めてから作れる (そのぶん強化の表は小さい)
      - 地中にも多い素材 (砂利・土・水) は深く掘るほど集まるので、段ごとに大きく増える表 (はじめは安い)。ドリルは
@@ -306,7 +305,7 @@ const EQUIPS = {
      fossil = 図鑑の種類。pow = 段ごとのいちばん大事な性能 (stat の名前・unit の単位で右パネルに出す)。fxDmg = 進化の追加効果の威力の表。
      攻撃する化石ボット (三葉虫・ティラノ) は pow を持たず、段ごとの威力 dmg (右パネルは「威力」)。進化の追加効果の威力も dmg。
      **進化** (ユーザーの指示: はじまりの星の装備は全部 3 段階に進化・化石も): Lv10・20・30 が進化 (武器の覚醒と同じしくみ。tiers = [1, 2, 3] で
-     進化するたびに見た目の段が 1 つ上がる)。進化する段の強化はフラグメントだけ (FOS_EVO_FRAG)・武器の見た目が変わる段と同じ深さで開く (FOS_EVO_DIG)。
+     進化するたびに見た目の段が 1 つ上がる)。進化する段の強化はフラグメントだけ (FOS_EVO_FRAG)。
      進化ごとに awake の性能が上がり、段ごとのユニークな追加効果 (AWK) が付く。
      ボットなので耐久は使わない。動きと追加効果は game/fossil-bot.js、絵は svg/fossil.js・svg/awake-fossil.js。太古の目覚めで性能が FOS_WAKE_MUL 倍 (fosPow・fosFx) */
   /* 三葉虫: 層削ぎ (ユーザーの指示: ソナーは弱すぎた → 強い別の働きに)。持ち主のまわり range の壁 (むき出しのブロック) のうち、
@@ -432,15 +431,6 @@ const FRAG_KEY = "frag";
    全部の武器の覚醒しきり・化石ボットの進化しきり・サブ機・スキルが払えるようにした (星核までには 約 21 万 = 5 割ほど。よく使う武器から先に)。check.js の「10. バランス」が、使い道の合計と星全部のフラグメントを比べる。
    あとの覚醒をあまり高くすると、深い所 (フラグメントが少ししか出ない) で強化が止まる */
 const AWAKE_FRAG = [650, 820, 1000, 1250, 1500, 1800, 2100, 2450, 2850, 3300];
-/* 覚醒は深く掘り進むほど先まで開く (ユーザーの声「連続して超強化はしづらく・星核にたどり着くころに、ようやく最大の覚醒ができるように」)。
-   覚醒 n 回目には、惑星を AWAKE_DIG[n − 1] まで掘っていること (data/planet.js の digAt。地層の番号 + その地層を掘った割合: 2.6 = 深い層を 60%)。
-   地表で 覚醒 3 まで (地表を 15%・50%・90% 掘ると 1・2・3) → 浅い層を 30% ずつで 6 まで → 深い層で 9 まで → 深い層を 90% 掘る (地底 = 星核の地層の手前) と 10。
-   覚醒の間の段 (Lv 11〜19 など) も、その間の深さを 5% 刻みで開く (lvDig。ユーザーの声「地表 11% で Lv19 になり、そのあと 70% まで強化できない」:
-   前は覚醒の段だけを止めていたので、素材を集めると覚醒の手前まで一気に上がって、長く止まった)。
-   フラグメントは柔らかい地表でいちばん早く集まるので、値段だけでは 1 つの武器へ注いで一気に覚醒しきれてしまう (これで止める) */
-const AWAKE_DIG = [0.15, 0.5, 0.9, 1.3, 1.6, 1.9, 2.3, 2.6, 2.8, 2.9];
-const LV_FREE = 7;       // この段までは、はじめから強化できる (はじめの 5% は地表がいちばん掘りにくいので、待たせない)
-const DIG_STEP = 0.05;   // 強化できる段が開く刻み (どの地層も 5% ずつ)
 /* ---------- 覚醒の段 (ユーザーの指示: 覚醒 3 回目・6 回目・最大の覚醒で、見た目が大きく変わり、攻撃の追加効果が付く) ----------
    awakeTier(e) = 0 (覚醒 0〜2) / 1 (覚醒 3〜5) / 2 (覚醒 6〜9) / 3 (最大の覚醒)。毎フレーム呼んでよい (何も作らない)
    絵は段ごとに別のアセット "<art>_a1" / "_a2" / "_a3" (js/svg/awake-equip.js・awake-nature.js・awake-fossil.js)。equipArt / equipIcon が段の名前を返す
@@ -449,15 +439,13 @@ const DIG_STEP = 0.05;   // 強化できる段が開く刻み (どの地層も 5
    mul = 武器の威力の何倍か (整数に丸めて 1 以上) / r = 半径 / cd = 何秒ごとか (ワールド単位・秒) */
 const AWAKE_TIERS = [3, 6, 10];
 /* 化石ボットの進化 (ユーザーの指示: はじまりの星の装備は全部 3 段階に進化・化石も): 30 段のうち Lv10・20・30 が進化 (覚醒 1・2・3 回目が そのまま段 1・2・3)。
-   進化の値段 (フラグメント) と、開く深さ (武器の見た目が変わる覚醒 3・6・最大と同じ深さ) */
+   進化の値段 (フラグメント) */
 const FOS_TIERS = [1, 2, 3];
 const FOS_EVO_FRAG = [2000, 3600, 5600];
-const FOS_EVO_DIG = AWAKE_TIERS.map(n => AWAKE_DIG[n - 1]);
-for (const k in EQUIPS) if (EQUIPS[k].fossil) Object.assign(EQUIPS[k], { tiers: FOS_TIERS, awakeFrag: FOS_EVO_FRAG, awakeDig: FOS_EVO_DIG });
-// 装備ごとの覚醒のしくみ (化石ボットは進化の表。ほかは武器の表): 見た目が変わる覚醒の数 / 覚醒 n 回目の値段 / 開く深さ
+for (const k in EQUIPS) if (EQUIPS[k].fossil) Object.assign(EQUIPS[k], { tiers: FOS_TIERS, awakeFrag: FOS_EVO_FRAG });
+// 装備ごとの覚醒のしくみ (化石ボットは進化の表。ほかは武器の表): 見た目が変わる覚醒の数 / 覚醒 n 回目の値段
 const awakeTiers = e => e.tiers || AWAKE_TIERS;
 const awakeFragAt = (e, n) => (e.awakeFrag || AWAKE_FRAG)[n - 1];
-const awakeDigAt = (e, n) => (e.awakeDig || AWAKE_DIG)[n - 1];
 // 画面の言葉: 武器は「覚醒」、化石ボットは「進化」
 const awakeWord = e => e.fossil ? "進化" : "覚醒";
 for (const k in EQUIPS){
@@ -550,22 +538,6 @@ const AWK_GAIN = [1, 1.1, 1.25, 1.45];
 
 // 覚醒の段か (lv → lv + 1 の強化で覚醒する)
 const awakeStep = (e, lv) => !!e.awake && (lv + 1) % AWAKE_EVERY === 0;
-/* 段 L へ上げるのに要る掘り進み (地層の番号 + 割合。0 = はじめから)。ユーザーの声「地表 5% 刻みくらいで、強化できる幅を制限」: 地表を 5% 掘るごとに 1〜2 段開く。
-   覚醒の段 (L = 10n) は awakeDigAt (武器は AWAKE_DIG・化石ボットは FOS_EVO_DIG)。その間の段は、前の覚醒の深さから まっすぐ伸ばして DIG_STEP 刻みに切り上げる
-   (地層のちょうど 100% は届かないので、その地層の 95% にする)。Lv LV_FREE まではいつでも */
-function lvDig(e, L){
-  if (!e.awake || L <= LV_FREE) return 0;
-  const n = Math.min(Math.ceil(L / AWAKE_EVERY), weaponMaxAwake(e));
-  if (n < 1) return 0;
-  const L1 = n * AWAKE_EVERY, L0 = n > 1 ? L1 - AWAKE_EVERY : LV_FREE, hi = awakeDigAt(e, n), lo = n > 1 ? awakeDigAt(e, n - 1) : 0;
-  const v = L >= L1 ? hi : lo + (hi - lo) * (L - L0) / (L1 - L0);
-  let q = Math.ceil(v / DIG_STEP - 1e-6) * DIG_STEP;
-  if (q > 0 && Math.abs(q - Math.round(q)) < 1e-6) q -= DIG_STEP;   // (k.00 は「地層 k を 0%」= いつでも届いてしまう: k − 1 の 95% に)
-  return Math.round(q * 100) / 100;
-}
-// lv → lv + 1 の強化に要る掘り進み / まだ掘りたりないか (覚醒の段も、ほかの段も)
-const upDig = (e, lv) => lvDig(e, lv + 1);
-const upLocked = (e, lv) => !digAt(upDig(e, lv));
 // 性能 (覚醒で強くなる性能なら、その分を足す。2 つ目の性能 key2 も)。毎フレーム呼んでよい (何も作らない)
 // awake.max があれば、1 つ目の性能はそこまでしか上がらない (クラウドボットの雷の本数)
 function weaponStat(e, key, lv){
@@ -682,7 +654,7 @@ function upCost(key){
   const lv = weaponLv(e);
   return lv < weaponMaxLv(e) ? e.up[lv - 1] : null;
 }
-const canUpgrade = key => { const c = upCost(key); return !!c && hasMats(c) && !upLocked(EQUIPS[key], weaponLv(EQUIPS[key])); };
+const canUpgrade = key => { const c = upCost(key); return !!c && hasMats(c); };
 function upgradeItem(key){
   if (!atBase() || !canUpgrade(key)) return false;
   payMats(upCost(key));
