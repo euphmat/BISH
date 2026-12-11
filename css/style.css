@@ -424,7 +424,14 @@ body.rescuing #riskEdge { opacity:1; background:radial-gradient(ellipse at cente
 .gm-item b { max-width:100%; font-size:9.5px; line-height:1.2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .gm-item em { position:absolute; right:-3px; top:-6px; font-style:normal; font-size:9.5px; font-weight:700; line-height:1.5; color:#0b0714;
   background:#b99aff; border-radius:7px; padding:0 4px; font-variant-numeric:tabular-nums; }
-.gm-note { display:flex; align-items:center; justify-content:center; gap:8px; min-height:17px; font-size:11px; }
+.gm-star { display:block; font-style:normal; font-size:8.5px; line-height:1; letter-spacing:-.05em; color:#ffd60a; text-shadow:0 0 4px rgba(255,214,10,.5); }
+.gm-star.s1 { color:var(--mute); text-shadow:none; }
+.gm-note .gm-star { display:inline; margin-left:4px; font-size:10px; }
+.gm-pol { margin-top:2px; padding:1px 5px; border-radius:6px; font-size:9px; font-weight:700; line-height:1.4; white-space:nowrap; cursor:pointer;
+  color:#0b0714; background:linear-gradient(180deg, #ffe680, #ffb800); box-shadow:0 0 8px rgba(255,214,10,.45); }
+.gm-pol.off { filter:grayscale(1) brightness(.6); box-shadow:none; }
+.gt-star { margin-left:3px; font-style:normal; font-size:.8em; color:#ffd60a; }
+.gm-note {  display:flex; align-items:center; justify-content:center; gap:8px; min-height:17px; font-size:11px; }
 .gm-note[hidden] { display:none; }
 .gm-note b { color:#d7c7ff; letter-spacing:.06em; }
 .gm-note small { font-size:10.5px; color:var(--dim); }

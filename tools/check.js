@@ -265,7 +265,7 @@ function boot(){
     golem, gscan, gscanStep, golemComp, golemLandBelow, golemLandAt, golemLift, updateGolem, golemUpgrade, golemBuilt, golemLv, golemBag, golemSpeed, drawGolem, ruinsHere, RUINS_STAGE,
     GOLEM_LV, GOLEM_TIERS, GOLEM_EVO_FRAG, GOLEM_AWK, GOLEM_DMG, GOLEM_SHOCK_PCT, GOLEM_SHOCK_HIT, GOLEM_SHOCK_MAX, golemTier, golemAwk, golemDmg, golemShockDmg, golemFunDmg, golemFunN,
     golemFuns, GOLEM_FUN_MAX, GOLEM_FUN_MS, GOLEM_FIST_MS, golemShockHit, golemEvoMeter, golemIconKey,
-    GEM_ICONS, GEMS, GEM_KEYS, GEM_N, GEM_SOCKETS, GEM_AWAKE_AT, GEM_HULL_LV, GEM_HULL, GEM_JITTER, GEM_PART_NAME, GEM_PARTS, gemOf, gemsOfPart, gemInfo, gemHave, gemSocket, gemSlots, gemSlotNeed, gemFits, gemUsed, gemFree, gemOwnedKeys, gemPut, gemTake, gemFreeSlot, gemApply, gemLoad,
+    GEM_ICONS, GEMS, GEM_KEYS, GEM_N, GEM_SOCKETS, GEM_AWAKE_AT, GEM_HULL_LV, GEM_HULL, GEM_JITTER, GEM_PART_NAME, GEM_PARTS, gemOf, gemsOfPart, gemInfo, gemHave, gemSocket, gemSlots, gemSlotNeed, gemFits, gemUsed, gemFree, gemOwnedKeys, gemPut, gemTake, gemFreeSlot, gemApply, gemLoad, GEM_STAR_MAX, gemStar, gemCanPolish, gemPolish, gemStarText,
     gem, gemNeed, gemRoll, gemGot, gemClear, updateGem, gemShots, GEM_SHOT_MAX, gemFx, gemArcs, GEM_FX, GEM_FX_ART, gemWard, gemBombCount, gemAny: () => gemAnyOn, gemEvery: () => gemEveryK, gemMag: () => gemMagK, drawGem, gemSockRow, gemRender, gemOwnerList, gemUiReset, spawnGemDrop, DROP_GEM, dropIsGem, dropPct,
     gemBorns, gemBornAdd, GEM_BORN_MAX, GEM_BORN_MS, drawGemBorn, gemGetCard, ggEl, renderMatsModal, get matsTab(){ return matsTab; },
     GATE_COST, GATE_NAMES, GATE_N, GATE_EX, GATE_EY, GATE_IN, GATE_OUT, gate, gateBuild, gateBuilt, gateOn, gateLocked, updateGates, gateWarp, drawGates, PLANET_BYTES };})()`,
@@ -3051,6 +3051,37 @@ if (!QUICK){
       check(G2.gemHave("leaves") === 1 && G2.gemSocket("blade_leaf")[0] === "leaves" && G2.gemSocket(H)[0] === "clay"
         && G2.gemSocket("bomb_soil")[0] === "soil" && G2.gemSocket("bomb_soil")[1] === "",
         "持っている宝石と挿してあるソケットは保存して読み込んでも残る (部位の合わない宝石は外れる)");
+    }
+    // i. 磨く (ユーザーの指示: 同じ宝石を複数手に入れる意味を): 余っている同じ宝石を 1 つ使って ★ を上げる (宇宙基地でだけ・★ は種類ごと)
+    {
+      for (const o of [H, "drill_starter", "blade_leaf"]) clearSock(o);
+      S.gems = { leaves: 3, clay: 1 }; S.gemStar = {}; G.gemLoad();
+      const k = "blade_leaf", g = G.GEMS.leaves, pct1 = g.pct, info1 = G.gemInfo(g);
+      G.gemPut("leaves", k, 0);
+      leaveBase();
+      const outNo = !G.gemPolish("leaves");
+      goBase();
+      const ok1 = G.gemPolish("leaves"), pct2 = g.pct;
+      const ok2 = G.gemPolish("leaves"), pct3 = g.pct;
+      const noMore = !G.gemPolish("leaves") && !G.gemCanPolish("clay");   // ★3 は終わり・1 つしか無いものは磨けない
+      // 挿してある分は使わない (持っている数 2・挿して 2 なら磨けない)
+      S.gems.water = 2; S.socket.gun_water = ["water", "", ""]; S.socket.prism = ["water", "", ""];
+      const usedNo = G.gemFree("water") === 0 && !G.gemCanPolish("water");
+      delete S.socket.gun_water; delete S.socket.prism; delete S.gems.water;
+      // ★ の数字の表: どの宝石も ★ ごとに数字が良くなる (間かくは短く・ほかは大きく)
+      const bad = G.GEM_KEYS.filter(q => { const x = G.GEMS[q]; if (!x.star || !Object.keys(x.star).length) return true;
+        return Object.keys(x.star).some(f => { const v = [x.base[f], ...x.star[f]]; return !v.every(Number.isFinite) || !(v[1] > v[0] && v[2] > v[1]); }); });
+      G.setEquipModal(true, "main"); S.gems.leaves = 2; S.gemStar.leaves = 2; G.gemApply(); G.renderEquipModal();
+      const shelf = B.els.gemShelf._html || "";
+      ptr("pointerdown", 0, { target: fakeEl("[data-polish]", { polish: "leaves" }) }); ptr("pointerup", 0);
+      const tapped = G.gemStar("leaves") === 3 && G.gemHave("leaves") === 1;
+      G.setEquipModal(false);
+      G.saveState();
+      const B2 = boot(); B2.step(1);
+      check(outNo && ok1 && ok2 && noMore && usedNo && pct2 > pct1 && pct3 > pct2 && !bad.length && G.gemStar("leaves") === 3 && G.gemHave("leaves") === 1
+        && G.gemInfo(g) !== info1 && shelf.includes('data-polish="leaves"') && tapped && B2.G.gemStar("leaves") === 3 && B2.G.GEMS.leaves.pct === pct3,
+        bad.length ? `磨いた数字がおかしい宝石: ${bad.join("・")}` : `磨く: 同じ宝石を 1 つ使って ★1 → ★3 (翠葉晶 威力 ${pct1}% → ${pct2}% → ${pct3}%)・宇宙基地でだけ・挿してある分は使わない・装備画面の「磨く」で磨ける・保存して残る`);
+      S.gemStar = {}; G.gemApply();
     }
     /* h. 手に入れたときの豪華な演出 (ユーザーの指示) と、素材の画面の宝石の一覧 (ユーザーの指示: 右上の素材ボタンから) */
     {

@@ -60,7 +60,7 @@ function mtmGemTile(k){
   const used = gemUsed(k);
   return `<div class="gt-tile" style="--mc:${MATS[g.mat].color}"><span class="gt-art">${svgUse("gem/" + k, "gt-svg")}</span>`
     + `<b class="gt-n">${have > 1 ? "×" + fmt(have) : ""}</b>`
-    + `<span class="gt-name">${g.name}</span><small class="gt-desc">${g.desc}</small><em class="gt-info">${gemInfo(g)}</em>`
+    + `<span class="gt-name">${g.name}<i class="gt-star">${gemStarText(k)}</i></span><small class="gt-desc">${g.desc}</small><em class="gt-info">${gemInfo(g)}</em>`
     + (used ? `<span class="gt-in">${uiIcon("socket", "gt-isvg")}${used}</span>` : "") + `</div>`;
 }
 // 宝石の一覧 (挿せる部位ごと)
