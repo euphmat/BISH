@@ -56,7 +56,7 @@ const PANEL_GROUPS = [
   { key: "base", name: "基地", icon: "base", items: FAC_KEYS.concat(OUT_NAMES.map((_, k) => "out" + k), ["cannon"], RUIN_PANEL.filter(k => k !== "golem")) },   // 修復ドック・増設基地 (西・東・南: data/outpost.js)・星核砲 (game/cannon.js)・遺跡のワープ門
 ];
 // タイルに出す短い名前 (数が多いので、絵だけでは見分けにくい。装備を足すときはここにも)
-const PANEL_SHORT = { drill_starter: "ドリル", gun_water: "水鉄砲", ray_ice: "フロスト", drill_copper: "導線", ray_prism: "プリズム", blade_leaf: "リーフ", gun_sand: "サンド", boom_coral: "コーラル", gun_snow: "雪玉", hammer_bedrock: "ハンマー",
+const PANEL_SHORT = { drill_starter: "ドリル", gun_water: "水鉄砲", ray_ice: "フロスト", drill_copper: "導線", ray_prism: "プリズム", drill_steam: "蒸気", blade_leaf: "リーフ", gun_sand: "サンド", boom_coral: "コーラル", gun_snow: "雪玉", hammer_bedrock: "ハンマー",
   bot_cloud: "クラウド", bot_flower: "フラワー", bot_worm: "ワーム", bot_trilo: "三葉虫", bot_ammo: "アンモ", bot_ptera: "翼竜", bot_rex: "ティラノ",
   bomb_soil: "土爆弾", bomb_mushroom: "キノコ", bomb_fruit: "フルーツ", bomb_moss: "苔の灯", hull: "船体", cargo: "積載量", coat: "コート", boost: "ブースト", subs: "サブ機", dock: "修復", out0: "西", out1: "東", out2: "南", cannon: "星核砲", golem: "ゴーレム", gate0: "西の門", gate1: "東の門" };
 for (const k of SKILL_KEYS) PANEL_SHORT["sk_" + k] = SUB_SKILLS[k].name;
@@ -66,6 +66,7 @@ const PANEL_BRIEF = {
   blade_leaf: "両翼の刃で触れたブロックを切る", gun_sand: "両翼から砂の弾。はじけて広く当たる", boom_coral: "突き抜けて戻る。帰りは威力 2 倍",
   gun_snow: "転がるほど大きくなる雪玉",
   drill_copper: "鉱脈に電気が走り、まとめて砕く", ray_prism: "壁で跳ね返り続ける光線", hammer_bedrock: "機体のまわりをハンマーが回る",
+  drill_steam: "削り続けるほど圧が満ちて強くなる",
   bomb_moss: "苔をまき、耐久が戻る灯をともす",
   bot_cloud: "まわりを飛び、ブロックに雷を落とす", bot_flower: "散らばった素材を集めて届ける", bot_worm: "ブロックにもぐってかじり進む",
   bot_trilo: "岩の面を一列まとめて削る", bot_ammo: "まわりの水を飲みほす", bot_ptera: "積み荷を港へ運ぶ", bot_rex: "めずらしい素材を装甲ごとかむ",
@@ -364,6 +365,8 @@ const outChip = k => `<div class="mchip dig">${uiIcon("out" + k, "mc-ico")}<span
 const starChip = () => `<div class="mchip dig">${uiIcon("planet", "mc-ico")}<span class="mc-name">${STARS[RUINS_STAGE].name}</span><span class="mc-n"></span><span class="mc-bar"><i></i></span></div>`;
 // 効果の行: 「耐久の上限 120 → 125」。次が無い (いちばん上・まだ作っていない) ときは、いまの値だけ
 const effLine = (k, v, nv, cls) => `<div class="uc-eff${cls || ""}">${k} <b>${v}</b>${nv !== "" && nv !== undefined ? `<i class="ue-arr"></i><b class="ue-nx">${nv}</b>` : ""}</div>`;
+// 化石ボットの太古の力: 無視する地層の硬さ「−25%」
+const ancText = (e, lv) => "−" + Math.round(fosAnc(e, lv) * 100) + "%";
 // 武器のいちばん大事な効果: 威力 (回収の装備 = フラワーボットは回収範囲。ブロックの数で)。nlv = 次の段 (0 = 出さない)
 function mainEff(e, nlv){
   if (e.pow) return effLine(e.stat, fosPowText(e), nlv ? fosPowText(e, nlv) : "");   // 化石ボット (data/fossil.js)
@@ -425,6 +428,7 @@ function renderDetail(){
   let eff = "", extra = "";
   if (eq){
     eff = mainEff(e, own && cost ? lv + 1 : 0)
+      + (e.anc ? effLine("地層の硬さ", ancText(e, lv), own && cost ? ancText(e, lv + 1) : "") : "")   // 化石ボットの太古の力 (data/fossil.js の fosAnc)
       + (wake ? effLine(e.awake.name, awakeText(e, lv), awakeText(e, lv + 1), " awk")
               : awk && weaponAwake(e, lv) ? effLine(e.awake.name, awakeText(e, lv), "", " awk got") : "");   // 覚醒した効果はいつも出す
     if (awk) extra = awakeMeter(e, lv);

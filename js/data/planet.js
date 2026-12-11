@@ -127,10 +127,22 @@ const cellAr = i => (WEAK[i] ? 0 : MAT_AR[ORIG[i]]) + layers.press[LAYER[i]];
 // 凍っているブロック (フロストレイ) には 1.5 倍 (整数に切り捨て。威力が装甲に届かない 1 は 1 のまま)
 // SHIP_POW = 船ごと (SHIPS の番号) の武器の威力の倍率。苔の灯の覚醒「光合成」の中にいる間だけ 1 より大きい (game/moss.js)。だれの攻撃かは hitOwn (game/hitstop.js)
 const SHIP_POW = new Float32Array(5).fill(1);
+/* 太古の力 (化石ボット: data/fossil.js の fosAnc。ユーザーの声「地表を削りきったあと、ブロックが削れるのがかなり遅い」):
+   いま当てている化石ボットが無視する、地層の硬さ (LAYERS の hp 倍) の割合 (0〜1。ふだんは 0)。当てる前に書き、当てたら 0 に戻す (hitOwn と同じ。game/fossil-bot.js・game/awake.js)。
+   装甲と地圧を引いて 1 以上残ったときだけ、残りに (1 + (地層の倍率 − 1) × 割合) を掛ける = 上の地層を掘りつくさないと進めないきまりはそのまま。
+   地層の硬さがかかっていないブロック (よそから流れ込んだ水・ゴーレムが落としたブロック: cellMaxHp) には掛けない */
+let hitAnc = 0;
+/* 蒸気の圧 (蒸気ドリル: game/steam.js)。いま当てている蒸気ドリルの威力の倍率 (ふだんは 1)。hitAnc と同じく当てる前に書き、当てたら 1 に戻す。
+   装甲と地圧を引いて 1 以上残った分にだけ掛ける (地圧で 1 しか入らないブロックは 1 のまま) */
+let hitMul = 1;
+const LAYER_HPK = Float32Array.from(LAYERS, L => L.hp);
 const cellDmg = (dmg, i, pierce) => {
   if (SHIP_POW[hitOwn] !== 1) dmg = Math.round(dmg * SHIP_POW[hitOwn]);
   const d = dmg - (pierce ? layers.press[LAYER[i]] : cellAr(i));
-  return d > 1 ? (FROZEN[i] ? d + (d >> 1) : d) : 1;
+  if (d < 1) return 1;
+  let v = FROZEN[i] ? d + (d >> 1) : d;
+  if (hitMul !== 1) v = Math.round(v * hitMul);
+  return hitAnc > 0 && layers.hard && GEN[i] === ORIG[i] ? Math.round(v * (1 + (LAYER_HPK[LAYER[i]] - 1) * hitAnc)) : v;
 };
 
 /* ---------- 地方 (バイオーム) ----------

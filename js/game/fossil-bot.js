@@ -17,7 +17,7 @@
      三葉虫       共鳴音波 (削った列から音波が岩の奥へ響き、奥の列も揺さぶる。装甲を無視) / 弱点看破 (削った所のまわりは装甲が消える: WEAK。どの船の武器でも) /
                   カンブリア爆発 (小さな三葉虫の群れが、まわりのむき出しのブロックへ泳いで、貫いてはじける)
      アンモナイト 泡ぶく (飲むたびに泡が空の側へのぼってはじける) / 一気飲み (まわりの水をまとめて飲みほす) / 殻の砲弾 (持ち主の前へ殻を撃ち出し、貫いて大きくはじける)
-     翼竜         つかみ取り (持ち主のまわりのブロックへ急降下してつかみ取る) / 追い風 (持ち主の船が速くなる: shipWind) / 翼竜の群れ (仲間 2 羽と運ぶ = 1 回で 3 倍)
+     翼竜         つかみ取り (持ち主のまわりのブロックへ急降下してつかみ取る) / 追い風 (持ち主の船が速くなる: shipWind) / 翼竜の群れ (仲間 3 羽と運ぶ = 1 回で 4 倍)
      ティラノ     狩りの昂り (かみ砕くたびに速くかむ) / 地鳴りの足音 (突進の足音でまわりが割れる) / 暴君の咆哮 (前へ扇に広がる咆哮で次々に砕く)
    どれもボットなので耐久は使わず、大水晶は狙わない (共鳴を勝手に使わない: fosAwayCrystal)
    ========================================================= */
@@ -82,8 +82,8 @@ function fosSteer(b, gx, gy, max, dt){
 // 持ち主のまわりを回る (ボットごとにずれる)
 function fosOrbit(b, o, e, dt){
   b.orbit = (b.orbit + dt * 0.9) % (Math.PI * 2);
-  const gx = o.x + Math.cos(b.orbit) * FOS_ORBIT, gy = o.y + Math.sin(b.orbit) * FOS_ORBIT * 0.7 - 12;
-  fosSteer(b, gx, gy, e.speed + Math.max(0, Math.hypot(b.x - o.x, b.y - o.y) - FOS_ORBIT * 2) * 6, dt);
+  const R = FOS_ORBIT * fosBody(e), gx = o.x + Math.cos(b.orbit) * R, gy = o.y + Math.sin(b.orbit) * R * 0.7 - 12;   // (体が大きいほど大きな輪: data/fossil.js の fosBody)
+  fosSteer(b, gx, gy, e.speed + Math.max(0, Math.hypot(b.x - o.x, b.y - o.y) - R * 2) * 6, dt);
 }
 
 /* ---------- 三葉虫: 層削ぎ (ユーザーの指示: ソナーは弱すぎた → 強い別の働きに) ---------- */
@@ -105,10 +105,11 @@ function triloStep(b, c, e, o, dt, now){
   let ax = b.x - cx, ay = b.y - cy;
   const al = Math.hypot(ax, ay) || 1;
   ax /= al; ay /= al;
-  fosSteer(b, cx + ax * 20, cy + ay * 20, e.speed, dt);
+  const z = fosBody(e);   // (体が大きいほど、少し離れて取り付く)
+  fosSteer(b, cx + ax * 20 * z, cy + ay * 20 * z, e.speed, dt);
   b.wa += wrapAng(Math.atan2(-ay, -ax) - b.wa) * Math.min(1, dt * 8);   // 岩の面を向く (描画用)
   b.face = cx > b.x ? 1 : -1;
-  if (al > 44) return;
+  if (al > 44 * z) return;
   b.hitT -= dt;
   if (b.hitT > 0) return;
   b.hitT = 1 / weaponStat(e, "hz");
@@ -165,7 +166,7 @@ function triloScrape(b, c, e, i, nx, ny, now){
   const line = Math.min(TRILO_LINE_MAX, Math.max(1, Math.round(weaponStat(e, "line")))), dmg = fosFx(e);
   const n = triloPick(i, line), ho = hitOwn;
   let lo = Infinity, hi = -Infinity;
-  hitOwn = c.id;
+  hitOwn = c.id; hitAnc = fosAnc(e);   // 太古の力 (地層の硬さを無視する: data/fossil.js)
   for (let q = 0; q < n; q++){
     const j = triloLine[q], m = ORIG[j], v = triloAxis ? (j / D) | 0 : j % D;
     if (v < lo) lo = v;
@@ -173,7 +174,7 @@ function triloScrape(b, c, e, i, nx, ny, now){
     damageBlock(j, cellDmg(dmg, j), now, e);
     if (q < 3) spawnSparks(cellCX(j) - nx * BS * 0.4, cellCY(j) - ny * BS * 0.4, m, now, Math.atan2(-ny, -nx));
   }
-  hitOwn = ho;
+  hitOwn = ho; hitAnc = 0;
   trilo.scrapes++; trilo.cells += n;
   b.pull = 1; b.zapAt = now;
   // 削り跡 (列の端から端まで。描画用)
@@ -192,7 +193,7 @@ function triloSonic(b, c, e, n, nx, ny, now){
   if (!A) return;
   const dmg = awkDmg(fosFx(e), A.mul), ho = hitOwn;
   let hit = 0;
-  hitOwn = c.id;
+  hitOwn = c.id; hitAnc = fosAnc(e);
   for (let q = 0; q < n; q++){
     const cx = cellCX(triloLine[q]), cy = cellCY(triloLine[q]);
     for (let d = 1; d <= A.depth; d++){
@@ -207,7 +208,7 @@ function triloSonic(b, c, e, n, nx, ny, now){
       hit++;
     }
   }
-  hitOwn = ho;
+  hitOwn = ho; hitAnc = 0;
   if (hit) awkCount(e, 1);
 }
 /* 進化 2 弱点看破: 削った所のまわり r ブロックは、sec 秒のあいだ装甲が消える (WEAK。どの船のどの武器でも。印が消えると戻る・セーブしない) */
@@ -311,8 +312,9 @@ function ammoStep(b, c, e, o, live, dt, now){
   if (live) ammoShell(b, c, e, o, now);
   if (b.target < 0){ b.pull = Math.max(0, b.pull - dt * 3); fosOrbit(b, o, e, dt); return; }
   const i = b.target, cx = g2w(i % D) + BS / 2, cy = g2w((i / D) | 0) + BS / 2, l = Math.hypot(cx, cy) || 1;
-  fosSteer(b, cx + cx / l * 16, cy + cy / l * 16, e.speed, dt);   // 水のすぐ外側 (惑星の外の向き) に浮かぶ
-  const near = Math.hypot(b.x - cx, b.y - cy) < 34;
+  const z = fosBody(e);
+  fosSteer(b, cx + cx / l * 16 * z, cy + cy / l * 16 * z, e.speed, dt);   // 水のすぐ外側 (惑星の外の向き) に浮かぶ
+  const near = Math.hypot(b.x - cx, b.y - cy) < 34 * z;
   b.pull += ((near ? 1 : 0) - b.pull) * Math.min(1, dt * 5);
   if (!near) return;
   b.hitT -= dt;
@@ -442,9 +444,9 @@ function pteraSnatch(b, c, e, sp, dt, now){
   fosSteer(b, cx + cx / l * 10, cy + cy / l * 10, sp * 1.3, dt);   // ブロックのすぐ外側 (空の側) へ急降下
   if (Math.hypot(b.x - cx, b.y - cy) > 26) return;
   const A = awkOf(e, 1), ho = hitOwn;
-  hitOwn = c.id;
+  hitOwn = c.id; hitAnc = fosAnc(e);
   damageBlock(i, cellDmg(awkDmg(fosFx(e), A.mul), i), now, e);
-  hitOwn = ho;
+  hitOwn = ho; hitAnc = 0;
   awkFxAdd(AWK_FX.snatch, cx, cy, BS * 1.2, now, 360);
   sfxAt("fossil/flap", cx, cy, 0.55, 1.5);
   fosBot.snatched++;
@@ -523,11 +525,11 @@ function rexStep(b, c, e, o, live, dt, now){
   const al = Math.hypot(ax, ay) || 1;
   ax /= al; ay /= al;
   // かむ直前に下がって、かむ瞬間に突っ込む
-  const lunge = b.hitT < 0.18 ? 6 : 22;
+  const z = fosBody(e), lunge = (b.hitT < 0.18 ? 6 : 22) * z;   // (体が大きいほど、少し離れてかむ)
   fosSteer(b, cx + ax * lunge, cy + ay * lunge, e.speed * 1.4, dt);
   b.face = cx > b.x ? 1 : -1;
   if (live) rexRoar(b, c, e, cx, cy, al, now);
-  if (al > 40) return;
+  if (al > 40 * z) return;
   b.hitT -= dt;
   if (b.hitT > 0) return;
   const A = awkOf(e, 1);   // 進化 1 狩りの昂り: 昂っているほど速くかむ
@@ -535,7 +537,10 @@ function rexStep(b, c, e, o, live, dt, now){
   const biteR = weaponStat(e, "biteR");   // (進化であごが大きくなる)
   if (crystalTouch(cx, cy, biteR)) return;   // (ブロックを狙っている間は大水晶をかまない。大水晶をかむのは入港している間: rexCrystal)
   b.zapAt = now; b.pull = 1;
+  const ho = hitOwn;
+  hitOwn = c.id; hitAnc = fosAnc(e);
   cutCircle(cx, cy, biteR, 1, fosFx(e), now, fosCut, b.x, b.y, REX_POP);
+  hitOwn = ho; hitAnc = 0;
   fosBot.bites++;
   sfxAt("fossil/bite", cx, cy, 0.8);
   if (A && !cellAlive(i)){   // かみ砕いた: 昂る (keep 秒の間)
@@ -557,7 +562,7 @@ function rexCrystal(b, c, e, dt, now){
   b.hitT = 1 / e.hz;
   if (fragReady() <= 0) return;
   b.zapAt = now; b.pull = 1;
-  crystalHit(b.x, b.y, 1, fosFx(e), now, fosCut, e);
+  crystalHit(b.x, b.y, 1, Math.min(fosFx(e), CRYSTAL_AR), now, fosCut, e);   // (太古の目覚めのあとも、大水晶の装甲は越えない = 1 ずつ。星核砲より先に砕けないように)
   fosBot.bites++;
 }
 // 進化 2 地鳴りの足音: 突進して step 進むごとに、足もとのまわり r のブロックが揺れて割れる

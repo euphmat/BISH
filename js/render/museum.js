@@ -98,7 +98,7 @@ Object.assign(EQUIP_ART, {
   bot_trilo: {
     f: [svgBake("equip/bot_trilo", 6, { f: 0 }), svgBake("equip/bot_trilo", 6, { f: 1 })], L: [[], []],
     drawBot(now, b){
-      const S = shipPx(), x = toScreenX(b.x), y = toScreenY(b.y) + Math.sin(now / 400 + b.k * 2) * S;
+      const S = shipPx() * fosSize(EQUIPS.bot_trilo), x = toScreenX(b.x), y = toScreenY(b.y) + Math.sin(now / 400 + b.k * 2) * S;
       const t = awakeTier(EQUIPS.bot_trilo), fi = (b.spin * 2 | 0) & 1;   // (進化の段の絵: svg/awake-fossil.js)
       uaXf(x, y, b.wa); uaImg(t ? tierArt(this.L[fi], t, "equip/bot_trilo", 6, { f: fi }, "f" + fi) : this.f[fi], 0, 0, S); uaEnd();
     },
@@ -107,7 +107,7 @@ Object.assign(EQUIP_ART, {
   bot_ammo: {
     f: [svgBake("equip/bot_ammo", 6, { f: 0 }), svgBake("equip/bot_ammo", 6, { f: 1 })], L: [[], []],
     drawBot(now, b){
-      const S = shipPx(), x = toScreenX(b.x), y = toScreenY(b.y) + Math.sin(now / 450 + b.k * 2) * 1.2 * S;
+      const S = shipPx() * fosSize(EQUIPS.bot_ammo), x = toScreenX(b.x), y = toScreenY(b.y) + Math.sin(now / 450 + b.k * 2) * 1.2 * S;
       const sw0 = (now - b.zapAt) / 420;
       if (sw0 >= 0 && sw0 < 1){   // 吸い込まれる水
         const cx = toScreenX(b.bolt[0]), cy = toScreenY(b.bolt[1]);
@@ -134,7 +134,7 @@ Object.assign(EQUIP_ART, {
   bot_ptera: {
     f: [0, 1, 2].map(f => svgBake("equip/bot_ptera", 6, { f })), L: [[], [], []],
     drawBot(now, b){
-      const S = shipPx(), x = toScreenX(b.x), y = toScreenY(b.y);
+      const S = shipPx() * fosSize(EQUIPS.bot_ptera), x = toScreenX(b.x), y = toScreenY(b.y);
       uaXf(x, y, clamp(b.vy * 0.0007, -0.35, 0.35) * b.face, b.face, 1);
       if (b.fos === 1 && b.fosM){
         const A = dropArt[b.fosM] || (dropArt[b.fosM] = svgBake("mat/" + MATS[b.fosM].key, 2.5)), s = S * 0.2;
@@ -150,7 +150,7 @@ Object.assign(EQUIP_ART, {
     f: [svgBake("equip/bot_rex", 6, { f: 0 }), svgBake("equip/bot_rex", 6, { f: 1 })],
     jaw: svgBake("equip/bot_rex_jaw", 7), L: [[], []], J: [],
     drawBot(now, b){
-      const S = shipPx(), x = toScreenX(b.x), y = toScreenY(b.y) + Math.sin(now / 380 + b.k * 2) * S;
+      const S = shipPx() * fosSize(EQUIPS.bot_rex), x = toScreenX(b.x), y = toScreenY(b.y) + Math.sin(now / 380 + b.k * 2) * S;
       const bit = (now - b.zapAt) / 180;
       if (bit >= 0 && bit < 1){   // かみ砕いた光
         const cx = toScreenX(fosCutX(b)), cy = toScreenY(fosCutY(b));

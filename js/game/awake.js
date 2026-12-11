@@ -18,6 +18,7 @@
      掘り進んだ先の素材の武器は、それぞれのファイルにある (ここのリングを使う):
        導線ドリル 飛び火 / 過電流 / 超伝導 (game/volt.js)        プリズム砲 虹の欠片 / 残光 / ミラーボール (game/prism.js)
        苔の灯 苔の芽吹き / 光合成 / 苔の楽園 (game/moss.js)      岩盤ハンマー 大振り / 流星落とし / 星の環 (game/hammer.js)
+     組み合わせの装備: 蒸気ドリル ピストン打ち / 圧力解放 / 間欠泉 (game/steam.js)
      化石ボットの進化も game/fossil-bot.js にある (ここのリングを使う):
        三葉虫 共鳴音波 / 弱点看破 / カンブリア爆発      アンモナイト 泡ぶく / 一気飲み / 殻の砲弾
        翼竜 つかみ取り / 追い風 / 翼竜の群れ            ティラノ 狩りの昂り / 地鳴りの足音 / 暴君の咆哮
@@ -36,6 +37,7 @@ const AWK_FX = {
   icicle: 14, blizzard: 15, rain: 16, drum: 17, acid: 18, quake: 19, rock: 20, crack: 21, juice: 22, gold: 23, goldfruit: 24, pod: 25, petal: 26, acidhit: 27, sandhit: 28,
   volt: 29, prism: 30, afterglow: 31, meteor: 32, crater: 33, sprout: 34, swing: 35,   // 掘り進んだ先の素材の武器 (過電流・虹の欠片・残光・流星落とし・芽吹き・大振り)
   sonic: 36, trilo: 37, bubble: 38, pop: 39, gulp: 40, shell: 41, snatch: 42, wind: 43, frenzy: 44, stomp: 45, roar: 46,   // 化石ボットの進化 (game/fossil-bot.js)
+  vent: 47, geyser: 48,   // 蒸気ドリル (圧力解放・湯気 / 間欠泉: game/steam.js)
 };
 const AWK_SHOT_MAX = 192, AWK_ZONE_MAX = 40, AWK_LATER_MAX = 96, AWK_FX_MAX = 96, AWK_ARC_MAX = 48;
 const AWK_END = { none: 0, blast: 1, spore: 2, ice: 3 };   // 飛ぶものが止まったとき (はじける・毒の雲・はじけて凍らせる)
@@ -74,7 +76,7 @@ const awkCount = (e, t) => { awk.fired[e.awkI * 3 + t - 1]++; };
 
 // 船ごとの覚醒の状態 (game/sub.js の船が持つ c.awk)。受け口ごとに番号を分ける: 機首 0〜2 / 両翼 3〜5 / ボム 6〜7 (次に出せる時刻 ms か、数)
 const awkMake = () => new Float64Array(8);
-const AWK_Q = { shock: 0, aqua: 1, h2: 2, nova: 1, mirror: 2, leaf: 3, whirl: 4, slash: 5, storm: 3, dune: 4, bliz: 3, swing: 3, meteor: 4, gold: 6 };
+const AWK_Q = { shock: 0, aqua: 1, h2: 2, nova: 1, mirror: 2, geyser: 2, leaf: 3, whirl: 4, slash: 5, storm: 3, dune: 4, bliz: 3, swing: 3, meteor: 4, gold: 6 };
 
 // 全部消す (飛ぶもの・残るもの・少しあとの爆発と、船とボットの「次に出せる時刻」。時刻を巻き戻したとき = 点検で、大技が出なくならないように)
 function awkClear(){
@@ -97,9 +99,9 @@ function awkArcAdd(typ, x0, y0, x1, y1, now){
 /* 船 c の装備 e の爆発: 半径 r に触れたブロック全部に dmg を 1 回 (cutCircle)。当たったら true。fx = 見た目 (−1 = 出さない) */
 function awkBlast(c, e, x, y, r, dmg, now, fx, dur){
   const n = c.live() ? 1 : 0, ho = hitOwn;
-  hitOwn = c.id;
+  hitOwn = c.id; hitAnc = e.fossil ? fosAnc(e) : 0;   // (化石ボットの進化の追加効果は、太古の力で地層の硬さを無視する: data/fossil.js)
   const hit = cutCircle(x, y, r, n, dmg, now, awkHitO, x, y, e) && n > 0;
-  hitOwn = ho;
+  hitOwn = ho; hitAnc = 0;
   if (hit && e.slot !== "bot") c.work();   // ボットの効果は耐久を使わない
   if (fx >= 0) awkFxAdd(fx, x, y, r, now, dur);
   awk.blasts++;
@@ -141,9 +143,9 @@ function awkShotEnd(i, now){
 // ブロック (か大水晶) に入った: 半径 r に 1 回当てる。当たれる数を使いきったら止まる
 function awkShotHit(i, now){
   const S = awkShots, c = SHIPS[S.own[i]], e = EQUIPS[AWK_KEYS[S.eq[i]]], n = c.live() ? 1 : 0, ho = hitOwn;
-  hitOwn = S.own[i];
+  hitOwn = S.own[i]; hitAnc = e.fossil ? fosAnc(e) : 0;
   if (cutCircle(S.x[i], S.y[i], S.r[i], n, S.dmg[i], now, awkHitO, S.x[i], S.y[i], e) && n && e.slot !== "bot") c.work();
-  hitOwn = ho;
+  hitOwn = ho; hitAnc = 0;
   if (--S.pierce[i] <= 0) awkShotEnd(i, now);
 }
 function awkShotsStep(dt, now){

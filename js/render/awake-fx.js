@@ -20,6 +20,7 @@ const AWK_FX_ART = [
   ["fx/awk_sonic", 16, 0, 1], ["fx/awk_trilo", 4, 1, 0], ["fx/awk_bubble", 4, 0, 0], ["fx/awk_pop", 16, 0, 0], ["fx/awk_gulp", 16, 0, 0],   // 化石ボットの進化
   ["fx/awk_shell", 4, 0, 0], ["fx/awk_snatch", 16, 0, 1], ["fx/awk_wind", 16, 0, 0], ["fx/awk_frenzy", 16, 0, 1], ["fx/awk_stomp", 16, 0, 0],
   ["fx/awk_roar", 16, 0, 1],
+  ["fx/awk_vent", 16, 0, 0], ["fx/awk_geyser", 16, 0, 0],   // 蒸気ドリル (圧力解放・湯気 / 間欠泉)
 ];
 const awkFxBaked = new Array(AWK_FX_ART.length).fill(null);
 // 番号 f の焼いた絵 (はじめて使うときに焼く。小さい絵ほど高い倍率で)

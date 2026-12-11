@@ -37,3 +37,16 @@ const fosMul = () => state.fosWoke ? FOS_WAKE_MUL : 1;
 // 化石ボットのいちばん大事な性能 (段ごとの表 pow × 太古の目覚め)。毎フレーム呼んでよい
 const fosPow = (e, lv) => e.pow[(lv || weaponLv(e)) - 1] * fosMul();
 const fosPowText = (e, lv) => (Math.round(fosPow(e, lv) * 10) / 10) + (e.unit || "");
+/* 太古の力 (ユーザーの声「地表を削りきったあと、ブロックが削れるのがかなり遅い」で足した): 化石ボットは大昔からその地層に棲んでいた生き物なので、
+   地層の硬さ (data/planet.js の LAYERS の hp 倍) のうち この割合 (0〜1) を無視して砕く (入るダメージに掛ける: data/planet.js の cellDmg・hitAnc)。
+   段の表 anc (%) + 進化 1 回ごとに FOS_ANC_EVO (%)。装甲と地圧はほかの武器と同じに引く (地層を掘りつくして進むきまりは変えない)。毎フレーム呼んでよい */
+const FOS_ANC_EVO = 10;
+const fosAnc = (e, lv) => e.anc ? (e.anc[(lv || weaponLv(e)) - 1] + FOS_ANC_EVO * weaponAwake(e, lv)) / 100 : 0;
+/* 大型モンスター (ユーザーの指示: 化石ボットを超強化・大型モンスターになるように): 化石ボットは育つほど体が大きくなる。
+   描く大きさ = もとの絵の × fosSize (Lv1 = 1。進化するたびに大きく跳ね上がり、進化 3 で 約 3 倍: render/museum.js)。
+   体が大きいぶん、取り付く距離・かむ距離・持ち主のまわりを回る輪も fosBody 倍 (game/fossil-bot.js)。毎フレーム呼んでよい */
+const FOS_SIZE_TIER = [0, 0.45, 0.9, 1.6];
+const fosSize = (e, lv) => { const l = lv || weaponLv(e); return 1 + (l - 1) * 0.014 + FOS_SIZE_TIER[awakeTier(e, l)]; };
+const fosBody = (e, lv) => 0.6 + 0.4 * fosSize(e, lv);
+// 浅い層 (LAYERS[1]) で、地層の硬さを無視する分を入れたダメージの倍率 (右パネルの「太古の力」の数字)
+const fosAncMul = (e, lv) => Math.round((1 + (LAYERS[1].hp - 1) * fosAnc(e, lv)) * 10) / 10;

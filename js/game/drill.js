@@ -27,6 +27,7 @@ const drillMake = () => ({
   hitT: 0,            // 次に当てるまでの溜め (hitCount)
   hitN: 0,            // このフレームに当てた回数 (音)
   voltN: 0,           // 導線ドリル: 次に電気が走るまでに当てた回数 (game/volt.js)
+  steam: 0, steamIdle: 0, steamX: 0, steamY: 0, puffT: 0,   // 蒸気ドリル: 蒸気の圧 (0〜1)・離れてからの秒・最後に削った所・湯気の間かく (game/steam.js)
 });
 const drill = drillMake();
 
@@ -83,7 +84,9 @@ function drillStep(c, dt, now){
   if (e && e.kind === "drill"){
     const live = c.live(), dmg = weaponDmg(e), hz = weaponStat(e, "hz"), n0 = hitCount(w, hz, dt), n = live ? n0 : 0;
     const tx = b.x + Math.cos(b.angle) * e.reach, ty = b.y + Math.sin(b.angle) * e.reach;
-    touch = cutCircle(tx, ty, e.radius, n, dmg, now, w, b.x, b.y, e);
+    if (e.press) hitMul = steamMul(c, e);   // 蒸気ドリル: 蒸気の圧の分だけ強く・満圧ならピストン打ち (game/steam.js)
+    touch = cutCircle(tx, ty, e.radius, e.press ? steamHits(c, e, n) : n, dmg, now, w, b.x, b.y, e);
+    hitMul = 1;
     if (awkDrillBits(c, e, n, dmg, now)) touch = true;   // 覚醒: ツインドリル・トライドリル (game/awake.js)
     w.on = touch && live;   // 耐久が尽きたら空回り
     if (w.on){
@@ -94,8 +97,10 @@ function drillStep(c, dt, now){
         gemNoseHit(c, e, dmg, now, w.contactX, w.contactY, w.contactI);   // 宝石: 氷結晶・導銅晶・水脈晶・星屑晶 (game/gem.js)
       }
     }
+    if (e.press) steamStep(c, e, dt, now, n, dmg);
+    else w.steam = 0;
     hitSpend(w, hz, n, w.on);
-  }
+  } else w.steam = 0;
   // 回転: 削っている間は速く、移動中は中くらい、止まっていてもゆっくり回る
   const spinSpeed = w.on ? 30 : b.moving ? 12 : 4;
   w.spin = (w.spin + spinSpeed * dt) % 1000;

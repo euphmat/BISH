@@ -8,6 +8,9 @@
      進化 2「太古の肉体」   肉と殻と鱗がよみがえり、生きていたころの色に
                             (三葉虫 = 藍の殻と金の縁・長いほお棘 / アンモナイト = 真珠層の縞と長い腕 / 翼竜 = 紅の翼膜と大きな冠 / ティラノ = 深緑の鱗と骨の装甲)
      進化 3「伝説の古代種」 金の体に、大水晶と同じ紫の結晶のとげ・光の輪 (オーラ)
+   大型モンスター (ユーザーの指示: 化石ボットを超強化・大型モンスターになるように・SVG も強化): 進化するたびに描く大きさが跳ね上がる
+   (data/fossil.js の fosSize。進化 3 で もとの 約 3 倍) ので、大きく描いても映えるように 殻のふちの棘・三つ又の角 (三葉虫) / 殻のこぶ・かぎ爪のくちばし・長い腕 (アンモナイト) /
+   翼の爪・牙・尾の棘 (翼竜) / 背と尾の棘・角・腕の爪・牙 (ティラノ) を段ごとに足す (faHorn・faFangs)
    ティラノの下あご (bot_rex_jaw) は付け根 = 原点をそろえる (render/museum.js があごを回して開く)
    ========================================================= */
 
@@ -23,10 +26,19 @@ const faSpike = (x, y, a, len, w) => `<path d="M${npt(a - 90, w, x, y)}L${npt(a,
 // 光る目 (r = 大きさ)。進化 3 は光の輪も
 const faEye = (x, y, r, t) => `${t === 3 ? `<circle cx="${x}" cy="${y}" r="${nf(r * 2)}" fill="#e9d8ff" opacity=".35"/>` : ""}<circle cx="${x}" cy="${y}" r="${r}" fill="url(#$fe)"/>`;
 // 琥珀の命の核 (進化するほど大きく光る)
+/* 大型モンスターの部品: 角・爪・棘 = (x, y) から角度 a (度) へ長さ len・根元の半分の幅 w・先が bend (度) 曲がる / 牙の列 = x0 から x1 へ n 本 (h = 長さ。+ で下向き) */
+const faHorn = (x, y, a, len, w, bend, fill, line) => `<path d="M${npt(a - 90, w, x, y)}Q${npt(a - 7 + bend * 0.5, len * 0.55, x, y)} ${npt(a + bend, len, x, y)}Q${npt(a + 7 + bend * 0.5, len * 0.55, x, y)} ${npt(a + 90, w, x, y)}Z" fill="${fill}" stroke="${line}" stroke-width=".3" stroke-linejoin="round"/>`;
+const faFangs = (x0, x1, y0, y1, n, h, col) => {
+  let d = "";
+  for (let k = 0; k < n; k++){ const q = (k + 0.5) / n, x = x0 + (x1 - x0) * q, y = y0 + (y1 - y0) * q, w = Math.abs(x1 - x0) / n * 0.4; d += `M${nf(x - w)} ${nf(y)}L${nf(x)} ${nf(y + h)}L${nf(x + w)} ${nf(y)}Z`; }
+  return `<path d="${d}" fill="${col}" stroke="#2a2218" stroke-width=".18" stroke-linejoin="round"/>`;
+};
+// 段ごとの棘の塗り (1 = 鋼・2 = 生きた色 (live)・3 = 金) と、光る筋の色
+const faPlate = (t, live) => t === 1 ? "url(#$mt)" : t === 2 ? live : "url(#$au)";
 const faCore = (x, y, t) => `<circle cx="${x}" cy="${y}" r="${nf(1 + t * 0.5)}" fill="url(#$core)"/>${t === 3 ? `<circle cx="${x}" cy="${y}" r=".5" fill="#ffffff"/>` : ""}`;
 
 /* ---------- 三葉虫 (上から見た殻。頭が +x。足は 2 コマ f) ---------- */
-defAwake("equip/bot_trilo", [[-11, -9.8, 25.4, 19.6], [-12.8, -11.4, 28.4, 22.8], [-14.6, -13.2, 31.4, 26.4]], (a, t) => {
+defAwake("equip/bot_trilo", [[-11.4, -10.6, 26.4, 21.2], [-12.8, -11.6, 29.4, 23.2], [-14.6, -13.4, 33.4, 26.8]], (a, t) => {
   const f = a.f | 0;
   const P = [null,
     { s: [[0, "#eef4f6"], [0.5, "#a7b8c2"], [1, "#4f6270"]], line: "#2e3e4a", seg: "#7df9ff", leg: "#2e3e4a" },
@@ -52,31 +64,37 @@ defAwake("equip/bot_trilo", [[-11, -9.8, 25.4, 19.6], [-12.8, -11.4, 28.4, 22.8]
   // 進化 2: 殻のまだらの模様
   const spots = t !== 2 ? "" : `<g fill="#9fdcf0" opacity=".55">${[[-3, -4.4], [-6, -3.4], [0.4, -4.8], [-3, 4.4], [-6, 3.4], [0.4, 4.8]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx=".9" ry=".5"/>`).join("")}</g>`;
   // 進化 3: 背の結晶のとげと光の輪
+  // 大型モンスター: 殻のふちの棘 (進化するほど長い) と、頭の三つ又の角 (進化 2 から。進化 3 は結晶)
+  const SP = [0, 1.8, 2.6, 3.4][t], spF = faPlate(t, "url(#$sh)");
+  let rim = "";
+  for (let k = 0; k < 5; k++){ const x = 2.6 - k * 2.3, y = 6.5 - k * 0.12, L = SP + k * 0.3; rim += faHorn(x, -y, -100 - k * 10, L, 0.75, -16, spF, P.line) + faHorn(x, y, 100 + k * 10, L, 0.75, 16, spF, P.line); }
+  const hF = t === 3 ? "url(#$cr)" : "url(#$sh)", hL = t === 3 ? "#4a2a8a" : P.line, H = t === 3 ? 8 : 6.2;
+  const horn = t < 2 ? "" : faHorn(9, 0, 0, H, 0.95, 0, hF, hL) + faHorn(8.4, -1.3, -30, H * 0.66, 0.6, 22, hF, hL) + faHorn(8.4, 1.3, 30, H * 0.66, 0.6, -22, hF, hL);
   const aura = t !== 3 ? "" : avAura("ga", 0, 0, 15.4, 12.6, "#ffd24a", 0.4);
   const crys = t !== 3 ? "" : faSpike(-1, -6.2, -115, 4.6, 1) + faSpike(-1, 6.2, 115, 4.6, 1) + faSpike(-5.4, -5.2, -140, 3.6, 0.9) + faSpike(-5.4, 5.2, 140, 3.6, 0.9) + faSpike(5.4, 0, 0, 2.6, 1.2);
   return `<defs>${faDefs(t)}${SV.lin("sh", 0, -7, 0, 7, P.s)}</defs>
     ${aura}
     <g stroke="${P.leg}" stroke-width="${t === 1 ? 0.75 : 0.7}" stroke-linecap="round">${legs}</g>
-    ${spines}${crys}
+    ${spines}${rim}${crys}
     <path d="${body}" fill="url(#$sh)" stroke="${P.line}" stroke-width="${t === 2 ? 0.9 : 0.7}"/>
     ${spots}${mech}
     <g fill="none" stroke="${P.seg}" stroke-width=".55" opacity="${t === 1 ? 0.75 : 0.7}">${segs}</g>
     <path d="M8.4 -1.6Q9.4 0 8.4 1.6L-8 1.2Q-9 0 -8 -1.2Z" fill="${t === 1 ? "#d8e2e8" : t === 2 ? "#3f8ab8" : "#ffe28a"}" stroke="${P.line}" stroke-width=".45"/>
     <path d="M7 0H-7.6" stroke="#ffb347" stroke-width="${t === 1 ? 1.5 : 0.8}" opacity=".35"/><path d="M7 0H-7.6" stroke="${t === 3 ? "#ffffff" : "#ffb347"}" stroke-width=".7"/>
-    ${faCore(-1.2, 0, t)}${ant}
+    ${faCore(-1.2, 0, t)}${ant}${horn}
     ${faEye(5.4, -3.2, t === 2 ? 1.45 : 1.2, t)}${faEye(5.4, 3.2, t === 2 ? 1.45 : 1.2, t)}
     ${SV.shine("M6.6 -5.6Q2 -6.6 -3 -5.8", 0.7, 0.65)}`;
 }, { canvas: true, dom: true });
 
 /* ---------- アンモナイト (横から見た巻き貝の殻。口が +x。腕は 2 コマ f) ---------- */
-defAwake("equip/bot_ammo", [[-10.2, -9.4, 23, 18.8], [-10.4, -9.6, 25.6, 19.2], [-12.6, -12, 28.4, 24]], (a, t) => {
+defAwake("equip/bot_ammo", [[-11.6, -11, 24.4, 22], [-11.6, -11, 27, 22], [-12.6, -12.2, 31, 24.4]], (a, t) => {
   const f = a.f | 0, w = f ? 1 : -1;
   const P = [null,
     { s: [[0, "#f4f8fa"], [0.55, "#b7c6d0"], [1, "#56697a"]], rib: "#7df9ff", line: "#2e3e4a", arm: "#c9d6e0" },
     { s: [[0, "#fffaf0"], [0.5, "#f0dcc8"], [1, "#b48a6a"]], rib: "#a0462a", line: "#5a2a18", arm: "#e48aa8" },
     { s: [[0, "#fff6c8"], [0.45, "#ffd24a"], [1, "#9a6408"]], rib: "#fff0b0", line: "#5e3c02", arm: "#ffe28a" }][t];
   // 腕 (進化 2 から 5 本で長い。進化 3 は先が光る)
-  const L = t >= 2 ? 1.5 : 1;
+  const L = t >= 3 ? 1.9 : t >= 2 ? 1.5 : 1;
   const arms = [[-1.6, -3.4, -2.2], [0, 0.4, 1], [1.6, 4.2, 5.8]].concat(t >= 2 ? [[-0.6, -1.4, -0.4], [0.9, 2.4, 3.4]] : []).map(([y0, y1, y2], k) => {
     const sw = (k % 2 ? -w : w) * 0.6, ex = 6.4 + 5.2 * L, ey = y2 + sw;
     return `<path d="M6.2 ${y0 - 0.6}C8.6 ${y1 - 0.8} ${nf(9 + 2 * L)} ${nf(y1 + sw)} ${nf(ex)} ${nf(ey)}C${nf(9.4 + L)} ${nf(y1 + 0.6)} 8.4 ${y0 + 0.4} 6.4 ${y0 + 0.8}Z"/>${t === 3 ? `<circle cx="${nf(ex)}" cy="${nf(ey)}" r=".55" fill="#7df9ff" stroke="none"/>` : ""}`;
@@ -88,9 +106,14 @@ defAwake("equip/bot_ammo", [[-10.2, -9.4, 23, 18.8], [-10.4, -9.6, 25.6, 19.2], 
       <circle cx="-1" cy="0" r="7.6" fill="none" stroke="#ffe8f4" stroke-width=".5" opacity=".5"/>`
     : avRing(8, 7.6, (x, y, k, ang) => faSpike(x - 1, y, ang, 2.8 + (k % 2) * 1.4, 0.8), -90);
   const aura = t !== 3 ? "" : avAura("ga", 0, 0, 14, 12, "#7df9ff", 0.3) + avAura("gb", -1, 0, 10, 10, "#ffd24a", 0.35);
+  // 大型モンスター: 殻のふちのこぶ (進化 1 = 鋼の円すい・進化 2 = 骨のこぶ。進化 3 は結晶の輪) と、かぎ爪のくちばし (進化 2 から)
+  let knob = "";
+  if (t < 3) for (let k = 0; k < 10; k++){ const an = 62 + k * 24, [x, y] = npt(an, 7.3, -1, 0).split(" ").map(Number); knob += faHorn(x, y, an, t === 1 ? 2.2 : 1.6, 0.75, 0, faPlate(t, "#efe0c2"), P.line); }
+  const beak = t < 2 ? "" : `<path d="M6.2 .4Q9.8 .6 10.2 2.6Q8.4 2 6.6 2.8Z" fill="${t === 3 ? "url(#$au)" : "#3a2418"}" stroke="${P.line}" stroke-width=".35" stroke-linejoin="round"/>`;
   return `<defs>${faDefs(t)}${SV.rad("sh", -2.6, -2.6, 9, P.s)}</defs>
     ${aura}
     <g fill="${P.arm}" stroke="${P.line}" stroke-width=".4" stroke-linejoin="round">${arms}</g>
+    ${beak}${knob}
     ${t === 3 ? band : ""}
     <circle cx="-1" cy="0" r="7.6" fill="url(#$sh)" stroke="${P.line}" stroke-width=".7"/>
     <path d="${fosRibs(-1, 0, 4.6, 7.4, 12, 0.32, 0.3)}" fill="${P.rib}" opacity="${t === 1 ? 0.55 : 0.7}"/>
@@ -103,7 +126,7 @@ defAwake("equip/bot_ammo", [[-10.2, -9.4, 23, 18.8], [-10.4, -9.6, 25.6, 19.2], 
 }, { canvas: true, dom: true });
 
 /* ---------- 翼竜 (横から見た姿。頭が +x。翼は 3 コマ f: 0 = 上・1 = 横・2 = 下) ---------- */
-defAwake("equip/bot_ptera", [[-15.6, -13.6, 31.6, 26], [-16.4, -15.2, 33.6, 28.2], [-18, -16.6, 37, 31]], (a, t) => {
+defAwake("equip/bot_ptera", [[-15.6, -13.6, 31.6, 26], [-16.4, -15.2, 33.6, 28.2], [-18, -16.6, 37.4, 31]], (a, t) => {
   const f = a.f | 0, ty = [-11.6, -2.4, 9][f], tx = [-6, -12.4, -7][f], mx = [-2.6, -6.4, -3][f], my = [-5.6, -0.6, 4.6][f];
   const P = [null,
     { w: [[0, "#dfe8ee", 0.95], [1, "#7c90a2", 0.85]], bone: "#f3ead2", line: "#2e3e4a" },
@@ -115,16 +138,24 @@ defAwake("equip/bot_ptera", [[-15.6, -13.6, 31.6, 26], [-16.4, -15.2, 33.6, 28.2
       ${t === 2 ? `<path d="M1.2 -.6Q${nf((tx * k + o) * 0.5)} ${nf(ty * k * 0.4)} ${nf(mx - 1 + o)} ${nf(my + 1.2)}" stroke="#6a0f22" stroke-width=".35" fill="none" opacity="${o ? 0.4 : 0.8}"/>` : ""}
       ${t === 1 ? `<path d="M1.2 -.6L${nf((tx * k + o) * 0.55)} ${nf(ty * k * 0.55)}" stroke="#7df9ff" stroke-width=".4" opacity="${o ? 0.4 : 0.9}"/>` : ""}
       <path d="M1.2 -.6L${nf(tx * k + o)} ${wy}" stroke="${P.bone}" stroke-width=".8" stroke-linecap="round" opacity="${o ? 0.55 : 1}"/>
+      ${o ? "" : faHorn(1.2 + (tx * k - 1.2) * 0.46, -0.6 + (ty * k + 0.6) * 0.46, Math.atan2(ty, tx) * 180 / Math.PI - 70, 1.8 + t * 0.3, 0.4, -50, P.bone, P.line)}
       ${t === 3 && !o ? faSpike(tx * k, ty * k, Math.atan2(ty, tx) * 180 / Math.PI, 3.2, 0.8) : ""}`;
   // 冠: 進化 1 = 鋼の板 / 進化 2 = 大きな紅の冠 / 進化 3 = 金の冠と結晶
   const crest = t === 1 ? `<path d="M6 -4.4L1.6 -8.6L7.6 -4.6Z" fill="url(#$mt)" stroke="#7df9ff" stroke-width=".35" stroke-linejoin="round"/>`
     : t === 2 ? `<path d="M6 -4.4C3 -8 0 -11.6 -2.6 -12.6C1.6 -11.8 5.4 -9 8 -4.6Z" fill="#c0283a" stroke="#4a1410" stroke-width=".45" stroke-linejoin="round"/><path d="M5.4 -5.2Q2 -9 -1 -11.4" stroke="#ff8a6a" stroke-width=".35" fill="none"/>`
     : `<path d="M6 -4.4C3 -8 0 -11.6 -2.6 -12.6C1.6 -11.8 5.4 -9 8 -4.6Z" fill="url(#$au)" stroke="#5e3c02" stroke-width=".45" stroke-linejoin="round"/>${faSpike(-2.2, -12.2, -150, 3, 0.8)}${faSpike(1.4, -9.6, -120, 2.4, 0.7)}`;
   const aura = t !== 3 ? "" : avAura("ga", 0, -1, 17, 13, "#ffd24a", 0.32);
+  // 大型モンスター: 背の棘・尾の先の棘 (進化 2 から)・くちばしの牙 (進化 2 から)
+  const spF = faPlate(t, "#f6ecd6");
+  const back = [[-3.4, -1.9, 1.2], [-1.2, -2.5, 1.6], [1, -2.5, 1.9]].map(([x, y, L]) => faHorn(x, y, -100, L + t * 0.3, 0.5, -20, spF, P.line)).join("");
+  const tail = t < 2 ? "" : faHorn(-10.4, 2.2, 168, 3.2, 1.3, 0, t === 3 ? "url(#$cr)" : "#c0283a", P.line);
+  const fangs = t < 2 ? "" : faFangs(8, 14.4, -1.95, -2.9, 6, 0.9, t === 3 ? "#f2e6ff" : "#fffdf2");
   return `<defs>${faDefs(t)}${SV.lin("wg", 0, -12, 0, 10, P.w)}${SV.lin("bd", 0, -3, 0, 3, t === 2 ? [[0, "#f6ecd6"], [0.6, "#c8a07a"], [1, "#6a4a2a"]] : t === 3 ? AV_GOLD : [[0, "#fbf5e4"], [0.5, "#e2d3ad"], [1, "#a8946a"]])}</defs>
     ${aura}
     ${wing(3.2)}
+    ${tail}
     <path d="M-5.2 .6L-10.6 1.8L-10.4 2.6L-5 1.6Z" fill="url(#$bd)" stroke="${P.line}" stroke-width=".4"/>
+    ${back}
     ${t === 2 ? `<path d="M-10.6 1.8L-12.6 .6L-12.4 3.4Z" fill="#c0283a" stroke="#4a1410" stroke-width=".35"/>` : ""}
     <path d="M-5.6 -.4C-4 -2.8 2.6 -3 4.4 -1.4C4.8 1 1.6 2.6 -1.8 2.4C-4 2.2 -5.8 1.2 -5.6 -.4Z" fill="url(#$bd)" stroke="${P.line}" stroke-width=".6"/>
     ${t === 1 ? `<path d="M-3.6 -2.4L.8 -2.6L.6 1.8L-3.4 1.6Z" fill="url(#$mt)" stroke="#7df9ff" stroke-width=".3" opacity=".9"/>` : `<path d="M-2.4 -2Q-2 0 -2.6 1.8M0 -2.4Q.4 0 0 2" stroke="${P.line}" stroke-width=".45" fill="none" opacity=".6"/>`}
@@ -134,12 +165,13 @@ defAwake("equip/bot_ptera", [[-15.6, -13.6, 31.6, 26], [-16.4, -15.2, 33.6, 28.2
     ${crest}
     <path d="M5.4 -3.8C6.6 -5.4 9 -5 ${t > 1 ? 16 : 14.6} -3.2L7.6 -1.8C6.2 -1.8 5 -2.6 5.4 -3.8Z" fill="url(#$bd)" stroke="${P.line}" stroke-width=".55" stroke-linejoin="round"/>
     <path d="M7 -2.4L${t > 1 ? 13.6 : 12.4} -2.6" stroke="${P.line}" stroke-width=".35" opacity=".7"/>
+    ${fangs}
     ${faEye(7.4, -3.6, t === 2 ? 1.05 : 0.9, t)}
     ${wing(0)}`;
 }, { canvas: true, dom: true });
 
 /* ---------- ティラノ (横から見た姿。頭が +x。足は 2 コマ f。下あごは別の bot_rex_jaw) ---------- */
-defAwake("equip/bot_rex", [[-14, -11.2, 28.2, 21.8], [-15, -12.6, 29.8, 23.2], [-16.6, -15, 32.6, 26.2]], (a, t) => {
+defAwake("equip/bot_rex", [[-14, -12.4, 28.2, 23], [-15, -13.4, 29.8, 24], [-16.6, -15, 32.6, 26.2]], (a, t) => {
   const f = a.f | 0, l1 = f ? 1.2 : -1, l2 = -l1;
   const P = [null,
     { b: "url(#$bn)", line: "#2e3e4a", skin: "" },
@@ -167,18 +199,28 @@ defAwake("equip/bot_rex", [[-14, -11.2, 28.2, 21.8], [-15, -12.6, 29.8, 23.2], [
     ${faEye(9.2, -7.2, t === 2 ? 1.05 : 1, t)}
     <path d="M8.6 -4.8l.3.7.3-.7M10.2 -4.8l.3.7.3-.7M11.8 -4.9l.3.6.3-.6" fill="#fffdf2"/>`;
   const aura = t !== 3 ? "" : avAura("ga", 0, -1, 16, 13, "#ffd24a", 0.32) + avAura("gb", 0, -2, 10, 8, "#c79bff", 0.3);
+  // 大型モンスター: 尾の棘・目の上の曲がった角 (進化 3 は結晶の冠)・腕の爪・大きな牙。進化 1 は背に鋼の装甲板
+  const spF = faPlate(t, "#f3ead2");
+  const tailSp = [[-5.4, -2.5, 1.8], [-8, -1, 1.6], [-10.8, .5, 1.3]].map(([x, y, L]) => faHorn(x, y, -112, L + t * 0.35, 0.55, -24, spF, P.line)).join("");
+  const brow = t === 3 ? "" : faHorn(11, -8.9, -72, 2 + t * 0.6, 0.55, 34, spF, P.line);
+  const claw = faHorn(6.3, 0, 60, 1.3, 0.28, 40, t === 3 ? "#e9d8ff" : "#fffdf2", P.line) + faHorn(5.8, .3, 95, 1.1, 0.25, 40, t === 3 ? "#e9d8ff" : "#fffdf2", P.line);
+  const fangs = t < 2 ? "" : faFangs(8.2, 12.8, -4.75, -4.9, 4, 1.15, t === 3 ? "#f2e6ff" : "#fffdf2");
+  const armor = t !== 1 ? "" : `<g fill="url(#$mt)" stroke="#7df9ff" stroke-width=".3">${[[-3.4, -4], [-1, -4.9], [1.6, -5]].map(([x, y]) => `<path d="M${nf(x - 1.1)} ${nf(y + 0.6)}Q${nf(x)} ${nf(y - 1.4)} ${nf(x + 1.1)} ${nf(y + 0.5)}Z"/>`).join("")}</g>`;
   return `<defs>${faDefs(t)}${P.skin ? SV.lin("sk", 0, -6, 0, 6, P.skin) : ""}</defs>
     ${aura}
     ${leg(-2.6, l2, 0.6)}
+    ${tailSp}
     <path d="M-3.4 -1.4L-8 .4L${t > 1 ? -14 : -12.6} ${t > 1 ? 3.2 : 2.6}L${t > 1 ? -13.8 : -12.8} ${t > 1 ? 2 : 1.8}L-8.4 -.8L-4 -3.2Z" fill="${P.b}" stroke="${P.line}" stroke-width=".45" stroke-linejoin="round"/>
-    ${back}${torso}
+    ${back}${torso}${armor}
     ${faCore(.8, -1.6, t)}
     <path d="M3.8 -2.6L6 .2L6.6 -.2L4.8 -3" stroke="${t === 3 ? "#fff0b0" : "#f3ead2"}" stroke-width=".6" fill="none" stroke-linecap="round"/>
+    ${claw}
     ${leg(-1.2, l1, 1)}
     <path d="M4 -4.4L6.6 -6.2L7.4 -5.2L5 -3.2Z" fill="${P.b}" stroke="${P.line}" stroke-width=".4"/>
-    ${head}`;
+    ${head}${brow}${fangs}`;
 }, { canvas: true, dom: true });
 // ティラノの下あご (付け根 = 原点。+x へのびる)。進化 1 = 鋼 / 2 = 肉と牙 / 3 = 金と結晶の牙
 defAwake("equip/bot_rex_jaw", [[-0.8, -1, 8.2, 3.4], [-0.8, -1, 8.4, 3.6], [-0.8, -1.2, 8.6, 3.8]], (a, t) => `<defs>${faDefs(t)}${SV.lin("sk", 0, -1, 0, 2, [[0, "#8fc06a"], [1, "#16240e"]])}</defs>
     <path d="M0 0L${t > 1 ? 7.2 : 6.8} 0C6.2 1.4 4.4 ${t > 1 ? 2 : 1.8} 1.4 1.6Z" fill="${t === 1 ? "url(#$mt)" : t === 2 ? "url(#$sk)" : "url(#$au)"}" stroke="${t === 1 ? "#7df9ff" : t === 2 ? "#16240e" : "#5e3c02"}" stroke-width=".45" stroke-linejoin="round"/>
-    <path d="M2.2 0l.3 -.7.3.7M3.8 0l.3 -.7.3.7M5.4 0l.3 -.7.3.7" fill="${t === 3 ? "#e9d8ff" : "#fffdf2"}"/>`, { canvas: true, dom: true });
+    <path d="M2.2 0l.3 -.7.3.7M3.8 0l.3 -.7.3.7M5.4 0l.3 -.7.3.7" fill="${t === 3 ? "#e9d8ff" : "#fffdf2"}"/>
+    ${t < 2 ? "" : faFangs(1.6, 6.4, 0, 0, 3, -1.05, t === 3 ? "#f2e6ff" : "#fffdf2")}`, { canvas: true, dom: true });

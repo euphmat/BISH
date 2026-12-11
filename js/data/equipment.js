@@ -87,6 +87,7 @@ const EQUIP_KINDS = {
   moss:   { name: "苔の灯", pop: ["#f2ffe2", "#8fe07a", "#0f2e0a"] },
   hammer: { name: "岩盤ハンマー", pop: ["#f1ecff", "#a99cc8", "#1c1530"] },
 };
+// (数字の色は 16 種まで: render/dmg-pop.js の POP_STYLES と札の数 POP_SLOTS。蒸気ドリルの数字はドリルの色)
 
 /* 強化の費用は「1 つの装備に 1 つの素材」(ユーザーの指示。たまに 2 つ)。どれも宇宙基地のまわりの地表ですぐ手に入る素材で、
    そのかわり段が上がるほど多く要る。掘り進んだ先の硬い素材 (石・鉱石・水晶・岩盤 …) の使い道は、あとで決める (いまはどこにも使わない)
@@ -315,8 +316,8 @@ const EQUIPS = {
     slot: "bot", kind: "bot", art: "equip/bot_trilo", fossil: "trilo",
     name: "三葉虫",
     desc: "よみがえった三葉虫。岩の面に取り付いて、壁を一列まとめて削り取る。",
-    dmg: fosTable(18, 150), hz: 2, range: 210, speed: 330, line: 3, stat: "削る力",
-    awake: { name: "一度に削る", key: "line", per: 2, unit: "個" },   // 進化 3 で 9 個 (太古の目覚めで威力が 1.5 倍)
+    dmg: fosTable(40, 280), hz: 2.5, range: 280, speed: 360, line: 5, stat: "削る力", anc: fosTable(20, 50),
+    awake: { name: "一度に削る", key: "line", per: 3, unit: "個" },   // 進化 3 で 14 個 (太古の目覚めで威力が 1.5 倍)
     cost: { fossil: 25 },
     up: rampCost(FOS_LV - 1, { fossil: [2, 9] }),
   },
@@ -325,8 +326,8 @@ const EQUIPS = {
     slot: "bot", kind: "bot", art: "equip/bot_ammo", fossil: "ammo",
     name: "アンモナイト",
     desc: "よみがえったアンモナイト。水のブロックを飲みほして、洞窟の水を抜く。",
-    pow: fosTable(1, 6, 1), stat: "水を飲む", unit: "/秒", fxDmg: fosTable(24, 300), range: 200, speed: 240,
-    awake: { name: "泳ぐ範囲", key: "range", per: 60, pct: true },   // 進化 3 で 190%
+    pow: fosTable(2, 14, 1), stat: "水を飲む", unit: "/秒", fxDmg: fosTable(50, 280), range: 260, speed: 300, anc: fosTable(20, 50),
+    awake: { name: "泳ぐ範囲", key: "range", per: 80, pct: true },   // 進化 3 で 192%
     cost: { fossil: 25 },
     up: rampCost(FOS_LV - 1, { fossil: [2, 9] }),
   },
@@ -335,8 +336,8 @@ const EQUIPS = {
     slot: "bot", kind: "bot", art: "equip/bot_ptera", fossil: "ptera",
     name: "翼竜",
     desc: "よみがえった翼竜。積み荷をつかんで基地へ運び、また戻ってくる。",
-    pow: fosTable(10, 100), stat: "1 回で運ぶ", unit: "個", fxDmg: fosTable(30, 420), take: 0.3, speed: 1100,
-    awake: { name: "飛ぶ速さ", key: "speed", per: 300, pct: true },   // 進化 3 で 182%
+    pow: fosTable(20, 240), stat: "1 回で運ぶ", unit: "個", fxDmg: fosTable(60, 290), take: 0.3, speed: 1200, anc: fosTable(20, 50),
+    awake: { name: "飛ぶ速さ", key: "speed", per: 300, pct: true },   // 進化 3 で 175%
     cost: { fossil: 35 },
     up: rampCost(FOS_LV - 1, { fossil: [2, 9] }),
   },
@@ -345,8 +346,8 @@ const EQUIPS = {
     slot: "bot", kind: "bot", art: "equip/bot_rex", fossil: "rex",
     name: "ティラノ",
     desc: "よみがえったティラノ。めずらしい鉱石めがけて突進し、硬い装甲ごとかみ砕く。",
-    dmg: fosTable(36, 240), hz: 0.7, range: 170, speed: 260, biteR: 20, stat: "かむ力",
-    awake: { name: "あごの大きさ", key: "biteR", per: 4, pct: true },   // 進化 3 で 160%
+    dmg: fosTable(60, 290), hz: 1.1, range: 240, speed: 300, biteR: 24, stat: "かむ力", anc: fosTable(20, 50),
+    awake: { name: "あごの大きさ", key: "biteR", per: 8, pct: true },   // 進化 3 で 200%
     cost: { fossil: 40 },
     up: rampCost(FOS_LV - 1, { fossil: [2, 9] }),
   },
@@ -406,6 +407,22 @@ const EQUIPS = {
     cost: { bedrock: 400 },
     up: rampCost(99, { bedrock: [5, 11] }),   // 岩盤だけ (星核のまわりの輪)
   },
+
+  /* ---------- 組み合わせの装備 (ユーザーの指示: 既存の素材を複数組み合わせて新装備。地表を削りきったあとの硬い地層のために) ----------
+     蒸気ドリル (メインウェポン。水・石炭・石・粘土・木材 = ボイラーの水・燃料・炉・れんが・枠): スターター・ドリルと同じように機首で削り (kind drill: game/drill.js)、
+     削り続けると **蒸気の圧** (0〜1) が steamSec 秒で満ち、圧に応じて威力が 最大 press % になる (装甲と地圧を引いたあとに掛ける = 地圧の壁はそのまま: game/steam.js)。
+     ブロックを砕いて少し離れても、STEAM_HOLD 秒は圧が残る。削るのをやめると圧は抜ける。硬い地層を削り続けるほど強い
+     (地表のやわらかいブロックは 1 回で砕けるので、強みが出るのは地層の下)。覚醒で最大の圧 (press) が上がる。強化は水と砂利 */
+  drill_steam: {
+    slot: "nose", kind: "drill", art: "equip/drill_steam",
+    name: "蒸気ドリル",
+    desc: "石炭でわかした蒸気でピストンを打ちこむドリル。削り続けると圧が満ちて、硬い地層ほど深く穿つ。",
+    dmg: lvTable(4, 150), hz: 3, reach: 22, radius: 9,
+    press: 200, steamSec: 2.5,   // press = 満圧のときの威力 (%)
+    awake: { name: "満圧の威力", key: "press", per: 25, unit: "%" },   // 覚醒 10 で 450%
+    cost: { water: 150, coal: 40, stone: 60, clay: 40, wood: 30 },
+    up: rampCost(99, { water: [2, 6], gravel: [2, 6] }),   // 水と砂利 (どちらも宇宙基地のまわりで集まる)
+  },
 };
 for (const k in EQUIPS) EQUIPS[k].key = k;
 
@@ -429,8 +446,9 @@ const FRAG_KEY = "frag";
    最終バランス (ユーザーの指示: はじまりの星の装備は全部 3 段階に進化・フラグメントもフルに活用): 大水晶から 1 回に出る数を掘り進んだ地層ごとに (data/station.js の
    FRAG_YIELDS: 地表 1 → 浅い層 3 → 深い層から 4。ユーザーの声「序盤のフラグメントが余りすぎ」)、星全部の素材を持ち帰って出るフラグメント (約 40 万) の 9 割ほどで、
    全部の武器の覚醒しきり・化石ボットの進化しきり・サブ機・スキルが払えるようにした (星核までには 約 21 万 = 5 割ほど。よく使う武器から先に)。check.js の「10. バランス」が、使い道の合計と星全部のフラグメントを比べる。
-   あとの覚醒をあまり高くすると、深い所 (フラグメントが少ししか出ない) で強化が止まる */
-const AWAKE_FRAG = [650, 820, 1000, 1250, 1500, 1800, 2100, 2450, 2850, 3300];
+   あとの覚醒をあまり高くすると、深い所 (フラグメントが少ししか出ない) で強化が止まる。
+   蒸気ドリル (組み合わせの装備) を足したとき、武器が 1 つ増えた分だけ 1 割弱下げた (17,720 → 16,650。星全部のフラグメントに収まるように) */
+const AWAKE_FRAG = [600, 780, 950, 1180, 1400, 1700, 1980, 2300, 2680, 3080];
 /* ---------- 覚醒の段 (ユーザーの指示: 覚醒 3 回目・6 回目・最大の覚醒で、見た目が大きく変わり、攻撃の追加効果が付く) ----------
    awakeTier(e) = 0 (覚醒 0〜2) / 1 (覚醒 3〜5) / 2 (覚醒 6〜9) / 3 (最大の覚醒)。毎フレーム呼んでよい (何も作らない)
    絵は段ごとに別のアセット "<art>_a1" / "_a2" / "_a3" (js/svg/awake-equip.js・awake-nature.js・awake-fossil.js)。equipArt / equipIcon が段の名前を返す
@@ -512,19 +530,23 @@ const AWK = {
   hammer_bedrock: [{ name: "大振り", desc: "ときどき大きく振り回す", cd: 2.4, sec: 0.8, k: 1.7 },                         // ときどき鎖を伸ばして大きく振り回す (輪 × k)
     { name: "流星落とし", desc: "ハンマーを星の奥へ投げる", cd: 3, speed: 420, range: 260, pierce: 6, r: 10, mul: 2.5, endR: 26 },   // ハンマーを星の中心へ投げ落とし、6 つ貫いて大きくはじける
     { name: "星の環", desc: "外側に小さな岩盤が回る", n: 6, k: 1.9, r: 5, mul: 0.6, spin: -1.6 }],                       // 外側に 6 つの小さな岩盤の星が逆向きに回る
+  // 組み合わせの装備 (game/steam.js)。圧の倍率 = 1 + (press ÷ 100 − 1) × 圧
+  drill_steam: [{ name: "ピストン打ち", desc: "満圧で打撃が二度入る", k: 2 },                                             // 圧が満ちている間は、1 回の当たりが k 回分になる
+    { name: "圧力解放", desc: "離すと蒸気が爆ぜる", min: 0.5, r: 20, mul: 1.5 },                                        // 削るのをやめると、残っていた圧 (min より多ければ) が削っていた所で爆ぜる (半径 r × 圧・威力 × mul × 圧の倍率)
+    { name: "間欠泉", desc: "まわりに蒸気が噴き上がる", cd: 2.5, n: 4, range: 96, r: 13, mul: 1.2, sec: 0.35 }],           // 満圧の間 cd 秒ごとに、削っている所のまわり range のブロック n か所から、少しあとに蒸気が噴き上がる
   // 化石ボットの進化 (game/fossil-bot.js。威力は fosFx = 進化の追加効果の威力の表 fxDmg × 太古の目覚め。ティラノはかむ力)。ボットなので耐久は使わない
-  bot_trilo: [{ name: "共鳴音波", desc: "削った列の奥まで響く", depth: 2, mul: 0.6 },                                   // 削った列から音波が岩の奥へ響き、奥 depth 列のブロックも揺さぶる (装甲を無視)
-    { name: "弱点看破", desc: "まわりの装甲が消える", r: 4, max: 24, sec: 20 },                                         // 削った所のまわり r ブロックは、sec 秒のあいだ装甲が消える (どの船のどの武器でも)
-    { name: "カンブリア爆発", desc: "群れがまわりへ突っ込む", cd: 4, n: 8, speed: 300, range: 420, r: 4, pierce: 3, endR: 14, mul: 1.2 }],   // 小さな三葉虫の群れが、まわりのむき出しのブロックへ泳いでいく
-  bot_ammo: [{ name: "泡ぶく", desc: "泡が空へのぼってはじける", n: 3, speed: 90, range: 220, r: 4, endR: 13, mul: 1 },   // 水を飲むたびに泡が空の側へのぼり、ブロックに当たってはじける
-    { name: "一気飲み", desc: "まわりの水を一気に飲む", cd: 3, r: 4, max: 28 },                                           // ときどき、まわり r ブロックの水を一気に飲みほす
-    { name: "殻の砲弾", desc: "殻を撃ち出して貫く", cd: 3.5, speed: 520, range: 340, r: 12, pierce: 8, endR: 26, mul: 2.5 }],   // 殻を回しながら撃ち出し、8 つ貫いて大きくはじける
-  bot_ptera: [{ name: "つかみ取り", desc: "急降下してつかみ取る", cd: 1.4, range: 170, mul: 1 },                       // 持ち主のまわりのブロックへ急降下して、かぎ爪でつかみ取る
-    { name: "追い風", desc: "持ち主の船が速くなる", mul: 1.25 },                                                         // 持ち主の船の速さ × 1.25
-    { name: "翼竜の群れ", desc: "仲間が増えて多く運ぶ", n: 2 }],                                                         // 2 羽の仲間といっしょに運ぶ (1 回で運ぶ数 × 3)
-  bot_rex: [{ name: "狩りの昂り", desc: "かむほど速くなる", per: 0.25, max: 6, keep: 3 },                          // かみ砕くたびに昂り、かむのが速くなる (最大 × 2.5)
-    { name: "地鳴りの足音", desc: "足音でまわりが割れる", step: 26, r: 13, mul: 0.6 },                                  // 突進する足音で、まわりのブロックが揺れて割れる
-    { name: "暴君の咆哮", desc: "咆哮が扇に広がり砕く", cd: 4, rows: 3, step: 24, ang: 0.45, r: 14, mul: 1.5 }],        // 咆哮が扇に広がり、前のブロックを次々に砕く
+  bot_trilo: [{ name: "共鳴音波", desc: "削った列の奥まで響く", depth: 3, mul: 0.8 },                                   // 削った列から音波が岩の奥へ響き、奥 depth 列のブロックも揺さぶる (装甲を無視)
+    { name: "弱点看破", desc: "まわりの装甲が消える", r: 5, max: 36, sec: 20 },                                         // 削った所のまわり r ブロックは、sec 秒のあいだ装甲が消える (どの船のどの武器でも)
+    { name: "カンブリア爆発", desc: "群れがまわりへ突っ込む", cd: 3.5, n: 12, speed: 320, range: 480, r: 5, pierce: 3, endR: 16, mul: 1.5 }],   // 小さな三葉虫の群れが、まわりのむき出しのブロックへ泳いでいく
+  bot_ammo: [{ name: "泡ぶく", desc: "泡が空へのぼってはじける", n: 4, speed: 100, range: 240, r: 5, endR: 16, mul: 1.2 },   // 水を飲むたびに泡が空の側へのぼり、ブロックに当たってはじける
+    { name: "一気飲み", desc: "まわりの水を一気に飲む", cd: 3, r: 5, max: 44 },                                           // ときどき、まわり r ブロックの水を一気に飲みほす
+    { name: "殻の砲弾", desc: "殻を撃ち出して貫く", cd: 3, speed: 540, range: 380, r: 16, pierce: 12, endR: 34, mul: 3 }],   // 殻を回しながら撃ち出し、8 つ貫いて大きくはじける
+  bot_ptera: [{ name: "つかみ取り", desc: "急降下してつかみ取る", cd: 1, range: 200, mul: 2 },                       // 持ち主のまわりのブロックへ急降下して、かぎ爪でつかみ取る
+    { name: "追い風", desc: "持ち主の船が速くなる", mul: 1.3 },                                                         // 持ち主の船の速さ × 1.3
+    { name: "翼竜の群れ", desc: "仲間が増えて多く運ぶ", n: 3 }],                                                         // 3 羽の仲間といっしょに運ぶ (1 回で運ぶ数 × 4)
+  bot_rex: [{ name: "狩りの昂り", desc: "かむほど速くなる", per: 0.25, max: 8, keep: 3 },                          // かみ砕くたびに昂り、かむのが速くなる (最大 × 3)
+    { name: "地鳴りの足音", desc: "足音でまわりが割れる", step: 26, r: 20, mul: 1 },                                  // 突進する足音で、まわりのブロックが揺れて割れる
+    { name: "暴君の咆哮", desc: "咆哮が扇に広がり砕く", cd: 3.5, rows: 4, step: 30, ang: 0.45, r: 20, mul: 2 }],        // 咆哮が扇に広がり、前のブロックを次々に砕く
 };
 for (const k in AWK) EQUIPS[k].awk = AWK[k];
 // 段ごとの効果の数字 (いまの段までの効果だけ。無ければ null)

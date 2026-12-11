@@ -44,7 +44,7 @@
                    "fx/ice_flash", "fx/ice_flake", "fx/ice_hit", "fx/frost", "equip/coral_rang", "equip/boom_mount", "fx/snow_ball", "fx/snow_flash", "fx/snow_burst",
                    "equip/worm_head", "equip/worm_seg", "equip/worm_saddle", "equip/worm_tail", "equip/fruit_ball", "equip/fruit_seed", "fx/fruit_burst", "fx/seed_burst",
                    "equip/drill_spark", "fx/volt_spark", "fx/prism_hit", "fx/mirror_ball", "equip/moss_ball", "fx/moss_burst", "fx/moss_spore", "fx/moss_lamp", "fx/moss_tuft",
-                   "equip/hammer_mount", "equip/hammer_head", "fx/hammer_link", "fx/hammer_star"]) html += `<div class="card">${svgInline(n, "")}<div class="lbl"><code>${n}</code></div></div>`;
+                   "equip/hammer_mount", "equip/hammer_head", "fx/hammer_link", "fx/hammer_star", "equip/steam_glow"]) html += `<div class="card">${svgInline(n, "")}<div class="lbl"><code>${n}</code></div></div>`;
   for (const k of [1, 2, 3]) html += `<div class="card">${svgCompose(SHIP_VB, [{ name: "ship/body" }, { name: "ship/coat", args: { k } }])}<div class="lbl"><code>ship/coat</code> 耐圧コート 段 ${k}</div></div>`;
   html += `<div class="card">${svgInline("equip/blade_leaf_one", "", { lo: true })}<div class="lbl"><code>equip/blade_leaf_one</code> 下の翼用 (lo)</div></div>`;
   html += `<div class="card">${svgInline("equip/gun_sand_one", "", { lo: true })}<div class="lbl"><code>equip/gun_sand_one</code> 下の翼用 (lo)</div></div>`;
