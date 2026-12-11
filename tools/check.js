@@ -260,12 +260,12 @@ function boot(){
     volt, voltArcs, prism, mirrors, moss, mossFly, updateMoss, mossClear, mirrorsClear, SHIP_POW, hammer, hammerR, hammerHead, MOSS_MAX,
     cannon, cannonLv, cannonDone, cannonCost, cannonBuild, cannonFire, updateCannon, cannonArmed, starTravel, starNext, STAGE, STARS, STAR, NEON, LIQ, STAR_MATS, planetKeyOf, PLANET_NAME, PLANET_KEY,
     CANNON_COST, CANNON_CHARGE, CANNON_DMG, CANNON_CD, CANNON_X, CANNON_Y, crystalAlive, crystalBreak, fragReady, setTravel, get travelOpen(){ return travelOpen; }, drawCannon, BIOMES,
-    GOLEM_COST, GOLEM_SPEED, GOLEM_BAG, GOLEM_DROP_WAIT_MS, GOLEM_AWAY, GOLEM_DROP_AWAY, GOLEM_GRAB_R, GOLEM_SEEK_DROP_R, golemFindDrop, GOLEM_LAND_GRAB, GOLEM_HOP_WAIT, golemJumpWorth, golemSuck, GOLEM_FLOAT_MAX, GOLEM_WORK, GOLEM_WORK_SEC, golemWorkHere, golemCanAttack, GOLEM_HOME_X, GOLEM_HOME_Y, GOLEM_SEEK, GOLEM_MOVE, GOLEM_JUMP, GOLEM_LAND, GOLEM_HOME, GOLEM_THROW,
+    GOLEM_COST, GOLEM_SPEED, GOLEM_BAG, GOLEM_DROP_WAIT_MS, GOLEM_AWAY, GOLEM_DROP_AWAY, GOLEM_GRAB_R, GOLEM_SEEK_DROP_R, golemFindDrop, GOLEM_LAND_GRAB, GOLEM_HOP_WAIT, golemJumpWorth, golemSuck, GOLEM_FLOAT_MAX, GOLEM_WORK, GOLEM_WORK_SEC, golemWorkHere, golemCanAttack, golemCanHit, GOLEM_LEG, GOLEM_HOME_X, GOLEM_HOME_Y, GOLEM_SEEK, GOLEM_MOVE, GOLEM_JUMP, GOLEM_LAND, GOLEM_HOME, GOLEM_THROW,
     GOLEM_HOP_SEC, GOLEM_JUMP_SEC, GOLEM_SHOCK, golemShock, golemFallQ, golemFlyAdd, golemSave, golemFall, golemShockAt, sgGolem,
     golem, gscan, gscanStep, golemComp, golemLandBelow, golemLandAt, golemLift, updateGolem, golemUpgrade, golemBuilt, golemLv, golemBag, golemSpeed, drawGolem, ruinsHere, RUINS_STAGE,
     GOLEM_LV, GOLEM_TIERS, GOLEM_EVO_FRAG, GOLEM_AWK, GOLEM_DMG, GOLEM_SHOCK_PCT, GOLEM_SHOCK_HIT, GOLEM_SHOCK_MAX, golemTier, golemAwk, golemDmg, golemShockDmg, golemFunDmg, golemFunN,
     golemFuns, GOLEM_FUN_MAX, GOLEM_FUN_MS, GOLEM_FIST_MS, golemShockHit, golemEvoMeter, golemIconKey,
-    GEM_ICONS, GEMS, GEM_KEYS, GEM_N, GEM_SOCKETS, GEM_AWAKE_AT, GEM_HULL_LV, GEM_HULL, GEM_JITTER, GEM_PART_NAME, GEM_PARTS, gemOf, gemsOfPart, gemInfo, gemHave, gemSocket, gemSlots, gemSlotNeed, gemFits, gemUsed, gemFree, gemOwnedKeys, gemPut, gemTake, gemFreeSlot, gemApply, gemLoad, GEM_STAR_MAX, gemStar, gemCanPolish, gemPolish, gemStarText,
+    GEM_ICONS, GEMS, GEM_KEYS, GEM_N, GEM_SOCKETS, GEM_AWAKE_AT, GEM_HULL_LV, GEM_HULL, GEM_JITTER, GEM_PART_NAME, GEM_PARTS, gemOf, gemsOfPart, gemInfo, gemHave, gemSocket, gemSlots, gemSlotNeed, gemFits, gemUsed, gemFree, gemOwnedKeys, gemPut, gemTake, gemFreeSlot, gemApply, gemLoad, GEM_STAR_MAX, gemStar, gemStarText,
     gem, gemNeed, gemRoll, gemGot, gemClear, updateGem, gemShots, GEM_SHOT_MAX, gemFx, gemArcs, GEM_FX, GEM_FX_ART, gemWard, gemBombCount, gemAny: () => gemAnyOn, gemEvery: () => gemEveryK, gemMag: () => gemMagK, drawGem, gemSockRow, gemRender, gemOwnerList, gemUiReset, spawnGemDrop, DROP_GEM, dropIsGem, dropPct,
     gemBorns, gemBornAdd, GEM_BORN_MAX, GEM_BORN_MS, drawGemBorn, gemGetCard, ggEl, renderMatsModal, get matsTab(){ return matsTab; },
     GATE_COST, GATE_NAMES, GATE_N, GATE_EX, GATE_EY, GATE_IN, GATE_OUT, gate, gateBuild, gateBuilt, gateOn, gateLocked, updateGates, gateWarp, drawGates, PLANET_BYTES };})()`,
@@ -2739,7 +2739,19 @@ if (!QUICK){
         const stays3 = work > mv && Gm.fists > fw && G.golemCanAttack();
         // 素材が落ちても、攻撃をやめない (たたける物が残っている新しい所で)
         G.dropsClear(); S.golem.bag = {}; Gm.n = 0;
-        for (let a = 0.85; a < 2.5; a += 0.07){ stand(-Math.PI / 2 - a); if (G.golemWorkHere()) break; }   // (たたける物が残っている所)
+        // (たたける物がたくさん残っている所。少ししか無いと 3 秒のうちに砕きつくして次の所へ行ってしまう)
+        const hitN = () => {
+          const f = G.golemAwk(1), x = Gm.x - Gm.ux * G.GOLEM_LEG, y = Gm.y - Gm.uy * G.GOLEM_LEG, R = f.reach, r = Math.ceil(R / G.BS), cx = G.w2g(x), cy = G.w2g(y);
+          let n = 0;
+          for (let gy = cy - r; gy <= cy + r; gy++) for (let gx = cx - r; gx <= cx + r; gx++){
+            const i = gy * G.D + gx;
+            if (!G.blockAlive(gx, gy) || G.LIGHT[i] !== 1) continue;
+            const bx = G.g2w(gx), by = G.g2w(gy), qx = Math.min(Math.max(x, bx), bx + G.BS), qy = Math.min(Math.max(y, by), by + G.BS);
+            if ((qx - x) ** 2 + (qy - y) ** 2 <= R * R && G.golemCanHit(i, G.golemDmg())) n++;
+          }
+          return n;
+        };
+        for (let a = 0.85; a < 2.5; a += 0.07){ stand(-Math.PI / 2 - a); if (G.golemWorkHere() && hitN() >= 6) break; }
         const thp = Math.atan2(Gm.y, Gm.x) + 300 / ((G.surfaceR(Math.atan2(Gm.y, Gm.x)) + 8) * G.BS), rp = (G.surfaceR(thp) + 8) * G.BS, px = Math.cos(thp) * rp, py = Math.sin(thp) * rp;
         const jp = G.spawnDrop(px, py, G.MAT_ID.coal, t - G.GOLEM_DROP_WAIT_MS - 1000, 9);
         Dr.x[jp] = px; Dr.y[jp] = py; Dr.vx[jp] = Dr.vy[jp] = 0;
@@ -2748,13 +2760,19 @@ if (!QUICK){
         let keepT = 0;
         for (; keepT < 2 && Gm.kind === 3 && (Gm.mode === G.GOLEM_WORK || Gm.mode === G.GOLEM_JUMP || Gm.mode === G.GOLEM_LAND); keepT += 1 / 60) tickT();
         const keeps = keepT >= 2 && Dr.st[jp] === 2 && Dr.cnt[jp] === 9;
-        // 攻撃を終えたら、まわりの素材を拾って帰る
+        // 攻撃を終えたら、まわりの素材を拾って帰る (拾う山は近くに置き直す。上の山は転がって遠くへ行くことがある)
+        G.dropsClear();
+        const thq = Math.atan2(Gm.y, Gm.x) + 120 / ((G.surfaceR(Math.atan2(Gm.y, Gm.x)) + 3) * G.BS), rq = (G.surfaceR(thq) + 3) * G.BS;
+        const jq = G.spawnDrop(Math.cos(thq) * rq, Math.sin(thq) * rq, G.MAT_ID.coal, t - G.GOLEM_DROP_WAIT_MS - 1000, 9);
+        Dr.vx[jq] = Dr.vy[jq] = 0;
+        Gm.workT = 0;
+        for (let f = 0; f < 60 * 3 && Dr.st[jq] !== 2; f++) tickT();
         Gm.workT = G.GOLEM_WORK_SEC;
         const tr0 = Gm.trips;
         let toDrop = 0, toHome = 0;
         for (; toDrop < 4 && Gm.kind !== 1; toDrop += 1 / 60) tickT();
         for (; toHome < 20 && Gm.mode !== G.GOLEM_HOME && Gm.mode !== G.GOLEM_THROW && Gm.trips === tr0; toHome += 1 / 60) tickT();
-        const picked = !(Dr.st[jp] === 2 && Dr.cnt[jp] === 9);
+        const picked = !(Dr.st[jq] === 2 && Dr.cnt[jq] === 9);
         const goesHome = toHome < 20;
         // 積み荷が空で、攻撃しきったら次の所へ移る
         G.dropsClear(); S.golem.bag = {}; Gm.n = 0;
@@ -3052,36 +3070,32 @@ if (!QUICK){
         && G2.gemSocket("bomb_soil")[0] === "soil" && G2.gemSocket("bomb_soil")[1] === "",
         "持っている宝石と挿してあるソケットは保存して読み込んでも残る (部位の合わない宝石は外れる)");
     }
-    // i. 磨く (ユーザーの指示: 同じ宝石を複数手に入れる意味を): 余っている同じ宝石を 1 つ使って ★ を上げる (宇宙基地でだけ・★ は種類ごと)
+    // i. 手に入れるほど強くなる (ユーザーの指示): 持っている数がそのまま ★ (種類ごと)。挿してある同じ宝石は全部強くなる・使って減らない
     {
       for (const o of [H, "drill_starter", "blade_leaf"]) clearSock(o);
-      S.gems = { leaves: 3, clay: 1 }; S.gemStar = {}; G.gemLoad();
-      const k = "blade_leaf", g = G.GEMS.leaves, pct1 = g.pct, info1 = G.gemInfo(g);
+      S.gems = { leaves: 1 }; S.gemStar = {}; G.gemLoad();
+      const k = "blade_leaf", g = G.GEMS.leaves, pct = [g.pct], info1 = G.gemInfo(g);
       G.gemPut("leaves", k, 0);
-      leaveBase();
-      const outNo = !G.gemPolish("leaves");
-      goBase();
-      const ok1 = G.gemPolish("leaves"), pct2 = g.pct;
-      const ok2 = G.gemPolish("leaves"), pct3 = g.pct;
-      const noMore = !G.gemPolish("leaves") && !G.gemCanPolish("clay");   // ★3 は終わり・1 つしか無いものは磨けない
-      // 挿してある分は使わない (持っている数 2・挿して 2 なら磨けない)
-      S.gems.water = 2; S.socket.gun_water = ["water", "", ""]; S.socket.prism = ["water", "", ""];
-      const usedNo = G.gemFree("water") === 0 && !G.gemCanPolish("water");
-      delete S.socket.gun_water; delete S.socket.prism; delete S.gems.water;
-      // ★ の数字の表: どの宝石も ★ ごとに数字が良くなる (間かくは短く・ほかは大きく)
+      const n0 = G.ggEl.n;
+      for (let q = 2; q <= G.GEM_STAR_MAX + 1; q++){ G.gemGot(g.i, 1, p.x, p.y, B.now()); pct.push(g.pct); }   // (★ の上限を超えても数は増える)
+      const up = (B.els.ggInfo._text || "").includes("に強化") === false && G.ggEl.n > n0;   // (上限を超えた 1 つは ★ が上がらない)
+      const stars = G.gemStar("leaves") === G.GEM_STAR_MAX && G.gemHave("leaves") === G.GEM_STAR_MAX + 1 && G.gemSocket(k)[0] === "leaves";
+      const grow = pct.slice(0, G.GEM_STAR_MAX).every((v, q) => !q || v > pct[q - 1]) && pct[G.GEM_STAR_MAX] === pct[G.GEM_STAR_MAX - 1];
+      // ★ の数字の表: どの宝石も ★ ごとに数字が良くなる
       const bad = G.GEM_KEYS.filter(q => { const x = G.GEMS[q]; if (!x.star || !Object.keys(x.star).length) return true;
-        return Object.keys(x.star).some(f => { const v = [x.base[f], ...x.star[f]]; return !v.every(Number.isFinite) || !(v[1] > v[0] && v[2] > v[1]); }); });
-      G.setEquipModal(true, "main"); S.gems.leaves = 2; S.gemStar.leaves = 2; G.gemApply(); G.renderEquipModal();
-      const shelf = B.els.gemShelf._html || "";
-      ptr("pointerdown", 0, { target: fakeEl("[data-polish]", { polish: "leaves" }) }); ptr("pointerup", 0);
-      const tapped = G.gemStar("leaves") === 3 && G.gemHave("leaves") === 1;
-      G.setEquipModal(false);
+        return Object.keys(x.star).some(f => { const v = [x.base[f], ...x.star[f]]; return v.length !== G.GEM_STAR_MAX || !v.every(Number.isFinite) || v.some((y, i) => i && !(y > v[i - 1])); }); });
+      // 2 つ目を手に入れると札に「★★ に強化」
+      S.gems = { sand: 1 }; G.gemApply();
+      G.gemGot(G.GEMS.sand.i, 1, p.x, p.y, B.now());
+      const card = (B.els.ggInfo._text || "").includes("★★ に強化") && (B.els.ggName._text || "").includes("★★");
+      // 前の形 (磨いて減らした) のセーブは、使った宝石を戻す
+      S.gems = { leaves: 1 }; S.gemStar = { leaves: 3 }; G.gemLoad();
+      const back = G.gemHave("leaves") === 3 && G.gemStar("leaves") === 3 && !Object.keys(S.gemStar).length;
       G.saveState();
       const B2 = boot(); B2.step(1);
-      check(outNo && ok1 && ok2 && noMore && usedNo && pct2 > pct1 && pct3 > pct2 && !bad.length && G.gemStar("leaves") === 3 && G.gemHave("leaves") === 1
-        && G.gemInfo(g) !== info1 && shelf.includes('data-polish="leaves"') && tapped && B2.G.gemStar("leaves") === 3 && B2.G.GEMS.leaves.pct === pct3,
-        bad.length ? `磨いた数字がおかしい宝石: ${bad.join("・")}` : `磨く: 同じ宝石を 1 つ使って ★1 → ★3 (翠葉晶 威力 ${pct1}% → ${pct2}% → ${pct3}%)・宇宙基地でだけ・挿してある分は使わない・装備画面の「磨く」で磨ける・保存して残る`);
-      S.gemStar = {}; G.gemApply();
+      check(stars && grow && up && card && back && !bad.length && G.gemInfo(g) !== info1 && B2.G.gemStar("leaves") === 3 && B2.G.GEMS.leaves.pct === G.GEMS.leaves.pct,
+        bad.length ? `★ の数字がおかしい宝石: ${bad.join("・")}` : `手に入れるほど強くなる: 持っている数が ★ (★1〜★${G.GEM_STAR_MAX}。翠葉晶 威力 ${pct.slice(0, G.GEM_STAR_MAX).join("% → ")}%)・挿してある宝石もそのまま強くなる・★ が上がると札に「に強化」・前の「磨く」で使った宝石は戻る・保存して残る (stars ${stars} grow ${grow} up ${up} card ${card} back ${back})`);
+      S.gems = {}; G.gemLoad();
     }
     /* h. 手に入れたときの豪華な演出 (ユーザーの指示) と、素材の画面の宝石の一覧 (ユーザーの指示: 右上の素材ボタンから) */
     {

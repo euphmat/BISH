@@ -3,12 +3,11 @@
    ui/gem.js - 宝石 (ジェム) を挿す段 (装備モーダルの中。開いている間はゲームが止まる)
 
    宝石は **素材を壊したときに超低確率で手に入り、装備と船体に挿す** (data/gem.js・game/gem.js)。
-   ここは挿す・外す・移すと、磨く (同じ宝石を 1 つ使って ★ を上げる。data/gem.js の gemPolish)。持っている宝石が 1 つも無い間は、この段を出さない (はじめは画面を増やさない)。
+   ここは挿す・外す・移すだけ (★ は手に入れた数で上がる: data/gem.js の gemStar)。持っている宝石が 1 つも無い間は、この段を出さない (はじめは画面を増やさない)。
    - 上の段 = 挿す所: 見ている機体に付けている装備と「機体」(船体)。装備の絵と、ソケットの点 (GEM_SOCKETS 個)。
        どの機体にも付けていない装備に挿したままの宝石も出す (外せるように)
        点: 挿してある = 宝石の絵 / 空き = 黄色の点線の六角 / まだ開いていない = 灰色の鍵 (下に開く条件の札)
-   - 下の段 = 持っている宝石 (右上に余っている数・名前の上に ★。全部挿してあるものは薄く)。
-       磨ける宝石 (同じものが余っている) には下に「磨く」の札。押すと磨く (宇宙基地でだけ。外では暗く、押すと断りの音)
+   - 下の段 = 持っている宝石 (右上に余っている数・名前の上に ★。全部挿してあるものは薄く)
    - ドラッグ: 宝石 → 点 で挿す / 点 → 点 で移す / 点 → 下の段 で外す (ほかの所で離すと何もしない)
    - タップ: 宝石を押す → 挿せる所が 1 つならそこへ、いくつもあれば光らせて選ばせる (装備の付け替えと同じ)
              空きの点を押す → 挿せる宝石が 1 つならそれを、いくつもあれば光らせて選ばせる
@@ -73,8 +72,7 @@ function gemShelfHTML(){
     const fit = !!p && free > 0 && gemFits(k, p.owner) && !gemSocket(p.owner).includes(k);
     return `<button class="gm-item${free ? "" : " used"}${gemSel === k ? " sel" : ""}${fit ? " fit" : ""}${
       gemDrag && gemDrag.moving && gemDrag.key === k && !gemDrag.from ? " lifted" : ""}" data-gkey="${k}" title="${g.name}">${
-      svgUse("gem/" + k, "gm-svg")}<i class="gm-star s${gemStar(k)}">${gemStarText(k)}</i><b>${g.name}</b><em>${free}</em>${
-      gemCanPolish(k) ? `<span class="gm-pol${atBase() ? "" : " off"}" data-polish="${k}">磨く ${"★".repeat(gemStar(k) + 1)}</span>` : ""}</button>`;
+      svgUse("gem/" + k, "gm-svg")}<i class="gm-star s${gemStar(k)}">${gemStarText(k)}</i><b>${g.name}</b><em>${free}</em></button>`;
   }).join("");
 }
 
@@ -142,22 +140,6 @@ function gemTapDot(owner, n){
   gemRender();
 }
 
-/* ---------- 磨く (同じ宝石を 1 つ使って ★ を上げる。宇宙基地でだけ) ---------- */
-function gemTapPolish(k){
-  gemUiReset();
-  if (gemPolish(k)){
-    sfx("crystal/chip", 0.8, 1.5); sfx("awaken", 0.6);
-    gemNote = gemLine(k);
-    gemPolished = k;
-    saveState();
-    panelDirty = true; updatePanel(); updateHUD();
-  } else { sfx("ui/deny"); gemNote = gemLine(k); }
-  gemRender();
-  if (gemPolished && gmEl.note && gmEl.note.animate) gmEl.note.animate([{ transform: "scale(1.12)", filter: "brightness(1.8)" }, { transform: "scale(1)", filter: "brightness(1)" }], { duration: 420, easing: "ease-out" });
-  gemPolished = "";
-}
-let gemPolished = "";   // 直前に磨いた宝石 (札を光らせる)
-
 /* ---------- ドラッグ (マウス・指・ペン共通の pointer イベント) ---------- */
 function gemEndDrag(){
   if (gemGhost){ gemGhost.remove(); gemGhost = null; }
@@ -166,8 +148,6 @@ function gemEndDrag(){
 
 if (gmEl.wrap) gmEl.wrap.addEventListener("pointerdown", e => {
   if (gemDrag) return;
-  const pol = e.target.closest("[data-polish]");
-  if (pol){ e.preventDefault(); gemTapPolish(pol.dataset.polish); return; }
   const item = e.target.closest(".gm-item"), dot = e.target.closest(".gm-dot");
   if (item){
     const k = item.dataset.gkey;
@@ -267,12 +247,12 @@ $("tabBody").addEventListener("click", e => {
 });
 
 /* ---------- 宝石を手に入れたときの札 (ユーザーの指示: 豪華な演出) ----------
-   画面のまん中あたりに 3 秒ほど出て消える。光条が回り、宝石が大きく飛び出し、名前・部位・解説・数字が並ぶ。
+   画面のまん中あたりに 3 秒ほど出て消える。★ が上がったとき (up) は数字の横に「★★ に強化」。光条が回り、宝石が大きく飛び出し、名前・部位・解説・数字が並ぶ。
    動きは CSS だけ (節目の知らせと同じ a / b のクラスの入れ替えで、出すたびにはじめから動かす)。
    タイマーも毎フレームの JS も無く、終わると何も残らない。キャンバスの光は render/gem-fx.js の drawGemBorn */
 const ggEl = { card: $("ggCard"), rays: $("ggRays"), art: $("ggArt"), name: $("ggName"), part: $("ggPart"),
                desc: $("ggDesc"), info: $("ggInfo"), alt: false, last: "", n: 0 };
-function gemGetCard(g, n){
+function gemGetCard(g, n, up){
   const E = ggEl;
   if (!E.card) return;
   E.alt = !E.alt; E.last = g.key; E.n++;
@@ -281,6 +261,6 @@ function gemGetCard(g, n){
   setText(E.name, gemStar(g.key) > 1 ? g.name + " " + gemStarText(g.key) : g.name);   // (磨いた宝石は ★ も)
   setText(E.part, GEM_PART_NAME[g.part]);
   setText(E.desc, g.desc);
-  setText(E.info, (n > 1 ? `${gemInfo(g)} ×${n}` : gemInfo(g)) + (gemCanPolish(g.key) ? `・磨ける ${"★".repeat(gemStar(g.key) + 1)}` : ""));
+  setText(E.info, (n > 1 ? `${gemInfo(g)} ×${n}` : gemInfo(g)) + (up ? `・${gemStarText(g.key)} に強化` : ""));   // (2 つ目からは ★ が上がって強くなる)
   E.card.className = `gg-card ${E.alt ? "a" : "b"}${state.fxLow ? " low" : ""}`;
 }

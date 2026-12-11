@@ -738,7 +738,7 @@ function golemJumpWorth(){
 function golemAfterArrive(){
   const G = golem;
   G.going = 0; G.t = 0;
-  if (G.kind !== 1 && golemCanAttack() && golemWorkHere()){   // (素材を拾いに来たときは、攻撃を始めずに SEEK へ = まだ拾う物があるか・帰るか)
+  if (G.kind !== 1 && golemCanAttack() && G.workT < GOLEM_WORK_SEC && golemWorkHere()){   // (素材を拾いに来たとき・もう長く攻撃したときは、攻撃を始めずに SEEK へ = まだ拾う物があるか・帰るか)
     G.kind = 3; G.mode = GOLEM_WORK; G.look = GOLEM_LOOK_SEC;
     G.tx = G.x; G.ty = G.y;   // (跳んでも その場に居続ける)
   } else G.mode = GOLEM_LAND;

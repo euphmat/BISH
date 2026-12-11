@@ -50,12 +50,15 @@ function gemRoll(m, x, y, now){
 function gemGot(gi, n, x, y, now){
   const g = GEMS[GEM_KEYS[gi]];
   if (!g) return n;
+  const st0 = gemStar(g.key);
   state.gems[g.key] = gemHave(g.key) + n;
   gem.got += n;
+  const up = gemStar(g.key) !== st0;
+  if (up) gemApply();   // 手に入れるほど強くなる: ★ が上がった (data/gem.js)
   panelDirty = true;
   gemBornAdd(1, x, y, g.i, now);   // 自機に吸い込まれた所で光がはじける (render/gem-fx.js)
   gemFxAdd(GEM_FX.shine, x, y, 30, now, 700);
-  if (typeof gemGetCard === "function") gemGetCard(g, n);   // 画面のまん中の札 (ui/gem.js。節目の知らせより豪華)
+  if (typeof gemGetCard === "function") gemGetCard(g, n, up);   // 画面のまん中の札 (ui/gem.js。節目の知らせより豪華)
   hitPunch(x, y, 0.9);
   sfx("pickup_rare", 1, 1.3);
   sfx("awaken", 0.5, 1.15, 0, 0.06);
