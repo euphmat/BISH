@@ -56,9 +56,9 @@ const PANEL_GROUPS = [
   { key: "base", name: "基地", icon: "base", items: FAC_KEYS.concat(OUT_NAMES.map((_, k) => "out" + k), ["cannon"], RUIN_PANEL.filter(k => k !== "golem")) },   // 修復ドック・増設基地 (西・東・南: data/outpost.js)・星核砲 (game/cannon.js)・遺跡のワープ門
 ];
 // タイルに出す短い名前 (数が多いので、絵だけでは見分けにくい。装備を足すときはここにも)
-const PANEL_SHORT = { drill_starter: "ドリル", gun_water: "水鉄砲", ray_ice: "フロスト", drill_copper: "導線", ray_prism: "プリズム", drill_steam: "蒸気", blade_leaf: "リーフ", gun_sand: "サンド", boom_coral: "コーラル", gun_snow: "雪玉", hammer_bedrock: "ハンマー",
-  bot_cloud: "クラウド", bot_flower: "フラワー", bot_worm: "ワーム", bot_trilo: "三葉虫", bot_ammo: "アンモ", bot_ptera: "翼竜", bot_rex: "ティラノ",
-  bomb_soil: "土爆弾", bomb_mushroom: "キノコ", bomb_fruit: "フルーツ", bomb_moss: "苔の灯", hull: "船体", cargo: "積載量", coat: "コート", boost: "ブースト", subs: "サブ機", dock: "修復", out0: "西", out1: "東", out2: "南", cannon: "星核砲", golem: "ゴーレム", gate0: "西の門", gate1: "東の門" };
+const PANEL_SHORT = { drill_starter: "ドリル", gun_water: "水鉄砲", ray_ice: "フロスト", drill_copper: "導線", ray_prism: "プリズム", drill_steam: "蒸気", pile_iron: "パイル", gun_magma: "溶岩砲", blade_leaf: "リーフ", gun_sand: "サンド", boom_coral: "コーラル", gun_snow: "雪玉", hammer_bedrock: "ハンマー", flame_coal: "火炎", saw_iron: "チェーン",
+  bot_cloud: "クラウド", bot_flower: "フラワー", bot_worm: "ワーム", bot_trilo: "三葉虫", bot_ammo: "アンモ", bot_ptera: "翼竜", bot_rex: "ティラノ", bot_turret: "砲台", bot_bell: "土鈴",
+  bomb_soil: "土爆弾", bomb_mushroom: "キノコ", bomb_fruit: "フルーツ", bomb_moss: "苔の灯", bomb_blast: "発破", bomb_auger: "ドリル弾", hull: "船体", cargo: "積載量", coat: "コート", boost: "ブースト", subs: "サブ機", dock: "修復", out0: "西", out1: "東", out2: "南", cannon: "星核砲", golem: "ゴーレム", gate0: "西の門", gate1: "東の門" };
 for (const k of SKILL_KEYS) PANEL_SHORT["sk_" + k] = SUB_SKILLS[k].name;
 /* 詳細に出すひとことの説明 (ユーザーの指示: 非常に簡潔に、どんな強化か)。数字は書かない (効果の行に出る)。装備・強化を足すときはここにも (check.js が見る) */
 const PANEL_BRIEF = {
@@ -67,6 +67,10 @@ const PANEL_BRIEF = {
   gun_snow: "転がるほど大きくなる雪玉",
   drill_copper: "鉱脈に電気が走り、まとめて砕く", ray_prism: "壁で跳ね返り続ける光線", hammer_bedrock: "機体のまわりをハンマーが回る",
   drill_steam: "削り続けるほど圧が満ちて強くなる",
+  pile_iron: "杭を打ちこみ、奥まで突き抜ける", gun_magma: "当てたブロックを焼き、溶岩が流れる",
+  flame_coal: "炎で前の面をまとめて焼く", saw_iron: "両翼の鋸で前のブロックを削る",
+  bot_turret: "脚を下ろし、近くの壁を撃ちまくる", bot_bell: "鳴るたびに傷んだブロックへ響く",
+  bomb_blast: "はじけた所で何度も発破する", bomb_auger: "はじけたあと星の奥へ掘り進む",
   bomb_moss: "苔をまき、耐久が戻る灯をともす",
   bot_cloud: "まわりを飛び、ブロックに雷を落とす", bot_flower: "散らばった素材を集めて届ける", bot_worm: "ブロックにもぐってかじり進む",
   bot_trilo: "岩の面を一列まとめて削る", bot_ammo: "まわりの水を飲みほす", bot_ptera: "積み荷を港へ運ぶ", bot_rex: "めずらしい素材を装甲ごとかむ",
@@ -162,7 +166,8 @@ const buyLabel = t => t.kind === "subs" ? "購入" : t.kind === "skill" ? "搭�
 const costReady = c => !c ? 0 : hasMats(c) ? 2 : hasMatsSoon(c) ? 1 : 0;
 /* 次の 1 機を解放する掘り進み (サブ機だけ。data/station.js の SUB_DIG。地層の番号 + 割合。要らなければ 0) と、まだ足りないか。
    武器の強化・覚醒に掘り進みの条件は無い (ユーザーの指示: 地表の制限を完全廃止) */
-const itemDig = t => t.kind === "subs" ? (itemLv(t) < subStarMax() ? SUB_DIG[itemLv(t)] : 0) : 0;
+// 開くのに要る掘り進み (サブ機の解放と、深い層の装備の制作 = data/equipment.js の dig)
+const itemDig = t => t.kind === "subs" ? (itemLv(t) < subStarMax() ? SUB_DIG[itemLv(t)] : 0) : t.kind === "equip" && !state.owned[t.key] && EQUIPS[t.key].dig ? EQUIPS[t.key].dig : 0;
 // 化石ボットの復元は、図鑑でその種類の部位がそろってから (data/fossil.js)
 const itemFossil = t => t.kind === "equip" && !state.owned[t.key] && EQUIPS[t.key].fossil ? EQUIPS[t.key].fossil : "";
 // サブ機のスキルは、サブ機を持ってから

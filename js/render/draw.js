@@ -282,6 +282,7 @@ function drawEquipWorld(now){
   drawHammers(now);   // 機体のまわりを回る岩盤ハンマー (render/art-deep.js)
   drawVolt(now);      // 導線ドリルの電気 (render/art-deep.js)
   drawPrisms(now);    // プリズム砲の跳ね返る光線 (render/art-deep.js)
+  drawDelve(now);     // 深い層の装備: 焼けているブロック・砲台の曳光・掘り進むドリル爆弾 (render/art-delve.js)
   drawMirrors(now);   // ミラーボール (render/art-deep.js)
   drawAwake(now);     // 覚醒の追加効果: 飛ぶもの・残るもの・爆発・連鎖雷 (render/awake-fx.js)
   drawGem(now);       // 宝石の効果と、機体に付く小さな武器 (render/gem-fx.js)

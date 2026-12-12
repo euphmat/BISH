@@ -175,6 +175,7 @@ function bombBoom(i, now){
   if (hit && !state.fxLow) for (let s = 0; s < 3; s++) spawnSparks(x, y, bomb.contactMat, now, Math.random() * Math.PI * 2);
   const poi = bomb.poi[i], e = EQUIPS[BOMB_KEYS[bomb.typ[i]]], drift = poi && bomb.tier[i] >= 2 ? e.awk[1].v / (Math.hypot(x, y) || 1) : 0;
   if (poi) sporeAdd(x, y, bomb.rad[i], poi, bomb.own[i], e, -x * drift, -y * drift);   // (覚醒の漂う毒霧: 星の奥へ漂う)
+  if (n && !bomb.aim[i] && !bomb.seed[i] && (e.pulses || e.auger)) delveBoom(c, e, x, y, bomb.dmg[i], bomb.rad[i], bomb.tier[i], now);   // 連続発破・ドリル爆弾 (game/delve-bot.js)
   if (n) awkBoom(i, c, e, x, y, now);   // 覚醒: 破片・余震・大地割り / 胞子増殖・キノコの森 / 果汁・二度はじけ・黄金の実 (game/awake.js)
   const vol = (hit ? 1 : 0.6) * (c.id ? 0.6 : 1) * (cry ? 0.4 : 1);   // (大水晶を削る音はうるさすぎないように、小さく)
   if (bomb.seed[i]){ sfxAt("bomb/seed", x, y, vol); return; }

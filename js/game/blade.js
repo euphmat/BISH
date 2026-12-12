@@ -29,6 +29,7 @@ function bladeStep(c, dt, now, sound){
   const e = equipOf(c.eq(), "wing"), w = c.blade, b = c.body;
   w.on = false; w.hitN = 0;
   if (e && e.kind === "hammer"){ hammerStep(c, e, dt, now, sound); return; }   // 岩盤ハンマー (同じ入れ物を使う: game/hammer.js)
+  if (e && e.kind === "saw"){ sawStep(c, e, dt, now, sound); return; }        // チェーンソー (同じ入れ物を使う: game/delve.js)
   if (e && e.kind === "blade"){
     const live = c.live(), dmg = weaponDmg(e), hz = weaponStat(e, "hz"), n0 = hitCount(w, hz, dt), n = live ? n0 : 0, rad = weaponStat(e, "radius");
     w.size = rad / e.radius;

@@ -67,7 +67,7 @@ const SLOT_TYPES = SLOT_KEYS.filter(k => SLOTS[k].type === k);           // 種�
 const slotsOfType = type => SLOT_KEYS.filter(k => SLOTS[k].type === type);
 const BOT_SLOTS = slotsOfType("bot");                                    // ボットの受け口 (3 つ)
 
-/* pop: 与ダメージの数字の色 [上, 下, 縁] (render/dmg-pop.js)。種類は 16 まで。装備に popKind があれば、種類 (kind) の代わりにその色 */
+/* pop: 与ダメージの数字の色 [上, 下, 縁] (render/dmg-pop.js)。種類は 32 まで。装備に popKind があれば、種類 (kind) の代わりにその色 */
 const EQUIP_KINDS = {
   drill: { name: "ドリル",   pop: ["#ffffff", "#ffc061", "#3a1800"] },
   blade: { name: "ブレード", pop: ["#f4ffd6", "#86e35b", "#0b3311"] },
@@ -86,8 +86,17 @@ const EQUIP_KINDS = {
   prism:  { name: "プリズム砲", pop: ["#ffffff", "#e6a8ff", "#2a0d4a"] },
   moss:   { name: "苔の灯", pop: ["#f2ffe2", "#8fe07a", "#0f2e0a"] },
   hammer: { name: "岩盤ハンマー", pop: ["#f1ecff", "#a99cc8", "#1c1530"] },
+  // 深い層の装備 (ユーザーの指示: 浅い層を突破したあとの新装備。各枠 2 つ)
+  pile:   { name: "パイルバンカー", pop: ["#ffffff", "#b9c6d2", "#1b2530"] },
+  magma:  { name: "溶岩砲", pop: ["#fff2d0", "#ff7a2a", "#3e0c02"] },
+  flame:  { name: "火炎放射器", pop: ["#fff8d8", "#ffb43a", "#4a1802"] },
+  saw:    { name: "チェーンソー", pop: ["#f4f6f8", "#d8dee4", "#2a2f36"] },
+  turret: { name: "砲台ボット", pop: ["#fffbe6", "#e8d27a", "#2e2604"] },
+  bell:   { name: "土鈴ボット", pop: ["#fff0e6", "#e0a070", "#3a1a08"] },
+  blast:  { name: "連続発破", pop: ["#fff4f0", "#ff6a5a", "#40080a"] },
+  auger:  { name: "ドリル爆弾", pop: ["#f8fff0", "#a8d468", "#1e3008"] },
 };
-// (数字の色は 16 種まで: render/dmg-pop.js の POP_STYLES と札の数 POP_SLOTS。蒸気ドリルの数字はドリルの色)
+// (数字の色は 32 種まで: render/dmg-pop.js の POP_STYLES と札の数 POP_SLOTS。蒸気ドリルの数字はドリルの色)
 
 /* 強化の費用は「1 つの装備に 1 つの素材」(ユーザーの指示。たまに 2 つ)。どれも宇宙基地のまわりの地表ですぐ手に入る素材で、
    そのかわり段が上がるほど多く要る。掘り進んだ先の硬い素材 (石・鉱石・水晶・岩盤 …) の使い道は、あとで決める (いまはどこにも使わない)
@@ -121,6 +130,8 @@ const lvTable = (a, z) => Array.from({ length: 100 }, (_, i) => Math.round(a + (
 const FOS_LV = 30;
 const fosTable = (a, z, dec) => { const p = Math.pow(10, dec || 0); return Array.from({ length: FOS_LV }, (_, i) => Math.round((a + (z - a) * i / (FOS_LV - 1)) * p) / p); };
 
+/* 深い層の装備 (ユーザーの指示: 浅い層を突破したあとの新装備) を作れるようになる掘り進み = 浅い層を DIG_NEXT (90%) 掘ったら (data/planet.js の digAt。深い層に入ったとき) */
+const DELVE_DIG = 1 + DIG_NEXT;
 const EQUIPS = {
   /* ドリル: 飛び道具ではなく、機首の先で触れたブロックを削る
      reach: 機体の中心から削る円の中心まで / radius: 削る円の半径 (ワールド単位)
@@ -132,7 +143,7 @@ const EQUIPS = {
     dmg: lvTable(1, 100),
     hz: 4, reach: 22, radius: 9,   // はじめは遅い (ユーザーの指示: 速すぎて水鉄砲より強かった)
     awake: { name: "攻撃速度", key: "hz", per: 1, unit: "/秒" },   // 覚醒ごとに 1 秒に当てる回数 +1 (Lv100 で 14)
-    up: rampCost(99, { gravel: [4, 640] }),   // 砂利だけ (覚醒の段はフラグメント)。はじめは安く、深い所で砂利が集まるほど高く
+    up: rampCost(99, { gravel: [4, 590] }),   // 砂利だけ (覚醒の段はフラグメント)。はじめは安く、深い所で砂利が集まるほど高く (深い層の装備を足したとき最後の段を 640 → 590)
   },
   /* ブレード: 両翼の刃。刃が触れたブロックを切る
      at: [前, 横] 刃の当たりの円の中心 = 回る葉の軸 (ワールド単位。横は左右対称) / radius: その半径 (葉が回って届く範囲) */
@@ -172,7 +183,7 @@ const EQUIPS = {
     dmg: [1, 2, 4, 5, 7, 8, 10, 11, 13, 15, 17, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 49, 51, 53, 55, 57, 60, 62, 64, 66, 69, 71, 73, 76, 78, 80, 83, 85, 88, 90, 92, 95, 97, 100, 102, 105, 107, 110, 112, 115, 117, 120, 123, 125, 128, 130, 133, 136, 138, 141, 144, 146, 149, 152, 154, 157, 160, 163, 165, 168, 171, 174, 176, 179, 182, 185, 188, 191, 193, 196, 199, 202, 205, 208, 211, 214, 216, 219, 222, 225, 228, 231, 234, 237, 240], hz: 1, radius: 18, throwV: 90, range: 420,   // 420 = 17.5 ブロック
     count: 1, awake: { name: "ボムの数", key: "count", per: 1, unit: "個" },   // 覚醒ごとに 1 度にまく数 +1
     cost: { soil: 50 },
-    up: rampCost(99, { soil: [10, 520] }),   // 土だけ (土は深い所に多いので、段ごとに大きく増える)
+    up: rampCost(99, { soil: [10, 490] }),   // 土だけ (土は深い所に多いので、段ごとに大きく増える。深い層の装備を足したとき最後の段を 520 → 490)
   },
 
   /* ---------- ユーザーの指示で足した武器 (飛び道具 2 つと、毒のボム) ---------- */
@@ -188,7 +199,7 @@ const EQUIPS = {
     muzzles: [[27, 0]],
     awake: { name: "発射数", key: "count", per: 2, unit: "発" },
     cost: { water: 120 },
-    up: rampCost(99, { water: [23, 226] }),   // 水だけ
+    up: rampCost(99, { water: [23, 208] }),   // 水だけ (深い層の装備を足したとき最後の段を 226 → 208)
   },
   /* サンドガン (サブウェポン): 両翼の筒から、前へ砂の弾を撃つ (左右で 1 組)。前の range 以内にブロックがあるときだけ撃つ
      弾は当たるとはじけ、半径 shot.r に触れたブロック全部に当たる。同じ段ならリーフブレードより強い (ユーザーの指示。check.js が見る)
@@ -423,6 +434,121 @@ const EQUIPS = {
     cost: { water: 150, coal: 40, stone: 60, clay: 40, wood: 30 },
     up: rampCost(99, { water: [2, 6], gravel: [2, 6] }),   // 水と砂利 (どちらも宇宙基地のまわりで集まる)
   },
+
+  /* ---------- 深い層の装備 (ユーザーの指示: 浅い層を突破したあとの新装備を、メイン・サブ・ボット・ボムに 2 つずつ) ----------
+     どれも **浅い層を DIG_NEXT (90%) 掘ってから作れる** (dig = DELVE_DIG。canCraft と右パネルの掘り進みの札)。深い層の硬いブロックのための武器で、効果はほかの武器と重ねない。
+     素材は石・鉄・石炭・粘土・土・砂利・水・木材 (地表と浅い層で集まる素材の組み合わせ)。動きは game/delve.js (メインとサブ)・game/delve-bot.js (ボットとボム) */
+  /* パイルバンカー (メインウェポン。鉄と石): 機首の杭を火薬で打ちこむ (kind drill の入れ物で、ドリルの代わりに game/delve.js の pileStep)。
+     1 秒に hz 回ぶん杭がたまり、先端がブロックに触れていれば 1 発。威力 × pile 倍 (装甲と地圧を引いたあとに掛ける = hitMul) を先端に当て、
+     そのまま奥へ depth 個のブロックへ一直線に突き抜ける (奥は × PILE_DEEP)。覚醒で杭の深さが増える。強化は石だけ */
+  pile_iron: {
+    slot: "nose", kind: "drill", popKind: "pile", art: "equip/pile_iron",
+    name: "パイルバンカー",
+    desc: "鉄の杭を火薬で打ちこむ機首の武器。ためては撃ち、触れた所から奥へ一直線に杭が突き抜ける。",
+    dmg: lvTable(36, 290), hz: 1, reach: 22, radius: 8,
+    pile: 4, depth: 2,   // pile = 1 発の倍率 (装甲と地圧を引いたあと) / depth = 奥へ突き抜けるブロックの数
+    awake: { name: "杭の深さ", key: "depth", per: 1, unit: "個" },   // 覚醒 10 で 12 個
+    dig: DELVE_DIG,
+    cost: { iron: 10, stone: 60, wood: 20 },
+    up: rampCost(99, { stone: [2, 6] }),   // 石だけ
+  },
+  /* 溶岩砲 (メインウェポン。石炭・石・粘土): 溶けた岩の弾を撃つ (飛び道具。shot.mode "magma" は弾の飛び方はふつうと同じ)。
+     当たったブロックは焼け続け (1 秒に burnHz 回 × burnSec 秒、威力 × burn %)、焼けたまま砕けると、溶岩が星の中心の側のとなりのブロックへ流れて焼き続ける (drip 回まで)。
+     覚醒で溶岩の流れる回数が増える。強化は土だけ */
+  gun_magma: {
+    slot: "nose", kind: "magma", art: "equip/gun_magma",
+    name: "溶岩砲",
+    desc: "石炭の炉で溶かした岩を撃ち出す。当たった所は焼け続け、砕けると溶岩が奥へ流れて次を焼く。",
+    dmg: lvTable(20, 196), hz: 2, count: 1,
+    burn: 60, burnHz: 4, burnSec: 2.5, drip: 2,
+    shot: { mode: "magma", speed: 430, range: 300, r: 4, spread: 0.1, jit: 0.02, snd: "gun/coral" },
+    muzzles: [[27, 0]],
+    awake: { name: "溶岩の流れ", key: "drip", per: 1, unit: "回" },   // 覚醒 10 で 12 回
+    dig: DELVE_DIG,
+    cost: { coal: 30, stone: 40, clay: 30 },
+    up: rampCost(99, { soil: [2, 8] }),   // 土だけ
+  },
+  /* 火炎放射器 (サブウェポン。石炭・粘土・木材): 両翼の筒から前へ炎を噴く (飛び道具の撃つ間かく。shot.mode "flame" = 弾は飛ばない)。
+     炎の扇 (長さ reach・半分の開き shot.cone) の中の **むき出しのブロック** (空気に面したもの) に、筒ごとに FLAME_CELLS 個まで 1 回ずつ当てる (面をまとめて焼く)。
+     覚醒で炎が長くなる。強化は石炭だけ */
+  flame_coal: {
+    slot: "wing", kind: "flame", art: "equip/flame_coal", icon: "equip/flame_coal_one",
+    name: "火炎放射器",
+    desc: "石炭を燃やす火炎の筒を両翼に付ける。前へ炎を噴き、炎に触れたむき出しのブロックをまとめて焼く。",
+    dmg: lvTable(8, 120), hz: 5, count: 1, reach: 60,
+    shot: { mode: "flame", range: 60, r: 3, cone: 0.38, hits: 5, snd: "bot/puff" },   // (hits = 見積もりの、1 回に焼くブロックの数)
+    muzzles: [[8.5, -11], [8.5, 11]],
+    awake: { name: "炎の長さ", key: "reach", per: 6, pct: true },   // 覚醒 10 で 200%
+    dig: DELVE_DIG,
+    cost: { coal: 40, clay: 20, wood: 20 },
+    up: rampCost(99, { coal: [1, 3] }),   // 石炭だけ
+  },
+  /* チェーンソー (サブウェポン。鉄と砂利): 両翼から前へ鋸の帯 (長さ len・太さ radius) を突き出し、帯に触れたブロックを 1 秒に hz 回削る
+     (kind saw。ブレードと同じ入れ物で game/delve.js の sawStep)。帯は細長いので、横に並んだブロックを同時に削る。覚醒で刃が長くなる。強化は砂利だけ */
+  saw_iron: {
+    slot: "wing", kind: "saw", art: "equip/saw_iron", icon: "equip/saw_iron_one",
+    name: "チェーンソー",
+    desc: "鉄の刃を連ねた鋸を両翼から前へ突き出す。刃の帯に触れたブロックを休まず削り続ける。",
+    dmg: lvTable(5, 105), hz: 7, at: [6, 11], len: 16, radius: 4,
+    awake: { name: "刃の長さ", key: "len", per: 2, pct: true },   // 覚醒 10 で 200%
+    dig: DELVE_DIG,
+    cost: { iron: 10, gravel: 60, wood: 20 },
+    up: rampCost(99, { gravel: [2, 8] }),   // 砂利だけ
+  },
+  /* 砲台ボット (ボット。石・粘土・石炭): 持ち主のそばのブロックの前へ飛んで行って脚を下ろし (stay 秒)、
+     1 秒に hz 回、まわり fireR のむき出しのブロック count 個へ砲弾を撃ちこむ (飛ばない砲弾 = すぐ当たる。game/delve-bot.js)。
+     撃つ物が無くなるか stay 秒たつと、次の場所へ移る。ボットなので耐久は使わない。覚醒で 1 度に撃つ数が増える。強化は粘土だけ */
+  bot_turret: {
+    slot: "bot", kind: "bot", popKind: "turret", art: "equip/bot_turret",
+    name: "砲台ボット",
+    desc: "石と粘土で組んだ小さな砲台。持ち主のそばに脚を下ろし、まわりの壁へ砲弾を撃ちこむ。",
+    dmg: lvTable(16, 220), hz: 1, count: 2, range: 150, fireR: 110, stay: 3.5, speed: 300,
+    turret: 1,
+    awake: { name: "砲弾の数", key: "count", per: 1, unit: "発" },   // 覚醒 10 で 12 発
+    dig: DELVE_DIG,
+    cost: { stone: 40, clay: 40, coal: 10 },
+    up: rampCost(99, { clay: [2, 8] }),   // 粘土だけ
+  },
+  /* 土鈴ボット (ボット。粘土と水): 持ち主の前に浮かび、1 秒に hz 回鳴る。鳴るたびに、まわり ringR の **傷んだブロック** (HP が減っているもの) 全部に威力を 1 回
+     (game/delve-bot.js)。傷んだブロックが無ければ、いちばん近いむき出しのブロックを 1 つ打つ。持ち主が削りかけたブロックを仕上げる。
+     ボットなので耐久は使わない。覚醒で響きが広がる。強化は粘土と水 */
+  bot_bell: {
+    slot: "bot", kind: "bot", popKind: "bell", art: "equip/bot_bell",
+    name: "土鈴ボット",
+    desc: "粘土を焼いて作った鈴のボット。持ち主の前で鳴り、削りかけたブロックを響きでまとめて砕く。",
+    dmg: lvTable(12, 200), hz: 1, range: 140, ringR: 72, ahead: 30, speed: 280,
+    bell: 1,
+    awake: { name: "響きの広さ", key: "ringR", per: 6, pct: true },   // 覚醒 10 で 183%
+    dig: DELVE_DIG,
+    cost: { clay: 60, water: 30 },
+    up: rampCost(99, { clay: [1, 4], water: [1, 4] }),   // 粘土と水
+  },
+  /* 連続発破 (ボム。石炭・土・粘土): 土爆弾と同じようにまき (game/bomb.js)、はじけたあと同じ所で BLAST_GAP 秒ごとに pulses 回まで発破が続く
+     (同じ所を何度も砕く = 硬いブロックに穴を開ける。game/delve-bot.js)。覚醒で発破の回数が増える。強化は土だけ */
+  bomb_blast: {
+    slot: "bomb", kind: "bomb", popKind: "blast", art: "equip/bomb_blast",
+    name: "連続発破",
+    desc: "石炭の火薬を詰めた発破。はじけたあとも同じ所で何度も爆ぜ続け、硬いブロックに穴を開ける。",
+    dmg: lvTable(14, 230), hz: 1, radius: 16, throwV: 90, range: 420, count: 1,
+    pulses: 2,
+    awake: { name: "発破の回数", key: "pulses", per: 1, unit: "回" },   // 覚醒 10 で 12 回
+    dig: DELVE_DIG,
+    cost: { coal: 20, soil: 60, clay: 20 },
+    up: rampCost(99, { soil: [2, 8] }),   // 土だけ
+  },
+  /* ドリル爆弾 (ボム。砂利・石・木材): 落ちた所から星の中心へ向かって、自分で掘り進む (1 秒に augerHz 回、先端 augerR を削り、穴が開いたら進む)。
+     bore 個のブロックを掘り抜くか augerSec 秒で、そこで半径 radius にはじける (game/delve-bot.js)。覚醒で掘り進む長さが増える。強化は砂利と水 */
+  bomb_auger: {
+    slot: "bomb", kind: "bomb", popKind: "auger", art: "equip/bomb_auger",
+    name: "ドリル爆弾",
+    desc: "砂利を固めた弾頭にドリルを付けたボム。落ちた所から星の奥へ自分で掘り進み、行き着いた所ではじける。",
+    dmg: lvTable(12, 220), hz: 1, radius: 14, throwV: 90, range: 420, count: 1,
+    auger: 1, bore: 4, augerHz: 6, augerR: 7, augerSec: 4,
+    awake: { name: "掘り進む長さ", key: "bore", per: 1, unit: "個" },   // 覚醒 10 で 14 個
+    dig: DELVE_DIG,
+    cost: { gravel: 50, stone: 20, wood: 10 },
+    up: rampCost(99, { gravel: [1, 4], water: [1, 4] }),   // 砂利と水
+  },
 };
 for (const k in EQUIPS) EQUIPS[k].key = k;
 
@@ -444,7 +570,7 @@ const weaponMaxAwake = e => e.awake ? Math.floor(weaponMaxLv(e) / AWAKE_EVERY) :
 const FRAG_KEY = "frag";
 /* 値段はかなり高く (ユーザーの声「フラグメントの必要個数はかなり多く」: 前は 500 → 950。1 つの武器の覚醒しきりで 7,250 → 17,720)。
    最終バランス (ユーザーの指示: はじまりの星の装備は全部 3 段階に進化・フラグメントもフルに活用): 大水晶から 1 回に出る数を掘り進んだ地層ごとに (data/station.js の
-   FRAG_YIELDS: 地表 1 → 浅い層 3 → 深い層から 4。ユーザーの声「序盤のフラグメントが余りすぎ」)、星全部の素材を持ち帰って出るフラグメント (約 40 万) の 9 割ほどで、
+   FRAG_YIELDS: 地表 1 → 浅い層 3 → 深い層から 6。ユーザーの声「序盤のフラグメントが余りすぎ」)、星全部の素材を持ち帰って出るフラグメント (約 55 万。深い層の装備を足したとき深い層からを 6 に) の 9 割ほどで、
    全部の武器の覚醒しきり・化石ボットの進化しきり・サブ機・スキルが払えるようにした (星核までには 約 21 万 = 5 割ほど。よく使う武器から先に)。check.js の「10. バランス」が、使い道の合計と星全部のフラグメントを比べる。
    あとの覚醒をあまり高くすると、深い所 (フラグメントが少ししか出ない) で強化が止まる。
    蒸気ドリル (組み合わせの装備) を足したとき、武器が 1 つ増えた分だけ 1 割弱下げた (17,720 → 16,650。星全部のフラグメントに収まるように) */
@@ -534,6 +660,31 @@ const AWK = {
   drill_steam: [{ name: "ピストン打ち", desc: "満圧で打撃が二度入る", k: 2 },                                             // 圧が満ちている間は、1 回の当たりが k 回分になる
     { name: "圧力解放", desc: "離すと蒸気が爆ぜる", min: 0.5, r: 20, mul: 1.5 },                                        // 削るのをやめると、残っていた圧 (min より多ければ) が削っていた所で爆ぜる (半径 r × 圧・威力 × mul × 圧の倍率)
     { name: "間欠泉", desc: "まわりに蒸気が噴き上がる", cd: 2.5, n: 4, range: 96, r: 13, mul: 1.2, sec: 0.35 }],           // 満圧の間 cd 秒ごとに、削っている所のまわり range のブロック n か所から、少しあとに蒸気が噴き上がる
+  // 深い層の装備 (game/delve.js・game/delve-bot.js)
+  pile_iron: [{ name: "楔打ち", desc: "杭の左右に割れ目が走る", n: 2, step: 13, r: 10, mul: 0.8 },                       // 杭を打つたびに、先端の左右へ n か所ずつ割れ目が走る
+    { name: "炸薬杭", desc: "杭の奥で遅れて爆ぜる", r: 22, mul: 1.6, sec: 0.25 },                                         // 杭がいちばん奥に届いた所で、少しあとに爆ぜる
+    { name: "鉄杭の雨", desc: "鉄の杭が雨と降りそそぐ", cd: 3, n: 5, speed: 520, range: 300, r: 5, pierce: 6, mul: 1.5 }],   // 機体のまわりから、打った所へ杭が n 本飛ぶ (6 つ貫く)
+  gun_magma: [{ name: "溶岩だまり", desc: "流れの果てに溶岩が残る", r: 16, sec: 3, hz: 2, mul: 0.5 },                    // 溶岩が流れきった所に、しばらく溶岩だまりが残る
+    { name: "噴火", desc: "焼ける所がときどき噴く", cd: 1.2, r: 18, mul: 1.2 },                                           // 焼けているブロックの 1 つが噴き上がる
+    { name: "火山弾", desc: "砕けると火の玉が飛ぶ", n: 3, speed: 170, range: 120, r: 4, endR: 14, mul: 1, max: 6 }],       // 焼けたブロックが砕けると、火の玉が空の側へ飛んで落ちる (1 秒に max 回まで)
+  flame_coal: [{ name: "火の粉", desc: "火の粉が舞って燃える", cd: 0.4, n: 2, speed: 90, range: 90, r: 3, endR: 10, mul: 0.6 },   // 噴いている間、火の粉が舞い、落ちた所で燃える
+    { name: "陽炎", desc: "炎の先がゆらいで焼く", cd: 1, r: 18, sec: 1.2, hz: 3, mul: 0.5 },                               // 炎の先に熱がこもり、しばらく焼く
+    { name: "火炎旋風", desc: "炎の渦が前へ進む", cd: 3, r: 22, sec: 2.2, hz: 4, mul: 1, speed: 60 }],                   // 炎の渦が前へ進みながら焼く
+  saw_iron: [{ name: "刃こぼれ", desc: "欠けた刃が前へ飛ぶ", cd: 0.5, speed: 300, range: 120, r: 3, pierce: 2, mul: 0.8 },   // 削っている間、欠けた刃が前へ飛ぶ
+    { name: "丸鋸", desc: "回る鋸が地面を走る", cd: 2.5, speed: 160, range: 200, r: 10, pierce: 10, mul: 1.5 },          // 大きな丸鋸を前へ転がす (10 個貫く)
+    { name: "双頭鋸", desc: "後ろにも鋸が伸びる", k: 0.7 }],                                                              // 両翼の後ろにも鋸の帯が伸びる (長さ × k)
+  bot_turret: [{ name: "曲射", desc: "壁の向こうへ撃ちこむ", depth: 3, r: 8, mul: 1 },                                  // 撃つたびに 1 発は、狙ったブロックの奥 (depth 個まで) へ落とす
+    { name: "狙撃", desc: "遠くの壁を撃ち抜く", cd: 2.5, speed: 900, range: 360, r: 4, pierce: 6, mul: 2 },             // ときどき、いちばん遠い的へ貫く弾
+    { name: "砲台増設", desc: "小さな砲台が増える", n: 2, mul: 0.6 }],                                                   // 両わきに小さな砲台が n 基。撃つたびにそれぞれ 1 発
+  bot_bell: [{ name: "余韻", desc: "響きがしばらく残る", sec: 1.5, hz: 3, rk: 0.8, mul: 0.4 },                           // 鳴ったあと、鈴のまわりに響きが残る (触れたブロック全部)
+    { name: "鈴なり", desc: "小さな鈴が散って鳴る", n: 4, speed: 140, range: 110, r: 3, endR: 12, mul: 0.6 },             // 鳴るたびに小さな鈴が散り、当たった所で鳴る
+    { name: "大梵鐘", desc: "ときどき大きな鐘が鳴る", every: 5, rk: 2.2, mul: 3 }],                                        // every 回に 1 回、響きが × rk に広がり 威力 × mul
+  bomb_blast: [{ name: "速射発破", desc: "発破の間かくが縮む", k: 0.55 },                                                  // 発破の間かくが × k
+    { name: "誘導発破", desc: "発破が奥へ移って続く", step: 22, k: 0.5 },                                                  // 最後の発破のあと、星の中心の側へ step 進んだ所で、発破の回数 × k の続きが始まる (1 度だけ)
+    { name: "地雷原", desc: "まわりに発破を仕掛ける", n: 5, ring: 44, r: 16, mul: 1.5, sec: 0.6 }],                        // はじけた所のまわりに、少しあとに爆ぜる発破を n 個
+  bomb_auger: [{ name: "削りかす", desc: "掘った跡から石が飛ぶ", n: 2, speed: 140, range: 80, r: 3, endR: 8, mul: 0.6 },  // 1 つ掘り抜くたびに、削りかすが空の側へ飛び散る
+    { name: "分岐", desc: "途中で左右に分かれる", ang: 0.6 },                                                              // 半分掘り進んだ所で、左右へ分かれたドリルが続きを掘る
+    { name: "大掘削", desc: "最後に穴が大きく開く", rk: 2.6, mul: 2 }],                                                    // 行き着いた所のはじけ方が、半径 × rk・威力 × mul
   // 化石ボットの進化 (game/fossil-bot.js。威力は fosFx = 進化の追加効果の威力の表 fxDmg × 太古の目覚め。ティラノはかむ力)。ボットなので耐久は使わない
   bot_trilo: [{ name: "共鳴音波", desc: "削った列の奥まで響く", depth: 2, mul: 0.7 },                                   // 削った列から音波が岩の奥へ響き、奥 depth 列のブロックも揺さぶる (装甲を無視)
     { name: "弱点看破", desc: "まわりの装甲が消える", r: 4, max: 28, sec: 20 },                                         // 削った所のまわり r ブロックは、sec 秒のあいだ装甲が消える (どの船のどの武器でも)
@@ -582,7 +733,7 @@ const weaponShots = (e, lv) => !e.shot ? (e.kind === "hammer" ? e.count : 1) : w
 // 毎秒の威力 (整数。装甲は引く前)
 const weaponDps = (e, lv) => e.dmg ? weaponDmg(e, lv) * weaponStat(e, "hz", lv) * weaponShots(e, lv) : 0;
 // 1 つのブロックに 1 秒に当てる回数の目安 (サブ機の道さがし。飛び道具の扇は広がるので、1 つのブロックには 2 発まで数える)
-const weaponHitHz = (e, lv) => weaponStat(e, "hz", lv) * (e.shot && (e.shot.mode === "ray" || e.shot.mode === "prism") ? 1 : Math.min(2, weaponShots(e, lv)));
+const weaponHitHz = (e, lv) => weaponStat(e, "hz", lv) * (e.pile || 1) * (e.shot && (e.shot.mode === "ray" || e.shot.mode === "prism") ? 1 : Math.min(2, weaponShots(e, lv)));   // (パイルバンカーは 1 発が pile 倍)
 // 飛び道具の届く距離 (覚醒で伸びる reach があれば、それ)
 const gunRange = e => e.reach && e.shot ? weaponStat(e, "reach") : e.shot.range;
 
@@ -657,7 +808,8 @@ const payMats = cost => { for (const m in cost){ if (m === FRAG_KEY) state.frag 
 // 素材が足りているか (基地の外でも見る: 右パネルの「作れる」の印)
 function canCraft(key){
   const e = EQUIPS[key];
-  return !!e && !!e.cost && !state.owned[key] && hasMats(e.cost) && (!e.fossil || fosDone(e.fossil));   // 化石ボットは図鑑でその種類がそろってから (data/fossil.js)
+  return !!e && !!e.cost && !state.owned[key] && hasMats(e.cost) && (!e.fossil || fosDone(e.fossil))   // 化石ボットは図鑑でその種類がそろってから (data/fossil.js)
+    && (!e.dig || digAt(e.dig));   // 深い層の装備は、浅い層を掘り進んでから (DELVE_DIG)
 }
 // 作ったら、そのスロットが空いていればすぐ付ける
 function craftItem(key){

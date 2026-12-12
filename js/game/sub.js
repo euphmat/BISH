@@ -134,7 +134,7 @@ const subCount = () => state.subs.length;                      // 持ってい�
 const subMaxHp = () => Math.floor(shipMaxHp() / 2);            // 耐久と積載量は自機の半分 (ユーザーの指示)
 const subCap = () => Math.floor(cargoCap() / 2);
 // 掘る道具: 機首 (ドリル・水鉄砲) → 両翼 (ブレード・サンドガン) の順。飛び道具は機首を向けて前のブロックを撃つ
-const subTool = s => { const q = s.S.equip, d = EQUIPS[q.nose], b = EQUIPS[q.wing]; return d && (d.kind === "drill" || d.shot) ? d : b && (b.kind === "blade" || b.kind === "hammer" || b.shot) ? b : null; };   // (岩盤ハンマーはまわり全部に当たるので、向けずに近づくだけ)
+const subTool = s => { const q = s.S.equip, d = EQUIPS[q.nose], b = EQUIPS[q.wing]; return d && (d.kind === "drill" || d.shot) ? d : b && (b.kind === "blade" || b.kind === "hammer" || b.kind === "saw" || b.shot) ? b : null; };   // (岩盤ハンマーはまわり全部に当たるので、向けずに近づくだけ)
 // ボットとボムで壊せる装甲 (いちばん強いものの威力。無ければ 0)
 function subHelpDmg(s){
   let d = 0;

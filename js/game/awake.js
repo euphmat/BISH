@@ -38,6 +38,7 @@ const AWK_FX = {
   volt: 29, prism: 30, afterglow: 31, meteor: 32, crater: 33, sprout: 34, swing: 35,   // 掘り進んだ先の素材の武器 (過電流・虹の欠片・残光・流星落とし・芽吹き・大振り)
   sonic: 36, trilo: 37, bubble: 38, pop: 39, gulp: 40, shell: 41, snatch: 42, wind: 43, frenzy: 44, stomp: 45, roar: 46,   // 化石ボットの進化 (game/fossil-bot.js)
   vent: 47, geyser: 48,   // 蒸気ドリル (圧力解放・湯気 / 間欠泉: game/steam.js)
+  stake: 49, lava: 50, erupt: 51, ember: 52, flare: 53, haze: 54, tooth: 55, disc: 56, toll: 57, chime: 58, blast: 59, bullet: 60,   // 深い層の装備 (game/delve.js・game/delve-bot.js)
 };
 const AWK_SHOT_MAX = 192, AWK_ZONE_MAX = 40, AWK_LATER_MAX = 96, AWK_FX_MAX = 96, AWK_ARC_MAX = 48;
 const AWK_END = { none: 0, blast: 1, spore: 2, ice: 3 };   // 飛ぶものが止まったとき (はじける・毒の雲・はじけて凍らせる)

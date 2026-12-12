@@ -28,6 +28,7 @@ const drillMake = () => ({
   hitN: 0,            // このフレームに当てた回数 (音)
   voltN: 0,           // 導線ドリル: 次に電気が走るまでに当てた回数 (game/volt.js)
   steam: 0, steamIdle: 0, steamX: 0, steamY: 0, puffT: 0,   // 蒸気ドリル: 蒸気の圧 (0〜1)・離れてからの秒・最後に削った所・湯気の間かく (game/steam.js)
+  pile: 0, kick: 0,   // パイルバンカー: 杭のたまり (0〜1)・杭が伸びて戻る (1 → 0。描画) (game/delve.js)
 });
 const drill = drillMake();
 
@@ -81,7 +82,8 @@ function drillStep(c, dt, now){
   const e = equipOf(c.eq(), "nose"), w = c.drill, b = c.body;
   w.on = false; w.hitN = 0;
   let touch = false;
-  if (e && e.kind === "drill"){
+  if (e && e.pile){ touch = pileStep(c, e, dt, now); w.steam = 0; }   // パイルバンカー (game/delve.js)
+  else if (e && e.kind === "drill"){
     const live = c.live(), dmg = weaponDmg(e), hz = weaponStat(e, "hz"), n0 = hitCount(w, hz, dt), n = live ? n0 : 0;
     const tx = b.x + Math.cos(b.angle) * e.reach, ty = b.y + Math.sin(b.angle) * e.reach;
     if (e.press) hitMul = steamMul(c, e);   // 蒸気ドリル: 蒸気の圧の分だけ強く・満圧ならピストン打ち (game/steam.js)
