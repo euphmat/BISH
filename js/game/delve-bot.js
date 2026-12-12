@@ -109,15 +109,19 @@ function turretStep(b, c, e, o, live, dt, now){
     const k = Math.min(cnt, near);
     for (let q = 0; q < k; q++) turretShell(c, e, b.x, b.y, turCand[q], dmg, now);
     delveBot.volleys++;
-    if (A){   // 曲射: いちばん近い的の奥 (むき出しでないブロック) へ落とす
+    if (A){   // 曲射: いちばん近い的の奥 (むき出しでないブロック) へ落とす。奥がむき出しばかり (穴だらけの所) なら、的の奥のいちばん近いブロックへ
       const i = turCand[0], cx = g2w(i % D) + BS / 2, cy = g2w((i / D) | 0) + BS / 2, dx = cx - b.x, dy = cy - b.y, l = Math.hypot(dx, dy) || 1;
+      let lx = 0, ly = 0, got = 0;
       for (let s = 1; s <= A.depth; s++){
-        const x = cx + dx / l * BS * s, y = cy + dy / l * BS * s, gx = w2g(x), gy = w2g(y);
-        if (!blockAlive(gx, gy) || LIGHT[gy * D + gx] === 1) continue;
-        awkBlast(c, e, x, y, A.r, awkDmg(dmg, A.mul), now, AWK_FX.blast, 300);
-        turretTraceAdd(b.x, b.y, x, y, now);
+        const x = cx + dx / l * BS * s, y = cy + dy / l * BS * s, gx = w2g(x), gy = w2g(y), j = gy * D + gx;
+        if (!blockAlive(gx, gy) || j === i) continue;
+        if (!got || LIGHT[j] !== 1){ lx = x; ly = y; got = 1; }
+        if (LIGHT[j] !== 1){ got = 2; break; }
+      }
+      if (got){
+        awkBlast(c, e, lx, ly, A.r, awkDmg(dmg, A.mul), now, AWK_FX.blast, 300);
+        turretTraceAdd(b.x, b.y, lx, ly, now);
         delveBot.lobs++; awkCount(e, 1);
-        break;
       }
     }
     if (C) for (let m = 0; m < minis; m++){   // 砲台増設: 両わきの小さな砲台も撃つ (次に近い的)
