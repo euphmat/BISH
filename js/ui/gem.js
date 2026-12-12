@@ -26,7 +26,7 @@ const gemLine = k => { const g = GEMS[k]; return `${svgUse("gem/" + k, "gn-svg")
 function gemTargets(){
   const eq = eqmEq(), out = [];
   for (const s of SLOT_KEYS){ const k = eq[s]; if (k && EQUIPS[k] && !out.includes(k)) out.push(k); }
-  out.push(GEM_HULL);
+  if (!eqmOpt()) out.push(GEM_HULL);   // (オプションには機体の宝石が無い)
   return out;
 }
 // その宝石を挿してある所 (無ければ "")。ここ (except) 以外で、どの機体にも付けていない装備 → ほかの機体 → 見ている機体の順に探す
@@ -34,7 +34,7 @@ function gemWhere(k, except){
   let best = "", rank = 9;
   for (const o in state.socket){
     if (o === except || !Array.isArray(state.socket[o]) || !state.socket[o].includes(k)) continue;
-    const r = o === GEM_HULL ? 2 : !isEquipped(o) && !onSub(o) ? 0 : isEquipped(o, eqmEq()) ? 2 : 1;
+    const r = o === GEM_HULL ? 2 : !isEquipped(o) && !onSub(o) && !onOpt(o) ? 0 : isEquipped(o, eqmEq()) ? 2 : 1;
     if (r < rank){ rank = r; best = o; }
   }
   return best;

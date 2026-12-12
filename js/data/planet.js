@@ -127,7 +127,9 @@ const cellAr = i => (WEAK[i] ? 0 : MAT_AR[ORIG[i]]) + layers.press[LAYER[i]];
 // 威力 dmg で セル i に入るダメージ (1 以上の整数)。pierce = 装甲を無視する (毒。地圧は無視できない)
 // 凍っているブロック (フロストレイ) には 1.5 倍 (整数に切り捨て。威力が装甲に届かない 1 は 1 のまま)
 // SHIP_POW = 船ごと (SHIPS の番号) の武器の威力の倍率。苔の灯の覚醒「光合成」の中にいる間だけ 1 より大きい (game/moss.js)。だれの攻撃かは hitOwn (game/hitstop.js)
-const SHIP_POW = new Float32Array(5).fill(1);
+// SHIP_ID_MAX = 船の番号 (SHIPS の番号 = 自機 0・サブ機 1〜4・オプション 5〜6) の数の上限。船ごとの型付き配列はこの大きさで作る (check.js が SHIPS の数を見る)
+const SHIP_ID_MAX = 8;
+const SHIP_POW = new Float32Array(SHIP_ID_MAX).fill(1);
 /* 太古の力 (化石ボット: data/fossil.js の fosAnc。ユーザーの声「地表を削りきったあと、ブロックが削れるのがかなり遅い」):
    いま当てている化石ボットが無視する、地層の硬さ (LAYERS の hp 倍) の割合 (0〜1。ふだんは 0)。当てる前に書き、当てたら 0 に戻す (hitOwn と同じ。game/fossil-bot.js・game/awake.js)。
    装甲と地圧を引いて 1 以上残ったときだけ、残りに 地層の倍率 ÷ (1 + (地層の倍率 − 1) × (1 − 割合)) を掛ける

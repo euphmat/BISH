@@ -9,6 +9,9 @@
      ship/ghost   高速移動の残像
      ship/sub     サブ機「BISH-02」(自機と同じ形。灯と翼が紫 = 大水晶のフラグメントで作った機体: game/sub.js)
      ship/sub_flame  サブ機の噴射炎
+     ship/opt     オプション「BISH-OP」(自機と同じ形 = 装備の受け口も同じ。灯と翼が琥珀 = 自機に付き従う随伴機: game/option.js)
+     ship/opt_flame  オプションの噴射炎
+     ship/opt_link   オプションと自機をつなぐ光の粒 (render/option.js が線の上に並べる)
    ========================================================= */
 
 const SHIP_CYAN = "#7df9ff";
@@ -18,9 +21,11 @@ const SHIP_WING = "M5.5 -5.4 L-3 -15.2 L-9 -16.8 L-12.4 -14.6 L-10.4 -5.4 Z";
 const SHIP_FUSELAGE = "M16.8 0 L12.2 -4.9 L3 -5.9 L-8 -5.3 L-15.6 -3.3 L-16.8 0 L-15.6 3.3 L-8 5.3 L3 5.9 L12.2 4.9 Z";
 
 const SUB_TINT = "#c79bff";   // サブ機の灯の色 (大水晶・フラグメントの紫)
+const OPT_TINT = "#ffa94d";   // オプションの灯の色 (琥珀。自機のシアン・サブ機の紫と見分ける)
 // 機体の絵。P = 色 (c: 灯 / wi: 翼のグラデ 4 色 / ws: 翼の縁 / wl: 翼の筋 / cd: キャノピーの奥)
 const SHIP_PAL = { c: SHIP_CYAN, wi: ["#3e6a90", "#1b3350", "#142a40", "#0a1524"], ws: "#bfe6ff", wl: "#5f8db5", cd: "#06324c" };
 const SUB_PAL = { c: SUB_TINT, wi: ["#6a4c9e", "#33205a", "#271848", "#110a22"], ws: "#e4d4ff", wl: "#9278c8", cd: "#2c0f4e" };
+const OPT_PAL = { c: OPT_TINT, wi: ["#9a6a32", "#5a3a16", "#432a0e", "#1f1306"], ws: "#ffe2bd", wl: "#c99052", cd: "#4a2606" };
 function shipBodySvg(P){
   let hazard = "";
   for (let k = 0; k < 6; k++){ const x = 9.5 + k * 2.2; hazard += `M${x} -5 L${x + 1.1} -5 L${x - 2.4} 5 L${x - 3.5} 5 Z `; }
@@ -65,6 +70,10 @@ function shipBodySvg(P){
 }
 defSVG("ship/body", SHIP_VB, () => shipBodySvg(SHIP_PAL), { canvas: true, dom: true });
 defSVG("ship/sub", SHIP_VB, () => shipBodySvg(SUB_PAL), { canvas: true, dom: true });
+// オプション: 機体は同じで、翼の付け根に随伴の印 (琥珀の輪と、自機の方へ向いた三角) を足す
+defSVG("ship/opt", SHIP_VB, () => shipBodySvg(OPT_PAL) + `
+  <g fill="none" stroke="${OPT_TINT}" stroke-width=".7"><circle cx="-6.2" cy="-11.6" r="2"/><circle cx="-6.2" cy="11.6" r="2"/></g>
+  <g fill="${OPT_TINT}"><circle cx="-6.2" cy="-11.6" r=".8"/><circle cx="-6.2" cy="11.6" r=".8"/></g>`, { canvas: true, dom: true });
 
 defSVG("ship/shadow", [-23, -21, 43, 42], `<defs>${SV.blur("b", 1.8)}</defs><path d="${SHIP_OUTLINE}" fill="#000" filter="url(#$b)"/>`, { canvas: true });
 
@@ -75,6 +84,13 @@ defSVG("ship/flame", [-27, -6, 30, 12], `<defs>${SV.lin("o", 0, 0, -24, 0, [[0, 
 defSVG("ship/sub_flame", [-27, -6, 30, 12], `<defs>${SV.lin("o", 0, 0, -24, 0, [[0, SUB_TINT, 0.95], [0.55, SUB_TINT, 0.5], [1, SUB_TINT, 0]])}${SV.lin("i", 0, 0, -11, 0, [[0, "#fff"], [1, "#fff", 0]])}${SV.blur("b", 1.1)}</defs>
   <path d="M1 -4C-6 -4.6 -14 -2.6 -24 0C-14 2.6 -6 4.6 1 4Z" fill="url(#$o)" filter="url(#$b)"/>
   <path d="M0.5 -2C-3 -2 -7 -1.2 -11 0C-7 1.2 -3 2 0.5 2Z" fill="url(#$i)"/>`, { canvas: true });
+
+defSVG("ship/opt_flame", [-27, -6, 30, 12], `<defs>${SV.lin("o", 0, 0, -24, 0, [[0, OPT_TINT, 0.95], [0.55, OPT_TINT, 0.5], [1, OPT_TINT, 0]])}${SV.lin("i", 0, 0, -11, 0, [[0, "#fff"], [1, "#fff", 0]])}${SV.blur("b", 1.1)}</defs>
+  <path d="M1 -4C-6 -4.6 -14 -2.6 -24 0C-14 2.6 -6 4.6 1 4Z" fill="url(#$o)" filter="url(#$b)"/>
+  <path d="M0.5 -2C-3 -2 -7 -1.2 -11 0C-7 1.2 -3 2 0.5 2Z" fill="url(#$i)"/>`, { canvas: true });
+
+// オプションと自機をつなぐ光の粒 (原点が中心)
+defSVG("ship/opt_link", [-4, -4, 8, 8], `<defs>${SV.radBox("g", [[0, "#ffffff"], [0.35, OPT_TINT, 0.9], [1, OPT_TINT, 0]])}</defs><circle r="4" fill="url(#$g)"/>`, { canvas: true });
 
 defSVG("ship/ghost", SHIP_VB, `<defs>${SV.blur("b", 1.6)}</defs><path d="${SHIP_OUTLINE}" fill="${SHIP_CYAN}" opacity=".45" filter="url(#$b)"/><path d="${SHIP_OUTLINE}" fill="${SHIP_CYAN}" fill-opacity=".16" stroke="${SHIP_CYAN}" stroke-width="1.1" stroke-linejoin="round"/>`, { canvas: true });
 

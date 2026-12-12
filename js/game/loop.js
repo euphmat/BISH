@@ -58,6 +58,7 @@ function frame(now){
       updateBlade(g, now);   // サブウェポン
       updateGun(g, now);     // 飛び道具 (水鉄砲・サンドガン・フロストレイ・ブーメラン・雪玉) と、飛んでいる弾
       updateSubs(g, now);    // サブ機 (最大 4 機。自分で掘って帰ってくる: game/sub.js)
+      updateOpts(g, now);    // オプション (最大 2 機。自機の両脇について掘る: game/option.js)
       updateBot(g, now);     // ボット
       updateBomb(g, now);    // ボム
       updateMoss(g, now);    // 苔の灯の胞子と、灯の中の回復 (game/moss.js)

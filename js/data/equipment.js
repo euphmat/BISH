@@ -745,11 +745,11 @@ const weaponHitHz = (e, lv) => weaponStat(e, "hz", lv) * (e.pile || 1) * (e.shot
 // 飛び道具の届く距離 (覚醒で伸びる reach があれば、それ)
 const gunRange = e => e.reach && e.shot ? weaponStat(e, "reach") : e.shot.range;
 
-/* ---------- 船の装備 (自機 = state.equip / サブ機 k = state.subs[k].equip: game/sub.js) ----------
+/* ---------- 船の装備 (自機 = state.equip / サブ機 k = state.subs[k].equip: game/sub.js / オプション q = state.opts[q].equip: game/option.js) ----------
    装備は1つずつしか無いので、どれか1つの船の1つの受け口にしか付かない (付けると、ほかの船からは外れる)。
    eq を省くと自機の装備 */
-// 全部の船の装備 (自機・持っているサブ機の順。付け替えのときだけ呼ぶ)
-const shipEquipMaps = () => [state.equip].concat(state.subs.map(S => S.equip));
+// 全部の船の装備 (自機・持っているサブ機・持っているオプションの順。付け替えのときだけ呼ぶ)
+const shipEquipMaps = () => [state.equip].concat(state.subs.map(S => S.equip), state.opts.map(O => O.equip));
 const equipOf = (eq, slot) => EQUIPS[eq[slot]] || null;
 const equippedIn = slot => EQUIPS[state.equip[slot]] || null;
 // その種類の受け口に付いている最初の装備 (右パネルの枠の絵)
@@ -758,6 +758,8 @@ const equippedOfType = type => { for (const s of slotsOfType(type)) if (EQUIPS[s
 const isEquipped = (key, eq) => { eq = eq || state.equip; for (const s of SLOT_KEYS) if (eq[s] === key) return true; return false; };
 // 装備を付けているサブ機の番号 + 1 (どのサブ機にも付いていなければ 0)
 const onSub = key => { for (let k = 0; k < state.subs.length; k++) if (isEquipped(key, state.subs[k].equip)) return k + 1; return 0; };
+// 装備を付けているオプションの番号 + 1 (どのオプションにも付いていなければ 0)
+const onOpt = key => { for (let q = 0; q < state.opts.length; q++) if (isEquipped(key, state.opts[q].equip)) return q + 1; return 0; };
 // 付ける受け口を選ぶ: その種類の空いている受け口 → 無ければ最初の受け口
 function slotFor(key, eq){
   const e = EQUIPS[key];

@@ -374,10 +374,10 @@ function ammoShell(b, c, e, o, now){
 }
 
 /* ---------- 翼竜: 運び屋 ---------- */
-// 船 c の積み荷 (自機 = state.cargo / サブ機 = state.subs[k].cargo) と、その数・上限
-const shipCargoObj = c => c.id ? subs[c.id - 1].S.cargo : state.cargo;
-const shipCargoN = c => c.id ? subs[c.id - 1].n : cargo.n;
-const shipCargoCap = c => c.id ? subCap() : cargoCap();
+// 船 c の積み荷 (自機 = state.cargo / サブ機 = state.subs[k].cargo。オプションは積み荷を持たないので自機の分) と、その数・上限
+const shipCargoObj = c => c.sub ? c.sub.S.cargo : state.cargo;
+const shipCargoN = c => c.sub ? c.sub.n : cargo.n;
+const shipCargoCap = c => c.sub ? subCap() : cargoCap();
 function pteraStep(b, c, e, o, dt, now){
   b.spin += dt * (b.fos ? 9 : 4.5);   // 羽ばたき (描画用)
   const sp = weaponStat(e, "speed");  // (進化で速く飛ぶ)
@@ -401,7 +401,7 @@ function pteraStep(b, c, e, o, dt, now){
   if (b.hitT > 0) return;
   b.hitT = 0.5;
   // 持ち主が港の外にいて、積み荷が take 割を超えたら、つかんで運ぶ
-  const n = shipCargoN(c), docked = c.id ? subs[c.id - 1].docked : base.docked;
+  const n = shipCargoN(c), docked = c.sub ? c.sub.docked : base.docked;
   if (!c.active() || docked || n < Math.max(1, shipCargoCap(c) * e.take)) return;
   const P = nearestPort(b.x, b.y);
   if (P.port && outCap(P.port - 1) - siloCount(P.port - 1) <= 0){ b.fosTo = 0; } else b.fosTo = P.port;   // 格納庫が満杯なら宇宙基地へ
@@ -461,11 +461,12 @@ function pteraWind(b, c, e, o, now){
   awkFxAdd(AWK_FX.wind, o.x, o.y, 26, now, 520);
 }
 // 船 (SHIPS の番号) の速さの倍率 (翼竜の進化 2「追い風」を付けていれば)。毎フレーム呼んでよい
+// 自機は、オプションに付けた翼竜でも追い風を受ける (オプションは自機について飛ぶので)
 function shipWind(id){
   const e = EQUIPS.bot_ptera, B = awkOf(e, 2);
   if (!B) return 1;
   const S = id ? state.subs[id - 1] : null;
-  return (id ? S && isEquipped(e.key, S.equip) : isEquipped(e.key)) ? B.mul : 1;
+  return (id ? S && isEquipped(e.key, S.equip) : isEquipped(e.key) || onOpt(e.key) > 0) ? B.mul : 1;
 }
 // 港に着いた: 持ち主の積み荷から、つかんだ数だけ下ろす (多い素材から。格納庫は入るだけ)
 function pteraDeliver(b, c, now){
@@ -481,8 +482,8 @@ function pteraDeliver(b, c, now){
     mats[m] = n; room -= n; total += n;
     if (C[m] - n > 0) C[m] -= n; else delete C[m];
   }
-  if (c.id) subs[c.id - 1].n -= total; else cargoRecount();
-  if (!c.id && state.cargoXp > 0){   // 自機の分は、運んだ分の経験値も入る
+  if (c.sub) c.sub.n -= total; else cargoRecount();
+  if (!c.sub && state.cargoXp > 0){   // 自機 (とオプション) の分は、運んだ分の経験値も入る
     const xp = total >= before ? state.cargoXp : Math.floor(state.cargoXp * total / before);
     state.cargoXp -= xp; if (xp > 0) addXp(xp, now);
   }
