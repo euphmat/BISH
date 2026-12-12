@@ -11,7 +11,8 @@
      拾うと積み荷ではなく持ち物 (state.gems) に入る (積載量を使わない・耐久切れでも落とさない。game/gem.js)
    - **宝石は部位専用** (ユーザーの指示): 機首 / 両翼 / ボット / ボム / 機体 のどれかにだけ挿せる。
      素材と、その素材で作る装備が中身を決める (砂利 = ドリル / 水 = 水鉄砲 / 葉 = リーフブレード / 土 = 土爆弾 …)
-   - 中身は **その部位に、別の装備の得意技を 1 つ足す** (水鉄砲に小さなドリルが生える・ボムのまく数が増える …)。
+   - 中身は その部位に、絵のある攻撃を 1 つ足す (ユーザーの指示: 効果が地味だった → どの宝石も絵のある攻撃と豪華な演出に作り直した。
+     機首から双ドリルが飛び出す・雷雲が雷を降らす・果実の花火があがる …)。機体の宝石は、もとの数字の効き目 (威力 +・耐久の上限 …) も残す。
      威力は「挿した装備の威力 × pct %」なので、Lv1 でも Lv100 でも意味があり、序盤のバランスを壊さない
    - ソケット: 装備は覚醒の数 (GEM_AWAKE_AT) で、船体は船体の段 (GEM_HULL_LV) で 1 つずつ開く (どちらも 3 つまで)。
      宝石は装備に挿すので、装備をサブ機へ付け替えると宝石も一緒に動く。1 つの装備に同じ宝石は 1 つまで
@@ -32,77 +33,79 @@ const GEM_PARTS = Object.keys(GEM_PART_NAME);
 
 /* 宝石の表 (キー = 素材のキー)
      part: 挿せる部位 / name: 名前 / desc: 小さな解説 (12 字まで・数字は書かない・どれも別の文) /
-     every: その素材を何個掘るごとに 1 つ / show: 画面に出す数字の形 (gemInfo) / pct: 挿した装備の威力の何 %
+     every: その素材を何個掘るごとに 1 つ / show: 画面に出す数字の形 (gemInfo) / pct: 挿した装備の威力の何 % (機体の宝石で pct を別の数字に使うものは dpct)
    星にある数から逆算してある (機首・両翼・ボム・機体 = 星全体で 3 個 / ボット = 4 個。合わせて約 90 個)
-     star: ★ ごとの数字 { 性能のキー: [★2, ★3, ★4, ★5] } (★1 は表のもとの数字。★4・★5 は虹光晶で出やすくしたとき) */
+     star: ★ ごとの数字 { 性能のキー: [★2, ★3, ★4, ★5] } (★1 は表のもとの数字。★4・★5 は虹光晶で出やすくしたとき)
+   どの宝石も、絵のある攻撃と豪華な演出が出る (ユーザーの指示: 地味だった → 全部作り直した)。働きは game/gem.js・絵は js/svg/gem-fx.js。
+     cd: 続けて出せる間かく (秒) / speed・range・r: 飛ぶもの / endR: 飛び終わりの爆発 / pierce: 当たれる数 */
 const GEMS = {
-  /* ---------- 機首 (メインウェポン) ---------- */
-  // 小ドリル: 機首の外に小さなドリルが生え、触れたブロックを削る (水鉄砲・プリズム砲でも近接で掘れる)
-  gravel:   { part: "nose", name: "砂利晶", desc: "小さなドリルが生える", every: 5200, show: "hz",   pop: "drill", pct: 40, hz: 2, r: 6, reach: 26, side: 10, star: { pct: [60, 80, 95, 105], hz: [3, 4, 5, 6] } },
-  // 水の弾: 当てるたびに水の弾が 1 発おまけで飛ぶ (cd = 続けて出せる間かく)
-  water:    { part: "nose", name: "水脈晶", desc: "水の弾がおまけで飛ぶ", every: 4800, show: "pct",  pop: "water", pct: 50, cd: 0.12, speed: 520, range: 170, r: 3, endR: 9, star: { pct: [75, 100, 119, 131] } },
-  // 凍らせる: 当てたブロックが odds % で凍る (凍ったブロックにはどの武器も 1.5 倍: game/frost.js)
-  ice:      { part: "nose", name: "氷結晶", desc: "当てた所が凍る",       every: 220,  show: "odds", pop: "ice", odds: 10, sec: 3, star: { odds: [15, 20, 24, 26] } },
-  // 走る電気: each 回当てるごとに、同じ素材のつながりへ電気が volt 個まで走る (game/volt.js の voltFire)
-  copper:   { part: "nose", name: "導銅晶", desc: "鉱脈に電気が走る",     every: 230,  show: "volt", pop: "copper", pct: 40, each: 8, volt: 4, star: { pct: [50, 60, 68, 72], volt: [6, 8, 10, 11] } },
-  // 跳ね返り: 当てた所から光が 1 回跳ね返り、近くの別のブロックへ当たる
-  crystal:  { part: "nose", name: "星屑晶", desc: "光が跳ね返る",         every: 220,  show: "pct",  pop: "prism", pct: 60, reach: 44, cd: 0.1, star: { pct: [90, 120, 142, 158] } },
+  /* ---------- 機首 (メインウェポンが当たったときに出る) ---------- */
+  // 双ドリル: 機首の両脇に生えた小さなドリル 2 本が、突き抜けながら飛び出し、最後に砕ける (また生える)
+  gravel:   { part: "nose", name: "砂利晶", desc: "双ドリルが飛び出す",   every: 5200, show: "cd",   pop: "drill", pct: 70, cd: 1.4, speed: 380, range: 170, r: 7, pierce: 3, endR: 16, reach: 22, side: 10, star: { pct: [100, 130, 155, 170] } },
+  // うねる水流: 水の弾 2 発が、からみ合うようにうねって飛び、はじける
+  water:    { part: "nose", name: "水脈晶", desc: "うねる水流を放つ",     every: 4800, show: "pct",  pop: "water", pct: 45, cd: 0.45, speed: 460, range: 210, r: 5, amp: 0.55, wave: 13, endR: 14, star: { pct: [65, 85, 100, 110] } },
+  // 氷の花: 当てた所に odds % で氷の花が咲き、まわりへ氷の針が飛ぶ。針が当たったブロックは凍る (凍ったブロックにはどの武器も 1.5 倍: game/frost.js)
+  ice:      { part: "nose", name: "氷結晶", desc: "氷の花が咲く",         every: 220,  show: "odds", pop: "ice", odds: 10, sec: 3, pct: 35, n: 6, speed: 300, range: 80, r: 4, star: { odds: [15, 20, 24, 26] } },
+  // 連鎖の雷: each 回当てるごとに、雷がまわりのブロックへ鎖のように volt 回とび移る
+  copper:   { part: "nose", name: "導銅晶", desc: "雷が鎖になって走る",   every: 230,  show: "volt", pop: "copper", pct: 45, each: 8, volt: 4, hop: 72, star: { pct: [55, 65, 72, 77], volt: [6, 8, 10, 11] } },
+  // 虹の三条: 当てた所から虹の光線が 3 本に分かれて突き抜ける (spread = 広がりの角度)
+  crystal:  { part: "nose", name: "星屑晶", desc: "虹の光線が分かれ走る", every: 220, show: "pct", pop: "prism", pct: 55, cd: 0.6, reach: 150, spread: 0.42, pierce: 3, star: { pct: [80, 105, 125, 140] } },
 
-  /* ---------- 両翼 (サブウェポン) ---------- */
-  // 小さな刃: 両翼で小さな刃が回り、触れたブロックを切る
-  leaves:   { part: "wing", name: "翠葉晶", desc: "小さな刃が回る",       every: 3400, show: "hz",   pop: "blade", pct: 40, hz: 2, r: 5, at: 5, side: 11, star: { pct: [60, 80, 95, 105], hz: [3, 4, 5, 6] } },
-  // はじける弾: 翼から砂の弾。当たるとはじけて、まわりのブロック全部に当たる
-  sand:     { part: "wing", name: "砂塵晶", desc: "はじける弾を撃つ",     every: 1200, show: "pct",  pop: "sand", pct: 40, cd: 1, speed: 440, range: 130, r: 4, endR: 11, star: { pct: [60, 80, 95, 105] } },
-  // 戻る刃: 突き抜けて飛び、船へ戻ってくる (帰りは威力 back 倍)
-  coral:    { part: "wing", name: "珊瑚晶", desc: "戻る刃が飛ぶ",         every: 290,  show: "back", pop: "coral", pct: 50, cd: 2.5, speed: 320, reach: 110, r: 7, back: 2, star: { pct: [75, 100, 119, 131] } },
-  // 雪玉: 星の中心へ落ちながら転がり、最後に砕けてはじける
-  snow:     { part: "wing", name: "霜花晶", desc: "雪玉を転がす",         every: 240,  show: "pct",  pop: "snow", pct: 40, cd: 3, speed: 210, range: 150, r: 7, endR: 15, endPct: 60, star: { pct: [60, 80, 95, 105] } },
-  // 分銅: 鎖の先の分銅が機体のまわりを回り、触れたブロックをたたく (前以外も掘れる)
-  bedrock:  { part: "wing", name: "岩盤晶", desc: "分銅がまわりを回る",   every: 500,  show: "hz",   pop: "hammer", pct: 40, hz: 2, r: 7, orbit: 40, spin: 2.2, star: { pct: [60, 80, 95, 105], hz: [3, 4, 5, 6] } },
+  /* ---------- 両翼 (サブウェポン。前にブロックがあると出る) ---------- */
+  // 葉の手裏剣: 両翼から手裏剣が飛び、近くのブロックを追いかけて切り、次のブロックへ跳ぶ
+  leaves:   { part: "wing", name: "翠葉晶", desc: "葉の手裏剣が追う",     every: 3400, show: "cd",   pop: "blade", pct: 55, cd: 1.1, n: 2, speed: 300, range: 200, r: 6, pierce: 3, home: 150, side: 11, at: 5, star: { pct: [80, 105, 125, 140] } },
+  // 砂嵐: 砂の竜巻が前へゆっくり進み、触れたブロックを 1 秒に hz 回けずる
+  sand:     { part: "wing", name: "砂塵晶", desc: "砂嵐が進む",           every: 1200, show: "pct",  pop: "sand", pct: 25, cd: 3.5, sec: 2.4, speed: 90, r: 26, hz: 5, range: 130, star: { pct: [36, 48, 57, 63] } },
+  // 珊瑚の大輪: 大きな珊瑚の輪が突き抜けて飛び、泡を引いて船へ戻る (帰りは威力 back 倍)
+  coral:    { part: "wing", name: "珊瑚晶", desc: "珊瑚の大輪が巡る",     every: 290,  show: "back", pop: "coral", pct: 55, cd: 2.4, speed: 300, reach: 130, r: 11, back: 2, star: { pct: [80, 105, 125, 140] } },
+  // 雪崩玉: 雪玉が星の中心へ落ちながら転がり、当てるたびに大きくなり、最後に大きく砕ける
+  snow:     { part: "wing", name: "霜花晶", desc: "雪玉が転がって育つ",   every: 240,  show: "pct",  pop: "snow", pct: 40, cd: 3, speed: 210, range: 230, r: 7, grow: 1.6, rmax: 20, pierce: 5, endR: 20, star: { pct: [60, 80, 95, 105] } },
+  // 地揺れの分銅: 鎖の先の分銅が機体のまわりを回ってたたき、ときどき地面へ打ちつけて衝撃の輪を 3 重に走らせる
+  bedrock:  { part: "wing", name: "岩盤晶", desc: "分銅が地を揺らす",     every: 500,  show: "hz",   pop: "hammer", pct: 40, hz: 2, r: 7, orbit: 40, spin: 2.2, cd: 2.6, quake: 64, star: { pct: [60, 80, 95, 105], hz: [3, 4, 5, 6] } },
 
   /* ---------- ボット (受け口ごとに挿す。耐久は使わない) ---------- */
-  // 雷: ボットのまわりのブロックへ、空から雷が落ちる
-  cloud:    { part: "bot",  name: "浮雲晶", desc: "雷を落とす",           every: 1450, show: "cd",   pop: "bot", pct: 150, cd: 3, r: 12, sky: 150, range: 150, star: { pct: [225, 300, 356, 394] } },
-  // 回収: そのボットが、まわりの落とし物を持ち主へ吸い込む (フラワーボット以外も拾う)
-  flower:   { part: "bot",  name: "花蜜晶", desc: "落とし物も拾う",       every: 195,  show: "suck", pop: "bot", suck: 240, star: { suck: [320, 400, 460, 500] } },
-  // かじる: ボットがブロックにかじりついて削る
-  humus:    { part: "bot",  name: "腐葉晶", desc: "かじりついて削る",     every: 175,  show: "hz",   pop: "worm", pct: 50, hz: 4, r: 9, star: { pct: [75, 100, 119, 131] } },
-  // 化石の影: ときどき化石の影がわき、まわりのブロックを突き抜けて消える
-  fossil:   { part: "bot",  name: "太古晶", desc: "化石の影がわく",       every: 210,  show: "cd",   pop: "bot", pct: 60, cd: 10, speed: 260, range: 280, r: 8, pierce: 3, star: { pct: [90, 120, 142, 158] } },
+  // 雷雲: ボットが狙ったブロックの上に雷雲がわき、n 本の雷を次々に落とす
+  cloud:    { part: "bot",  name: "浮雲晶", desc: "雷雲が雷を降らす",     every: 1450, show: "cd",   pop: "bot", pct: 120, cd: 4.5, n: 4, r: 12, sky: 90, range: 170, star: { pct: [180, 240, 285, 315] } },
+  // 花吹雪: ボットのまわりに花吹雪が舞ってブロックを切り、落とし物を持ち主へ吸い込む (フラワーボット以外も拾う)
+  flower:   { part: "bot",  name: "花蜜晶", desc: "花吹雪で吸い寄せる",   every: 195,  show: "suck", pop: "bot", suck: 240, pct: 40, cd: 2.5, r: 40, star: { suck: [320, 400, 460, 500] } },
+  // 大地の顎: 狙ったブロックから土の大あごが生えて、2 度かみつく
+  humus:    { part: "bot",  name: "腐葉晶", desc: "大地の顎がかむ",       every: 175,  show: "cd",   pop: "worm", pct: 90, cd: 1.6, r: 16, range: 70, star: { pct: [130, 170, 200, 220] } },
+  // 古代獣: 古代の獣の霊が突進し、ブロックを突き抜けて、最後に咆哮ではじける
+  fossil:   { part: "bot",  name: "太古晶", desc: "古代獣が突進する",     every: 210,  show: "cd",   pop: "bot", pct: 70, cd: 7, speed: 300, range: 320, r: 14, pierce: 8, endR: 28, star: { pct: [105, 140, 165, 185] } },
 
-  /* ---------- ボム ---------- */
-  // まく数 (ユーザーの例): 1 度にまくボムが count 個増える
-  soil:     { part: "bomb", name: "土塊晶", desc: "まく数が増える",       every: 10500, show: "count", pop: "bomb", count: 1, star: { count: [2, 3, 4, 5] } },
-  // 毒の雲: 爆発した所に毒の胞子が残る (装甲を無視する: game/bomb.js)
-  mushroom: { part: "bomb", name: "胞子晶", desc: "毒の雲が残る",         every: 650,  show: "pct",  pop: "poison", pct: 30, sec: 2, hz: 2, star: { pct: [45, 60, 71, 79] } },
-  // 種: 爆発すると種が飛び散り、落ちた所で小さくはじける
-  fruit:    { part: "bomb", name: "蜜果晶", desc: "種が飛び散る",         every: 250,  show: "n",    pop: "fruit", pct: 40, n: 3, speed: 180, range: 120, r: 4, endR: 10, star: { n: [4, 5, 6, 7] } },
-  // 苔の灯: 爆発した所に小さな苔の灯がともり、中の船の耐久が戻る (game/moss.js)
-  moss:     { part: "bomb", name: "苔生晶", desc: "苔の灯がともる",       every: 255,  show: "moss", pop: "moss", r: 30, sec: 15, heal: 0.8, star: { sec: [20, 25, 29, 31], heal: [1.1, 1.4, 1.62, 1.77] } },
+  /* ---------- ボム (爆発したときに出る) ---------- */
+  // 地割れ (まく数はユーザーの例): 1 度にまくボムが count 個増え、爆発のまわりの地面から岩のとげが輪になって突き出す
+  soil:     { part: "bomb", name: "土塊晶", desc: "まく数が増えて地割れ", every: 10500, show: "count", pop: "bomb", count: 1, pct: 30, n: 6, ring: 1.25, star: { count: [2, 3, 4, 5] } },
+  // キノコ雲: 爆発した所に毒のキノコ雲が立ちのぼり、毒の胞子が残る (装甲を無視する: game/bomb.js)
+  mushroom: { part: "bomb", name: "胞子晶", desc: "キノコ雲が立ちのぼる", every: 650,  show: "pct",  pop: "poison", pct: 30, sec: 2, hz: 2, star: { pct: [45, 60, 71, 79] } },
+  // 果実の花火: 爆発すると種が打ち上がり、色とりどりの花火になってはじける
+  fruit:    { part: "bomb", name: "蜜果晶", desc: "果実の花火があがる",   every: 250,  show: "n",    pop: "fruit", pct: 40, n: 3, speed: 230, range: 120, r: 4, endR: 15, star: { n: [4, 5, 6, 7] } },
+  // 苔の聖域: 爆発した所に苔の灯がともり (中の船の耐久が戻る: game/moss.js)、緑の波が脈打ってまわりをけずる
+  moss:     { part: "bomb", name: "苔生晶", desc: "苔の聖域が波打つ",     every: 255,  show: "moss", pop: "moss", r: 30, sec: 15, heal: 0.8, pct: 25, hz: 1, wave: 5, star: { sec: [20, 25, 29, 31], heal: [1.1, 1.4, 1.62, 1.77] } },
 
-  /* ---------- 機体 (船体のソケット。自機とサブ機の全部に効く) ---------- */
-  // 噴射の火: 高速移動の噴射が、後ろのブロックを焼き削る
-  coal:     { part: "hull", name: "炭火晶", desc: "噴射の火で削る",       every: 1335, show: "pct",  pop: "bomb", pct: 20, hz: 4, r: 12, back: 20, star: { pct: [30, 40, 48, 52] } },
-  // 体当たり: 機体が触れているブロックを削る
-  stone:    { part: "hull", name: "堅岩晶", desc: "体当たりで削る",       every: 3135, show: "pct",  pop: "hammer", pct: 30, hz: 1, r: 22, star: { pct: [45, 60, 71, 79] } },
-  // その場の手あて: 基地の外で止まっている間、耐久が少しずつ戻る
-  grass:    { part: "hull", name: "若草晶", desc: "止まると耐久が戻る",   every: 545,  show: "regen", pop: "moss", heal: 0.5, star: { heal: [0.8, 1.1, 1.33, 1.48] } },
-  // 蔦の鞭: ときどき蔦が伸びて、吸引範囲の外の山を引き寄せる
-  vine:     { part: "hull", name: "蔦晶",   desc: "蔦が遠くの山を引く",   every: 40,   show: "k",    pop: "blade", cd: 2, k: 3, star: { k: [4, 5, 6, 7] } },
-  // 古代の守り: 1 回の出撃に 1 度だけ、耐久が尽きても救難にならずに耐える
-  ruin:     { part: "hull", name: "古代晶", desc: "一度だけ耐久を守る",   every: 535,  show: "hp",   pop: "drill", hp: 20, star: { hp: [35, 50, 61, 69] } },
-  // 星核の脈動: 大水晶を削って出るフラグメントが増える (data/station.js の fragYield)
-  core:     { part: "hull", name: "星核晶", desc: "大水晶から多く出る",   every: 53,   show: "frag", pop: "prism", frag: 1, star: { frag: [2, 3, 4, 5] } },
-  // 虹のかけら: 宝石が出る間かくが縮む
-  iris:     { part: "hull", name: "虹光晶", desc: "宝石が見つかりやすい", every: 85,  show: "gem",  pop: "prism", pct: 15, star: { pct: [25, 35, 42, 48] } },
-  // 鉄の芯: 付けている全部の武器の威力に足す (固定値。硬い装甲に効く)
-  iron:     { part: "hull", name: "鉄芯晶", desc: "どの武器も威力が増す", every: 280,  show: "add",  pop: "drill", add: 8, star: { add: [14, 20, 24, 28] } },
-  // 装甲板: 耐久の上限が増える (data/ship.js の shipMaxHp)
-  clay:     { part: "hull", name: "粘土晶", desc: "耐久の上限が増える",   every: 4335, show: "up",   pop: "drill", pct: 5, star: { pct: [8, 12, 15, 17] } },
-  // 積み荷の棚: 積載量が増える (data/ship.js の cargoCap)
-  wood:     { part: "hull", name: "年輪晶", desc: "積み荷が多く積める",   every: 1665, show: "up",   pop: "drill", pct: 8, star: { pct: [12, 16, 19, 21] } },
-  // 泥のよろい: 耐久が尽きたときに落とす積み荷が減る (game/cargo.js の dropPct)
-  mud:      { part: "hull", name: "封泥晶", desc: "落とす積み荷が減る",   every: 160,  show: "down", pop: "poison", pct: 20, star: { pct: [30, 40, 48, 52] } },
+  /* ---------- 機体 (船体のソケット。自機とサブ機の全部に効く。機体の宝石の攻撃は耐久を使わない) ---------- */
+  // 炎の尾: 高速移動の噴射が後ろを焼き、燃える火の跡を残す
+  coal:     { part: "hull", name: "炭火晶", desc: "炎の尾を引く",         every: 1335, show: "pct",  pop: "bomb", pct: 20, hz: 4, r: 12, back: 20, fire: 0.3, fsec: 1.6, star: { pct: [30, 40, 48, 52] } },
+  // 衝撃波: 機体が触れているブロックを削り、ときどき衝撃の輪がまわりへ走る
+  stone:    { part: "hull", name: "堅岩晶", desc: "体当たりで衝撃波",     every: 3135, show: "pct",  pop: "hammer", pct: 30, hz: 1, r: 22, cd: 1.2, wave: 58, star: { pct: [45, 60, 71, 79] } },
+  // 草の刃: 基地の外で止まっている間、耐久が少しずつ戻り、まわりのブロックから草の刃が芽吹いて切る
+  grass:    { part: "hull", name: "若草晶", desc: "止まると草の刃が芽吹く", every: 545, show: "regen", pop: "moss", heal: 0.5, pct: 35, cd: 1.2, n: 3, range: 80, star: { heal: [0.8, 1.1, 1.33, 1.48] } },
+  // 蔦の鞭: ときどき蔦の鞭がまわりのブロックを打ち、吸引範囲の外の山を引き寄せる (自機)
+  vine:     { part: "hull", name: "蔦晶",   desc: "蔦の鞭が打ち引き寄せる", every: 40,  show: "k",    pop: "blade", cd: 2, k: 3, pct: 40, n: 3, range: 110, star: { k: [4, 5, 6, 7] } },
+  // 古代の柱: ときどき古代の紋が浮かび、まわりのブロックから石の柱が突き上げる。1 回の出撃に 1 度だけ、耐久が尽きても耐える
+  ruin:     { part: "hull", name: "古代晶", desc: "古代の柱が守り撃つ",   every: 535,  show: "hp",   pop: "drill", hp: 20, dpct: 60, cd: 5, n: 3, range: 120, r: 12, star: { hp: [35, 50, 61, 69] } },
+  // 星核の衛星: 小さな星核が機体のまわりを回り、近くのブロックへ光線を撃つ。大水晶を削って出るフラグメントも増える (data/station.js の fragYield)
+  core:     { part: "hull", name: "星核晶", desc: "星核の衛星が撃つ",     every: 53,   show: "frag", pop: "prism", frag: 1, dpct: 35, cd: 0.8, orbit: 30, range: 150, star: { frag: [2, 3, 4, 5] } },
+  // 虹の橋: ときどき虹の橋が遠くのブロックへ架かり、着いた所ではじける。宝石が出る間かくも縮む
+  iris:     { part: "hull", name: "虹光晶", desc: "虹の橋が遠くを撃つ",   every: 85,   show: "gem",  pop: "prism", pct: 15, dpct: 70, cd: 3.5, range: 240, r: 22, star: { pct: [25, 35, 42, 48] } },
+  // 鉄の杭: ときどき空から鉄の杭が降りそそいで突き刺さる。付けている全部の武器の威力にも足す (固定値。硬い装甲に効く)
+  iron:     { part: "hull", name: "鉄芯晶", desc: "鉄の杭が降りそそぐ",   every: 280,  show: "add",  pop: "drill", add: 8, dpct: 50, cd: 3, n: 3, range: 120, sky: 110, speed: 620, r: 6, pierce: 3, star: { add: [14, 20, 24, 28] } },
+  // 跳ねる土玉: ときどき土玉を撃ち、ブロックに当たるたびに跳ね返る。耐久の上限も増える (data/ship.js の shipMaxHp)
+  clay:     { part: "hull", name: "粘土晶", desc: "跳ねる土玉を撃つ",     every: 4335, show: "up",   pop: "drill", pct: 5, dpct: 45, cd: 2.2, speed: 330, range: 280, r: 6, bounce: 4, star: { pct: [8, 12, 15, 17] } },
+  // 根の槍: ときどき前の地面に根の槍が次々に突き出す。積み荷も多く積める (data/ship.js の cargoCap)
+  wood:     { part: "hull", name: "年輪晶", desc: "根の槍が地を走る",     every: 1665, show: "up",   pop: "drill", pct: 8, dpct: 55, cd: 3, n: 6, step: 20, r: 11, range: 90, star: { pct: [12, 16, 19, 21] } },
+  // 泥の砲弾: ときどき泥の砲弾を打ち上げ、落ちた所で大きくはじける。耐久が尽きたときに落とす積み荷も減る (game/cargo.js の dropPct)
+  mud:      { part: "hull", name: "封泥晶", desc: "泥の砲弾を打ち上げる", every: 160,  show: "down", pop: "poison", pct: 20, dpct: 60, cd: 3.2, speed: 270, range: 300, r: 7, endR: 28, star: { pct: [30, 40, 48, 52] } },
 };
 // 素材の順に並べる (倉庫・素材の画面と同じ順)。i = 宝石の番号 (作り置きの表とビットの位置)
 const GEM_KEYS = Object.keys(GEMS).sort((a, b) => MAT_ID[a] - MAT_ID[b]);
@@ -124,7 +127,7 @@ function gemInfo(g){
     case "hz":    return `威力 ${g.pct}%・${g.hz}/秒`;
     case "pct":   return `威力 ${g.pct}%`;
     case "odds":  return `${g.odds}% で凍る`;
-    case "volt":  return `電気 ${g.volt} 個`;
+    case "volt":  return `連鎖 ${g.volt} 回`;
     case "back":  return `威力 ${g.pct}%・帰り ${g.back} 倍`;
     case "cd":    return `${g.cd} 秒ごと・威力 ${g.pct}%`;
     case "suck":  return `吸い込み ${g.suck}`;

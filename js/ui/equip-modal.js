@@ -1,39 +1,65 @@
 "use strict";
 /* =========================================================
-   ui/equip-modal.js - 装備モーダル (開いている間はゲームが止まる)
+   ui/equip-modal.js - 装備画面 (開いている間はゲームが止まる)
 
-   大きな機体の上に、スロットごとの「受け口」がある。受け口は付く所の形に描く (SVG の path。data/equipment.js の SLOTS.shapes):
-     メインウェポン = 機首 / サブウェポン = 両翼 (左右の翼の形) / ボム = エンジンの間 / ボット = 機体の右の格納庫に 3 つ
-   - 予備の装備を受け口へドラッグ → 付く (付いていた装備は予備に戻る)
-   - 付いている装備を機体の外へドラッグ → 外れて予備に戻る。付いている装備をタップしても外れる
-   - 予備の装備をタップ → その種類の空いている受け口に付く
-   - 空きの受け口をタップ → 付けられる予備が1つならそれが付く。いくつもあれば、それらが光り、次にタップしたものがその受け口に付く
-   - ドラッグ中は、付けたらどう見えるかを機体にそのまま映す
-   予備の欄は小さなタイルの格子 (スマホでも 1 画面に収まるように)。まだ作っていない装備も薄く並べる (制作の素材だけ)。
-     押すと強化の画面でその装備が開く (panelGo。制作は宇宙基地で)
-   機体の枠は画面の高さから大きさを決める (css の .eqm-ship-box)。縮めて切れることはない
-   サブ機を持っていれば、見出しの切り替え (自機 | サブ1 | … | サブ4) で、サブ機の装備も同じように付け替えられる (game/sub.js)。
-     装備は1つずつ: ほかの機体に付いている装備は予備に出ない (外すと予備に入る)
-     優先採掘 (サブ機のスキル) を搭載したサブ機を見ているときは、見出しに「優先採掘」と優先の素材 3 つ。押すと設定の画面 (ui/sub-skill.js)
-   装備は「機体の上」か「予備」のどちらか1か所にだけ出す (同じ絵を何度も並べない)。
-   開く: 右パネルの機体カード / HUD の装備 / E キー / スマホの左下メニュー
+   ユーザーの指示 (装備画面があまりにも使いづらいので、サブ機・宝石の UI/UX を完全に作り変える。インタラクティブに) で作り直した。
+   考え方は「選ぶ → 候補が光る → 押すと付く」。どこを押しても、次に何ができるかが画面に出ている。
+
+   ┌ 見出し: 装備・掘る力 (付け替えを試している間は差 ▲▼)・(スマホ) 強化・×
+   ├ 艦隊 (左。サブ機を持っているときだけ): 自機とサブ機のカード (絵・掘る力・付けている装備・様子)。押すとその機体へ。
+   │   装備をカードへ落とすと、その機体に付く (ほかの機体の装備も、ここから運べる)
+   ├ 機体 (まんなか): 大きな機体と受け口 (付く所の形)。受け口を押すと 選ぶ (外れない)。機体の胴を押すと「機体」(船体の宝石)
+   │   受け口の札 = 付けている装備の短い名前と Lv・宝石の点。選んでいる受け口は白く光る
+   ├ 詳細 (右): 選んでいる受け口の装備 = 絵・名前・Lv・覚醒の段・いちばん大事な数字・宝石のソケット 3 つ・[外す] [強化]
+   │   サブ機を見ているときは、優先採掘 (サブ機のスキル) の設定もここから
+   └ 倉庫 (下): タブ「装備 | 宝石」と絞り込み (選んでいる受け口の種類に自動で合う)。
+       装備 = 持っている装備 (ほかの機体に付いているものは札つき。押すとここへ移る)・付けたときの掘る力の差 (▲▼)・まだ作っていない装備 (押すと強化の画面へ)
+       宝石 = 持っている宝石 (★・余っている数)。押すと選んでいる装備のソケットへ (ほかに挿してあっても、ここへ移す)
+   操作 (マウス・指・ペン共通の pointer イベント):
+     - 押す: 倉庫の装備 → 選んでいる受け口へ (種類が違えば、その種類の空いている受け口へ) / 宝石 → 選んでいる装備へ
+             受け口・機体の胴 → 選ぶ / 宝石のソケット → 挿してあれば外す・空きなら倉庫を宝石にして候補を光らせる・鍵なら開く条件
+     - 引いて落とす: 装備 → 受け口 (同じ機体の受け口どうしは入れ替え)・艦隊のカード・倉庫 (外す)
+                     宝石 → ソケット (入れ替え)・受け口 (その装備の空きへ)・機体の札・倉庫 (外す)
+     - PC: 倉庫の装備に乗せると、付けたときの姿を機体に映し、掘る力の差を見出しに出す
+     - キー: E で開く / Esc で閉じる / ← → で機体を切り替える
+   作り直すのは開いたとき・操作したときだけ (毎フレームではない)。宝石の部分は ui/gem.js
+   開く: 右パネルの機体カード / E キー / スマホの左下メニュー / 強化の詳細のサブ機の行・宝石の点 (eqmShowItem)
    ========================================================= */
 
 let equipOpen = false;
-let eqmDrag = null;      // ドラッグ中 { key, from: スロット名 | "inv", id, x0, y0, moving, over: スロット名 | "inv" | null }
-let eqmPreview = null;   // ドラッグ中に機体へ映す装備の組み合わせ (null = いまの装備)
+let eqmWho = "main";      // 見ている機体 ("main" = 自機 / "0"〜"3" = サブ機 k)
+let eqmFocus = "nose";    // 選んでいる受け口 (SLOT_KEYS のどれか / GEM_HULL = 機体)
+let eqmTab = "eq";        // 倉庫のタブ: "eq" = 装備 / "gem" = 宝石
+let eqmChip = "";         // 倉庫の絞り込み ("all" / 種類・部位のキー。"" = 選んでいる受け口に合わせる)
+let eqmHover = "";        // PC: 倉庫で乗せている装備 (機体に映す)
+let eqmDrag = null;       // 引いている物 { kind: "eq" | "gem" | "tap", key, from, id, x0, y0, moving, over, tap }
+let eqmPreview = null;    // 機体に映す装備の組み合わせ (null = いまの装備)
 let eqmGhost = null;
-let eqmPick = null;      // 空きの受け口をタップして選んでいる (次にタップした予備をここへ付ける)
-let eqmWho = "main";     // 付け替えている機体 ("main" = 自機 / "0"〜"3" = サブ機 k)
-const eqmEl = { root: $("equipOverlay"), invWrap: $("eqmInvWrap"), ship: $("eqmShip"), sockets: $("eqmSockets"), inv: $("eqmInv"), stat: $("eqmStat"), bay: $("eqmBotBay"), who: $("eqmWho"), skill: $("eqmSkill") };
-// 付け替えているサブ機 (自機なら null) / 付け替えている機体の装備
+let eqmJust = null;       // 直前に付けた・挿した所 (光らせる) { slot } / { owner, n }
+const eqmEl = { root: $("equipOverlay"), main: $("eqmInvWrap"), ship: $("eqmShip"), sockets: $("eqmSockets"), inv: $("eqmInv"), stat: $("eqmStat"),
+  bay: $("eqmBotBay"), who: $("eqmWho"), insp: $("eqmInsp"), head: $("eiHead"), body: $("eiBody"), acts: $("eiActs"), tabs: $("eqmTabs"), chips: $("eqmChips"), hull: $("eqmHull") };
+// 見ているサブ機 (自機なら null) / 見ている機体の装備
 const eqmSub = () => { const s = eqmWho === "main" ? null : subs[+eqmWho]; return s && s.S ? s : null; };
 const eqmEq = () => { const s = eqmSub(); return s ? s.S.equip : state.equip; };
+// 機体 who の装備 ("main" / "0"〜)
+const eqmEqOf = who => who === "main" ? state.equip : (state.subs[+who] || {}).equip || null;
+// 選んでいる受け口の種類 (宝石の部位と同じ名前。機体は "hull") / 宝石を挿す相手 (装備のキー / GEM_HULL / 空きなら "")
+const eqmFocusType = () => eqmFocus === GEM_HULL ? "hull" : slotType(eqmFocus);
+const eqmOwner = () => eqmFocus === GEM_HULL ? GEM_HULL : eqmEq()[eqmFocus] || "";
+const EQM_ICON = { nose: "g_main", wing: "g_sub", bot: "g_bot", bomb: "g_bomb", hull: "g_ship" };
+const EQM_TYPE = { nose: "メイン", wing: "サブ", bot: "ボット", bomb: "ボム", hull: "機体" };
+const eqmShort = k => PANEL_SHORT[k] || (EQUIPS[k] ? EQUIPS[k].name : "");
 
-// who = 開くときの機体 ("main" で自機・数でサブ機 k。省くと前のまま。そのサブ機を持っていなければ自機)
-function setEquipModal(open, who){
+// who = 開くときの機体 ("main" で自機・数でサブ機 k。省くと前のまま。そのサブ機を持っていなければ自機)。focus = 選ぶ受け口 (省くと前のまま)
+function setEquipModal(open, who, focus){
   if (who !== undefined) who = who === "main" ? "main" : String(who);
-  if (open && who !== undefined && who !== eqmWho && equipOpen){ eqmWho = who; eqmPick = null; gemUiReset(); if (!eqmSub()) eqmWho = "main"; renderEquipModal(); return; }
+  if (open && equipOpen){
+    if (who !== undefined) eqmWho = who;
+    if (!eqmSub()) eqmWho = "main";
+    if (focus) eqmSetFocus(focus, true);
+    eqmHover = ""; eqmPreview = null; gemUiReset();
+    renderEquipModal(); return;
+  }
   if (open === equipOpen) return;
   if (who !== undefined) eqmWho = who;
   if (!eqmSub()) eqmWho = "main";
@@ -48,129 +74,351 @@ function setEquipModal(open, who){
   equipOpen = open;
   sfx(open ? "eq/open" : "eq/close");
   eqmEl.root.hidden = !open;
-  eqmPick = null;
-  if (open){ clearInput(); if (window.mobileStickReset) mobileStickReset(); gemUiReset(); renderEquipModal(); }
-  else eqmEndDrag();
+  if (open){
+    clearInput(); if (window.mobileStickReset) mobileStickReset();
+    if (focus) eqmSetFocus(focus, true);
+    else if (!SLOTS[eqmFocus] && eqmFocus !== GEM_HULL) eqmFocus = "nose";
+    eqmHover = ""; eqmPreview = null; eqmJust = null; gemUiReset();
+    renderEquipModal();
+  } else eqmEndDrag();
   syncUiOpen();
+}
+/* 強化の詳細などから: その装備を付けている機体を開き、その受け口を選ぶ (宝石のタブで)。key = 装備のキー / GEM_HULL */
+function eqmShowItem(key, tab){
+  if (key === GEM_HULL){ eqmTab = tab || eqmTab; setEquipModal(true, undefined, GEM_HULL); return; }
+  const sn = onSub(key), who = sn ? sn - 1 : "main", eq = eqmEqOf(sn ? String(sn - 1) : "main");
+  let slot = null;
+  for (const s of SLOT_KEYS) if (eq[s] === key) slot = s;
+  if (tab) eqmTab = tab;
+  setEquipModal(true, who, slot || (EQUIPS[key] ? slotsOfType(EQUIPS[key].slot)[0] : "nose"));
+}
+// 受け口を選ぶ。絞り込みはその種類に合わせる。quiet = 音を出さない
+function eqmSetFocus(f, quiet){
+  if (f !== GEM_HULL && !SLOTS[f]) return;
+  const same = f === eqmFocus;
+  eqmFocus = f;
+  eqmChip = "";
+  if (f === GEM_HULL && gemOwnedKeys().length) eqmTab = "gem";
+  else if (f !== GEM_HULL && !eqmEq()[f]) eqmTab = "eq";   // 空きの受け口: 付けられる装備を見せる
+  gemUiReset();
+  if (!quiet && !same) sfx("eq/hover", 0.8, f === GEM_HULL ? dspSemi(-5) : SND_HOVER_RATE[slotType(f)] || 1);
 }
 
 // 機体アートの座標 → 機体の箱の中の % (札・格納庫の位置)
 const eqmPx = x => ((x - SHIP_VIEW[0]) / SHIP_VIEW[2] * 100).toFixed(2) + "%";
 const eqmPy = y => ((y - SHIP_VIEW[1]) / SHIP_VIEW[3] * 100).toFixed(2) + "%";
-// 予備の装備で、その受け口に付けられるもの
+// 予備の装備で、その受け口に付けられるもの (ほかの機体に付いているものは入らない)
 const eqmFits = (slot, equip) => spareEquips(equip, eqmEq()).filter(k => EQUIPS[k].slot === slotType(slot));
+// その装備を付けている機体 ("main" / "0"〜。どこにも無ければ "")
+const eqmWhoHas = key => isEquipped(key) ? "main" : onSub(key) ? String(onSub(key) - 1) : "";
+// 装備のいちばん大事な数字 [名前, 値] (掘る力 = 毎秒の威力の合計。回収の装備は回収範囲・化石ボットはその力)
+function eqmKeyStat(e){
+  if (e.pow) return [e.stat, fosPowText(e)];
+  if (e.grab) return ["回収範囲", (grabRange(e) / BS).toFixed(1)];
+  return ["掘る力", fmt(weaponDps(e))];
+}
+// 装備 key を見ている機体の受け口 slot に付けたときの掘る力の差 (付けられなければ 0)
+function eqmDelta(key, slot){
+  if (!slot || slot === GEM_HULL || !canEquip(key, slot)) return 0;
+  const cur = eqmEq(), eq = Object.assign({}, cur);
+  for (const s in eq) if (eq[s] === key) eq[s] = "";
+  eq[slot] = key;
+  return digPower(eq) - digPower(cur);
+}
+// 種類 t の受け口のうち、key を付けるならどこか (選んでいる受け口が合えばそこ → 空いている所 → 最初の所)
+const eqmSlotFor = key => { const e = EQUIPS[key]; return e && eqmFocus !== GEM_HULL && slotType(eqmFocus) === e.slot ? eqmFocus : slotFor(key, eqmEq()); };
+const eqmDiamonds = e => { const a = weaponAwake(e); return a ? `<i class="eq-awk t${awakeTier(e)}">◆${a}</i>` : ""; };
 
-function renderEquipModal(justSlot){
-  const cur = eqmEq(), equip = eqmPreview || cur, d = eqmDrag && eqmDrag.moving ? eqmDrag : null, V = SHIP_VIEW, isSub = cur !== state.equip;
-  // 機体の切り替え (サブ機を持っているときだけ): 自機 | サブ1 | … (持っている分)
-  eqmEl.who.hidden = !subCount();
-  if (subCount()) setHTML(eqmEl.who, [["main", "自機", "ship/body"]].concat(state.subs.map((S, k) => [String(k), "サブ" + (k + 1), "ship/sub"])).map(([k, n, art]) => {
-    const on = k === eqmWho;
-    return `<button class="eqw${on ? " on" : ""}" data-who="${k}" role="tab" aria-selected="${on}">${svgUse(art, "eqw-svg")}<span>${n}</span></button>`;
-  }).join(""));
-  // 優先採掘 (サブ機のスキル): 搭載したサブ機を見ているときだけ。優先の素材 3 つ (空きは点)
-  const sub = eqmSub(), sk = !!(sub && sub.S.sk.prio);
-  setHidden(eqmEl.skill, !sk);
-  if (sk) setHTML(eqmEl.skill, `${uiIcon("prio", "eqs-svg")}<span>${SUB_SKILLS.prio.name}</span>${sub.S.prio.map(k => k ? prioIcon(k, "eqs-mat") : `<i class="eqs-none"></i>`).join("")}`);
+/* ---------- 作る (開いたとき・操作したときだけ) ---------- */
+function renderEquipModal(){
+  eqmRenderFleet();
+  eqmRenderStage();
+  eqmRenderInsp();
+  eqmRenderStore();
+}
+
+/* 艦隊: 自機 | サブ1 … (持っている分)。様子は数字ではなく札と耐久の細いバー */
+function eqmFleetCard(who){
+  const on = who === eqmWho, sub = who !== "main", eq = eqmEqOf(who), s = sub ? subs[+who] : null;
+  const d = eqmDrag && eqmDrag.moving && eqmDrag.kind === "eq" ? eqmDrag : null, drop = d && d.over && d.over.t === "who" && d.over.who === who;
+  let icons = "";
+  for (const sl of SLOT_KEYS){ const e = EQUIPS[eq[sl]]; icons += e ? svgUse(equipIcon(e), "eqf-i") : `<i class="eqf-none"></i>`; }
+  let st = "";
+  if (s && s.S){
+    const k = subStatus(s);
+    st = `<span class="eqf-st s-${k}">${SUB_ST_NAME[k]}</span><span class="eqf-hp"><i style="transform:scaleX(${clamp(s.S.hp / subMaxHp(), 0, 1).toFixed(3)})"></i></span>`;
+  } else st = `<span class="eqf-st me">${base.docked ? "入港" : "出撃"}</span><span class="eqf-hp"><i style="transform:scaleX(${clamp(state.hp / shipMaxHp(), 0, 1).toFixed(3)})"></i></span>`;
+  return `<button class="eqf${on ? " on" : ""}${sub ? " sub" : ""}${d ? " can" : ""}${drop ? " drop" : ""}" data-who="${who}" role="tab" aria-selected="${on}">`
+    + `<span class="eqf-art">${svgUse(sub ? "ship/sub" : "ship/body", "eqf-svg")}</span>`
+    + `<span class="eqf-t"><b>${sub ? "サブ" + (+who + 1) : "自機"}</b><em>${fmt(digPower(eq))}</em></span>`
+    + `<span class="eqf-eq">${icons}</span>${st}</button>`;
+}
+function eqmRenderFleet(){
+  const n = subCount();
+  setHidden(eqmEl.who, !n);
+  eqmEl.root.classList.toggle("fleet", !!n);
+  if (n) setHTML(eqmEl.who, ["main"].concat(state.subs.map((S, k) => String(k))).map(eqmFleetCard).join(""));
+}
+
+/* 機体: 大きな機体・受け口 (付く所の形)・札 (装備の短い名前・Lv・宝石の点)・機体の札 (船体の宝石) */
+function eqmPips(owner){
+  if (!owner || !gemOwnedKeys().length) return "";
+  const a = gemSocket(owner), open = gemSlots(owner);
+  if (!open && !a.some(Boolean)) return "";
+  let s = "";
+  for (let n = 0; n < GEM_SOCKETS; n++){ const k = a[n]; s += k ? `<i class="tp on" style="--gc:${MATS[MAT_ID[k]].color}"></i>` : `<i class="tp${n < open ? "" : " lk"}"></i>`; }
+  return `<span class="tps">${s}</span>`;
+}
+function eqmRenderStage(){
+  const cur = eqmEq(), equip = eqmPreview || cur, isSub = cur !== state.equip, V = SHIP_VIEW;
+  const d = eqmDrag && eqmDrag.moving ? eqmDrag : null, dEq = d && d.kind === "eq" ? d : null, dGem = d && d.kind === "gem" ? d : null;
+  const aim = eqmHover ? eqmSlotFor(eqmHover) : "";
   eqmEl.ship.innerHTML = shipComposite({ equip, animate: true, cls: "eqm-svg", body: isSub ? "ship/sub" : "ship/body" });
   // ボットの格納庫 (機体の右の列): 付いている数 / 受け口の数
   const nBot = BOT_SLOTS.filter(s => equip[s]).length;
   eqmEl.bay.style.cssText = `left:${eqmPx(BOT_BAY_X - 8)};width:${(16 / V[2] * 100).toFixed(2)}%;top:${eqmPy(-BOT_BAY_DY - 8.4)};height:${(BOT_BAY_DY * 2 + 16.4) / V[3] * 100}%`;
   setHTML(eqmEl.bay, `<span class="bb-tag">ボット <b>${nBot}</b>/${BOT_SLOTS.length}</span>`);
-  // 受け口: 付く所の形の path (翼は左右2つ)。空きには「+」。名前の札は種類ごとに1つ (ボットは格納庫の札)
-  let paths = "", plus = "", tags = "";
+  // 機体の胴 (押すと「機体」= 船体の宝石) → 受け口 (翼は左右 2 つ)。空きには「+」
+  let paths = `<path class="hullhit${eqmFocus === GEM_HULL ? " focus" : ""}${dGem && gemFits(dGem.key, GEM_HULL) ? " valid" : ""}" data-hull="1" d="M-12 0C-12 -4.4 -6 -6.4 2 -6.2C8 -6 12 -3.4 12 0C12 3.4 8 6 2 6.2C-6 6.4 -12 4.4 -12 0Z"><title>機体</title></path>`;
+  let plus = "", tags = "";
   for (const slot of SLOT_KEYS){
-    const S = SLOTS[slot], filled = !!equip[slot];
-    const cls = ["socket", filled ? "filled" : "empty", d && canEquip(d.key, slot) ? "valid" : "", d && d.over === slot ? "over" : "",
-      justSlot === slot ? "just" : "", eqmPick === slot ? "pick" : ""].join(" ");
-    const title = filled ? `${EQUIPS[equip[slot]].name} (タップで外す)` : S.name;
+    const S = SLOTS[slot], key = equip[slot], filled = !!key, owner = cur[slot];
+    const gemOk = dGem && owner && gemFits(dGem.key, owner) && gemSlots(owner) > 0;
+    const cls = ["socket", filled ? "filled" : "empty", eqmFocus === slot ? "focus" : "",
+      dEq && canEquip(dEq.key, slot) ? "valid" : "", gemOk ? "valid" : "", d && d.over && d.over.t === "slot" && d.over.slot === slot ? "over" : "",
+      eqmJust && eqmJust.slot === slot ? "just" : "", aim === slot ? "aim" : ""].join(" ");
+    const title = filled ? `${EQUIPS[key].name}` : S.name;
     for (const sh of S.shapes) paths += `<path class="${cls}" data-slot="${slot}" d="${sh}"><title>${title}</title></path>`;
     if (!filled) for (const [cx, cy] of S.c) plus += `<path class="sock-plus" d="M${cx - 1.8} ${cy}h3.6M${cx} ${cy - 1.8}v3.6"/>`;
-    if (S.tag) tags += `<span class="socket-tag${filled ? " filled" : ""}${d && canEquip(d.key, slot) ? " valid" : ""}" style="left:${eqmPx(S.tag[0])};top:${eqmPy(S.tag[1])}">${S.name}</span>`;
+    // 札: 受け口の名前 → 付けている装備の短い名前と Lv。ボットは受け口の下の端に宝石の点だけ
+    const e = EQUIPS[key];
+    if (S.tag) tags += `<span class="socket-tag${filled ? " filled" : ""}${eqmFocus === slot ? " focus" : ""}${dEq && canEquip(dEq.key, slot) ? " valid" : ""}" style="left:${eqmPx(S.tag[0])};top:${eqmPy(S.tag[1])}">`
+      + (e ? `${eqmShort(key)}<em>Lv${weaponLv(e)}</em>` : S.name) + (key === owner ? eqmPips(owner) : "") + `</span>`;
+    else if (e && key === owner){ const p = eqmPips(owner); if (p) tags += `<span class="socket-pips" style="left:${eqmPx(S.c[0][0])};top:${eqmPy(S.c[0][1] + 5.2)}">${p}</span>`; }
   }
   eqmEl.sockets.innerHTML = `<svg class="eqm-socks" viewBox="${V.join(" ")}" aria-hidden="true">${paths}${plus}</svg>${tags}`;
-  // 予備: 持っていて付けていない装備 (ドラッグ・タップで付ける) → まだ作っていない装備 (鍵つき・薄く。制作の素材)
-  const spares = spareEquips(equip, cur), fits = eqmPick ? eqmFits(eqmPick, equip) : [];
-  const locked = Object.keys(EQUIPS).filter(k => !state.owned[k] && EQUIPS[k].cost);
-  eqmEl.inv.innerHTML = spares.length || locked.length ? spares.map(k => {
-    const e = EQUIPS[k], dragging = d && d.key === k;
-    return `<button class="inv-item k-${e.slot}${dragging ? " lifted" : ""}${fits.includes(k) ? " fit" : ""}" data-key="${k}">
-      ${svgUse(equipIcon(e), "inv-svg")}<b>${e.name}</b><em>Lv${weaponLv(e)}</em></button>`;
+  // 機体の札 (船体の宝石のソケット。自機とサブ機の全部に効く)
+  const hullOver = d && d.over && d.over.t === "hull";
+  setCls(eqmEl.hull, "eqm-hull" + (eqmFocus === GEM_HULL ? " focus" : "") + (dGem && gemFits(dGem.key, GEM_HULL) ? " valid" : "") + (hullOver ? " over" : ""));
+  setHTML(eqmEl.hull, `${uiIcon("g_ship", "eh-svg")}<b>機体</b><em>Lv${hullLv()}</em>${eqmPips(GEM_HULL)}`);
+  // 掘る力 (付け替えを試している間は差)
+  const p = digPower(equip), now = digPower(cur);
+  setHTML(eqmEl.stat, p
+    ? `${uiIcon("energy", "es-svg")}掘る力 <b>${fmt(p)}</b><small>/秒</small>${eqmPreview && p !== now ? `<em class="${p > now ? "up" : "down"}">${p > now ? "▲" : "▼"} ${fmt(Math.abs(p - now))}</em>` : ""}`
+    : `<span class="none">武器が無いと掘れない</span>`);
+  eqmEl.root.classList.toggle("dragging", !!d);
+}
+
+/* 詳細: 選んでいる受け口の装備 (か空き・機体) */
+function eqmRenderInsp(){
+  const f = eqmFocus, eq = eqmEq(), sub = eqmSub();
+  let head = "", body = "", acts = "";
+  if (f === GEM_HULL){
+    const hp = sub ? subMaxHp() : shipMaxHp(), cap = sub ? subCap() : cargoCap();
+    head = `<span class="ei-art hull">${svgUse(sub ? "ship/sub" : "ship/body", "ei-svg")}</span>`
+      + `<span class="ei-tt"><small>${uiIcon("g_ship", "ei-ty")}機体</small><b>${sub ? "サブ" + (sub.k + 1) : "自機"}</b><em>船体 Lv${hullLv()}</em></span>`;
+    body = `<div class="ei-stat"><span>${uiIcon("energy", "ei-si")}耐久の上限<b>${fmt(hp)}</b></span><span>${uiIcon("cargo", "ei-si")}積載量<b>${fmt(cap)}</b></span></div>`;
+    acts = `<button class="ei-btn up" data-act="up" data-key="hull">${uiIcon("level", "ei-bi")}強化</button>`;
+  } else {
+    const key = eq[f], e = EQUIPS[key], S = SLOTS[f];
+    if (e){
+      const [sn, sv] = eqmKeyStat(e), t = awakeTier(e);
+      head = `<span class="ei-art t${t}">${svgUse(equipIcon(e), "ei-svg")}</span>`
+        + `<span class="ei-tt"><small>${uiIcon(EQM_ICON[S.type], "ei-ty")}${S.name}</small><b>${e.name}</b><em>Lv${weaponLv(e)}${eqmDiamonds(e)}</em></span>`;
+      body = `<p class="ei-brief">${PANEL_BRIEF[key] || ""}</p><div class="ei-stat big"><span>${sn}<b>${sv}</b>${sn === "掘る力" ? "<small>/秒</small>" : ""}</span></div>`;
+      if (e.awk){
+        const tiers = awakeTiers(e), a = weaponAwake(e);
+        body += `<div class="ei-tiers">${e.awk.map((w, k) => `<i class="eit t${k + 1}${a >= tiers[k] ? " on" : ""}" title="${awakeWord(e)} ${tiers[k]}・${w.name}">${svgUse("awk/frame_" + (k + 1), "eit-fr")}${svgUse(`awk/${e.key}_${k + 1}`, "eit-ic")}${a >= tiers[k] ? "" : svgUse("awk/lock", "eit-lk")}</i>`).join("")}</div>`;
+      }
+      acts = `<button class="ei-btn off" data-act="off">${uiIcon("dump", "ei-bi")}外す</button><button class="ei-btn up" data-act="up" data-key="${key}">${uiIcon("level", "ei-bi")}強化</button>`;
+    } else {
+      const n = eqmFits(f, eq).length;
+      head = `<span class="ei-art empty">${uiIcon(EQM_ICON[S.type], "ei-svg")}</span><span class="ei-tt"><small>${uiIcon(EQM_ICON[S.type], "ei-ty")}${S.part}</small><b>${S.name}</b><em class="none">空き</em></span>`;
+      body = `<div class="ei-empty${n ? " has" : ""}"><i>＋</i><span>${n ? `付けられる装備 <b>${n}</b>` : "付けられる装備が無い"}</span></div>`;
+    }
+  }
+  // サブ機: 優先採掘 (サブ機のスキル) を搭載していれば設定へ
+  if (sub && sub.S.sk.prio) acts += `<button class="ei-btn skill" data-act="skill">${uiIcon("prio", "ei-bi")}<span>${SUB_SKILLS.prio.name}</span>${sub.S.prio.map(k => k ? prioIcon(k, "ei-mat") : `<i class="ei-mnone"></i>`).join("")}</button>`;
+  setHTML(eqmEl.head, head);
+  setHTML(eqmEl.body, body);
+  setHTML(eqmEl.acts, acts);
+  setCls(eqmEl.insp, "eqm-insp" + (f === GEM_HULL ? " hull" : eq[f] ? " full" : " none") + (sub ? " sub" : ""));
+  gemRender();   // 宝石のソケット (ui/gem.js)
+}
+
+/* 倉庫: タブ (装備 | 宝石)・絞り込み・タイル */
+function eqmRenderStore(){
+  const haveGem = gemOwnedKeys().length > 0;
+  if (!haveGem) eqmTab = "eq";
+  const cur = eqmEq(), owned = Object.keys(EQUIPS).filter(k => state.owned[k] && !isEquipped(k, cur));
+  setHTML(eqmEl.tabs, `<button class="es-tab${eqmTab === "eq" ? " on" : ""}" data-tab="eq" role="tab" aria-selected="${eqmTab === "eq"}">${uiIcon("g_main", "es-ti")}装備<em>${owned.length}</em></button>`
+    + (haveGem ? `<button class="es-tab gem${eqmTab === "gem" ? " on" : ""}" data-tab="gem" role="tab" aria-selected="${eqmTab === "gem"}">${uiIcon("gem", "es-ti")}宝石<em>${gemOwnedKeys().reduce((c, k) => c + gemHave(k), 0)}</em></button>` : ""));
+  const ft = eqmFocusType(), types = eqmTab === "gem" ? GEM_PARTS : SLOT_TYPES;
+  const chip = eqmChip || (eqmTab === "eq" && ft === "hull" ? "all" : ft);
+  setHTML(eqmEl.chips, `<button class="es-chip${chip === "all" ? " on" : ""}" data-chip="all">全部</button>` + types.map(t =>
+    `<button class="es-chip${chip === t ? " on" : ""}${t === ft ? " here" : ""}" data-chip="${t}" title="${eqmTab === "gem" ? GEM_PART_NAME[t] : EQM_TYPE[t]}">${uiIcon(EQM_ICON[t], "es-ci")}<span>${eqmTab === "gem" ? GEM_PART_NAME[t] : EQM_TYPE[t]}</span></button>`).join(""));
+  const d = eqmDrag && eqmDrag.moving ? eqmDrag : null;
+  setCls(eqmEl.main, "eqm-store" + (eqmTab === "gem" ? " gem" : "") + (d && d.over && d.over.t === "store" ? " over" : "") + (d && d.from && d.from.t !== "store" ? " can" : ""));
+  if (eqmTab === "gem"){ setHTML(eqmEl.inv, gemStoreHTML(chip)); return; }
+  // 装備: 選んでいる受け口に付けられるもの → ほかの種類。付けると掘る力が上がる順
+  const fs = eqmFocus !== GEM_HULL ? eqmFocus : "";
+  const list = owned.filter(k => chip === "all" || EQUIPS[k].slot === chip);
+  const rank = k => (fs && EQUIPS[k].slot === slotType(fs) ? 0 : 1);
+  list.sort((a, b) => rank(a) - rank(b) || eqmDelta(b, eqmSlotFor(b)) - eqmDelta(a, eqmSlotFor(a)));
+  const locked = Object.keys(EQUIPS).filter(k => !state.owned[k] && EQUIPS[k].cost && (chip === "all" || EQUIPS[k].slot === chip));
+  const tiles = list.map(k => {
+    const e = EQUIPS[k], who = eqmWhoHas(k), fit = !!fs && e.slot === slotType(fs), dl = eqmDelta(k, eqmSlotFor(k));
+    const lifted = d && d.kind === "eq" && d.key === k;
+    return `<button class="eqi k-${e.slot}${fit ? " fit" : ""}${who ? " away" : ""}${lifted ? " lifted" : ""}${eqmHover === k ? " hov" : ""} t${awakeTier(e)}" data-key="${k}">`
+      + `<span class="eqi-art">${svgUse(equipIcon(e), "eqi-svg")}</span><b>${eqmShort(k)}</b><em>Lv${weaponLv(e)}${eqmDiamonds(e)}</em>`
+      + (who ? `<i class="eqi-on${who === "main" ? "" : " sub"}">${who === "main" ? "自機" : "サブ" + (+who + 1)}</i>` : "")
+      + (dl ? `<i class="eqi-d ${dl > 0 ? "up" : "down"}">${dl > 0 ? "▲" : "▼"}${fmt(Math.abs(dl))}</i>` : "")
+      + eqmPips(k) + `</button>`;
   }).join("") + locked.map(k => {
     const e = EQUIPS[k];
-    return `<button class="inv-item locked k-${e.slot}" data-lock="${k}">
-      ${svgUse(e.icon || e.art, "inv-svg")}<b>${e.name}</b><span class="inv-cost">${Object.keys(e.cost).map(m => `${matIcon(m, "inv-mat")}${fmt(e.cost[m])}`).join("")}</span></button>`;
-  }).join("") : `<div class="inv-empty">外した装備はここに入る</div>`;
-  eqmEl.invWrap.classList.toggle("over", !!(d && d.over === "inv"));
-  const p = digPower(equip), now = digPower(cur);
-  eqmEl.stat.innerHTML = p
-    ? `掘る力 <b>${fmt(p)}</b><small>/秒</small>${eqmPreview && p !== now ? `<em class="${p > now ? "up" : "down"}">${p > now ? "▲" : "▼"} ${fmt(Math.abs(p - now))}</em>` : ""}`
-    : `<span class="none">武器が無いと掘れない</span>`;
-  gemRender();   // 宝石 (ジェム) を挿す段 (ui/gem.js)
+    return `<button class="eqi locked k-${e.slot}" data-lock="${k}"><span class="eqi-art">${svgUse(e.icon || e.art, "eqi-svg")}</span><b>${eqmShort(k)}</b>`
+      + `<span class="eqi-cost">${Object.keys(e.cost).slice(0, 3).map(m => `${matIcon(m, "eqi-mat")}${fmt(e.cost[m])}`).join("")}</span></button>`;
+  }).join("");
+  setHTML(eqmEl.inv, tiles || `<div class="eqi-empty">${uiIcon(EQM_ICON[chip] || "g_main", "eqi-esvg")}<span>外した装備はここに入る</span></div>`);
 }
 
-// 付け替えを確定する。sound = うまくいったときの音 (付けた: スロットの音 / 外した: eq/detach)
-function eqmCommit(change, slot, sound){
-  eqmPreview = null;
+/* ---------- 付け替えを確定する ---------- */
+// change() が true なら音・保存・作り直し。just = 光らせる所
+function eqmCommit(change, sound, just){
+  eqmPreview = null; eqmHover = "";
   if (change()){
     sfx(sound);
+    eqmJust = just || null;
     saveState();
     panelDirty = true; updatePanel(); updateHUD();
-    renderEquipModal(slot);
-  } else { sfx("ui/deny"); renderEquipModal(); }
+    renderEquipModal();
+    eqmJust = null;
+    return true;
+  }
+  sfx("ui/deny"); renderEquipModal();
+  return false;
+}
+// 倉庫の装備を使う: 選んでいる受け口へ (種類が違えば、その種類の空いている受け口へ。そこを選ぶ)。ほかの機体に付いていれば外して移す
+function eqmUse(key){
+  const e = EQUIPS[key];
+  if (!e || !state.owned[key]) return false;
+  const slot = eqmSlotFor(key);
+  return eqmCommit(() => eqmFocusTo(equipItem(key, slot, eqmEq()), slot), SND_ATTACH[e.slot], { slot });
+}
+// うまくいったら、その受け口を選ぶ (付けた物が詳細に出る)
+const eqmFocusTo = (ok, slot) => { if (ok && slot){ eqmFocus = slot; eqmChip = ""; } return ok; };
+// 受け口 from の装備を、同じ機体の受け口 to へ (to に付いていた装備は from へ = 入れ替え)
+function eqmMove(from, to){
+  const eq = eqmEq(), a = eq[from], b = eq[to];
+  if (!a || from === to || !canEquip(a, to)) return false;
+  eq[to] = a; eq[from] = b && canEquip(b, from) ? b : "";
+  return true;
+}
+// 装備 key を機体 who へ (その機体の空いている受け口。無ければ最初の受け口)
+function eqmGive(key, who){
+  const eq = eqmEqOf(who);
+  return !!eq && equipItem(key, slotFor(key, eq), eq);
+}
+// 機体を切り替える (dir = +1 / −1 で次 / 前、または who を直接)
+function eqmSwitch(who){
+  if (who === eqmWho || !eqmEqOf(who)) return;
+  eqmWho = who; eqmPreview = null; eqmHover = ""; gemUiReset();
+  if (eqmFocus !== GEM_HULL && !eqmEq()[eqmFocus]){ const f = SLOT_KEYS.find(s => eqmEq()[s]); if (f) eqmFocus = f; }
+  sfx("ui/tab", 1, dspSemi(eqmWho === "main" ? 0 : [5, 7, 9, 12][+eqmWho] || 5));
+  renderEquipModal();
 }
 
-/* ---------- ドラッグ (マウス・指・ペン共通の pointer イベント) ---------- */
+/* ---------- 引く (マウス・指・ペン共通の pointer イベント) ---------- */
 function eqmPreviewFor(d){
   const base = Object.assign({}, eqmEq());
-  if (d.from !== "inv") base[d.from] = "";                    // 持ち上げた装備は機体から外れて見える
-  if (d.over && d.over !== "inv"){ for (const s in base) if (base[s] === d.key) base[s] = ""; base[d.over] = d.key; }
+  if (d.from && d.from.t === "slot") base[d.from.slot] = "";   // 持ち上げた装備は機体から外れて見える
+  const o = d.over;
+  if (o && o.t === "slot"){
+    const prev = base[o.slot];
+    for (const s in base) if (base[s] === d.key) base[s] = "";
+    base[o.slot] = d.key;
+    if (d.from && d.from.t === "slot" && prev && prev !== d.key && canEquip(prev, d.from.slot)) base[d.from.slot] = prev;   // 入れ替え
+  }
   return base;
 }
-function eqmMoveGhost(x, y){ if (eqmGhost) eqmGhost.style.transform = `translate(${x}px, ${y}px)`; }
+function eqmMoveGhost(x, y){
+  const g = eqmGhost;
+  if (!g) return;
+  const tilt = clamp((x - (g._x || x)) * 1.6, -14, 14);   // 動かした向きに少し傾く
+  g._x = x;
+  g.style.transform = `translate(${x}px, ${y}px) rotate(${tilt.toFixed(1)}deg)`;
+}
 function eqmEndDrag(){
   if (eqmGhost){ eqmGhost.remove(); eqmGhost = null; }
   eqmEl.root.classList.remove("dragging");
   eqmDrag = null;
 }
+// 指の下にある落とし先 (引いている物の種類ごと)。null = どこでもない
+function eqmOverAt(d, x, y){
+  const hit = document.elementFromPoint(x, y);
+  if (!hit) return null;
+  const sock = hit.closest(".socket"), slot = sock && sock.dataset.slot;
+  if (d.kind === "eq"){
+    if (slot && canEquip(d.key, slot)) return { t: "slot", slot };
+    const card = hit.closest(".eqf");
+    if (card && card.dataset.who !== eqmWho) return { t: "who", who: card.dataset.who };
+    if (d.from && d.from.t === "slot" && hit.closest(".eqm-store")) return { t: "store" };
+    return null;
+  }
+  // 宝石: ソケット → 受け口 (その装備の空き) → 機体の札・胴 → 倉庫 (外す)
+  const gs = hit.closest(".gs");
+  if (gs && gs.dataset.own){ const o = gs.dataset.own, n = +gs.dataset.n; if (gemFits(d.key, o) && n < gemSlots(o)) return { t: "gs", owner: o, n }; }
+  if (slot){ const o = eqmEq()[slot]; if (o && gemFits(d.key, o) && gemSlots(o) > 0) return { t: "slot", slot, owner: o }; }
+  if ((hit.closest(".eqm-hull") || hit.closest(".hullhit")) && gemFits(d.key, GEM_HULL) && gemSlots(GEM_HULL) > 0) return { t: "hull", owner: GEM_HULL };
+  if (d.from && d.from.t === "gs" && hit.closest(".eqm-store")) return { t: "store" };
+  return null;
+}
+const eqmSameOver = (a, b) => a === b || (!!a && !!b && a.t === b.t && a.slot === b.slot && a.who === b.who && a.owner === b.owner && a.n === b.n);
 
 eqmEl.root.addEventListener("pointerdown", e => {
   if (eqmDrag) return;
-  const item = e.target.closest(".inv-item"), sock = e.target.closest(".socket.filled");
-  if (!item && !sock){
-    // 空きの受け口: タップで選ぶ (ドラッグはしない)
-    const empty = e.target.closest(".socket");
-    if (empty) eqmDrag = { key: "", from: "empty", slot: empty.dataset.slot, id: e.pointerId, x0: e.clientX, y0: e.clientY, moving: false, over: null };
-    return;
-  }
-  if (item && !item.dataset.key) return;   // まだ作っていない装備 (押すと強化の画面へ: 下の click)
-  const key = item ? item.dataset.key : eqmEq()[sock.dataset.slot];
-  if (!key) return;
-  eqmDrag = { key, from: item ? "inv" : sock.dataset.slot, id: e.pointerId, x0: e.clientX, y0: e.clientY, moving: false, over: item ? null : sock.dataset.slot };
+  const t = e.target, base = { id: e.pointerId, x0: e.clientX, y0: e.clientY, moving: false, over: null };
+  const tile = t.closest(".eqi"), gtile = t.closest(".gmi"), gs = t.closest(".gs"), sock = t.closest(".socket");
+  if (tile){
+    if (!tile.dataset.key) return;   // まだ作っていない装備 (押すと強化の画面へ: 下の click)
+    eqmDrag = Object.assign(base, { kind: "eq", key: tile.dataset.key, from: { t: "store" }, tap: { t: "eq", key: tile.dataset.key } });
+  } else if (gtile){
+    const k = gtile.dataset.gkey;
+    if (!k) return;
+    eqmDrag = Object.assign(base, { kind: "gem", key: k, from: null, tap: { t: "gem", key: k } });
+  } else if (gs){
+    const o = gs.dataset.own, n = +gs.dataset.n, k = o ? gemSocket(o)[n] : "";
+    eqmDrag = Object.assign(base, { kind: k ? "gem" : "tap", key: k || "", from: k ? { t: "gs", owner: o, n } : null, tap: { t: "gs", owner: o, n } });
+  } else if (sock){
+    const slot = sock.dataset.slot, k = eqmEq()[slot];
+    eqmDrag = Object.assign(base, { kind: k ? "eq" : "tap", key: k || "", from: k ? { t: "slot", slot } : null, tap: { t: "slot", slot } });
+  } else if (t.closest(".hullhit")){
+    eqmDrag = Object.assign(base, { kind: "tap", key: "", from: null, tap: { t: "hull" } });
+  } else return;
   e.preventDefault();
 });
 window.addEventListener("pointermove", e => {
   const d = eqmDrag;
   if (!d || e.pointerId !== d.id) return;
   if (!d.moving){
-    if (!d.key || Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 6) return;   // 少し動かすまではタップ扱い (空きの受け口は動かさない)
+    if (!d.key || d.kind === "tap" || Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 6) return;   // 少し動かすまでは押しただけ
     d.moving = true;
     eqmGhost = document.createElement("div");
-    eqmGhost.className = "eqm-ghost";
-    eqmGhost.innerHTML = svgUse(equipIcon(EQUIPS[d.key]), "inv-svg");
+    eqmGhost.className = d.kind === "gem" ? "eqm-ghost gem" : "eqm-ghost";
+    eqmGhost.innerHTML = d.kind === "gem" ? svgUse("gem/" + d.key, "eg-gsvg") : svgUse(equipIcon(EQUIPS[d.key]), "eg-svg");
     document.body.appendChild(eqmGhost);
-    eqmEl.root.classList.add("dragging");
     sfx("eq/lift");
+    if (d.kind === "gem" && eqmTab !== "gem" && !d.from) eqmTab = "gem";
+    renderEquipModal();
   }
   eqmMoveGhost(e.clientX, e.clientY);
-  // 指の下にあるもの: 付けられる受け口 / 予備の置き場 / それ以外
-  const hit = document.elementFromPoint(e.clientX, e.clientY);
-  const sock = hit && hit.closest(".socket"), slot = sock && sock.dataset.slot;
-  const over = slot && canEquip(d.key, slot) ? slot : hit && hit.closest(".eqm-inv-wrap") ? "inv" : null;
-  if (over !== d.over || !eqmPreview){
-    // 付けられる受け口に来た: 磁石に吸われる音 (スロットごとに音程) / 予備の置き場: 目盛りの音
-    if (over && over !== d.over) over === "inv" ? d.from !== "inv" && sfx("ui/tick", 0.8, dspSemi(-7)) : sfx("eq/hover", 1, SND_HOVER_RATE[slotType(over)] || 1);
-    d.over = over; eqmPreview = eqmPreviewFor(d); renderEquipModal();
+  const over = eqmOverAt(d, e.clientX, e.clientY);
+  if (!eqmSameOver(over, d.over)){
+    // 付けられる所に来た: 磁石に吸われる音 (種類ごとに音程) / 倉庫: 目盛りの音
+    if (over) over.t === "store" ? sfx("ui/tick", 0.8, dspSemi(-7)) : sfx("eq/hover", 1, d.kind === "gem" ? 1.25 : SND_HOVER_RATE[EQUIPS[d.key].slot] || 1);
+    d.over = over;
+    eqmPreview = d.kind === "eq" ? eqmPreviewFor(d) : null;
+    renderEquipModal();
   }
 });
 function eqmPointerUp(e, cancelled){
@@ -178,54 +426,90 @@ function eqmPointerUp(e, cancelled){
   if (!d || e.pointerId !== d.id) return;
   const moved = d.moving;
   eqmEndDrag();
-  if (cancelled){ eqmPreview = null; renderEquipModal(); return; }
-  if (!moved){ eqmTap(d); return; }
-  eqmPick = null;
-  if (d.over && d.over !== "inv") eqmCommit(() => equipItem(d.key, d.over, eqmEq()), d.over, SND_ATTACH[slotType(d.over)]);   // 受け口に落とした
-  else if (d.from !== "inv") eqmCommit(() => unequipSlot(d.from, eqmEq()), null, "eq/detach");                     // 機体から外へ出した
-  else { eqmPreview = null; renderEquipModal(); sfx("eq/cancel"); }                                         // どこにも付けなかった
+  eqmPreview = null;
+  if (cancelled){ renderEquipModal(); return; }
+  if (!moved){ eqmTap(d.tap); return; }
+  const o = d.over;
+  if (!o){ sfx("eq/cancel"); renderEquipModal(); return; }   // どこにも落とさなかった
+  if (d.kind === "eq"){
+    const type = EQUIPS[d.key].slot;
+    if (o.t === "slot"){
+      if (d.from.t === "slot") eqmCommit(() => eqmFocusTo(eqmMove(d.from.slot, o.slot), o.slot), SND_ATTACH[type], { slot: o.slot });
+      else eqmCommit(() => eqmFocusTo(equipItem(d.key, o.slot, eqmEq()), o.slot), SND_ATTACH[type], { slot: o.slot });
+    } else if (o.t === "who") eqmCommit(() => eqmGive(d.key, o.who), SND_ATTACH[type]);       // ほかの機体のカードへ
+    else if (o.t === "store") eqmCommit(() => unequipSlot(d.from.slot, eqmEq()), "eq/detach");  // 倉庫へ: 外す
+    return;
+  }
+  gemDrop(d, o);   // 宝石 (ui/gem.js)
 }
-/* タップ (動かさずに離した)
-   予備の装備 → 選んでいる空きの受け口があればそこへ、無ければその種類の空いている受け口へ付ける
-   付いている装備 → 外して予備へ / 空きの受け口 → 付けられる予備が1つなら付ける。いくつもあれば選ぶ (光らせる) */
-function eqmTap(d){
-  if (d.from === "inv"){
-    const slot = eqmPick && canEquip(d.key, eqmPick) ? eqmPick : slotFor(d.key, eqmEq());
-    eqmPick = null;
-    eqmCommit(() => equipItem(d.key, slot, eqmEq()), slot, SND_ATTACH[slotType(slot)]);
-  } else if (d.from === "empty"){
-    const fits = eqmFits(d.slot, eqmEq());
-    if (fits.length === 1){ eqmPick = null; eqmCommit(() => equipItem(fits[0], d.slot, eqmEq()), d.slot, SND_ATTACH[slotType(d.slot)]); }
-    else if (fits.length){ eqmPick = eqmPick === d.slot ? null : d.slot; sfx("eq/hover", 1, SND_HOVER_RATE[slotType(d.slot)] || 1); renderEquipModal(); }
-    else { eqmPick = null; sfx("ui/deny"); renderEquipModal(); }   // 付けられる予備が無い
-  } else {
-    eqmPick = null;
-    eqmCommit(() => unequipSlot(d.from, eqmEq()), null, "eq/detach");
+/* 押した (動かさずに離した) */
+function eqmTap(t){
+  switch (t.t){
+    case "eq": eqmUse(t.key); return;
+    case "gem": gemUseKey(t.key); return;
+    case "gs": gemTapSocket(t.owner, t.n); return;
+    case "slot": eqmSetFocus(t.slot); renderEquipModal(); return;
+    case "hull": eqmSetFocus(GEM_HULL); renderEquipModal(); return;
   }
 }
 window.addEventListener("pointerup", e => eqmPointerUp(e, false));
 window.addEventListener("pointercancel", e => eqmPointerUp(e, true));
 
-/* ---------- 開く / 閉じる ---------- */
+// PC: 倉庫の装備に乗せると、付けたときの姿を機体に映す (機体と見出しだけ作り直す = 乗せている札は消さない)
+eqmEl.inv.addEventListener("pointerover", e => {
+  if (eqmDrag || e.pointerType === "touch") return;
+  const it = e.target.closest(".eqi"), k = it && it.dataset.key || "";
+  if (k === eqmHover) return;
+  eqmHover = k;
+  if (k){ const slot = eqmSlotFor(k), eq = Object.assign({}, eqmEq()); for (const s in eq) if (eq[s] === k) eq[s] = ""; if (slot) eq[slot] = k; eqmPreview = eq; }
+  else eqmPreview = null;
+  eqmRenderStage();
+});
+eqmEl.inv.addEventListener("pointerleave", () => { if (eqmDrag || !eqmHover) return; eqmHover = ""; eqmPreview = null; eqmRenderStage(); });
+
+/* ---------- ボタン ---------- */
 $("eqmClose").addEventListener("click", () => setEquipModal(false));
-// スマホ: 見出しの「強化」で強化の画面へ / まだ作っていない装備を押すと、強化の画面でその装備を開く
-$("eqmUp").addEventListener("click", () => panelGo());
-eqmEl.skill.addEventListener("click", () => { const s = eqmSub(); if (s) setSkillModal(true, s.k); });   // 優先採掘の設定へ
-eqmEl.inv.addEventListener("click", e => {
+$("eqmUp").addEventListener("click", () => panelGo());   // スマホ: 見出しの「強化」で強化の画面へ
+eqmEl.inv.addEventListener("click", e => {   // まだ作っていない装備を押すと、強化の画面でその装備を開く
   const b = e.target.closest("[data-lock]");
   if (b) panelGo(b.dataset.lock);
 });
-// 機体の切り替え (自機 | サブ1〜4)
-eqmEl.who.addEventListener("click", e => {
+eqmEl.who.addEventListener("click", e => {   // 艦隊のカード: その機体へ
   const b = e.target.closest("[data-who]");
-  if (!b || b.dataset.who === eqmWho || eqmDrag) return;
-  eqmWho = b.dataset.who; eqmPick = null; eqmPreview = null; gemUiReset();
-  sfx("ui/tab", 1, dspSemi(eqmWho === "main" ? 0 : [5, 7, 9, 12][+eqmWho] || 5));
-  renderEquipModal();
+  if (b && !eqmDrag) eqmSwitch(b.dataset.who);
+});
+eqmEl.hull.addEventListener("click", () => { if (eqmDrag) return; eqmSetFocus(GEM_HULL); renderEquipModal(); });
+eqmEl.tabs.addEventListener("click", e => {
+  const b = e.target.closest("[data-tab]");
+  if (!b || b.dataset.tab === eqmTab) return;
+  eqmTab = b.dataset.tab; eqmChip = "";
+  sfx("ui/tab", 1, dspSemi(eqmTab === "gem" ? 7 : 0));
+  eqmRenderStore();
+});
+eqmEl.chips.addEventListener("click", e => {
+  const b = e.target.closest("[data-chip]");
+  if (!b) return;
+  eqmChip = b.dataset.chip;
+  sfx("ui/tick", 0.7);
+  eqmRenderStore();
+});
+eqmEl.insp.addEventListener("click", e => {
+  const b = e.target.closest("[data-act]");
+  if (!b) return;
+  const act = b.dataset.act;
+  if (act === "off" && eqmFocus !== GEM_HULL) eqmCommit(() => unequipSlot(eqmFocus, eqmEq()), "eq/detach");
+  else if (act === "up") panelGo(b.dataset.key);
+  else if (act === "skill"){ const s = eqmSub(); if (s) setSkillModal(true, s.k); }   // 優先採掘の設定へ
 });
 eqmEl.root.addEventListener("click", e => { if (e.target === eqmEl.root) setEquipModal(false); });   // 暗い背景を押したら閉じる
 window.addEventListener("keydown", e => {
   if (isTypingTarget(e)) return;
   if (e.key === "Escape" && equipOpen){ setEquipModal(false); return; }
+  if (equipOpen && (e.key === "ArrowLeft" || e.key === "ArrowRight") && subCount() && !eqmDrag){   // ← → で機体を切り替える
+    const list = ["main"].concat(state.subs.map((S, k) => String(k))), i = list.indexOf(eqmWho);
+    eqmSwitch(list[(i + (e.key === "ArrowRight" ? 1 : list.length - 1)) % list.length]);
+    return;
+  }
   if (e.key.toLowerCase() === "e" && !e.repeat && !settingsOpen) setEquipModal(!equipOpen);
 });
+$("eqmIco").innerHTML = uiIcon("g_ship", "eqm-hsvg");

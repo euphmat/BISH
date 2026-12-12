@@ -55,6 +55,7 @@ function pileStep(c, e, dt, now){
   sfxAt("hammer/hit", tx, ty, c.id ? 0.45 : 0.85, 0.78);
   if (!state.fxLow) for (let s = 0; s < 3; s++) spawnSparks(w.contactX, w.contactY, w.contactMat, now, b.angle + Math.PI + (s - 1) * 0.6);
   if (!docked) pileAwk(c, e, dmg, tx, ty, ex, ey, ca, sa, now);
+  gemNoseHit(c, e, dmg, now, w.contactX, w.contactY, w.contactI);   // 宝石 (機首の宝石: 杭を 1 発打つごと。game/gem.js)
   return touch;
 }
 // パイルバンカーの覚醒の追加効果 (1 発ごと)
