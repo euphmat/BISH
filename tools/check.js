@@ -1886,12 +1886,21 @@ if (!QUICK){
         `水鉄砲の覚醒: 発射数 ${wg.count} → ${G.weaponStat(wg, "count", 10)} → … ${G.weaponStat(wg, "count", 100)} 発 (1 秒で ${n9} → ${n10} 発・覚醒 10 で ${n100} 発)・掘る力にも入る (${G.weaponDps(wg, 10)}/秒)`);
     }
     // サンドガン: 両翼の筒から 1 発ずつ (1 組)。水鉄砲の穴 (覚醒 10 の扇は広い) から離れた、宇宙基地の西の手つかずの地面で
+    //   (-1200 は耐久の点検が 最大の段のドリル・ブレード・ボムで掘る。覚醒の追加効果が育つと穴が広く深くなり、-1240 の地面が無くなることがある。
+    //    なので -1240 から西へ、地面から 34 段の深さまで ほかの点検が掘っていない所を探す)
     G.unequipSlot("nose"); G.equipItem("gun_sand"); W.gun_sand = 8;
     B.step(2);
+    const intact = x => {
+      const gx = G.w2g(x); let y = -6000;
+      while (G.locationAt(x, y).depth < -3) y += G.BS;
+      for (let gy = G.w2g(y), d = 0; d < 34; d++) for (let dx = -3; dx <= 3; dx++){ const i = (gy + d) * G.D + gx + dx; if (G.GEN[i] && !TREE.includes(G.GEN[i]) && !G.cellAlive(i)) return false; }
+      return true;
+    };
+    let sandX = -1240; while (sandX > -1900 && !intact(sandX)) sandX -= 48;
     {
       /* 地面へ降りながら 2.4 秒 (降りる速さ 240/秒 ≒ ふつうの速さ)。止まったままだと、はじけた穴がすぐ射程より深くなって撃たなくなる
          (銃口の前 射程 以内にブロックがあるときだけ撃つ = game/gun.js の gunAim)。なので「1 秒に hz 組まで・その半分以上は撃つ」を見る */
-      spot(-1240); fresh();
+      spot(sandX); fresh();
       const b0 = G.broken, f0 = Sh.fired, h0 = Sh.hits, sets = Math.floor(sg.hz * 2.4);
       G.guns.nose.hitT = G.guns.wing.hitT = 0;
       for (let f = 0; f < 144; f++){ tt += 16.7; G.updateGun(1 / 60, tt); p.y += 4; }
