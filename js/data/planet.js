@@ -75,8 +75,9 @@ function blockAlive(gx, gy){
 const SURFACE_D = 7.5;       // 地表の厚さ (草原の草の厚さと同じ。草の下からが地中)
 const LAYERS = [
   { name: "地表",   d: -Infinity, hp: 1 },
-  { name: "浅い層", d: SURFACE_D, hp: 120 },   // (少しずつ強くなるように武器の強化と覚醒をなだらかにしたので、250 / 280 / 350 → 180 / 200 → 120 / 140 と下げた)
-  { name: "深い層", d: 26,        hp: 140 },
+  { name: "浅い層", d: SURFACE_D, hp: 16 },    // (少しずつ強くなるように武器の強化と覚醒をなだらかにしたので、250 / 280 / 350 → 180 / 200 → 120 / 140 と下げた。
+                                               //  ユーザーの声「化石が強すぎる・ほかの武器が弱すぎる」で、化石ボットの太古の力を弱め、浅い層はふつうの武器で突破できるように 120 → 16)
+  { name: "深い層", d: 26,        hp: 140 },   // 浅い層を突破したあとの新しい装備 (data/equipment.js の dig) で掘る地層
   { name: "地底",   d: 60,        hp: 250 },   // 岩盤と星核もここ
 ];
 const PRESS_MAX = 2000;      // 上の地層が手つかずのときの地圧
@@ -129,7 +130,8 @@ const cellAr = i => (WEAK[i] ? 0 : MAT_AR[ORIG[i]]) + layers.press[LAYER[i]];
 const SHIP_POW = new Float32Array(5).fill(1);
 /* 太古の力 (化石ボット: data/fossil.js の fosAnc。ユーザーの声「地表を削りきったあと、ブロックが削れるのがかなり遅い」):
    いま当てている化石ボットが無視する、地層の硬さ (LAYERS の hp 倍) の割合 (0〜1。ふだんは 0)。当てる前に書き、当てたら 0 に戻す (hitOwn と同じ。game/fossil-bot.js・game/awake.js)。
-   装甲と地圧を引いて 1 以上残ったときだけ、残りに (1 + (地層の倍率 − 1) × 割合) を掛ける = 上の地層を掘りつくさないと進めないきまりはそのまま。
+   装甲と地圧を引いて 1 以上残ったときだけ、残りに 地層の倍率 ÷ (1 + (地層の倍率 − 1) × (1 − 割合)) を掛ける
+   (= 硬さの上乗せの分を その割合だけ無視したのと同じ速さ。data/fossil.js の ancMulOf)。上の地層を掘りつくさないと進めないきまりはそのまま。
    地層の硬さがかかっていないブロック (よそから流れ込んだ水・ゴーレムが落としたブロック: cellMaxHp) には掛けない */
 let hitAnc = 0;
 /* 蒸気の圧 (蒸気ドリル: game/steam.js)。いま当てている蒸気ドリルの威力の倍率 (ふだんは 1)。hitAnc と同じく当てる前に書き、当てたら 1 に戻す。
@@ -142,7 +144,8 @@ const cellDmg = (dmg, i, pierce) => {
   if (d < 1) return 1;
   let v = FROZEN[i] ? d + (d >> 1) : d;
   if (hitMul !== 1) v = Math.round(v * hitMul);
-  return hitAnc > 0 && layers.hard && GEN[i] === ORIG[i] ? Math.round(v * (1 + (LAYER_HPK[LAYER[i]] - 1) * hitAnc)) : v;
+  if (hitAnc > 0 && layers.hard && GEN[i] === ORIG[i]){ const L = LAYER_HPK[LAYER[i]]; return Math.round(v * L / (1 + (L - 1) * (1 - hitAnc))); }
+  return v;
 };
 
 /* ---------- 地方 (バイオーム) ----------

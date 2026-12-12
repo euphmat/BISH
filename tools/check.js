@@ -253,7 +253,7 @@ function boot(){
     awk, awkClear, awkShots, awkZones, awkLater, AWK_SHOT_MAX, AWK_ZONE_MAX, AWK_LATER_MAX, AWK_FX, AWK_FX_ART, AWK_KEYS, AWK_GAIN, AWK_SUFFIX, AWAKE_TIERS, awakeTier, awkOf, equipArt, equipIcon, awakeTiers, awakeFragAt, awakeWord, FOS_LV, FOS_EVO_FRAG, fosFx, WEAK, shipWind, cellAr, weakClear,
     BOOST, BOOST_MULS, boostLv, boostMul, boostEnergy, boostUpgrade,
     SAVE_KEY, OUT_HALF_W, OUT_BOT, OUT_GAP, outBoxHas, outWX, outWY, craftItem, REX_POP, OUT_N, OUT_NAMES, OUT_COLORS, OUT_CAP, OUT_LOAD, OUT_REP, OUT_COST, OUT_X, OUT_Y, OUT_R, OUT_ANGS, OUT_WAIT, outpost, outLv, outBuilt, outCap, outRep, outUpgrade, siloCount, portAt, nearestPort, outBank, updateOutposts, outFlyAt, insideOut, depositMain,
-    FOSSILS, FOS_BY_KEY, FOS_HOME, FOS_PARTS, FOS_FULL, FOS_EVERY, FOS_WAKE_MUL, fosMask, fosCount, fosDone, fosAllDone, fosMul, fosPow, fossil, fossilFound, fossilWake, biomeAt, fosAnc, fosAncMul, fosSize, fosBody, FOS_ANC_EVO, FOS_SIZE_TIER, get hitAnc(){ return hitAnc; }, set hitAnc(v){ hitAnc = v; },
+    FOSSILS, FOS_BY_KEY, FOS_HOME, FOS_PARTS, FOS_FULL, FOS_EVERY, FOS_WAKE_MUL, fosMask, fosCount, fosDone, fosAllDone, fosMul, fosPow, fossil, fossilFound, fossilWake, biomeAt, fosAnc, fosAncMul, ancMulOf, fosSize, fosBody, FOS_ANC_EVO, FOS_SIZE_TIER, get hitAnc(){ return hitAnc; }, set hitAnc(v){ hitAnc = v; },
     trilo, WEAK_MAX, weakKeep, fosBot, MUS_DY, setMuseum, get museumOpen(){ return museumOpen; }, renderMuseum,
     NEWS, NEWS_TAGS, setNews, setSettings, get newsOpen(){ return newsOpen; }, get settingsOpen(){ return settingsOpen; },
     upFx, upgradeFx, spawnUpgradeFx, panelShown, panelEl, panelGo, PANEL_GROUPS, PANEL_ITEMS, PANEL_BRIEF, SHEET_MQ, setSheet, updateHUD, SUB_SKILLS, SKILL_KEYS, PRIO_N, PRIO_VAL, PRIO_RETRY, MAT_LEFT, subSkillBuy, canBuySkill, subSkillCount, subPrioSet, subPrioSync, subPrioReady, subTakes, subCanReach, MAT_LEFT_L, MAT_HP_L, setSkillModal, renderSkillModal, get skillOpen(){ return skillOpen; },
@@ -316,7 +316,7 @@ check(G.PLANET_TOTAL >= BUDGET.planetBlocks[0] && G.PLANET_TOTAL <= BUDGET.plane
     if (Math.abs(G.MAXHP[i] - base(i, m) * L[G.LAYER[i]].hp) > 1) bad++;
     if (!G.LAYER[i]) soft++;
   }
-  check(!bad && L[0].hp === 1 && L.every((l, k) => !k || (l.hp > L[k - 1].hp && l.d > L[k - 1].d && l.hp >= 100)) && n.total.reduce((a, b) => a + b, 0) === G.PLANET_TOTAL,
+  check(!bad && L[0].hp === 1 && L.every((l, k) => !k || (l.hp > L[k - 1].hp && l.d > L[k - 1].d && l.hp >= 10)) && n.total.reduce((a, b) => a + b, 0) === G.PLANET_TOTAL,
     `地層: ${L.map((l, k) => `${l.name} ${n.total[k].toLocaleString()} 個 (HP × ${l.hp})`).join(" / ")}`);
   check(n.press[0] === 0 && n.press.every((p, k) => !k || p === G.PRESS_MAX), `地圧: はじめは地表のほかの全部の地層に ${G.PRESS_MAX}`);
   // どれだけ掘れば、どの武器も通るか (いちばん強い武器 = 全部の装備の Lv100 と、ボットの大きな雷)
@@ -352,7 +352,7 @@ check(G.PLANET_TOTAL >= BUDGET.planetBlocks[0] && G.PLANET_TOTAL <= BUDGET.plane
     G.layerRecount();
     for (const k in W) delete W[k];
     Object.assign(W, keep);
-    const mul = lv => d => Math.abs(d - Math.round(60 * (1 + (L[1].hp - 1) * G.fosAnc(E.bot_trilo, lv)))) <= 0;
+    const mul = lv => d => Math.abs(d - Math.round(60 * G.ancMulOf(L[1].hp, G.fosAnc(E.bot_trilo, lv)))) <= 0;
     check(grow && p1 === 1 && plain === 60 && mul(1)(d1) && mul(G.FOS_LV)(d30) && top0 === 60 && Number.isInteger(d1) && Number.isInteger(d30) && G.hitAnc === 0,
       `化石ボットの太古の力: 地層の硬さを Lv1 で ${Math.round(Math.min(...ancs) * 100)}% → 進化 3 で ${Math.round(Math.max(...ancs) * 100)}% 無視する (${L[1].name}の土に 威力 60 が ${plain} → 三葉虫 Lv1 ${d1.toLocaleString()}・Lv${G.FOS_LV} ${d30.toLocaleString()})・地圧のあるうちは 1・地表は変わらない`);
   }

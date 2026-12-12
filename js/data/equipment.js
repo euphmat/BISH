@@ -316,8 +316,8 @@ const EQUIPS = {
     slot: "bot", kind: "bot", art: "equip/bot_trilo", fossil: "trilo",
     name: "三葉虫",
     desc: "よみがえった三葉虫。岩の面に取り付いて、壁を一列まとめて削り取る。",
-    dmg: fosTable(40, 280), hz: 2.5, range: 280, speed: 360, line: 5, stat: "削る力", anc: fosTable(20, 50),
-    awake: { name: "一度に削る", key: "line", per: 3, unit: "個" },   // 進化 3 で 14 個 (太古の目覚めで威力が 1.5 倍)
+    dmg: fosTable(26, 200), hz: 2.2, range: 240, speed: 340, line: 4, stat: "削る力", anc: fosTable(8, 37),
+    awake: { name: "一度に削る", key: "line", per: 2, unit: "個" },   // 進化 3 で 10 個 (太古の目覚めで威力が 1.5 倍)
     cost: { fossil: 25 },
     up: rampCost(FOS_LV - 1, { fossil: [2, 9] }),
   },
@@ -326,8 +326,8 @@ const EQUIPS = {
     slot: "bot", kind: "bot", art: "equip/bot_ammo", fossil: "ammo",
     name: "アンモナイト",
     desc: "よみがえったアンモナイト。水のブロックを飲みほして、洞窟の水を抜く。",
-    pow: fosTable(2, 14, 1), stat: "水を飲む", unit: "/秒", fxDmg: fosTable(50, 280), range: 260, speed: 300, anc: fosTable(20, 50),
-    awake: { name: "泳ぐ範囲", key: "range", per: 80, pct: true },   // 進化 3 で 192%
+    pow: fosTable(1.5, 10, 1), stat: "水を飲む", unit: "/秒", fxDmg: fosTable(34, 280), range: 230, speed: 270, anc: fosTable(8, 37),
+    awake: { name: "泳ぐ範囲", key: "range", per: 70, pct: true },   // 進化 3 で 191%
     cost: { fossil: 25 },
     up: rampCost(FOS_LV - 1, { fossil: [2, 9] }),
   },
@@ -336,7 +336,7 @@ const EQUIPS = {
     slot: "bot", kind: "bot", art: "equip/bot_ptera", fossil: "ptera",
     name: "翼竜",
     desc: "よみがえった翼竜。積み荷をつかんで基地へ運び、また戻ってくる。",
-    pow: fosTable(20, 240), stat: "1 回で運ぶ", unit: "個", fxDmg: fosTable(60, 290), take: 0.3, speed: 1200, anc: fosTable(20, 50),
+    pow: fosTable(14, 160), stat: "1 回で運ぶ", unit: "個", fxDmg: fosTable(42, 320), take: 0.3, speed: 1150, anc: fosTable(8, 37),
     awake: { name: "飛ぶ速さ", key: "speed", per: 300, pct: true },   // 進化 3 で 175%
     cost: { fossil: 35 },
     up: rampCost(FOS_LV - 1, { fossil: [2, 9] }),
@@ -346,8 +346,8 @@ const EQUIPS = {
     slot: "bot", kind: "bot", art: "equip/bot_rex", fossil: "rex",
     name: "ティラノ",
     desc: "よみがえったティラノ。めずらしい鉱石めがけて突進し、硬い装甲ごとかみ砕く。",
-    dmg: fosTable(60, 290), hz: 1.1, range: 240, speed: 300, biteR: 24, stat: "かむ力", anc: fosTable(20, 50),
-    awake: { name: "あごの大きさ", key: "biteR", per: 8, pct: true },   // 進化 3 で 200%
+    dmg: fosTable(46, 260), hz: 0.9, range: 200, speed: 280, biteR: 22, stat: "かむ力", anc: fosTable(8, 37),
+    awake: { name: "あごの大きさ", key: "biteR", per: 6, pct: true },   // 進化 3 で 182%
     cost: { fossil: 40 },
     up: rampCost(FOS_LV - 1, { fossil: [2, 9] }),
   },
@@ -535,18 +535,18 @@ const AWK = {
     { name: "圧力解放", desc: "離すと蒸気が爆ぜる", min: 0.5, r: 20, mul: 1.5 },                                        // 削るのをやめると、残っていた圧 (min より多ければ) が削っていた所で爆ぜる (半径 r × 圧・威力 × mul × 圧の倍率)
     { name: "間欠泉", desc: "まわりに蒸気が噴き上がる", cd: 2.5, n: 4, range: 96, r: 13, mul: 1.2, sec: 0.35 }],           // 満圧の間 cd 秒ごとに、削っている所のまわり range のブロック n か所から、少しあとに蒸気が噴き上がる
   // 化石ボットの進化 (game/fossil-bot.js。威力は fosFx = 進化の追加効果の威力の表 fxDmg × 太古の目覚め。ティラノはかむ力)。ボットなので耐久は使わない
-  bot_trilo: [{ name: "共鳴音波", desc: "削った列の奥まで響く", depth: 3, mul: 0.8 },                                   // 削った列から音波が岩の奥へ響き、奥 depth 列のブロックも揺さぶる (装甲を無視)
-    { name: "弱点看破", desc: "まわりの装甲が消える", r: 5, max: 36, sec: 20 },                                         // 削った所のまわり r ブロックは、sec 秒のあいだ装甲が消える (どの船のどの武器でも)
-    { name: "カンブリア爆発", desc: "群れがまわりへ突っ込む", cd: 3.5, n: 12, speed: 320, range: 480, r: 5, pierce: 3, endR: 16, mul: 1.5 }],   // 小さな三葉虫の群れが、まわりのむき出しのブロックへ泳いでいく
-  bot_ammo: [{ name: "泡ぶく", desc: "泡が空へのぼってはじける", n: 4, speed: 100, range: 240, r: 5, endR: 16, mul: 1.2 },   // 水を飲むたびに泡が空の側へのぼり、ブロックに当たってはじける
-    { name: "一気飲み", desc: "まわりの水を一気に飲む", cd: 3, r: 5, max: 44 },                                           // ときどき、まわり r ブロックの水を一気に飲みほす
-    { name: "殻の砲弾", desc: "殻を撃ち出して貫く", cd: 3, speed: 540, range: 380, r: 16, pierce: 12, endR: 34, mul: 3 }],   // 殻を回しながら撃ち出し、8 つ貫いて大きくはじける
-  bot_ptera: [{ name: "つかみ取り", desc: "急降下してつかみ取る", cd: 1, range: 200, mul: 2 },                       // 持ち主のまわりのブロックへ急降下して、かぎ爪でつかみ取る
+  bot_trilo: [{ name: "共鳴音波", desc: "削った列の奥まで響く", depth: 2, mul: 0.7 },                                   // 削った列から音波が岩の奥へ響き、奥 depth 列のブロックも揺さぶる (装甲を無視)
+    { name: "弱点看破", desc: "まわりの装甲が消える", r: 4, max: 28, sec: 20 },                                         // 削った所のまわり r ブロックは、sec 秒のあいだ装甲が消える (どの船のどの武器でも)
+    { name: "カンブリア爆発", desc: "群れがまわりへ突っ込む", cd: 4, n: 10, speed: 310, range: 440, r: 4, pierce: 3, endR: 14, mul: 1.3 }],   // 小さな三葉虫の群れが、まわりのむき出しのブロックへ泳いでいく
+  bot_ammo: [{ name: "泡ぶく", desc: "泡が空へのぼってはじける", n: 3, speed: 95, range: 230, r: 4, endR: 14, mul: 1.1 },   // 水を飲むたびに泡が空の側へのぼり、ブロックに当たってはじける
+    { name: "一気飲み", desc: "まわりの水を一気に飲む", cd: 3, r: 4, max: 34 },                                           // ときどき、まわり r ブロックの水を一気に飲みほす
+    { name: "殻の砲弾", desc: "殻を撃ち出して貫く", cd: 3.5, speed: 530, range: 360, r: 14, pierce: 10, endR: 30, mul: 2.6 }],   // 殻を回しながら撃ち出し、10 個貫いて大きくはじける
+  bot_ptera: [{ name: "つかみ取り", desc: "急降下してつかみ取る", cd: 1.2, range: 180, mul: 1.5 },                       // 持ち主のまわりのブロックへ急降下して、かぎ爪でつかみ取る
     { name: "追い風", desc: "持ち主の船が速くなる", mul: 1.3 },                                                         // 持ち主の船の速さ × 1.3
-    { name: "翼竜の群れ", desc: "仲間が増えて多く運ぶ", n: 3 }],                                                         // 3 羽の仲間といっしょに運ぶ (1 回で運ぶ数 × 4)
-  bot_rex: [{ name: "狩りの昂り", desc: "かむほど速くなる", per: 0.25, max: 8, keep: 3 },                          // かみ砕くたびに昂り、かむのが速くなる (最大 × 3)
-    { name: "地鳴りの足音", desc: "足音でまわりが割れる", step: 26, r: 20, mul: 1 },                                  // 突進する足音で、まわりのブロックが揺れて割れる
-    { name: "暴君の咆哮", desc: "咆哮が扇に広がり砕く", cd: 3.5, rows: 4, step: 30, ang: 0.45, r: 20, mul: 2 }],        // 咆哮が扇に広がり、前のブロックを次々に砕く
+    { name: "翼竜の群れ", desc: "仲間が増えて多く運ぶ", n: 2 }],                                                         // 2 羽の仲間といっしょに運ぶ (1 回で運ぶ数 × 3)
+  bot_rex: [{ name: "狩りの昂り", desc: "かむほど速くなる", per: 0.25, max: 7, keep: 3 },                          // かみ砕くたびに昂り、かむのが速くなる (最大 × 2.75)
+    { name: "地鳴りの足音", desc: "足音でまわりが割れる", step: 26, r: 16, mul: 0.8 },                                  // 突進する足音で、まわりのブロックが揺れて割れる
+    { name: "暴君の咆哮", desc: "咆哮が扇に広がり砕く", cd: 4, rows: 3, step: 28, ang: 0.45, r: 17, mul: 1.7 }],        // 咆哮が扇に広がり、前のブロックを次々に砕く
 };
 for (const k in AWK) EQUIPS[k].awk = AWK[k];
 // 段ごとの効果の数字 (いまの段までの効果だけ。無ければ null)
