@@ -4,6 +4,7 @@
 
    絵は js/svg/awake-fx.js (と、もとからある fx/ice_hit・fx/sand_grain・fx/sand_puff)。はじめて出たときに焼き、毎フレームは drawImage だけ。
    毎フレーム配列やオブジェクトを作らない。画面の外は描かない。render/draw.js の drawEquipWorld から 1 回だけ呼ぶ (自機とサブ機の分をまとめて)
+   覚醒 1 回ごとの豪華さ (ユーザーの指示): 伸びた分だけ光の粒と光の尾 (AWK_LUX・awkLux)
    ========================================================= */
 
 /* AWK_FX と同じ番号: [アセットの名前, 半径 (絵の単位: 効果の半径がこの大きさに描かれる), 向き, 光らせるか]
@@ -24,8 +25,18 @@ const AWK_FX_ART = [
   ["fx/awk_stake", 4, 1, 0], ["fx/awk_lava", 16, 0, 1], ["fx/awk_erupt", 16, 0, 1], ["fx/awk_ember", 4, 0, 1], ["fx/awk_flare", 16, 0, 1],   // 深い層の装備 (svg/equip-delve.js)
   ["fx/awk_haze", 16, 0, 0], ["fx/awk_tooth", 3, 0, 0], ["fx/awk_disc", 10, 0, 0], ["fx/awk_toll", 16, 0, 1], ["fx/awk_chime", 4, 0, 0],
   ["fx/awk_blast", 16, 0, 1], ["fx/awk_bullet", 4, 1, 1],
+  ["fx/awk_lux", 16, 0, 1],   // 覚醒 1 回ごとの豪華さ (光の粒。下の awkLux)
 ];
 const awkFxBaked = new Array(AWK_FX_ART.length).fill(null);
+/* 覚醒 1 回ごとの豪華さ (ユーザーの指示: 1 回覚醒するごとに少しずつ豪華に): 装備ごとに 0〜1 (段 1 の効果が付いてから最大の覚醒までに伸びた割合。
+   data/equipment.js の awkGrowF)。伸びた分だけ、広がるもの・残るものに光の粒 (fx/awk_lux) が重なり、飛ぶものに光の尾が付く。
+   描くフレームに 1 回だけ数え直す (何も作らない)。「演出を控えめにする」では付けない */
+const AWK_LUX = new Float32Array(AWK_KEYS.length);
+const awkLux = e => e && e.awk && AWK_GROW[e.key] ? awkGrowF(e, 1) : 0;
+function awkLuxRefresh(){
+  const off = state.fxLow;
+  for (let k = 0; k < AWK_KEYS.length; k++) AWK_LUX[k] = off ? 0 : awkLux(EQUIPS[AWK_KEYS[k]]);
+}
 // 番号 f の焼いた絵 (はじめて使うときに焼く。小さい絵ほど高い倍率で)
 const awkFxImg = f => awkFxBaked[f] || (awkFxBaked[f] = svgBake(AWK_FX_ART[f][0], AWK_FX_ART[f][1] < 8 ? 8 : 4));
 
@@ -34,7 +45,8 @@ function drawAwake(now){
   const fxOn = now - F.last < 1500, arcOn = now - A.last < AWK_ARC_MS;
   if (!S.n && !Z.n && !fxOn && !arcOn) return;   // 何も無い
   const z = zoom, zz = Math.max(zoom, SHIP_MIN_ZOOM * 0.7);
-  // 残るもの (砂嵐・渦潮・吹雪・雨雲・果汁): ふわっと出て、回りながら、終わりに薄くなる
+  awkLuxRefresh();
+  // 残るもの (砂嵐・渦潮・吹雪・雨雲・果汁): ふわっと出て、回りながら、終わりに薄くなる (覚醒で伸びた分だけ、光の粒が逆に回る)
   if (Z.n) for (let i = 0; i < AWK_ZONE_MAX; i++){
     if (Z.left[i] <= 0) continue;
     const x = toScreenX(Z.x[i]), y = toScreenY(Z.y[i]), R = Z.r[i] * z;
@@ -43,7 +55,16 @@ function drawAwake(now){
     ctx.globalAlpha = Math.min(1, age * 5, Z.left[i] / 0.4) * 0.92;
     const rot = D[2] === 2 ? Math.atan2(Z.x[i], -Z.y[i]) : (f === AWK_FX.juice ? i : now / (f === AWK_FX.pool ? 260 : 330) + i);
     uaXf(x, y, rot);
-    uaImg(awkFxImg(f), 0, 0, z * Z.r[i] / D[1] * (0.85 + 0.15 * Math.min(1, age * 3)));
+    const sc = z * Z.r[i] / D[1] * (0.85 + 0.15 * Math.min(1, age * 3));
+    uaImg(awkFxImg(f), 0, 0, sc);
+    const L = AWK_LUX[Z.eq[i]];
+    if (L > 0){
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha *= 0.2 + 0.45 * L;
+      uaXf(x, y, -now / 900 - i);
+      uaImg(awkFxImg(AWK_FX.lux), 0, 0, sc * D[1] / 16 * (1.02 + 0.06 * Math.sin(now / 160 + i)));
+      ctx.globalCompositeOperation = "source-over";
+    }
   }
   ctx.globalAlpha = 1;
   // 広がって消えるもの (爆発・輪)。花吹雪だけは内へ縮む (吸い込む)
@@ -58,7 +79,14 @@ function drawAwake(now){
     ctx.globalAlpha = 1 - age * age;
     uaXf(x, y, F.a[k] + (f === AWK_FX.petal || f === AWK_FX.whirl || f === AWK_FX.gulp || f === AWK_FX.wind ? age * 4 : age * 0.4));
     uaImg(awkFxImg(f), 0, 0, z * F.r[k] / D[1] * grow);
-    if (D[3]) ctx.globalCompositeOperation = "source-over";
+    const L = F.eq[k] < 255 ? AWK_LUX[F.eq[k]] : 0;
+    if (L > 0){   // 覚醒で伸びた分だけ、光の粒が少し外側に広がって消える
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = (1 - age) * (0.25 + 0.55 * L);
+      uaXf(x, y, F.a[k] - age * 1.2);
+      uaImg(awkFxImg(AWK_FX.lux), 0, 0, z * F.r[k] / 16 * (grow + 0.15 + 0.25 * age));
+    }
+    ctx.globalCompositeOperation = "source-over";
   }
   ctx.globalAlpha = 1;
   // 飛ぶもの (進む向きに向けるか、回す)
@@ -66,10 +94,19 @@ function drawAwake(now){
     if (!S.live[i]) continue;
     const x = toScreenX(S.x[i]), y = toScreenY(S.y[i]);
     if (x < -m || y < -m || x > CW + m || y > CH + m) continue;
-    const f = S.fx[i], D = AWK_FX_ART[f];
-    uaXf(x, y, D[2] === 1 ? Math.atan2(S.vy[i], S.vx[i]) : S.spin[i]);
+    const f = S.fx[i], D = AWK_FX_ART[f], img = awkFxImg(f), rot = D[2] === 1 ? Math.atan2(S.vy[i], S.vx[i]) : S.spin[i], sc = zz * Math.max(S.r[i], 3) / D[1], L = AWK_LUX[S.eq[i]];
     if (D[3]) ctx.globalCompositeOperation = "lighter";
-    uaImg(awkFxImg(f), 0, 0, zz * Math.max(S.r[i], 3) / D[1]);
+    if (L > 0){   // 覚醒で伸びた分だけ、うしろに光の尾 (残像 2 つ。進む向きの反対へ)
+      const tx = -S.vx[i] * z * 0.022, ty = -S.vy[i] * z * 0.022;
+      for (let q = 1; q <= 2; q++){
+        ctx.globalAlpha = L * (q === 1 ? 0.42 : 0.2);
+        uaXf(x + tx * q, y + ty * q, rot);
+        uaImg(img, 0, 0, sc * (1 - 0.14 * q));
+      }
+      ctx.globalAlpha = 1;
+    }
+    uaXf(x, y, rot);
+    uaImg(img, 0, 0, sc);
     if (D[3]) ctx.globalCompositeOperation = "source-over";
   }
   uaEnd();

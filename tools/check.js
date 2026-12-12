@@ -250,7 +250,7 @@ function boot(){
     trackFrameRate, setDprCap, dprCap: () => dprCap, dprTop: () => dprTop, applyPowerSave,
     fragChargeAdd, crystalHit, CRYSTAL_CHIP_N, CRYSTAL_BURST, CSH_MAX, crystalFxStat: () => ({ n: csh.n, shard: cfx.shard || [], glint: cfx.glint || {} }), spareEquips, onSub, isEquipped, waterTouchesPlayer, SUB_R, DROP_GET_R, renderEquipModal, drawSub, updatePanel,
     stickAxis, stickSnap, touchAxis, readMoveInput, STICK_DEAD, STICK_SNAP,
-    awk, awkClear, awkShots, awkZones, awkLater, AWK_SHOT_MAX, AWK_ZONE_MAX, AWK_LATER_MAX, AWK_FX, AWK_FX_ART, AWK_KEYS, AWK_GAIN, AWK_SUFFIX, AWAKE_TIERS, awakeTier, awkOf, equipArt, equipIcon, awakeTiers, awakeFragAt, awakeWord, FOS_LV, FOS_EVO_FRAG, fosFx, WEAK, shipWind, cellAr, weakClear,
+    awk, awkClear, awkShots, awkZones, awkLater, AWK_SHOT_MAX, AWK_ZONE_MAX, AWK_LATER_MAX, AWK_FX, AWK_FX_ART, AWK_KEYS, AWK_GAIN, AWK_SUFFIX, AWAKE_TIERS, awakeTier, awkOf, awkNow, awkGrowN, awkGrowF, awkGain, AWK_GROW, AWK_INT, AWK_GROW_GAIN, awkLux, awkLuxRefresh, AWK_LUX, equipArt, equipIcon, awakeTiers, awakeFragAt, awakeWord, FOS_LV, FOS_EVO_FRAG, fosFx, WEAK, shipWind, cellAr, weakClear,
     BOOST, BOOST_MULS, boostLv, boostMul, boostEnergy, boostUpgrade,
     SAVE_KEY, OUT_HALF_W, OUT_BOT, OUT_GAP, outBoxHas, outWX, outWY, craftItem, REX_POP, OUT_N, OUT_NAMES, OUT_COLORS, OUT_CAP, OUT_LOAD, OUT_REP, OUT_COST, OUT_X, OUT_Y, OUT_R, OUT_ANGS, OUT_WAIT, outpost, outLv, outBuilt, outCap, outRep, outUpgrade, siloCount, portAt, nearestPort, outBank, updateOutposts, outFlyAt, insideOut, depositMain,
     FOSSILS, FOS_BY_KEY, FOS_HOME, FOS_PARTS, FOS_FULL, FOS_EVERY, FOS_WAKE_MUL, fosMask, fosCount, fosDone, fosAllDone, fosMul, fosPow, fossil, fossilFound, fossilWake, biomeAt, fosAnc, fosAncMul, ancMulOf, fosSize, fosBody, FOS_ANC_EVO, FOS_SIZE_TIER, get hitAnc(){ return hitAnc; }, set hitAnc(v){ hitAnc = v; },
@@ -706,6 +706,25 @@ head("5. 抜け (素材・装備・コードで使っている名前)");
       if (!G.SVG_ASSETS[`ui/golem${G.AWK_SUFFIX[k + 1]}`]) missing.push(`ゴーレムの進化 ${k + 1} のタイルのアイコン ui/golem${G.AWK_SUFFIX[k + 1]} (js/svg/ruins.js)`);
     });
     if (G.golemIconKey(G.GOLEM_TIERS[2]) !== "golem" + G.AWK_SUFFIX[3] || G.golemIconKey(1) !== "golem") missing.push("ゴーレムのタイルのアイコンが進化の段で変わる (ui/panel.js の golemIconKey)");
+    /* 追加効果は、付いたあとの覚醒 1 回ごとに少しずつ育つ (ユーザーの指示: 攻撃回数が増えたり豪華に。data/equipment.js の AWK_GROW):
+       覚醒 3・6 (化石ボットは進化 1・2) の効果は、付いてから最大の覚醒まで 1 回ごとにどれかの数字が変わり、最大で AWK_GROW の数字になる。
+       数 (AWK_INT) は整数のまま・NaN なし・伸びる数字はもとの効果にある数字だけ。最大の段の効果 (覚醒 10) は付いたときが最後なので育たない */
+    for (const [k, e] of Object.entries(G.EQUIPS)){
+      if (!e.awk) continue;
+      const Gr = G.AWK_GROW[k], T = G.awakeTiers(e), M = G.weaponMaxAwake(e), who = `${e.name}の追加効果`;
+      if (!Gr || Gr.length !== 2) { missing.push(`${who}の育ち方 AWK_GROW.${k} (段 1・2 の 2 つ。data/equipment.js)`); continue; }
+      for (let t = 1; t <= 2; t++){
+        const g = Gr[t - 1], base = e.awk[t - 1], up = e.awkUp && e.awkUp[t - 1], name = `${who}「${base.name}」`;
+        if (!g || !Object.keys(g).length) { missing.push(`${name}の育ち方 (AWK_GROW.${k}[${t - 1}])`); continue; }
+        for (const q in g) if (typeof base[q] !== "number" || typeof g[q] !== "number" || g[q] === base[q]) missing.push(`${name}の育つ数字 ${q} (もとの効果にある数字で、ちがう値に)`);
+        if (!up || up.length !== M + 1) { missing.push(`${name}の作り置き awkUp (覚醒 0〜${M})`); continue; }
+        for (let a = 0; a <= M; a++) for (const q in up[a]) if (typeof up[a][q] === "number" && (!Number.isFinite(up[a][q]) || (G.AWK_INT[q] && !Number.isInteger(up[a][q])))) missing.push(`${name}の ${q} が覚醒 ${a} で ${up[a][q]} (数は整数・NaN なし)`);
+        for (let a = T[t - 1] + 1; a <= M; a++) if (!Object.keys(g).some(q => up[a][q] !== up[a - 1][q])) missing.push(`${name}が覚醒 ${a} で育たない`);
+        for (const q in g) if (Math.abs(up[M][q] - (G.AWK_INT[q] ? Math.round(g[q]) : g[q])) > 1e-9) missing.push(`${name}の ${q} が最大の覚醒で ${up[M][q]} (AWK_GROW は ${g[q]})`);
+        if (up[T[t - 1]] !== base) for (const q in base) if (up[T[t - 1]][q] !== base[q]) missing.push(`${name}の ${q} が付いたときにもとの数字 ${base[q]} でない`);
+      }
+      if (e.awkUp && e.awkUp[2].some(x => x !== e.awk[2])) missing.push(`${who}「${e.awk[2].name}」(最大の段) は育たない`);
+    }
   }
   /* 宝石 (ジェム。ユーザーの指示: 素材を破壊したときに超低確率で手に入り、装備と船体に挿す) ----
      はじまりの星の素材 1 つに 1 種類・挿せる部位 (機首 / 両翼 / ボット / ボム / 機体) が決まっている。
@@ -1725,11 +1744,16 @@ if (!QUICK){
       // 覚醒の追加効果のバッジ (ユーザーの指示: バッジと SVG のアイコンでリッチに): 3 つ・次の段は点線 (nx)・その先は鍵 (lk)・覚醒しきると全部光る (on)
       const badges = h => (h.match(/<i class="t[123] [^"]*"><span class="ua-b">/g) || []).map(m => m.match(/t[123] ([^"]*)/)[1]);
       const keepLv = G.state.wlv.drill_starter; G.state.wlv.drill_starter = 100; tab("drill_starter");
-      const hMax = B.els.tabBody._html || ""; G.state.wlv.drill_starter = keepLv; tab("drill_starter");
-      const b0 = badges(h0), bM = badges(hMax);
+      const hMax = B.els.tabBody._html || "";
+      G.state.wlv.drill_starter = 59; tab("drill_starter"); const h69 = B.els.tabBody._html || "";   // 覚醒 6 の手前 (覚醒 5 = 段 1 が 2 回育った・次の強化で段 1 も育つ)
+      G.state.wlv.drill_starter = keepLv; tab("drill_starter");
+      const b0 = badges(h0), bM = badges(hMax), pill = h => (h.match(/<s class="ua-g[^"]*">\+\d+<\/s>/g) || []).join(" ");
+      // 付いたあとの覚醒で育った回数 (ユーザーの指示: 覚醒 1 回ごとに少しずつ): 届いた段に「+N」。次の強化で育つなら金 (up)。最大の段は育たないので出さない
+      const pM = pill(hMax), p69 = pill(h69), p0 = pill(h0);
       check(b0.join() === "nx,lk,lk" && bM.join() === "on,on,on" && (h0.match(/class="ua-ic"/g) || []).length === 3 && (h0.match(/class="ua-lk"/g) || []).length === 2
-        && d.awk.every(a => h0.includes(a.name) && h0.includes(`<em>${a.desc}</em>`)),   // 効果の名前と、わかりやすい小さな解説 (ユーザーの指示)
-        `覚醒の追加効果はバッジ (六角形の枠と効果のアイコン・名前と小さな解説「${d.awk[0].desc}」) で並ぶ: 覚醒 0 = ${b0.join(" / ")}・最大 = ${bM.join(" / ")}`);
+        && d.awk.every(a => h0.includes(a.name) && h0.includes(`<em>${a.desc}</em>`))   // 効果の名前と、わかりやすい小さな解説 (ユーザーの指示)
+        && !p0 && pM === '<s class="ua-g">+7</s> <s class="ua-g">+4</s>' && p69 === '<s class="ua-g up">+2</s>',
+        `覚醒の追加効果はバッジ (六角形の枠と効果のアイコン・名前と小さな解説「${d.awk[0].desc}」) で並ぶ: 覚醒 0 = ${b0.join(" / ")}・最大 = ${bM.join(" / ")}・育った回数 = 覚醒 5 ${p69.replace(/<[^>]+>/g, "") || "なし"} / 最大 ${pM.replace(/<[^>]+>/g, "") || "なし"}`);
       upgrade("drill_starter");
       const h1 = B.els.tabBody._html || "", fx1 = (G.upFx.last || {}).kind, fxN = G.upFx.n;
       tab("drill_starter");
@@ -2454,9 +2478,9 @@ if (!QUICK){
       const weak = mk >= 0 && G.WEAK[mk] === 1 && G.cellAr(mk) === 0 && G.trilo.on[mk] === 1;
       const mkName = mk >= 0 ? G.MATS[G.ORIG[mk]].name : "", mkAr = mk >= 0 ? G.MAT_AR[G.ORIG[mk]] : 0;
       G.unequipSlot("bot"); W.bot_ptera = 20; G.equipItem("bot_ptera", "bot");
-      const wind = G.shipWind(0);
+      const wind = G.shipWind(0), Wind2 = G.awkOf(E.bot_ptera, 2).mul;
       G.unequipSlot("bot");
-      check(weak && wind === E.bot_ptera.awk[1].mul && G.shipWind(0) === 1 && G.awakeWord(E.bot_ptera) === "進化",
+      check(weak && wind === Wind2 && G.shipWind(0) === 1 && G.awakeWord(E.bot_ptera) === "進化",
         `化石ボットの進化 2: 三葉虫が削った所のまわりの印 (${G.trilo.n} 個) は装甲が消える (${mkName} の装甲 ${mkAr} → 0。弱点看破)・翼竜を付けると自機の速さ × ${wind} (追い風)`);
       G.weakClear();
       W.bot_trilo = W.bot_ptera = 1;
@@ -3985,27 +4009,28 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     const px = p.x, py = p.y, pa = p.angle, wlvKeep = Object.assign({}, G.state.wlv), eqKeep = Object.assign({}, G.state.equip), ownKeep = Object.assign({}, G.state.owned);
     const D0 = Object.assign({}, G.delve), B0 = Object.assign({}, G.delveBot), sets = [["pile_iron", "flame_coal", "bomb_blast"], ["gun_magma", "saw_iron", "bomb_auger"]];
     let t = 190000, worst = 0, dnMax = 0, dworst = 0, mostS = 0, burnMax = 0;
+    const DELVE_STAY = 180;
     for (let r = 0; r < sets.length; r++){
       { const x = r ? -700 : 700; let y = 6000; while (G.locationAt(x, y).depth < depthAt) y -= 12; p.x = x; p.y = y; p.angle = -Math.PI / 2; }
       for (const q of G.SLOT_KEYS) G.unequipSlot(q);
       for (const k of sets[r].concat(["bot_turret", "bot_bell"])){ G.state.owned[k] = true; G.state.wlv[k] = G.weaponMaxLv(G.EQUIPS[k]); G.equipItem(k); }
       key("w", true);
       const t1 = performance.now();
-      for (let i = 0; i < 600; i++, t += 16.7){
+      for (let i = 0; i < 600 + DELVE_STAY; i++, t += 16.7){
         G.updatePlayer(1 / 60, t); G.updateBase(1 / 60, t); G.updateCargo(1 / 60, t); G.updateDrill(1 / 60, t); G.updateBlade(1 / 60, t); G.updateGun(1 / 60, t);
         G.updateBot(1 / 60, t); G.updateBomb(1 / 60, t); G.updateDelve(1 / 60, t); G.updateDrops(1 / 60, t); G.state.hp = 1e6;
         if (i % 150 === 149) p.angle += 2.4;
+        if (i === 600) key("w", false);   // 最後は止まって掘る (やわらかくした星では船が速すぎて、砲台ボットが脚を下ろす前に離れてしまう。硬い深い層ではゆっくり進む)
         mostS = Math.max(mostS, G.awkShots.n + G.awkZones.n + G.awkLater.n); burnMax = Math.max(burnMax, G.magma.n);
       }
-      worst = Math.max(worst, (performance.now() - t1) / 600);
-      key("w", false);
+      worst = Math.max(worst, (performance.now() - t1) / (600 + DELVE_STAY));
       G.draw(t);
       const c0 = B.calls.n, t2 = performance.now(); G.draw(t + 16); dworst = Math.max(dworst, performance.now() - t2); dnMax = Math.max(dnMax, B.calls.n - c0);
     }
     const d = k => G.delve[k] - D0[k], b = k => G.delveBot[k] - B0[k];
     check(worst < BUDGET.updateMs && d("piles") > 0 && d("deep") > 0 && d("flameCells") > 0 && d("burns") > 0 && d("drips") > 0 && d("saws") > 0 && b("shells") > 0 && b("rings") > 0 && b("pulses") > 0 && b("bored") > 0
       && burnMax <= G.MAGMA_MAX && dnMax < BUDGET.drawCallsDetail && dworst < 8 && !B.calls.bad.length,
-      `深い層の装備 (最大の段: 杭 ${d("piles")} 発・突き抜け ${d("deep")}・炎 ${d("flameCells").toLocaleString()} か所・焼け ${d("burns")} 回 (流れ ${d("drips")})・鋸 ${d("saws").toLocaleString()} 回・砲弾 ${b("shells")}・鈴 ${b("rings")} 回 (響いた ${b("cracked")})・発破 ${b("pulses")}・掘り抜き ${b("bored")}・同時に ${mostS}) ${worst.toFixed(3)}ms / フレーム・描画命令 ${dnMax.toLocaleString()} 回・JS ${dworst.toFixed(2)}ms`);
+      `深い層の装備 (最大の段: 杭 ${d("piles")} 発・突き抜け ${d("deep")}・炎 ${d("flameCells").toLocaleString()} か所・焼け ${d("burns")} 回 (流れ ${d("drips")})・鋸 ${d("saws").toLocaleString()} 回・砲弾 ${b("shells")} (曲射 ${b("lobs")}・狙撃 ${b("snipes")}・増設 ${b("minis")})・鈴 ${b("rings")} 回 (響いた ${b("cracked")})・発破 ${b("pulses")}・掘り抜き ${b("bored")}・同時に ${mostS}) ${worst.toFixed(3)}ms / フレーム・描画命令 ${dnMax.toLocaleString()} 回・JS ${dworst.toFixed(2)}ms`);
     G.state.wlv = wlvKeep; Object.assign(G.state.equip, eqKeep); for (const k in G.state.owned) if (!(k in ownKeep)) delete G.state.owned[k];
     p.x = px; p.y = py; p.angle = pa; G.shotsClear(); G.awkClear(); G.bombsClear();
   }
@@ -4731,8 +4756,8 @@ function estimateRun(G, maxSubs){
   // 地層 k の平均のブロックを壊すのに当てる回数 (地圧は 0 になったあと)
   //   mul = 装甲を引いたあとに掛ける倍率 (蒸気ドリルの圧: data/planet.js の hitMul)
   const hitsOf = (k, dmg, pierce, mul) => { let h = 0; for (let x = 1; x < NM; x++) if (cnt[k][x]) h += cnt[k][x] * Math.ceil(hps[k][x] / cnt[k][x] / ((pierce ? dmg : G.blockDmg(dmg, x)) * (mul || 1))); return h / tot[k]; };
-  // 武器の、1 秒に壊すブロックの数 (覚醒 3・6・最大の段の追加効果の分 AWK_GAIN も掛ける: data/equipment.js)
-  const rateOf = (key, k) => { const l = lv[key], r = rateBase(key, k); return r && l ? r * G.AWK_GAIN[G.awakeTier(E[key], l)] : r; };
+  // 武器の、1 秒に壊すブロックの数 (覚醒 3・6・最大の段の追加効果の分 AWK_GAIN と、覚醒 1 回ごとに伸びる分 AWK_GROW_GAIN も掛ける: data/equipment.js の awkGain)
+  const rateOf = (key, k) => { const l = lv[key], r = rateBase(key, k); return r && l ? r * G.awkGain(E[key], l) : r; };
   function rateBase(key, k){
     const e = E[key], l = lv[key];
     if (!l || !e.dmg) return 0;

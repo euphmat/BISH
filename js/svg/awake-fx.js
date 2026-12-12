@@ -12,6 +12,7 @@
      awk_goldfruit = 黄金の実のボムの後ろの光
      化石ボットの進化: awk_sonic (共鳴音波) / awk_trilo (カンブリア爆発の三葉虫。+x が進む向き) / awk_bubble・awk_pop (泡ぶく) / awk_gulp (一気飲み) /
        awk_shell (殻の砲弾) / awk_snatch (つかみ取り) / awk_wind (追い風) / awk_frenzy (狩りの昂り) / awk_stomp (地鳴りの足音) / awk_roar (暴君の咆哮)
+     awk_lux = 覚醒 1 回ごとの豪華さ (どの効果の絵にも重ねる光の粒。伸びた分だけ濃く)
    ========================================================= */
 
 // 円の上の n 個の点に、同じ形 (str(x, y, k)) を並べる
@@ -260,3 +261,11 @@ defSVG("fx/awk_stomp", FXB, () => `<defs>${SV.radBox("g", [[0, "#e8d8b2", 0], [0
 defSVG("fx/awk_roar", FXB, () => `<defs>${SV.radBox("g", [[0, "#fff0b0", 0], [0.6, "#ffb347", 0.2], [0.9, "#ff7a3a", 0.35], [1, "#ff7a3a", 0]])}</defs>
   <circle r="16" fill="url(#$g)"/>
   <g fill="none" stroke-linejoin="round">${[7, 11, 15].map((r, q) => `<path d="${afZig(r, 28 + q * 8, 0.8)}" stroke="${q ? "#ffd27a" : "#ffffff"}" stroke-width="${nf(1.4 - q * 0.3)}" opacity="${nf(0.9 - q * 0.2)}"/>`).join("")}</g>`, { canvas: true });
+/* 覚醒 1 回ごとの豪華さ (ユーザーの指示: 1 回覚醒するごとに少しずつ豪華に): どの効果の絵にも重ねる光の粒。
+   やわらかい光の輪と、まわりにきらめく 4 本の光の星 (大小 2 重)。白と淡い金なので、どの色の効果に重ねてもなじむ (render/awake-fx.js が明るく重ねる) */
+const avStar = (x, y, r, w) => `<path d="M${nf(x)} ${nf(y - r)}Q${nf(x + w)} ${nf(y - w)} ${nf(x + r)} ${nf(y)}Q${nf(x + w)} ${nf(y + w)} ${nf(x)} ${nf(y + r)}Q${nf(x - w)} ${nf(y + w)} ${nf(x - r)} ${nf(y)}Q${nf(x - w)} ${nf(y - w)} ${nf(x)} ${nf(y - r)}Z"/>`;
+defSVG("fx/awk_lux", FXB, () => `<defs>${SV.radBox("g", [[0.45, "#fff6d8", 0], [0.78, "#ffe7a3", 0.22], [0.9, "#ffffff", 0.32], [1, "#ffffff", 0]])}</defs>
+  <circle r="17" fill="url(#$g)"/>
+  <g fill="#ffffff">${avRing(6, 14.5, (x, y, k) => avStar(x, y, k % 2 ? 1.6 : 2.6, k % 2 ? 0.3 : 0.45), 15)}</g>
+  <g fill="#ffe7a3" opacity=".85">${avRing(6, 10.5, (x, y, k) => avStar(x, y, k % 2 ? 1.1 : 1.5, 0.25), 45)}</g>
+  <g fill="#ffffff" opacity=".7">${avRing(12, 17, (x, y, k) => `<circle cx="${nf(x)}" cy="${nf(y)}" r="${nf(0.35 + (k % 3) * 0.2)}"/>`, 7)}</g>`, { canvas: true });

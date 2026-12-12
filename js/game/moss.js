@@ -39,7 +39,7 @@ function mossPlant(x, y, r, sec, heal, gen, tier, big){
   P.head = (i + 1) % MOSS_MAX;
   if (P.left[i] <= 0) P.n++;
   P.x[i] = x; P.y[i] = y; P.r[i] = r; P.left[i] = P.life[i] = sec; P.heal[i] = heal; P.gen[i] = gen; P.tier[i] = tier; P.big[i] = big ? 1 : 0;
-  const A = tier >= 1 ? EQUIPS.bomb_moss.awk[0] : null;
+  const A = tier >= 1 ? awkNow(EQUIPS.bomb_moss, 1) : null;   // (覚醒ごとに早く・先の代まで芽吹く)
   P.bud[i] = A && gen < A.gen ? A.every * (0.7 + Math.random() * 0.6) : Infinity;
   P.planted++;
 }
@@ -56,7 +56,7 @@ function mossScatter(x, y, own, e, dmg, tier){
     F.left[i] = e.sporeRange; F.t[i] = 0; F.dmg[i] = d; F.own[i] = own; F.tier[i] = tier; F.st[i] = 1;
   }
   moss.scattered += n;
-  const C = tier >= 3 ? e.awk[2] : null;
+  const C = tier >= 3 ? awkNow(e, 3) : null;
   if (C){ mossPlant(x - Math.cos(up) * 8, y - Math.sin(up) * 8, e.mossR * C.rk, e.mossSec * C.sec, e.heal * C.heal, 9, tier, true); awkCount(e, 3); }
 }
 
@@ -118,11 +118,11 @@ function updateMoss(dt, now){
     if (P.left[i] <= 0){ P.n--; continue; }
     P.bud[i] -= dt;
     if (P.bud[i] <= 0){
-      const A = EQUIPS.bomb_moss.awk[0];
+      const A = awkNow(EQUIPS.bomb_moss, 1);
       P.bud[i] = A.every;
       if (P.gen[i] < A.gen && mossBudAt(P.x[i], P.y[i], P.r[i] * 1.2)){
         mossPlant(mossOut.x, mossOut.y, P.r[i] * 0.85, P.life[i] * 0.7, P.heal[i], P.gen[i] + 1, P.tier[i], false);
-        awkFxAdd(AWK_FX.sprout, mossOut.x, mossOut.y, P.r[i] * 0.5, now, 500);
+        awkFxAdd(AWK_FX.sprout, mossOut.x, mossOut.y, P.r[i] * 0.5, now, 500, EQUIPS.bomb_moss);
         P.buds++;
         awkCount(EQUIPS.bomb_moss, 1);
       }
@@ -143,7 +143,7 @@ function updateMoss(dt, now){
     if (best < 0){ moss.glow[s] = Math.max(0, moss.glow[s] - dt * 2); continue; }
     P.inP[s] = best + 1;
     moss.glow[s] = Math.min(1, moss.glow[s] + dt * 3);
-    if (P.tier[best] >= 2){ SHIP_POW[s] = EQUIPS.bomb_moss.awk[1].pow; awk.fired[EQUIPS.bomb_moss.awkI * 3 + 1]++; }   // 光合成
+    if (P.tier[best] >= 2){ SHIP_POW[s] = awkNow(EQUIPS.bomb_moss, 2).pow; awk.fired[EQUIPS.bomb_moss.awkI * 3 + 1]++; }   // 光合成
     if (c.live()) shipHeal(c, bh * energyMul(b.x, b.y) * dt);   // (耐久が尽きた船・救難の間は回復しない)
   }
 }

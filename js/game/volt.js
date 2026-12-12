@@ -76,23 +76,26 @@ function voltFire(c, e, s, m, dmg, now, gm){
   if (++voltGen === 0xffffffff){ voltSeen.fill(0); voltGen = 1; }
   const cap = Math.min(VOLT_MAX, gm ? gm.volt : weaponStat(e, "volt")), A = gm ? null : awkOf(e, 1), B = gm ? null : awkOf(e, 2);
   let n = voltGather(s, m, 0, cap);
-  // 飛び火: 走った先 (遠いものから) のとなりに別の素材のブロックがあれば、そちらの鉱脈へ飛び移る
-  let jumpAt = -1, from = s;
-  if (A) for (let q = n; q >= 0 && jumpAt < 0; q--){
-    const b = q ? voltQ[q - 1] : s, lx = b % D, ly = (b / D) | 0;
-    for (let dy = -1; dy <= 1 && jumpAt < 0; dy++) for (let dx = -1; dx <= 1 && jumpAt < 0; dx++){
-      if (!blockAlive(lx + dx, ly + dy)) continue;
-      const j = (ly + dy) * D + lx + dx;
-      if (ORIG[j] !== m && voltSeen[j] !== voltGen && ORIG[j] !== LIQ){ jumpAt = j; from = b; }
+  // 飛び火: 走った先 (遠いものから) のとなりに別の素材のブロックがあれば、そちらの鉱脈へ飛び移る。
+  // 覚醒ごとに飛び移る回数が増える (jump 回まで。飛び移った鉱脈の先から、また次の鉱脈へ)
+  let jumpAt = -1;
+  for (let J = 0; A && J < A.jump && n < VOLT_MAX; J++){
+    let to = -1, from = s, vm = m;
+    for (let q = n; q >= 0 && to < 0; q--){
+      const b = q ? voltQ[q - 1] : s, lx = b % D, ly = (b / D) | 0;
+      vm = ORIG[b];
+      for (let dy = -1; dy <= 1 && to < 0; dy++) for (let dx = -1; dx <= 1 && to < 0; dx++){
+        if (!blockAlive(lx + dx, ly + dy)) continue;
+        const j = (ly + dy) * D + lx + dx;
+        if (ORIG[j] !== vm && voltSeen[j] !== voltGen && ORIG[j] !== LIQ){ to = j; from = b; }
+      }
     }
-  }
-  if (jumpAt >= 0){
-    voltSeen[jumpAt] = voltGen;
-    voltQ[n] = jumpAt; voltFrom[n] = from; const j0 = n++;
-    n += voltGather(jumpAt, ORIG[jumpAt], n, Math.min(VOLT_MAX - n, Math.max(1, Math.floor(weaponStat(e, "volt") * A.k))));
+    if (to < 0) break;
+    voltSeen[to] = voltGen;
+    voltQ[n] = to; voltFrom[n] = from; const j0 = n++;
+    n += voltGather(to, ORIG[to], n, Math.min(VOLT_MAX - n, Math.max(1, Math.floor(weaponStat(e, "volt") * A.k))));
     volt.jumps++;
-    awkCount(e, 1);
-    jumpAt = j0;
+    if (jumpAt < 0){ jumpAt = j0; awkCount(e, 1); }
   }
   if (!n) return;
   const live = c.live(), ho = hitOwn, d = Math.max(1, Math.round(dmg * (gm ? gm.pct : e.voltPct) / 100));

@@ -94,7 +94,8 @@ function sporeAdd(x, y, r, dmg, own, e, vx, vy){
   P.head = (i + 1) % SPORE_MAX;
   if (P.left[i] > 0) P.n--;
   P.x[i] = x; P.y[i] = y; P.r[i] = r; P.dmg[i] = dmg; P.own[i] = own; P.vx[i] = vx || 0; P.vy[i] = vy || 0;
-  P.left[i] = P.life[i] = e.poisonSec; P.hz[i] = e.poisonHz; P.tick[i] = 1 / e.poisonHz;   // 最初の毒は爆発の少しあと
+  const W = awkOf(e, 2);   // (覚醒の漂う毒霧は、覚醒ごとに雲が長く残る: life)
+  P.left[i] = P.life[i] = e.poisonSec * (W && W.life ? W.life : 1); P.hz[i] = e.poisonHz; P.tick[i] = 1 / e.poisonHz;   // 最初の毒は爆発の少しあと
   P.n++;
 }
 // 雲の毒を当てる。雲が消えたら空ける
@@ -137,7 +138,7 @@ function bombThrow(c, e, k, of, aim){
   bomb.seed[i] = 0; bomb.own[i] = c.id; bomb.typ[i] = e.bombI; bomb.dmg[i] = weaponDmg(e); bomb.rad[i] = weaponStat(e, "radius");
   bomb.poi[i] = e.poison ? poisonDmg(e) : 0;
   bomb.tier[i] = awakeTier(e); bomb.gold[i] = 0;
-  if (awkGold(c, e)){ const G = e.awk[2]; bomb.gold[i] = 1; bomb.dmg[i] = awkDmg(bomb.dmg[i], G.mul); bomb.rad[i] *= G.rk; }   // 覚醒: 黄金の実 (game/awake.js)
+  if (awkGold(c, e)){ const G = awkNow(e, 3); bomb.gold[i] = 1; bomb.dmg[i] = awkDmg(bomb.dmg[i], G.mul); bomb.rad[i] *= G.rk; }   // 覚醒: 黄金の実 (game/awake.js)
   bomb.n++;
   c.bombW.reload = 0;
   if (!k) sfxAt("bomb/throw", bomb.x[i], bomb.y[i], c.id ? 0.6 : 1);
@@ -173,7 +174,7 @@ function bombBoom(i, now){
   const k = bomb.boomHead; bomb.boomHead = (k + 1) % BOOM_MAX;
   bomb.boomX[k] = x; bomb.boomY[k] = y; bomb.boomR[k] = bomb.rad[i]; bomb.boomAt[k] = now; bomb.boomT[k] = bomb.typ[i]; bomb.boomS[k] = bomb.seed[i];
   if (hit && !state.fxLow) for (let s = 0; s < 3; s++) spawnSparks(x, y, bomb.contactMat, now, Math.random() * Math.PI * 2);
-  const poi = bomb.poi[i], e = EQUIPS[BOMB_KEYS[bomb.typ[i]]], drift = poi && bomb.tier[i] >= 2 ? e.awk[1].v / (Math.hypot(x, y) || 1) : 0;
+  const poi = bomb.poi[i], e = EQUIPS[BOMB_KEYS[bomb.typ[i]]], drift = poi && bomb.tier[i] >= 2 ? awkNow(e, 2).v / (Math.hypot(x, y) || 1) : 0;
   if (poi) sporeAdd(x, y, bomb.rad[i], poi, bomb.own[i], e, -x * drift, -y * drift);   // (覚醒の漂う毒霧: 星の奥へ漂う)
   if (n && !bomb.aim[i] && !bomb.seed[i] && (e.pulses || e.auger)) delveBoom(c, e, x, y, bomb.dmg[i], bomb.rad[i], bomb.tier[i], now);   // 連続発破・ドリル爆弾 (game/delve-bot.js)
   if (n) awkBoom(i, c, e, x, y, now);   // 覚醒: 破片・余震・大地割り / 胞子増殖・キノコの森 / 果汁・二度はじけ・黄金の実 (game/awake.js)

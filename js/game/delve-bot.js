@@ -27,6 +27,7 @@ const BLAST_MAX = 48;         // 続いている発破の数
 const BLAST_GAP = 0.22;       // 発破の間かく (秒)
 const AUGER_MAX = 32;         // 掘り進んでいるドリル爆弾の数
 const AUGER_SPLIT_T = 0.35;   // 分岐: 掘り進む時間のこの割合を過ぎて 1 つ掘り抜いたら分かれる (硬い所で半分まで届かなくても)
+const AUGER_SIDE = 1.45;      // 分岐: 穴に抜けて分かれるときの開き (ラジアン。まわりの壁へ向かう)
 const AUGER_AIR = 8;          // 先端がブロックの無い所をこの回数進んだら、そこではじける (穴の中を飛び続けない)
 const delveBot = { volleys: 0, shells: 0, lobs: 0, snipes: 0, minis: 0, rings: 0, cracked: 0, taps: 0, bigRings: 0, pulses: 0, chains: 0, mines: 0, bored: 0, splits: 0, augers: 0, bigBooms: 0 };   // 点検用
 
@@ -108,15 +109,19 @@ function turretStep(b, c, e, o, live, dt, now){
     const k = Math.min(cnt, near);
     for (let q = 0; q < k; q++) turretShell(c, e, b.x, b.y, turCand[q], dmg, now);
     delveBot.volleys++;
-    if (A){   // 曲射: いちばん近い的の奥 (むき出しでないブロック) へ落とす
+    if (A){   // 曲射: いちばん近い的の奥 (むき出しでないブロック) へ落とす。奥がむき出しばかり (穴だらけの所) なら、的の奥のいちばん近いブロックへ
       const i = turCand[0], cx = g2w(i % D) + BS / 2, cy = g2w((i / D) | 0) + BS / 2, dx = cx - b.x, dy = cy - b.y, l = Math.hypot(dx, dy) || 1;
+      let lx = 0, ly = 0, got = 0;
       for (let s = 1; s <= A.depth; s++){
-        const x = cx + dx / l * BS * s, y = cy + dy / l * BS * s, gx = w2g(x), gy = w2g(y);
-        if (!blockAlive(gx, gy) || LIGHT[gy * D + gx] === 1) continue;
-        awkBlast(c, e, x, y, A.r, awkDmg(dmg, A.mul), now, AWK_FX.blast, 300);
-        turretTraceAdd(b.x, b.y, x, y, now);
+        const x = cx + dx / l * BS * s, y = cy + dy / l * BS * s, gx = w2g(x), gy = w2g(y), j = gy * D + gx;
+        if (!blockAlive(gx, gy) || j === i) continue;
+        if (!got || LIGHT[j] !== 1){ lx = x; ly = y; got = 1; }
+        if (LIGHT[j] !== 1){ got = 2; break; }
+      }
+      if (got){
+        awkBlast(c, e, lx, ly, A.r, awkDmg(dmg, A.mul), now, AWK_FX.blast, 300);
+        turretTraceAdd(b.x, b.y, lx, ly, now);
         delveBot.lobs++; awkCount(e, 1);
-        break;
       }
     }
     if (C) for (let m = 0; m < minis; m++){   // 砲台増設: 両わきの小さな砲台も撃つ (次に近い的)
@@ -172,7 +177,7 @@ function bellRing(b, c, e, now){
   delveBot.rings++; delveBot.cracked += got;
   b.ring = now; b.ringK = R / BS;
   sfxAt("charged", b.x, b.y, (c.id ? 0.12 : 0.22) * (big ? 1.6 : 1), big ? 0.5 : 0.85);
-  if (big){ delveBot.bigRings++; awkCount(e, 3); awkFxAdd(AWK_FX.toll, b.x, b.y, R, now, 700); }
+  if (big){ delveBot.bigRings++; awkCount(e, 3); awkFxAdd(AWK_FX.toll, b.x, b.y, R, now, 700, e); }
   if (A){ awkZoneAdd(c, e, b.x, b.y, R * A.rk, A.sec, A.hz, awkDmg(dmg0, A.mul), AWK_FX.toll, 0, 0, 0); awkCount(e, 1); }   // 余韻
   if (B){   // 鈴なり
     const d = awkDmg(dmg0, B.mul), a0 = Math.random() * 6.283;
@@ -211,7 +216,7 @@ function augerAdd(c, e, x, y, a, dmg, rad, left, tier, half){
 function delveBoom(c, e, x, y, dmg, rad, t, now){
   if (c.docked()) return;
   if (e.pulses){
-    const A = t >= 1 ? e.awk[0] : null, C = t >= 3 ? e.awk[2] : null;
+    const A = t >= 1 ? awkNow(e, 1) : null, C = t >= 3 ? awkNow(e, 3) : null;
     blastAdd(c, e, x, y, rad, dmg, weaponStat(e, "pulses"), BLAST_GAP * (A ? A.k : 1), 0);
     if (A) awkCount(e, 1);
     if (C){   // 地雷原
@@ -233,7 +238,7 @@ function blastStep(dt, now){
     hitOwn = B.own[k];
     if (cutCircle(x, y, B.r[k], live, B.dmg[k], now, awkHitO, x, y, e) && live) c.work();
     hitOwn = 0;
-    awkFxAdd(AWK_FX.blast, x, y, B.r[k], now, 380);
+    awkFxAdd(AWK_FX.blast, x, y, B.r[k], now, 380, e);
     sfxAt("bomb/boom", x, y, c.id ? 0.25 : 0.45, 1.15 + Math.random() * 0.2);
     if (!state.fxLow && Math.random() < 0.5) spawnSparks(x, y, awkHitO.contactMat, now, Math.random() * 6.283);
     delveBot.pulses++;
@@ -249,13 +254,13 @@ function blastStep(dt, now){
 }
 // ドリル爆弾の行き着いた所 (はじける)
 function augerEnd(k, now){
-  const G = auger, c = SHIPS[G.own[k]], e = EQUIPS[AWK_KEYS[G.eq[k]]], x = G.x[k], y = G.y[k], C = G.tier[k] >= 3 ? e.awk[2] : null, live = c.live() ? 1 : 0;
+  const G = auger, c = SHIPS[G.own[k]], e = EQUIPS[AWK_KEYS[G.eq[k]]], x = G.x[k], y = G.y[k], C = G.tier[k] >= 3 ? awkNow(e, 3) : null, live = c.live() ? 1 : 0;
   G.live[k] = 0; G.n--;
   const r = G.rad[k] * (C ? C.rk : 1), d = C ? awkDmg(G.dmg[k], C.mul) : G.dmg[k];
   hitOwn = G.own[k];
   if (cutCircle(x, y, r, live, d, now, awkHitO, x, y, e) && live) c.work();
   hitOwn = 0;
-  awkFxAdd(AWK_FX.blast, x, y, r, now, C ? 620 : 420);
+  awkFxAdd(AWK_FX.blast, x, y, r, now, C ? 620 : 420, e);
   sfxAt("bomb/boom", x, y, c.id ? 0.4 : 0.75, C ? 0.8 : 1);
   if (!c.id) hitPunch(x, y, C ? 0.3 : 0.15);
   delveBot.augers++;
@@ -275,7 +280,11 @@ function augerStep(dt, now){
     const ca = Math.cos(G.a[k]), sa = Math.sin(G.a[k]), hx = G.x[k] + ca * 6, hy = G.y[k] + sa * 6, gx = w2g(hx), gy = w2g(hy);
     if (!blockAlive(gx, gy)){   // 先端にブロックが無い: 進む
       G.x[k] += ca * BS * 0.5; G.y[k] += sa * BS * 0.5;
-      if (++G.air[k] >= AUGER_AIR) augerEnd(k, now);
+      if (++G.air[k] >= AUGER_AIR){
+        // 分岐: まだ分かれていなければ、穴に抜けたところで左右の壁へ分かれて掘り続ける (掘った穴の中を落ちてきたときも働くように)
+        const B = G.tier[k] >= 2 && !G.half[k] ? awkNow(e, 2) : null;
+        if (B && c.live()) augerSplit(c, e, k, B, AUGER_SIDE); else augerEnd(k, now);
+      }
       continue;
     }
     G.air[k] = 0;
@@ -289,20 +298,25 @@ function augerStep(dt, now){
     // 1 つ掘り抜いた
     delveBot.bored++;
     G.left[k]--;
-    const A = G.tier[k] >= 1 ? e.awk[0] : null, B = G.tier[k] >= 2 ? e.awk[1] : null;
+    const A = G.tier[k] >= 1 ? awkNow(e, 1) : null, B = G.tier[k] >= 2 ? awkNow(e, 2) : null;
     if (A){   // 削りかす
       const up = awkUp(hx, hy), d = awkDmg(G.dmg[k], A.mul);
-      for (let q = 0; q < A.n; q++) awkShotAdd(c, e, hx, hy, up + (Math.random() - 0.5) * 1.4, A.speed, A.range, A.r, d, 1, AWK_FX.rock, true, AWK_END.blast, A.endR, d, -1);
+      // (覚醒ごとに数が増える。扇に広げて、穴のまわりの壁へ飛ばす: 先端の前に落ちると、掘っている穴を自分で空けてしまう)
+      for (let q = 0; q < A.n; q++) awkShotAdd(c, e, G.x[k] - ca * 4, G.y[k] - sa * 4, up + (A.n > 1 ? (q / (A.n - 1) - 0.5) * 2.2 : 0) + (Math.random() - 0.5) * 0.4, A.speed, A.range, A.r, d, 1, AWK_FX.rock, true, AWK_END.blast, A.endR, d, -1);
       awkCount(e, 1);
     }
     if (G.left[k] <= 0){ augerEnd(k, now); continue; }
-    if (B && !G.half[k] && (G.left[k] <= Math.floor(weaponStat(e, "bore") / 2) || G.t[k] >= e.augerSec * AUGER_SPLIT_T)){   // 分岐: 半分掘ったか、時間の途中で左右へ分かれる (いまのものが片方になる)
-      G.half[k] = 1;
-      augerAdd(c, e, G.x[k], G.y[k], G.a[k] - B.ang, G.dmg[k], G.rad[k], G.left[k], G.tier[k], 1);
-      G.a[k] += B.ang;
-      delveBot.splits++; awkCount(e, 2);
-    }
+    if (B && !G.half[k] && (G.left[k] <= Math.floor(weaponStat(e, "bore") / 2) || G.t[k] >= e.augerSec * AUGER_SPLIT_T)) augerSplit(c, e, k, B, B.ang);   // 分岐: 半分掘ったか、時間の途中で左右へ分かれる
   }
+}
+// 分岐 (覚醒 6): 左右へ分かれる (いまのものが片方になる)。覚醒ごとに、分かれたドリルが長く掘る (bk)
+function augerSplit(c, e, k, B, ang){
+  const G = auger;
+  G.half[k] = 1; G.air[k] = 0;
+  G.left[k] = Math.max(G.left[k], Math.round(G.left[k] * B.bk));
+  augerAdd(c, e, G.x[k], G.y[k], G.a[k] - ang, G.dmg[k], G.rad[k], G.left[k], G.tier[k], 1);
+  G.a[k] += ang;
+  delveBot.splits++; awkCount(e, 2);
 }
 // 毎フレーム (game/delve.js の updateDelve から)
 function delveBotStep(dt, now){ blastStep(dt, now); augerStep(dt, now); }
