@@ -165,29 +165,41 @@
     <div id="upFx" class="ufx" aria-hidden="true"></div>
   </div>
 
-  <!-- ================= 装備モーダル (ui/equip-modal.js。開いている間はゲームが止まる) ================= -->
+  <!-- ================= 装備モーダル (ui/equip-modal.js。開いている間はゲームが止まる) =================
+       左 = 艦隊 (自機とサブ機。サブ機を持っているときだけ) / まんなか = 機体 (受け口) / 右 = 詳細 (選んだ受け口の装備と宝石のソケット) /
+       下 = 倉庫 (選んだ受け口に付けられる装備・宝石)。選ぶ → 候補が光る → 押す (か引いて落とす) と付く -->
   <div id="equipOverlay" hidden>
     <div class="eqm plate" role="dialog" aria-modal="true" aria-labelledby="eqmTitle">
       <header class="eqm-head">
+        <span class="eqm-hico" id="eqmIco"></span>
         <h3 id="eqmTitle">装備</h3>
-        <div class="eqm-who" id="eqmWho" role="tablist" aria-label="付ける機体" hidden></div>
-        <button id="eqmSkill" class="eqm-skill" hidden></button>
+        <div class="eqm-stat" id="eqmStat"></div>
         <span class="eqm-sp"></span>
         <button id="eqmUp" class="swap-btn"><span class="sw-ico" id="eqmUpIco"></span>強化</button>
         <button id="eqmClose" class="icon-btn" aria-label="閉じる">×</button>
       </header>
-      <div class="eqm-bay">
-        <div class="eqm-grid"></div>
-        <div class="eqm-ship-box"><div id="eqmBotBay" class="eqm-botbay"></div><div id="eqmShip"></div><div id="eqmSockets"></div></div>
+      <div class="eqm-main">
+        <nav class="eqm-fleet" id="eqmWho" role="tablist" aria-label="機体" hidden></nav>
+        <section class="eqm-stage">
+          <div class="eqm-bay" id="eqmBay">
+            <div class="eqm-grid"></div><div class="eqm-scan"></div>
+            <div class="eqm-ship-box"><div id="eqmBotBay" class="eqm-botbay"></div><div id="eqmShip"></div><div id="eqmSockets"></div></div>
+            <button id="eqmHull" class="eqm-hull"></button>
+          </div>
+        </section>
+        <aside class="eqm-insp" id="eqmInsp">
+          <div class="ei-head" id="eiHead"></div>
+          <div class="ei-body" id="eiBody"></div>
+          <div class="ei-gems" id="gemWrap"></div>
+          <div class="ei-note" id="gemNote" hidden></div>
+          <div class="ei-acts" id="eiActs"></div>
+        </aside>
       </div>
-      <div class="eqm-stat" id="eqmStat"></div>
-      <!-- 宝石 (ジェム) を挿す段 (ui/gem.js。持っている宝石が無い間は出さない) -->
-      <div class="gm-wrap" id="gemWrap" hidden>
-        <div class="gm-parts" id="gemParts"></div>
-        <div class="gm-shelf" id="gemShelf"></div>
-        <div class="gm-note" id="gemNote" hidden></div>
-      </div>
-      <div class="eqm-inv-wrap" id="eqmInvWrap">
+      <div class="eqm-store" id="eqmInvWrap">
+        <div class="es-bar">
+          <div class="es-tabs" id="eqmTabs" role="tablist" aria-label="倉庫"></div>
+          <div class="es-chips" id="eqmChips"></div>
+        </div>
         <div class="eqm-inv" id="eqmInv"></div>
       </div>
     </div>

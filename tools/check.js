@@ -228,7 +228,7 @@ function boot(){
     get player(){ return player; }, state, drill, get started(){ return started; }, get broken(){ return planetBroken; }, setBroken: n => { planetBroken = n; },
     PLANET_TOTAL, MATS, MAT_LIST, EQUIPS, SLOTS, SLOT_TYPES, BOT_SLOTS, bots, SVG_ASSETS, shipAtCrystal, SOIL_BANKS, HULL_EASE, svgBody, TEX_PIXEL, EQUIP_ART, texSheet, texStats, texWarm, texPump, texQueue, svgStats,
     blockAlive, w2g, g2w, BS, D, PLAYER_R, locationAt, drillStats, isPaused, setZoom: z => { zoom = z; }, updatePlayer, updateDrill, draw, perf,
-    equipItem, unequipSlot, setEquipModal, get equipOpen(){ return equipOpen; },
+    equipItem, unequipSlot, setEquipModal, eqmShowItem, eqmSetFocus, renderEquipModal, get equipOpen(){ return equipOpen; }, get eqmFocus(){ return eqmFocus; }, get eqmWho(){ return eqmWho; }, get eqmTab(){ return eqmTab; },
     HP, MAXHP, ORIG, NCELL, cellAlive, weaponDmg, weaponDps, weaponStat, weaponAwake, weaponMaxAwake, awakeText, AWAKE_EVERY, thunder, bombsClear, canCraft, updateBlade, updateBot, blade, bot, updateBomb, bomb, BOMB_MAX,
     SFX, MAT_SFX, sfxBake, dspLoud, SND_LOUD, SND_SR, SND_MIX, MUSIC_SRC, snd, sndStats, bgm, gsnd, sfx, sndUnlock, sndPump, sndQueue, sndData,
     updateSound, volCurve, MUS_BPM,
@@ -267,7 +267,7 @@ function boot(){
     GOLEM_LV, GOLEM_TIERS, GOLEM_EVO_FRAG, GOLEM_AWK, GOLEM_DMG, GOLEM_SHOCK_PCT, GOLEM_SHOCK_HIT, GOLEM_SHOCK_MAX, golemTier, golemAwk, golemDmg, golemShockDmg, golemFunDmg, golemFunN,
     golemFuns, GOLEM_FUN_MAX, GOLEM_FUN_MS, GOLEM_FIST_MS, golemShockHit, golemEvoMeter, golemIconKey,
     GEM_ICONS, GEMS, GEM_KEYS, GEM_N, GEM_SOCKETS, GEM_AWAKE_AT, GEM_HULL_LV, GEM_HULL, GEM_JITTER, GEM_PART_NAME, GEM_PARTS, gemOf, gemsOfPart, gemInfo, gemHave, gemSocket, gemSlots, gemSlotNeed, gemFits, gemUsed, gemFree, gemOwnedKeys, gemPut, gemTake, gemFreeSlot, gemApply, gemLoad, GEM_STAR_MAX, gemStar, gemStarText,
-    gem, gemNeed, gemRoll, gemGot, gemClear, updateGem, gemShots, GEM_SHOT_MAX, gemFx, gemArcs, GEM_FX, GEM_FX_ART, gemWard, gemBombCount, gemAny: () => gemAnyOn, gemEvery: () => gemEveryK, gemMag: () => gemMagK, drawGem, gemSockRow, gemRender, gemOwnerList, gemUiReset, spawnGemDrop, DROP_GEM, dropIsGem, dropPct,
+    gem, gemNeed, gemRoll, gemGot, gemClear, updateGem, gemShots, GEM_SHOT_MAX, gemFx, gemArcs, GEM_FX, GEM_FX_ART, gemWard, gemBombCount, gemAny: () => gemAnyOn, gemEvery: () => gemEveryK, gemMag: () => gemMagK, drawGem, gemSockRow, gemRender, gemTargets, gemStoreHTML, gemUiReset, gemUseKey, gemTapSocket, spawnGemDrop, DROP_GEM, dropIsGem, dropPct,
     gemBorns, gemBornAdd, GEM_BORN_MAX, GEM_BORN_MS, drawGemBorn, gemGetCard, ggEl, renderMatsModal, get matsTab(){ return matsTab; },
     GATE_COST, GATE_NAMES, GATE_N, GATE_EX, GATE_EY, GATE_IN, GATE_OUT, gate, gateBuild, gateBuilt, gateOn, gateLocked, updateGates, gateWarp, drawGates, PLANET_BYTES };})()`,
     context, { filename: "bish-bundle.js" });
@@ -1048,38 +1048,57 @@ if (!QUICK){
   key("e", true); key("e", false);
   check(G.equipOpen && G.isPaused(), "E キーで装備モーダルが開き、ゲームが止まる");
   check((B.els.eqmShip._html || "").includes("<svg") && (B.els.eqmSockets._html || "").includes('data-slot="nose"'), "モーダルに機体と機首の受け口が出る");
-  // ドラッグで外す: 付いているドリルを掴んで、機体の外で離す
+  // 作り直した装備画面 (ユーザーの指示: 使いづらい → 選ぶ → 候補が光る → 押すと付く)。受け口を押すと選ぶだけ (外れない)
   const ptr = (type, x, extra) => B.fire(type === "pointerdown" ? "equipOverlay" : "window", type, Object.assign({ pointerId: 1, clientX: x, clientY: 0, preventDefault(){} }, extra));
   hitUnderPointer = null;
-  ptr("pointerdown", 0, { target: fakeEl(".socket.filled", { slot: "nose" }) });
+  check(G.eqmFocus === "nose" && (B.els.eiHead._h || "").includes("スターター・ドリル") && (B.els.eiActs._h || "").includes('data-act="off"') && (B.els.eiActs._h || "").includes('data-act="up"')
+    && (B.els.eqmSockets._html || "").includes("socket filled focus"), "開くと機首が選ばれ、詳細に付けている装備と [外す] [強化] が出る (選んでいる受け口は光る)");
+  // 引いて倉庫へ落とすと外れる / どこにも落とさなければ元のまま
+  ptr("pointerdown", 0, { target: fakeEl(".socket", { slot: "nose" }) });
   ptr("pointermove", 40); ptr("pointerup", 40);
-  check(G.state.equip.nose === "" && !G.drillStats(), "ドラッグで機体の外へ出すとドリルが外れる");
-  check((B.els.eqmInv._html || "").includes('data-key="drill_starter"'), "外したドリルは予備に入る");
+  check(G.state.equip.nose === "drill_starter", "付いている装備を引いても、どこにも落とさなければ元のまま");
+  ptr("pointerdown", 0, { target: fakeEl(".socket", { slot: "nose" }) });
+  hitUnderPointer = fakeEl(".eqm-store", {});
+  ptr("pointermove", 40);
+  check((B.els.eqmInvWrap._cls || "").includes(" over"), "引いている装備を倉庫に乗せると、倉庫が光る");
+  ptr("pointerup", 40); hitUnderPointer = null;
+  check(G.state.equip.nose === "" && !G.drillStats(), "付いている装備を倉庫へ引いて落とすと外れる");
+  check((B.els.eqmInv._html || "").includes('data-key="drill_starter"'), "外したドリルは倉庫に入る");
   B.step(2);   // ドリル無しで描いても壊れない
-  // ドラッグで付ける: 予備のドリルを掴んで、機首の受け口で離す
-  ptr("pointerdown", 0, { target: fakeEl(".inv-item", { key: "drill_starter" }) });
+  // 引いて付ける: 倉庫のドリルを掴んで、機首の受け口で離す
+  ptr("pointerdown", 0, { target: fakeEl(".eqi", { key: "drill_starter" }) });
   hitUnderPointer = fakeEl(".socket", { slot: "nose" });
   ptr("pointermove", 40);
-  check((B.els.eqmStat._html || "").includes("掘る力"), "受け口の上では、付けたときの掘る力が見える");
+  check((B.els.eqmStat._html || "").includes("掘る力") && (B.els.eqmStat._html || "").includes("▲") && (B.els.eqmSockets._html || "").includes(" over"),
+    "受け口の上では、付けたときの掘る力と差 (▲) が見え、受け口が光る");
   ptr("pointerup", 40);
   hitUnderPointer = null;
-  check(G.state.equip.nose === "drill_starter" && !!G.drillStats(), "ドラッグで機首の受け口に落とすと付く");
-  // タップで付ける
-  G.unequipSlot("nose");
-  ptr("pointerdown", 0, { target: fakeEl(".inv-item", { key: "drill_starter" }) }); ptr("pointerup", 0);
-  check(G.state.equip.nose === "drill_starter", "予備の装備はタップでも付く");
-  // 付いている装備をタップすると外れる / 空きの受け口をタップすると、付けられる予備が1つならそれが付く
-  ptr("pointerdown", 0, { target: fakeEl(".socket.filled", { slot: "nose" }) }); ptr("pointerup", 0);
-  check(G.state.equip.nose === "" && (B.els.eqmInv._html || "").includes('data-key="drill_starter"'), "付いている装備をタップすると外れて予備に入る");
+  check(G.state.equip.nose === "drill_starter" && !!G.drillStats(), "引いて機首の受け口に落とすと付く");
+  // 受け口を押すと選ぶ (外れない)。空きの受け口なら、付けられる装備の数が出る
   ptr("pointerdown", 0, { target: fakeEl(".socket", { slot: "nose" }) }); ptr("pointerup", 0);
-  check(G.state.equip.nose === "drill_starter", "空きの受け口をタップすると、付けられる予備 (1つ) が付く");
+  check(G.state.equip.nose === "drill_starter" && G.eqmFocus === "nose", "付いている装備の受け口を押しても外れない (選ぶだけ)");
+  ptr("pointerdown", 0, { target: fakeEl(".socket", { slot: "bomb" }) }); ptr("pointerup", 0);
+  check(G.eqmFocus === "bomb" && (B.els.eiBody._h || "").includes("ei-empty") && /class="es-chip on[^"]*" data-chip="bomb"/.test(B.els.eqmChips._h || ""),
+    "空きの受け口を押すと選ばれ、倉庫がその種類に絞られる");
+  // [外す] で外れ、倉庫の装備を押すと選んでいる受け口に付く
+  G.eqmSetFocus("nose"); G.renderEquipModal();
+  B.fire("eqmInsp", "click", { target: fakeEl("[data-act]", { act: "off" }) });
+  check(G.state.equip.nose === "" && (B.els.eiBody._h || "").includes("付けられる装備"), "詳細の [外す] で外れ、空きの受け口になる");
+  ptr("pointerdown", 0, { target: fakeEl(".eqi", { key: "drill_starter" }) }); ptr("pointerup", 0);
+  check(G.state.equip.nose === "drill_starter" && G.eqmFocus === "nose", "倉庫の装備を押すと、選んでいる受け口に付く");
+  // 機体の胴・機体の札を押すと「機体」(耐久の上限・積載量)
+  ptr("pointerdown", 0, { target: fakeEl(".hullhit", {}) }); ptr("pointerup", 0);
+  check(G.eqmFocus === G.GEM_HULL && (B.els.eiBody._h || "").includes("耐久の上限") && (B.els.eiBody._h || "").includes("積載量"), "機体の胴を押すと「機体」を選び、耐久の上限と積載量が出る");
+  G.eqmSetFocus("nose"); G.renderEquipModal();
   { const sk = B.els.eqmSockets._html || "", inv = B.els.eqmInv._html || "";
     check((sk.match(/data-slot="wing"/g) || []).length === 2 && G.BOT_SLOTS.every(s => sk.includes(`data-slot="${s}"`)) && sk.includes("<path") && (B.els.eqmBotBay._html || "").includes("/3"),
       "受け口は付く所の形: サブウェポンは左右の翼に2つ・ボットは格納庫に 3 つ (ボット n/3)");
     check(G.SLOTS.bomb.x < -12 && Math.abs(G.SLOTS.bomb.y) < 1, `ボムの台は機体の後ろ、2つのエンジンの間 (x ${G.SLOTS.bomb.x})`);
-    check(/class="inv-item locked/.test(inv) && !/class="inv-item locked[^"]*" data-key/.test(inv), "まだ作っていない装備は予備の欄に薄く並ぶ (ドラッグできない)");
+    G.eqmSetFocus("nose"); B.fire("eqmChips", "click", { target: fakeEl("[data-chip]", { chip: "all" }) });
+    const all = B.els.eqmInv._html || "";
+    check(/class="eqi locked/.test(all) && !/class="eqi locked[^"]*" data-key/.test(all), "まだ作っていない装備は倉庫に薄く並ぶ (引けない)");
     B.fire("eqmInv", "click", { target: fakeEl("[data-lock]", { lock: "gun_water" }) });
-    check(inv.includes('data-lock="gun_water"') && !G.equipOpen && G.state.tab === "gun_water" && (B.els.tabBody._html || "").includes("水鉄砲") && B.els.udBuyText._text === "制作",
+    check(all.includes('data-lock="gun_water"') && !G.equipOpen && G.state.tab === "gun_water" && (B.els.tabBody._html || "").includes("水鉄砲") && B.els.udBuyText._text === "制作",
       "まだ作っていない装備を押すと、強化の画面でその装備が開く");
     G.setEquipModal(true); }
   // 装備モーダルの見た目のきまり (スマホで機体の枠が押しつぶされて切れたことがある)
@@ -2903,7 +2922,7 @@ if (!QUICK){
     const goBase = () => { p.x = G.BASE_X; p.y = G.BASE_Y; B.step(15); };
     const leaveBase = () => { p.x = G.BASE_X + G.BASE_HALF_W + 300; p.y = G.BASE_Y; B.step(15); };
     const clearSock = o => { for (let n = 0; n < G.GEM_SOCKETS; n++) G.gemTake(o, n); };
-    const ptr = (type, x, extra) => B.fire(type === "pointerdown" ? "gemWrap" : "window", type, Object.assign({ pointerId: 7, clientX: x, clientY: 0, preventDefault(){} }, extra));
+    const ptr = (type, x, extra) => B.fire(type === "pointerdown" ? "equipOverlay" : "window", type, Object.assign({ pointerId: 7, clientX: x, clientY: 0, preventDefault(){} }, extra));
     G.dropsClear();
 
     // a. 出方: 運によらず、その素材を every 個ほど掘るごとに必ず 1 つ (出るタイミングだけ ±GEM_JITTER でばらす)
@@ -2968,50 +2987,89 @@ if (!QUICK){
         "宝石は装備そのものに挿すので、付け替えても一緒に動く。外すと持ち物に戻る");
     }
 
-    // d. 装備画面の宝石の段 (ui/gem.js): 持っていない間は出さない・ドラッグとタップで挿す / 外す
+    // d. 装備画面の宝石 (ui/gem.js): 持っていない間は出さない・選んでいる装備のソケット 3 つ・倉庫の「宝石」のタブ・ドラッグとタップで挿す / 外す / 移す
     {
       const k = "blade_leaf";
       S.gems = {}; S.socket = {}; G.gemLoad();
-      G.setEquipModal(true, "main");
-      const off = B.els.gemWrap.hidden;
+      G.setEquipModal(true, "main", "wing");
+      const off = B.els.gemWrap.hidden && !(B.els.eqmTabs._h || "").includes('data-tab="gem"');
       S.gems.leaves = 1; S.gems.clay = 1;
       G.renderEquipModal();
-      const parts = B.els.gemParts._html || "", shelf = B.els.gemShelf._html || "";
-      check(off && !B.els.gemWrap.hidden && parts.includes(`data-own="${k}"`) && parts.includes(`data-own="${H}"`) && parts.includes('#s_ui_socket"')
-        && shelf.includes('data-gkey="leaves"') && shelf.includes('data-gkey="clay"') && G.gemOwnerList().includes(H),
-        "装備画面の宝石の段: 持っていない間は出ない。持つと 挿す所 (装備と機体) と持っている宝石が並ぶ");
-      // タップ: 宝石 → 挿せる所が 1 つならそこへ / 挿してある点 → 外す
-      ptr("pointerdown", 0, { target: fakeEl(".gm-item", { gkey: "leaves" }) }); ptr("pointerup", 0);
-      const tapIn = G.gemSocket(k)[0] === "leaves";
-      ptr("pointerdown", 0, { target: fakeEl(".gm-dot", { own: k, n: "0" }) }); ptr("pointerup", 0);
+      const socks = B.els.gemWrap._h || "";
+      check(off && !B.els.gemWrap.hidden && socks.includes(`data-own="${k}"`) && socks.includes('#s_ui_socket"') && (B.els.eqmTabs._h || "").includes('data-tab="gem"')
+        && G.gemTargets().includes(k) && G.gemTargets().includes(H),
+        "装備画面の宝石: 持っていない間は出ない。持つと 選んでいる装備のソケット 3 つと、倉庫に「宝石」のタブが出る");
+      B.fire("eqmTabs", "click", { target: fakeEl("[data-tab]", { tab: "gem" }) });
+      const shelf = B.els.eqmInv._html || "";
+      B.fire("eqmChips", "click", { target: fakeEl("[data-chip]", { chip: "all" }) });
+      const shelfAll = B.els.eqmInv._html || "";
+      check(G.eqmTab === "gem" && shelf.includes('data-gkey="leaves"') && !shelf.includes('data-gkey="clay"') && /class="gmi p-wing fit[^"]*" data-gkey="leaves"/.test(shelf)
+        && shelfAll.includes('data-gkey="clay"') && !/class="gmi p-hull fit/.test(shelfAll),
+        "倉庫の宝石のタブ: 選んでいる受け口の部位の宝石が光って並ぶ (「全部」でほかの部位も。合わないものは光らない)");
+      // タップ: 宝石 → 選んでいる装備の空きへ / 挿してあるソケット → 外す
+      ptr("pointerdown", 0, { target: fakeEl(".gmi", { gkey: "leaves" }) }); ptr("pointerup", 0);
+      const tapIn = G.gemSocket(k)[0] === "leaves" && (B.els.gemNote._html || "").includes(G.GEMS.leaves.name);
+      ptr("pointerdown", 0, { target: fakeEl(".gs", { own: k, n: "0" }) }); ptr("pointerup", 0);
       const tapOut = !G.gemSocket(k)[0] && G.gemFree("leaves") === 1;
-      check(tapIn && tapOut, "タップで挿す (挿せる所が 1 つならそこへ) ・ 挿してある点をタップで外す");
-      // ドラッグ: 宝石 → 点 で挿す / 点 → 持っている宝石の段 で外す
-      ptr("pointerdown", 0, { target: fakeEl(".gm-item", { gkey: "leaves" }) });
-      hitUnderPointer = fakeEl(".gm-dot.fit", { own: k, n: "1" });
-      ptr("pointermove", 40); ptr("pointerup", 40);
+      check(tapIn && tapOut, "タップで挿す (選んでいる装備の空きへ・札に効果) ・ 挿してあるソケットをタップで外す");
+      // 合わない装備を選んでいても、見ている機体の合う装備の空きへ挿して、その装備を選ぶ
+      G.eqmSetFocus("nose"); G.renderEquipModal();
+      ptr("pointerdown", 0, { target: fakeEl(".gmi", { gkey: "leaves" }) }); ptr("pointerup", 0);
+      check(G.gemSocket(k)[0] === "leaves" && G.eqmFocus === "wing", "選んでいる装備に合わない宝石を押すと、見ている機体の合う装備へ挿し、その装備を選ぶ");
+      G.gemTake(k, 0);
+      // 空きのソケットを押すと、倉庫が宝石になって合う宝石が光る (次に押した宝石がそこへ)
+      G.eqmSetFocus("wing"); B.fire("eqmTabs", "click", { target: fakeEl("[data-tab]", { tab: "eq" }) });
+      ptr("pointerdown", 0, { target: fakeEl(".gs", { own: k, n: "1" }) }); ptr("pointerup", 0);
+      const lit = G.eqmTab === "gem" && /class="gmi p-wing fit pick/.test(B.els.eqmInv._html || "") && (B.els.gemWrap._h || "").includes(" sel");
+      ptr("pointerdown", 0, { target: fakeEl(".gmi", { gkey: "leaves" }) }); ptr("pointerup", 0);
+      check(lit && G.gemSocket(k)[1] === "leaves", "空きのソケットを押すと倉庫が宝石になって合う宝石が光り、押した宝石がそのソケットへ入る");
+      G.gemTake(k, 1);
+      // ドラッグ: 宝石 → ソケット で挿す / ソケット → 倉庫 で外す / 宝石 → 機体の受け口 (その装備の空き)
+      ptr("pointerdown", 0, { target: fakeEl(".gmi", { gkey: "leaves" }) });
+      hitUnderPointer = fakeEl(".gs", { own: k, n: "1" });
+      ptr("pointermove", 40);
+      const overLit = (B.els.gemWrap._h || "").includes(" over");
+      ptr("pointerup", 40);
       const dragIn = G.gemSocket(k)[1] === "leaves";
-      ptr("pointerdown", 0, { target: fakeEl(".gm-dot", { own: k, n: "1" }) });
-      hitUnderPointer = fakeEl(".gm-shelf", {});
+      ptr("pointerdown", 0, { target: fakeEl(".gs", { own: k, n: "1" }) });
+      hitUnderPointer = fakeEl(".eqm-store", {});
+      ptr("pointermove", 40); ptr("pointerup", 40);
+      const dragOut = !G.gemSocket(k)[1] && G.gemFree("leaves") === 1;
+      ptr("pointerdown", 0, { target: fakeEl(".gmi", { gkey: "leaves" }) });
+      hitUnderPointer = fakeEl(".socket", { slot: "wing" });
       ptr("pointermove", 40); ptr("pointerup", 40);
       hitUnderPointer = null;
-      check(dragIn && !G.gemSocket(k)[1] && G.gemFree("leaves") === 1, "ドラッグで点に落として挿す ・ 点から宝石の段へ出して外す");
+      check(overLit && dragIn && dragOut && G.gemSocket(k)[0] === "leaves", "ドラッグでソケットに落として挿す (乗せると光る) ・ 倉庫へ出して外す ・ 機体の受け口に落とすとその装備の空きへ");
+      // ほかの装備に挿してある宝石を押すと、ここへ移す (余りが無くても)
+      G.gemTake(k, 0);
+      const moved = (() => { S.socket.gun_sand = ["leaves", "", ""]; G.gemApply(); return G.gemFree("leaves") === 0; })();
+      G.eqmSetFocus("wing"); G.renderEquipModal();
+      ptr("pointerdown", 0, { target: fakeEl(".gmi", { gkey: "leaves" }) }); ptr("pointerup", 0);
+      check(moved && G.gemSocket(k)[0] === "leaves" && !(G.gemSocket("gun_sand") || [])[0], "ほかの装備に挿してある宝石を押すと、外してここへ移す (宝石が迷子にならない)");
+      delete S.socket.gun_sand; G.gemApply(); G.gemTake(k, 0);
+      // 機体 (船体) の宝石は、機体の胴を押して選ぶ
+      ptr("pointerdown", 0, { target: fakeEl(".hullhit", {}) }); ptr("pointerup", 0);
+      check(G.eqmFocus === H && (B.els.gemWrap._h || "").includes(`data-own="${H}"`) && G.eqmTab === "gem", "機体の胴を押すと、機体の宝石のソケットと宝石のタブになる");
       // まだ開いていないソケットには挿せない (札に開く条件)
+      G.eqmSetFocus("wing");
       S.wlv[k] = 1; G.gemApply(); G.renderEquipModal();
-      ptr("pointerdown", 0, { target: fakeEl(".gm-dot", { own: k, n: "0" }) }); ptr("pointerup", 0);
+      ptr("pointerdown", 0, { target: fakeEl(".gs", { own: k, n: "0" }) }); ptr("pointerup", 0);
       const note = B.els.gemNote._html || "";
-      check(!G.gemSocket(k)[0] && note.includes(G.gemSlotNeed(k, 0)) && (B.els.gemParts._html || "").includes("#s_ui_socket_lock"),
+      check(!G.gemSocket(k)[0] && note.includes(G.gemSlotNeed(k, 0)) && (B.els.gemWrap._h || "").includes("#s_ui_socket_lock"),
         "まだ開いていないソケットには挿せず、開く条件が札に出る");
       S.wlv[k] = G.weaponMaxLv(G.EQUIPS[k]); G.gemApply();
       G.setEquipModal(false);
-      // 強化の画面の詳細にも同じ点の段 (押すと装備画面へ)
+      // 強化の画面の詳細にも同じ点の段 (押すと装備画面のその装備へ)
       const row = G.gemSockRow(k, true);
       check(row.includes("data-gown=") && row.includes("#s_ui_socket") && !G.gemSockRow(k, false), "強化の詳細にも宝石の点の段が出る (まだ持っていないものには出さない)");
+      B.fire("tabBody", "click", { target: fakeEl("[data-gown]", { gown: k }) });
+      check(G.equipOpen && G.eqmFocus === "wing" && G.eqmTab === "gem", "強化の詳細の宝石の点を押すと、装備画面でその装備が選ばれ、宝石のタブが開く");
+      G.setEquipModal(false);
     }
 
-    // e. 効果: 29 種とも、挿した部位でそれぞれの効果が出る (ソケットは 3 つなので、何回かに分けて挿す)
+    // e. 効果: 29 種とも、挿した部位でそれぞれの絵のある攻撃が出る (ソケットは 3 つなので、何回かに分けて挿す)
     {
-      const PASSIVE = ["iron", "clay", "wood", "mud", "core", "iris"];   // 数字で効く宝石 (機体)
+      const PASSIVE = ["iron", "clay", "wood", "mud", "core", "iris"];   // 攻撃のほかに、数字でも効く宝石 (機体)
       const want = { nose: "drill_starter", wing: "blade_leaf", bot: "bot_cloud", bomb: "bomb_soil" };
       S.gems = {}; S.socket = {}; S.gemDig = {};
       for (const q of G.GEM_KEYS) S.gems[q] = 1;
@@ -3042,7 +3100,7 @@ if (!QUICK){
       };
       for (let r = 0; r < rounds; r++) round(Object.values(byPart).flatMap(L => L.slice(r * G.GEM_SOCKETS, (r + 1) * G.GEM_SOCKETS)));
       // 運で出る宝石 (氷結晶 = 当たるたびに 10% …) は、12 秒で 1 度も出ないことがある: 出なかったものだけ、もう 1 回試す
-      const late = G.GEM_KEYS.filter(q => !PASSIVE.includes(q) && q !== "ruin" && !G.gem.fired[G.GEMS[q].i]);
+      const late = G.GEM_KEYS.filter(q => !G.gem.fired[G.GEMS[q].i]);
       if (late.length) round(late);
       const ms = performance.now() - t0;
       /* 機体の宝石: 体当たりはブロックに触れている間・噴射の火は高速移動している間に効く。
@@ -3069,9 +3127,9 @@ if (!QUICK){
         check(ram > 0 && flame > 0 && G.broken > br0,
           `機体の宝石: 地中のブロックに囲まれていると、体当たりで ${ram} 回・高速移動の噴射の火で ${flame} 回 削る (壊した ${G.broken - br0} 個・動いた ${Math.hypot(p.x - x0, p.y - y0).toFixed(0)})`);
       }
-      const dead = G.GEM_KEYS.filter(q => !PASSIVE.includes(q) && q !== "ruin" && !G.gem.fired[G.GEMS[q].i]);
+      const dead = G.GEM_KEYS.filter(q => !G.gem.fired[G.GEMS[q].i]);
       check(!dead.length, dead.length ? `効果が出なかった宝石: ${dead.map(q => G.GEMS[q].name).join("・")}`
-        : `挿した ${G.GEM_KEYS.length - PASSIVE.length - 1} 種の宝石の効果がどれも出る (${rounds} 回に分けて ${(rounds * 12)} 秒・当てた ${G.gem.hits.toLocaleString()} 回・${(ms / (rounds * 720)).toFixed(3)}ms / フレーム)`);
+        : `挿した ${G.GEM_KEYS.length} 種の宝石の攻撃がどれも出る (${rounds} 回に分けて ${(rounds * 12)} 秒・当てた ${G.gem.hits.toLocaleString()} 回・弾 ${G.gem.shots.toLocaleString()}・残るもの ${G.gem.zones}・魔法陣 ${G.gem.casts}・${(ms / (rounds * 720)).toFixed(3)}ms / フレーム)`);
       // 古代晶: 1 回の出撃に 1 度だけ、耐久が尽きても救難にならずに耐える
       clearSock(H); G.gemPut("ruin", H, 0);
       goBase();              // (入港すると古代の守りがまた使える)
@@ -3272,9 +3330,24 @@ if (!QUICK){
       "サブ機にドリルを付けると、自機からは外れる (予備にも出ない)");
     G.equipItem("drill_starter");
     check(S.equip.nose === "drill_starter" && Sb.equip.nose === "", "自機に付け直すと、サブ機からは外れる");
-    // 装備モーダル: 自機 | サブ1 の切り替え
+    // 装備画面: 自機 | サブ1 の切り替え
+    const ptr2 = (type, x, extra) => B.fire(type === "pointerdown" ? "equipOverlay" : "window", type, Object.assign({ pointerId: 1, clientX: x, clientY: 0, preventDefault(){} }, extra));
     G.setEquipModal(true, 0);
-    check(!B.els.eqmWho.hidden && (B.els.eqmWho._h || "").includes('class="eqw on" data-who="0"') && (B.els.eqmShip._html || "").includes("#c79bff"), "装備モーダルでサブ機に切り替えられる (サブ機の絵)");
+    check(!B.els.eqmWho.hidden && (B.els.eqmWho._h || "").includes('class="eqf on sub" data-who="0"') && (B.els.eqmShip._html || "").includes("#c79bff"), "装備画面の艦隊のカードでサブ機に切り替えられる (サブ機の絵)");
+    // 艦隊のカードへ装備を引いて落とすと、その機体に付く (サブ機を見ながら自機へ・自機のドリルをサブ機へ)
+    G.setEquipModal(true, "main");
+    ptr2("pointerdown", 0, { target: fakeEl(".socket", { slot: "nose" }) });
+    hitUnderPointer = fakeEl(".eqf", { who: "0" });
+    ptr2("pointermove", 40);
+    const dropLit = (B.els.eqmWho._h || "").includes('class="eqf sub can drop" data-who="0"');
+    ptr2("pointerup", 40); hitUnderPointer = null;
+    check(dropLit && Sb.equip.nose === "drill_starter" && S.equip.nose === "", "自機の装備を艦隊のサブ機のカードへ引いて落とすと、サブ機に付く (カードが光る)");
+    B.fire("eqmWho", "click", { target: fakeEl("[data-who]", { who: "0" }) });
+    check(G.eqmWho === "0" && (B.els.eiHead._h || "").includes("スターター・ドリル"), "艦隊のカードを押すと、その機体を見る");
+    B.fire("eqmWho", "click", { target: fakeEl("[data-who]", { who: "main" }) });
+    ptr2("pointerdown", 0, { target: fakeEl(".eqi", { key: "drill_starter" }) }); ptr2("pointerup", 0);
+    check(S.equip.nose === "drill_starter" && Sb.equip.nose === "" && (B.els.eqmInv._html || "").includes('data-key="drill_starter"') === false,
+      "ほかの機体に付いている装備も倉庫に札つきで並び、押すとここへ移る");
     G.setEquipModal(false);
 
     /* AI を動かす (描画は飛ばして、ゲームの処理だけを 1/30 秒ずつ)。自機は基地にいる */
@@ -3487,15 +3560,15 @@ if (!QUICK){
       }
       B.fire("skmClose", "click", {});   // (キーで閉じると、この起こしたゲームで音が使えるようになり、BGM の点検の数がずれる)
       check(!G.skillOpen && !G.isPaused(), "× で閉じる");
-      // 装備モーダルのサブ機の見出しにも「優先採掘」(押すと設定の画面)
+      // 装備画面でサブ機を見ると、詳細にも「優先採掘」(押すと設定の画面)
       G.setEquipModal(true, 0);
-      const eqs = B.els.eqmSkill;
-      check(!eqs.hidden && (eqs._h || "").includes("s_ui_prio") && (eqs._h || "").includes("s_mat_" + ra) && (eqs._h || "").includes("eqs-none"), "装備モーダルでサブ機を見ると、見出しに優先採掘と優先の素材 (空きは点) が出る");
-      B.fire("eqmSkill", "click", {});
-      check(G.skillOpen && !G.equipOpen, "見出しの優先採掘を押すと、装備モーダルを閉じて設定の画面が開く");
+      const eqs = B.els.eiActs._h || "";
+      check(eqs.includes('data-act="skill"') && eqs.includes("s_ui_prio") && eqs.includes("s_mat_" + ra) && eqs.includes("ei-mnone"), "装備画面でサブ機を見ると、詳細に優先採掘と優先の素材 (空きは点) が出る");
+      B.fire("eqmInsp", "click", { target: fakeEl("[data-act]", { act: "skill" }) });
+      check(G.skillOpen && !G.equipOpen, "詳細の優先採掘を押すと、装備画面を閉じて設定の画面が開く");
       G.setSkillModal(false);
       G.setEquipModal(true, "main");
-      check(B.els.eqmSkill.hidden, "自機を見ているときは優先採掘を出さない");
+      check(!(B.els.eiActs._h || "").includes('data-act="skill"'), "自機を見ているときは優先採掘を出さない");
       G.setEquipModal(false);
 
       // 動かす: 宇宙基地のそばにある素材を優先にすると、その素材ばかり持ち帰る
