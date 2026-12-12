@@ -539,7 +539,7 @@ EQUIPS の `slot` はスロットの **種類** (nose / wing / bomb / bot)。SLO
      拾いに行く山は まわり `GOLEM_SEEK_DROP_R` (480) の内だけ (`golemFindDrop`。穴の底・地中でも近ければ。遠くの山は自機とサブ機に任せる)
   2. 仕事を探す (`GOLEM_SEEK`): 積み荷がいっぱい → 帰る / **その場で攻撃できる → 攻撃** (いちばん先。下の 3) / まわりの山 → 拾いに行く (`golemGoDrop`) /
      落ちたばかりの山がそば (`golemDropPending`) → 待つ (1 回の外回りで `GOLEM_PEND_SEC` まで: `golem.pend`) / **積み荷が 1 つでもある → すぐ帰る** /
-     浮いたかたまりの横 (`golemPickChunk`) / 外まわりの見回り (`golemPatrol`。行く途中でも まわりに山が見つかれば山へ)。
+     浮いたかたまりの横 (`golemPickChunk`。着いても跳ぶ意味が無かったかたまりは `GOLEM_SKIP_SEC` 秒選ばない = `golemSkipAdd`。選ぶ → 着く → 跳ばない をくり返して固まったことがある) / 外まわりの見回り (`golemPatrol`。行く途中でも まわりに山が見つかれば山へ)。
      自機 (入港中は除く)・出撃中のサブ機のそばには手を出さない (`golemNearShip`): ブロックとかたまりは `GOLEM_AWAY` (420)・落とし物は すぐそば `GOLEM_DROP_AWAY` (200) だけ譲る
   3. **その場に立ってブロックを攻撃する** (`GOLEM_WORK`。石の拳で殴る・ファンネルを飛ばして撃つ):
      進化で攻撃を持っていて (`golemCanAttack`)、立ったまま届くブロックがあれば (`golemWorkHere` = 石の拳の `reach` かファンネルの `range` の中に、

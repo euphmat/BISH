@@ -2711,6 +2711,15 @@ if (!QUICK){
             外まわりの地面に足が着いていて、衝撃の届く所に 砕けるブロックか 落とせる浮いたかたまりがあるときだけ跳ぶ。
             宙を飛んでいる間・地中を通っている間・素材を拾いに行く途中は跳ばない */
       {
+        /* (それまでの点検で砕けて浮いたかけらが残っていると、ゴーレムは見回りより先にそれを落としに行く
+            = 星の反対側まで飛んで行って 16 秒の間に着地しないことがある。乱数しだいなので、先に片づけておく) */
+        for (let k = 0; k < 4; k++){
+          const F = G.gscan, p0 = F.passes;
+          if (F.phase === 3) F.wait = 0;
+          for (let f = 0; f < 20000 && F.passes === p0 && !(F.phase === 3 && G.planetVer() === F.ver); f++) G.gscanStep(1 / 60);
+          if (!F.candN) break;
+          while (F.candN > 0){ const n = G.golemComp(F.cand[--F.candN]); for (const i of Array.from(F.list.subarray(0, Math.max(0, n)))) G.destroyCell(i); }
+        }
         G.dropsClear(); S.golem.bag = {}; Gm.n = 0;
         const stand = (x, y) => {   // ゴーレムをその場に置いて、すぐ跳ぶか確かめられるようにする
           Gm.x = x; Gm.y = y;

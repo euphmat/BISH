@@ -77,6 +77,7 @@ const golem = {
   x: isFinite(state.golem.x) ? state.golem.x : GOLEM_HOME_X, y: isFinite(state.golem.y) ? state.golem.y : GOLEM_HOME_Y,
   vx: 0, vy: 0, face: 1, mode: GOLEM_SEEK, t: 0, look: 0,
   tx: 0, ty: 0, kind: 0,         // 行き先 (立つ所) と、用事 (0 = 見回り・1 = 落とし物・2 = 浮いたかたまり)
+  tc: -1, clock: 0,              // 向かっている浮いたかたまり (のセル)・ゴーレムの時計 (秒。見送ったかたまりを数える)
   tj: -1, tm: 0,                 // 向かっている落とし物の枠・素材
   h: 0, ux: 0, uy: -1,           // ジャンプの高さ・立っている所の「上」(惑星の外の向き)
   idle: 0, pdir: 1, workT: 0, pend: 0,    // 仕事が見つからない秒・見回りの向き・いまの所で攻撃している秒 (GOLEM_WORK_SEC で次の所へ)・落ちたばかりの素材を待った秒 (GOLEM_PEND_SEC まで)
@@ -88,6 +89,20 @@ const golem = {
   got: 0, falls: 0, jumps: 0, thrown: 0, trips: 0,   // 拾った数・落としたブロック・跳んだ回数・投げ入れた数・投げ入れた回数 (点検用)
   shocks: 0, fists: 0, funs: 0,  // 衝撃・拳・ファンネルで当てた回数 (点検用)
 };
+/* 着いても跳ぶ意味が無かった (そこから衝撃が届かない) 浮いたかたまりは、GOLEM_SKIP_SEC のあいだ選ばない
+   (選ぶ → 着く → 跳ばない → また選ぶ、をくり返して、見回りにも出ずに固まらないように) */
+const GOLEM_SKIP_N = 8, GOLEM_SKIP_SEC = 20;
+const golemSkipC = new Int32Array(GOLEM_SKIP_N).fill(-1), golemSkipT = new Float64Array(GOLEM_SKIP_N);
+let golemSkipI = 0;
+function golemSkipAdd(c){
+  if (c < 0) return;
+  golemSkipC[golemSkipI] = c; golemSkipT[golemSkipI] = golem.clock + GOLEM_SKIP_SEC;
+  golemSkipI = (golemSkipI + 1) % GOLEM_SKIP_N;
+}
+function golemSkipped(c){
+  for (let k = 0; k < GOLEM_SKIP_N; k++) if (golemSkipC[k] === c && golemSkipT[k] > golem.clock) return true;
+  return false;
+}
 /* ファンネル (進化 3): 本体から離れて飛び、自分で狙って撃つ。耐久は無い。毎フレーム何も作らない */
 const golemFuns = [];
 for (let k = 0; k < GOLEM_FUN_MAX; k++) golemFuns.push({
@@ -282,9 +297,10 @@ function golemPickChunk(){
     let best = -1, bd = Infinity;
     for (let q = 0; q < F.candN; q++){
       const c = F.cand[q], x = golemCellX(c), y = golemCellY(c), d = Math.hypot(x - G.x, y - G.y);
-      if (d < bd && !golemNearShip(x, y)){ bd = d; best = q; }
+      if (d < bd && !golemNearShip(x, y) && !golemSkipped(c)){ bd = d; best = q; }
     }
     if (best < 0) return false;
+    G.tc = F.cand[best];
     const n = golemComp(F.cand[best]);
     if (n <= 0){ F.cand[best] = F.cand[--F.candN]; continue; }   // もう浮いていない
     // いちばん中心に近いブロックの横 (真下に立つと、落ちてくるブロックに埋まる)
@@ -765,7 +781,7 @@ function updateGolem(dt, now){
   gscanStep(dt);
   golemFallStep(dt, now);
   const G = golem;
-  G.t += dt;
+  G.t += dt; G.clock += dt;
   // 「上」(惑星の外の向き) は、いまの場所に合わせてなめらかに
   { const r = Math.hypot(G.x, G.y) || 1, k = Math.min(1, dt * 6); G.ux += (G.x / r - G.ux) * k; G.uy += (G.y / r - G.uy) * k; const l = Math.hypot(G.ux, G.uy) || 1; G.ux /= l; G.uy /= l; }
   const out = G.mode !== GOLEM_HOME && G.mode !== GOLEM_THROW;
@@ -818,7 +834,10 @@ function updateGolem(dt, now){
       if (golemMove(G.tx, G.ty, dt) > GOLEM_REACH) break;
       G.going = 0;
       if (golemJumpWorth()) golemJump();   // 着いて、衝撃が届くものがあれば跳ぶ
-      else { golemAfterArrive(); G.hop = GOLEM_HOP_WAIT; }   // 意味がなければ跳ばず、その場で攻撃するか次の仕事へ
+      else {   // 意味がなければ跳ばず、その場で攻撃するか次の仕事へ
+        if (G.kind === 2) golemSkipAdd(G.tc);   // (浮いたかたまりの横に着いたのに届かない: しばらくそのかたまりは選ばない)
+        golemAfterArrive(); G.hop = GOLEM_HOP_WAIT;
+      }
       break;
     }
     case GOLEM_JUMP: {
