@@ -814,6 +814,10 @@ svg.unk { filter:brightness(0) drop-shadow(0 0 1.4px rgba(199,155,255,.95)); }
 /* その先: 暗くして鍵 */
 .ua-sk > i.lk .ua-fr, .ua-sk > i.lk .ua-ic { filter:grayscale(1) brightness(.5); }
 .ua-sk > i.lk .ua-t { opacity:.6; }
+/* 付いたあとの覚醒で育った回数 (ui/panel.js の awakeBadges): 枠の右下に小さな札「+N」。次の強化で育つなら金 */
+.ua-g { position:absolute; right:-5px; bottom:-3px; padding:0 3px; border-radius:6px; font:700 8px/11px var(--mono); text-decoration:none; letter-spacing:0;
+  color:#0c0f14; background:rgb(var(--tc)); box-shadow:0 0 0 1px rgba(0,0,0,.55), 0 0 6px rgba(var(--tc),.55); }
+.ua-g.up { background:var(--gold); box-shadow:0 0 0 1px rgba(0,0,0,.55), 0 0 8px rgba(255,214,10,.8); }
 .uc-eff.awk { color:#d8c27a; }
 .uc-eff.awk b.ue-nx, .up-card:not(.ready) .uc-eff.awk b.ue-nx { color:var(--gold); text-shadow:0 0 8px rgba(255,214,10,.45); }
 .uc-eff.awk.got b { color:var(--gold); }   /* 覚醒した効果 (いまの値) */

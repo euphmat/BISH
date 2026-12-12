@@ -393,14 +393,18 @@ function awakeBadges(e, lv){
   if (!e.awk) return "";
   const a = weaponAwake(e, lv), an = weaponAwake(e, lv + 1), T = awakeTiers(e), W = awakeWord(e);
   const got = n => T.reduce((c, x) => c + (n >= x ? 1 : 0), 0);
-  return tierBadges(e.key, e.awk, T.map(n => `${W} ${n}`), got(a), got(an));
+  // 付いたあとの覚醒 1 回ごとに効果が育つ (data/equipment.js の AWK_GROW): 届いた段に「+N」(次の強化で育つなら金)
+  const grow = e.awk.map((s, k) => { const n = awkGrowN(e, k + 1, lv); return n > 0 ? { n, up: awkGrowN(e, k + 1, lv + 1) > n } : null; });
+  return tierBadges(e.key, e.awk, T.map(n => `${W} ${n}`), got(a), got(an), grow);
 }
 /* バッジの中身 (覚醒・進化で同じ形): key = アイコンの名前 (awk/<key>_<段>) / list = 段ごとの効果 ({ name, desc = 小さな解説 }) /
-   labels = 段ごとの札 ("覚醒 3" など) / got = いま届いている段の数 / soon = 次の強化で届く段の数 */
-function tierBadges(key, list, labels, got, soon){
+   labels = 段ごとの札 ("覚醒 3" など) / got = いま届いている段の数 / soon = 次の強化で届く段の数 /
+   grow = 段ごとの育った回数 ({ n, up = 次の強化で育つ } か null。省くと出さない) */
+function tierBadges(key, list, labels, got, soon, grow){
   return `<span class="ua-sk">${list.map((s, k) => {
-    const st = got > k ? "on" : got === k ? "nx" + (soon > k ? " up" : "") : "lk";
-    return `<i class="t${k + 1} ${st}"><span class="ua-b">${svgUse("awk/frame_" + (k + 1), "ua-fr")}${svgUse(`awk/${key}_${k + 1}`, "ua-ic")}${st === "lk" ? svgUse("awk/lock", "ua-lk") : ""}</span>`
+    const st = got > k ? "on" : got === k ? "nx" + (soon > k ? " up" : "") : "lk", g = st === "on" && grow ? grow[k] : null;
+    return `<i class="t${k + 1} ${st}"><span class="ua-b">${svgUse("awk/frame_" + (k + 1), "ua-fr")}${svgUse(`awk/${key}_${k + 1}`, "ua-ic")}${st === "lk" ? svgUse("awk/lock", "ua-lk") : ""}`
+      + `${g ? `<s class="ua-g${g.up ? " up" : ""}">+${g.n}</s>` : ""}</span>`
       + `<span class="ua-t"><b>${labels[k]}</b>${s.name}<em>${s.desc || ""}</em></span></i>`;
   }).join("")}</span>`;
 }

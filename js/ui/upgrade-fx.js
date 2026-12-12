@@ -185,4 +185,6 @@ function ufxAwake(t, o, a, D){
     ufxRun(chip, [{ transform: "scale(1.15)", boxShadow: "0 0 0 2px #ffd60a, 0 0 18px rgba(255,214,10,.8)" }, { transform: "none" }], 1100, D + 200, "ease-out");
     if (chip) ufxRun(chip.querySelector(".ua-b"), [{ transform: "scale(1.9) rotate(-12deg)" }, { transform: "scale(.92)", offset: 0.6 }, { transform: "none" }], 900, D + 200, "cubic-bezier(.2,.7,.3,1)");
   }
+  // 前から付いていた追加効果が育った (data/equipment.js の AWK_GROW): その札の「+N」がはねる
+  ex.querySelectorAll(".ua-sk > i.on .ua-g").forEach((g, k) => ufxRun(g, [{ transform: "scale(2.4)", filter: "brightness(2)" }, { transform: "none", filter: "none" }], 800, D + 260 + k * 90, "cubic-bezier(.2,.7,.3,1)"));
 }

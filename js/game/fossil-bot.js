@@ -204,7 +204,7 @@ function triloSonic(b, c, e, n, nx, ny, now){
       for (let u = 0; u < n; u++) if (triloLine[u] === j){ dup = true; break; }   // (削った列には二重に当てない)
       if (dup) continue;
       damageBlock(j, cellDmg(dmg, j, true), now, e);
-      if (d === 1) awkFxAdd(AWK_FX.sonic, x, y, BS * 0.8, now, 360);
+      if (d === 1) awkFxAdd(AWK_FX.sonic, x, y, BS * 0.8, now, 360, e);
       hit++;
     }
   }
@@ -233,7 +233,7 @@ function weakMark(i, now){
   if (old >= 0){ T.on[old] = 0; WEAK[old] = 0; } else T.n++;
   T.i[k] = i; T.t[k] = now; T.on[i] = 1; WEAK[i] = 1; T.wh = (k + 1) % WEAK_MAX; T.marks++;
 }
-const weakKeep = () => EQUIPS.bot_trilo.awk[1].sec;
+const weakKeep = () => awkNow(EQUIPS.bot_trilo, 2).sec;
 // 印がまだ生きているか (sec 秒の間・ブロックが残っている間)。消えた印はここで外す (装甲が戻る)
 function weakAlive(k, now, keep){
   const i = trilo.i[k];
@@ -353,7 +353,7 @@ function ammoGulp(b, c, e, x, y, now){
   }
   if (!n) return;
   fosBot.drank += n;
-  awkFxAdd(AWK_FX.gulp, x, y, (r + 0.5) * BS, now, 620);
+  awkFxAdd(AWK_FX.gulp, x, y, (r + 0.5) * BS, now, 620, e);
   sfxAt("gun/water", x, y, 0.6, 0.6);
   awkCount(e, 2);
 }
@@ -447,7 +447,7 @@ function pteraSnatch(b, c, e, sp, dt, now){
   hitOwn = c.id; hitAnc = fosAnc(e);
   damageBlock(i, cellDmg(awkDmg(fosFx(e), A.mul), i), now, e);
   hitOwn = ho; hitAnc = 0;
-  awkFxAdd(AWK_FX.snatch, cx, cy, BS * 1.2, now, 360);
+  awkFxAdd(AWK_FX.snatch, cx, cy, BS * 1.2, now, 360, e);
   sfxAt("fossil/flap", cx, cy, 0.55, 1.5);
   fosBot.snatched++;
   awkCount(e, 1);
@@ -458,7 +458,7 @@ function pteraWind(b, c, e, o, now){
   awk.fired[e.awkI * 3 + 1]++;
   if (now < b.aw[1] || state.fxLow) return;
   b.aw[1] = now + 450;
-  awkFxAdd(AWK_FX.wind, o.x, o.y, 26, now, 520);
+  awkFxAdd(AWK_FX.wind, o.x, o.y, 26, now, 520, e);
 }
 // 船 (SHIPS の番号) の速さの倍率 (翼竜の進化 2「追い風」を付けていれば)。毎フレーム呼んでよい
 function shipWind(id){
@@ -545,7 +545,7 @@ function rexStep(b, c, e, o, live, dt, now){
   sfxAt("fossil/bite", cx, cy, 0.8);
   if (A && !cellAlive(i)){   // かみ砕いた: 昂る (keep 秒の間)
     b.aw[0] = Math.min(A.max, b.aw[0] + 1); b.aw[1] = now + A.keep * 1000;
-    awkFxAdd(AWK_FX.frenzy, b.x, b.y, 14 + b.aw[0] * 2, now, 420);
+    awkFxAdd(AWK_FX.frenzy, b.x, b.y, 14 + b.aw[0] * 2, now, 420, e);
     awkCount(e, 1);
   }
 }
@@ -589,7 +589,7 @@ function rexRoar(b, c, e, tx, ty, dist, now){
     const q = a + j * C.ang, d = C.step * r;
     awkLaterAdd(c, e, b.x + Math.cos(q) * d, b.y + Math.sin(q) * d, C.r, dmg, 0.07 * r, AWK_FX.stomp);
   }
-  awkFxAdd(AWK_FX.roar, b.x, b.y, C.step * C.rows, now, 560);
+  awkFxAdd(AWK_FX.roar, b.x, b.y, C.step * C.rows, now, 560, e);
   sfxAt("fossil/bite", b.x, b.y, 0.9, 0.55);
   if (!c.id) hitPunch(b.x, b.y, 0.15);
   fosBot.roars++;

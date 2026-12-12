@@ -31,7 +31,7 @@ function hammerStep(c, e, dt, now, sound){
   const w = c.blade, live = c.live(), dmg = weaponDmg(e), hz = weaponStat(e, "hz"), n0 = hitCount(w, hz, dt), n = live ? n0 : 0;
   const A = awkOf(e, 1), B = awkOf(e, 2), C = awkOf(e, 3), q = c.awk;
   // 大振り: 鎖を伸ばしていく / 戻す
-  if (A && now >= q[AWK_Q.swing]){ q[AWK_Q.swing] = now + A.cd * 1000; w.big = A.sec; hammer.swings++; awkCount(e, 1); awkFxAdd(AWK_FX.swing, c.body.x, c.body.y, hammerR(c, e) * A.k, now, 520); }
+  if (A && now >= q[AWK_Q.swing]){ q[AWK_Q.swing] = now + A.cd * 1000; w.big = A.sec; hammer.swings++; awkCount(e, 1); awkFxAdd(AWK_FX.swing, c.body.x, c.body.y, hammerR(c, e) * A.k, now, 520, e); }
   w.big = Math.max(0, w.big - dt);
   const want = A && w.big > 0 ? A.k : 1;
   w.reach += (want - w.reach) * Math.min(1, dt * (want > w.reach ? 9 : 4));
@@ -60,9 +60,11 @@ function hammerStep(c, e, dt, now, sound){
       // 流星落とし: ハンマーの 1 つから、岩盤を星の中心へ投げ落とす
       if (B && now >= q[AWK_Q.meteor]){
         q[AWK_Q.meteor] = now + B.cd * 1000;
-        const o = hammerAt(c, 0, cnt, R), a = Math.atan2(-o.y, -o.x);
-        awkShotAdd(c, e, o.x, o.y, a, B.speed, B.range, B.r, awkDmg(dmg, B.mul), B.pierce, AWK_FX.meteor, false, AWK_END.blast, B.endR, awkDmg(dmg, B.mul), AWK_FX.crater);
-        sfxAt("hammer/hit", o.x, o.y, c.id ? 0.4 : 0.8, 0.6);
+        for (let j = 0; j < B.n; j++){   // (覚醒ごとに投げ落とす数が増える: 別々のハンマーから)
+          const o = hammerAt(c, Math.floor(j * cnt / B.n) % cnt, cnt, R), a = Math.atan2(-o.y, -o.x) + (j - (B.n - 1) / 2) * 0.22;
+          awkShotAdd(c, e, o.x, o.y, a, B.speed, B.range, B.r, awkDmg(dmg, B.mul), B.pierce, AWK_FX.meteor, false, AWK_END.blast, B.endR, awkDmg(dmg, B.mul), AWK_FX.crater);
+          if (!j) sfxAt("hammer/hit", o.x, o.y, c.id ? 0.4 : 0.8, 0.6);
+        }
         awkCount(e, 2);
       }
     }

@@ -26,6 +26,9 @@
    当たったら撃った船を「掘っている」にする (c.work。耐久の減る速さは変わらない)。**ボットの効果は耐久を使わない** (work しない)
    飛ぶもの (awkShots)・しばらく残るもの (awkZones)・少しあとの爆発 (awkLater)・見た目 (awkFx・awkArcs) は型付き配列のリング (あふれたら古いものを上書き)。
    毎フレーム配列やオブジェクトを作らない。描画は render/awake-fx.js、絵は js/svg/awake-fx.js
+   覚醒 1 回ごとの伸び (ユーザーの指示: 1 回覚醒するごとに少しずつ攻撃回数が増えたり豪華に): 数字は awkOf / awkNow が読む覚醒の数ごとの表
+   (data/equipment.js の AWK_GROW → awkUp)。数 n が増える効果は、ここで扇や輪に並べて出す (手裏剣・分光・分裂・連鎖雷・酸の唾・余震・胞子増殖 …)。
+   見た目は伸びた分だけ光の粒と光の尾が付く (render/awake-fx.js の awkLux)
    ========================================================= */
 
 // 装備の番号 (飛ぶもの・残るものに、どの装備の効果かを覚えておく)
@@ -39,6 +42,7 @@ const AWK_FX = {
   sonic: 36, trilo: 37, bubble: 38, pop: 39, gulp: 40, shell: 41, snatch: 42, wind: 43, frenzy: 44, stomp: 45, roar: 46,   // 化石ボットの進化 (game/fossil-bot.js)
   vent: 47, geyser: 48,   // 蒸気ドリル (圧力解放・湯気 / 間欠泉: game/steam.js)
   stake: 49, lava: 50, erupt: 51, ember: 52, flare: 53, haze: 54, tooth: 55, disc: 56, toll: 57, chime: 58, blast: 59, bullet: 60,   // 深い層の装備 (game/delve.js・game/delve-bot.js)
+  lux: 61,   // 覚醒 1 回ごとの豪華さ: 効果の絵に重ねる光の粒 (render/awake-fx.js の awkLux)
 };
 const AWK_SHOT_MAX = 192, AWK_ZONE_MAX = 40, AWK_LATER_MAX = 96, AWK_FX_MAX = 96, AWK_ARC_MAX = 48;
 const AWK_END = { none: 0, blast: 1, spore: 2, ice: 3 };   // 飛ぶものが止まったとき (はじける・毒の雲・はじけて凍らせる)
@@ -66,7 +70,8 @@ const awkLater = {
   n: 0, head: 0,
 };
 // 見た目だけ: 広がって消える絵 (爆発・輪) と、線 (連鎖雷・分光の光線)
-const awkFx = { x: new Float32Array(AWK_FX_MAX), y: new Float32Array(AWK_FX_MAX), r: new Float32Array(AWK_FX_MAX), a: new Float32Array(AWK_FX_MAX), dur: new Float32Array(AWK_FX_MAX), at: new Float64Array(AWK_FX_MAX).fill(-1e9), fx: new Uint8Array(AWK_FX_MAX), head: 0, last: -1e9 };
+// (eq = どの装備の効果か。覚醒 1 回ごとの豪華さに使う。255 = わからない)
+const awkFx = { x: new Float32Array(AWK_FX_MAX), y: new Float32Array(AWK_FX_MAX), r: new Float32Array(AWK_FX_MAX), a: new Float32Array(AWK_FX_MAX), dur: new Float32Array(AWK_FX_MAX), at: new Float64Array(AWK_FX_MAX).fill(-1e9), fx: new Uint8Array(AWK_FX_MAX), eq: new Uint8Array(AWK_FX_MAX).fill(255), head: 0, last: -1e9 };
 const awkArcs = { x0: new Float32Array(AWK_ARC_MAX), y0: new Float32Array(AWK_ARC_MAX), x1: new Float32Array(AWK_ARC_MAX), y1: new Float32Array(AWK_ARC_MAX), at: new Float64Array(AWK_ARC_MAX).fill(-1e9), typ: new Uint8Array(AWK_ARC_MAX), head: 0, last: -1e9 };
 const AWK_ARC_MS = 240;
 // cutCircle が書く接点 (火花・音には使わない) と、点検用の数
@@ -85,11 +90,12 @@ function awkClear(){
   for (const c of SHIPS){ c.awk.fill(0); for (const b of c.bots) b.aw.fill(0); }
 }
 
-// 見た目を足す (半径 r の絵が dur ms で広がって消える)
-function awkFxAdd(fx, x, y, r, now, dur){
+// 見た目を足す (半径 r の絵が dur ms で広がって消える)。e = どの装備の効果か (覚醒 1 回ごとに豪華になる。省くと もとの絵だけ)
+function awkFxAdd(fx, x, y, r, now, dur, e){
   const F = awkFx, k = F.head;
   F.head = (k + 1) % AWK_FX_MAX;
   F.x[k] = x; F.y[k] = y; F.r[k] = r; F.a[k] = Math.random() * 6.283; F.dur[k] = dur || 420; F.at[k] = F.last = now; F.fx[k] = fx;
+  F.eq[k] = e && e.awkI !== undefined ? e.awkI : 255;
 }
 function awkArcAdd(typ, x0, y0, x1, y1, now){
   const A = awkArcs, k = A.head;
@@ -104,7 +110,7 @@ function awkBlast(c, e, x, y, r, dmg, now, fx, dur){
   const hit = cutCircle(x, y, r, n, dmg, now, awkHitO, x, y, e) && n > 0;
   hitOwn = ho; hitAnc = 0;
   if (hit && e.slot !== "bot") c.work();   // ボットの効果は耐久を使わない
-  if (fx >= 0) awkFxAdd(fx, x, y, r, now, dur);
+  if (fx >= 0) awkFxAdd(fx, x, y, r, now, dur, e);
   awk.blasts++;
   return hit;
 }
@@ -138,8 +144,8 @@ function awkShotEnd(i, now){
     if (end === AWK_END.ice) awkFreeze(x, y, S.endR[i], 3);
   } else if (end === AWK_END.spore){
     if (c.live()) sporeAdd(x, y, S.endR[i], S.endDmg[i], S.own[i], e, 0, 0);
-    awkFxAdd(AWK_FX.pod, x, y, S.endR[i] * 0.5, now, 300);
-  } else if (S.endFx[i] >= 0) awkFxAdd(S.endFx[i], x, y, S.r[i] * 1.6, now, 260);
+    awkFxAdd(AWK_FX.pod, x, y, S.endR[i] * 0.5, now, 300, e);
+  } else if (S.endFx[i] >= 0) awkFxAdd(S.endFx[i], x, y, S.r[i] * 1.6, now, 260, e);
 }
 // ブロック (か大水晶) に入った: 半径 r に 1 回当てる。当たれる数を使いきったら止まる
 function awkShotHit(i, now){
@@ -240,11 +246,11 @@ const awkUp = (x, y) => Math.atan2(y, x);
 function awkDrillBits(c, e, n, dmg, now){
   const t = awakeTier(e);
   if (t < 2 || !e.awk[t - 1].bits) return false;   // (導線ドリルの覚醒は電気: game/volt.js)
-  const B = e.awk[t - 1].bits, w = c.drill, b = c.body;
+  const X = awkNow(e, t), B = X.bits, rk = X.bitK || 1, w = c.drill, b = c.body;   // (ツインドリルは覚醒ごとに穂先の円が大きく: bitK)
   let hit = false;
   for (let k = 0; k < B.length; k++){
     const o = awkAt(c, B[k][0], B[k][1]);
-    if (cutCircle(o.x, o.y, B[k][2], n, dmg, now, w, b.x, b.y, e)) hit = true;
+    if (cutCircle(o.x, o.y, B[k][2] * rk, n, dmg, now, w, b.x, b.y, e)) hit = true;
   }
   if (hit && n > 0){ awkCount(e, 2); if (t === 3) awkCount(e, 3); }   // (トライドリルは、ツインドリルの 2 本に 1 本足したもの)
   return hit;
@@ -338,10 +344,10 @@ function awkRay(c, e, x, y, ca, sa, dmg, now){
   if (!e.awk) return;
   const A = awkOf(e, 1), B = awkOf(e, 2), C = awkOf(e, 3);
   if (A){ awkBlast(c, e, x, y, A.r, awkDmg(dmg, A.mul), now, AWK_FX.chill, 320); awkFreeze(x, y, A.r, A.freeze); awkCount(e, 1); }
-  if (B){   // 分光: 先から左右へ 2 本
+  if (B){   // 分光: 先から左右へ n 本 (覚醒ごとに増える。2 本なら左右・3 本からはまんなかにも)
     const a0 = Math.atan2(sa, ca);
-    for (let side = -1; side <= 1; side += 2){
-      const a = a0 + side * B.ang, bx = Math.cos(a), by = Math.sin(a);
+    for (let j = 0; j < B.n; j++){
+      const a = a0 + (B.n > 1 ? j / (B.n - 1) * 2 - 1 : 0) * B.ang, bx = Math.cos(a), by = Math.sin(a);
       let left = B.pierce, last = -1, px = x, py = y;
       for (let d = RAY_STEP; d <= B.len && left > 0; d += RAY_STEP){
         px = x + bx * d; py = y + by * d;
@@ -370,9 +376,9 @@ function awkBlade(c, e, dmg, now){
   const q = c.awk, b = c.body, a = b.angle, A = awkOf(e, 1), B = awkOf(e, 2), C = awkOf(e, 3);
   if (A && now >= q[AWK_Q.leaf]){
     q[AWK_Q.leaf] = now + A.cd * 1000;
-    for (let side = -1; side <= 1; side += 2){
+    for (let side = -1; side <= 1; side += 2) for (let j = 0; j < A.n; j++){   // (覚醒ごとに 1 つの翼から飛ぶ数が増える)
       const o = awkAt(c, e.at[0], e.at[1] * side);
-      awkShotAdd(c, e, o.x, o.y, a + side * 0.12, A.speed, A.range, A.r, awkDmg(dmg, A.mul), A.pierce, AWK_FX.leaf, false, AWK_END.none, 0, 0, AWK_FX.leaf);
+      awkShotAdd(c, e, o.x, o.y, a + side * 0.12 + (j - (A.n - 1) / 2) * 0.18, A.speed, A.range, A.r, awkDmg(dmg, A.mul), A.pierce, AWK_FX.leaf, false, AWK_END.none, 0, 0, AWK_FX.leaf);
     }
     awkCount(e, 1);
   }
@@ -407,12 +413,12 @@ function awkRangApex(i, c, e, now){
   const T = rang;
   if (T.mini[i]) return;
   const B = awkOf(e, 2), C = awkOf(e, 3);
-  if (B){
-    for (let side = -1; side <= 1; side += 2){
-      const j = T.head;
+  if (B){   // (覚醒ごとに分かれる数が増える: 扇に広げる)
+    for (let q = 0; q < B.n; q++){
+      const j = T.head, u = B.n > 1 ? q / (B.n - 1) * 2 - 1 : 0, side = u < 0 || (u === 0 && q % 2) ? -1 : 1;
       T.head = (j + 1) % RANG_MAX;
       if (!T.st[j]) T.n++;
-      T.x[j] = T.x[i]; T.y[j] = T.y[i]; T.a[j] = T.a[i] + side * B.ang; T.side[j] = side; T.t[j] = 0;
+      T.x[j] = T.x[i]; T.y[j] = T.y[i]; T.a[j] = T.a[i] + u * B.ang; T.side[j] = side; T.t[j] = 0;
       T.reach[j] = T.reach[i] * 0.5; T.r[j] = T.r[i] * B.k; T.k[j] = T.k[i] * B.k; T.dmg[j] = T.dmg[i]; T.own[j] = T.own[i];
       T.tick[j] = 0.04; T.spin[j] = T.spin[i]; T.st[j] = 1; T.mini[j] = 1; T.pt[j] = 0;
     }
@@ -451,23 +457,34 @@ function awkSnowBurst(i, c, e, now){
 }
 
 /* クラウドボット: 雷を落とした (game/bot.js の updateOneBot から)。連鎖雷 = となりのブロックへ飛び移る (段 1〜) */
+/* 覚醒ごとに飛び移る回数が増える (n 回まで。前に当てたブロックへは戻らない: awkZapSeen) */
+const awkZapSeen = new Int32Array(8);
 function awkZap(b, c, e, i, x, y, dmg, now){
   const A = awkOf(e, 1);
   if (!A) return;
-  const gx0 = i % D, gy0 = (i / D) | 0, R = Math.ceil(A.reach / BS);
-  let best = -1, bd = A.reach * A.reach;
-  for (let gy = gy0 - R; gy <= gy0 + R; gy++) for (let gx = gx0 - R; gx <= gx0 + R; gx++){
-    if ((gx === gx0 && gy === gy0) || !blockAlive(gx, gy)) continue;
-    const j = gy * D + gx;
-    if (cellAr(j) >= dmg) continue;
-    const dx = g2w(gx) + BS / 2 - x, dy = g2w(gy) + BS / 2 - y, d = dx * dx + dy * dy;
-    if (d < bd){ bd = d; best = j; }
+  const R = Math.ceil(A.reach / BS), hits = Math.min(A.n, awkZapSeen.length - 1), d1 = awkDmg(dmg, A.mul);
+  let from = i, fx = x, fy = y, got = 0;
+  awkZapSeen[0] = i;
+  for (let h = 0; h < hits; h++){
+    const gx0 = from % D, gy0 = (from / D) | 0;
+    let best = -1, bd = A.reach * A.reach;
+    for (let gy = gy0 - R; gy <= gy0 + R; gy++) for (let gx = gx0 - R; gx <= gx0 + R; gx++){
+      if ((gx === gx0 && gy === gy0) || !blockAlive(gx, gy)) continue;
+      const j = gy * D + gx;
+      if (cellAr(j) >= dmg) continue;
+      let seen = false;
+      for (let q = 0; q <= h; q++) if (awkZapSeen[q] === j){ seen = true; break; }
+      if (seen) continue;
+      const dx = g2w(gx) + BS / 2 - fx, dy = g2w(gy) + BS / 2 - fy, d = dx * dx + dy * dy;
+      if (d < bd){ bd = d; best = j; }
+    }
+    if (best < 0) break;
+    const tx = cellCX(best), ty = cellCY(best);
+    damageBlock(best, cellDmg(d1, best), now, e);
+    awkArcAdd(0, fx, fy, tx, ty, now);
+    awkZapSeen[h + 1] = best; from = best; fx = tx; fy = ty; got++;
   }
-  if (best < 0) return;
-  const tx = cellCX(best), ty = cellCY(best);
-  damageBlock(best, cellDmg(awkDmg(dmg, A.mul), best), now, e);
-  awkArcAdd(0, x, y, tx, ty, now);
-  awkCount(e, 1);
+  if (got) awkCount(e, 1);
 }
 // クラウドボットの大技 (game/bot.js の updateOneBot から。耐久が残っている間): にわか雨・雷神の太鼓
 function awkBotStep(b, c, e, o, now){
@@ -489,7 +506,7 @@ function awkBotStep(b, c, e, o, now){
     }
     b.aw[1] = now + (got ? C.cd : 0.6) * 1000;
     if (got){
-      awkFxAdd(AWK_FX.drum, o.x, o.y, C.ring, now, 560);
+      awkFxAdd(AWK_FX.drum, o.x, o.y, C.ring, now, 560, e);
       sfxAt("bot/thunder", o.x, o.y, c.id ? 0.5 : 1, 0.8);
       if (!c.id) hitPunch(o.x, o.y, 0.3);
       awkCount(e, 3);
@@ -504,7 +521,7 @@ function awkFlower(b, c, e, dt, now){
   const B = awkOf(e, 2);
   if (B && now >= b.aw[0]){
     b.aw[0] = now + B.cd * 1000; b.aw[2] = B.sec + AWK_PETAL_FADE;
-    awkFxAdd(AWK_FX.petal, b.x, b.y, grabSuck(e) * B.suck, now, 520);
+    awkFxAdd(AWK_FX.petal, b.x, b.y, grabSuck(e) * B.suck, now, 520, e);
     awkCount(e, 2);
   }
   if (awkOf(e, 1)) awk.fired[e.awkI * 3]++;
@@ -522,7 +539,8 @@ function awkWorm(b, c, e, live, now){
   const A = awkOf(e, 1), B = awkOf(e, 2), dmg = weaponDmg(e), x = b.wx[0], y = b.wy[0];
   if (A && b.target >= 0 && now >= b.aw[0]){
     b.aw[0] = now + A.cd * 1000;
-    awkShotAdd(c, e, x, y, b.wa, A.speed, A.range, A.r, awkDmg(dmg, A.mul), 1, AWK_FX.acid, false, AWK_END.blast, A.burst, awkDmg(dmg, A.mul), AWK_FX.acidhit);
+    for (let j = 0; j < A.n; j++)   // (覚醒ごとに一度に吐く数が増える)
+      awkShotAdd(c, e, x, y, b.wa + (j - (A.n - 1) / 2) * 0.32, A.speed, A.range, A.r, awkDmg(dmg, A.mul), 1, AWK_FX.acid, false, AWK_END.blast, A.burst, awkDmg(dmg, A.mul), AWK_FX.acidhit);
     awkCount(e, 1);
   }
   if (B && b.dig > 0.5 && now >= b.aw[1]){
@@ -547,21 +565,27 @@ function awkBoom(i, c, e, x, y, now){
   if (!t || !e.awk) return;
   const dmg = bomb.dmg[i], rad = bomb.rad[i], seed = bomb.seed[i], up = awkUp(x, y), l = Math.hypot(x, y) || 1;
   if (e.key === "bomb_soil"){
-    const A = e.awk[0], B = e.awk[1], C = e.awk[2];
+    const A = awkNow(e, 1), B = awkNow(e, 2), C = awkNow(e, 3);
     for (let k = 0; k < A.n; k++){
       const a = up + (k / (A.n - 1) - 0.5) * 2.2 + (Math.random() - 0.5) * 0.3;
       awkShotAdd(c, e, x + Math.cos(a) * 4, y + Math.sin(a) * 4, a, 150 + Math.random() * 60, 220, 3, awkDmg(dmg, A.mul), 1, AWK_FX.rock, true, AWK_END.blast, A.r, awkDmg(dmg, A.mul), AWK_FX.shock);
     }
     awkCount(e, 1);
-    if (t >= 2){ awkLaterAdd(c, e, x, y, rad * B.rk, awkDmg(dmg, B.mul), B.delay, AWK_FX.quake); awkCount(e, 2); }
+    if (t >= 2){   // 余震 (覚醒ごとに回数が増える: 少しずつ大きく、間をあけて)
+      for (let k = 0; k < B.n; k++) awkLaterAdd(c, e, x, y, rad * B.rk * (1 + 0.15 * k), awkDmg(dmg, B.mul), B.delay * (1 + 0.9 * k), AWK_FX.quake);
+      awkCount(e, 2);
+    }
     if (t >= 3){
       for (let k = 1; k <= C.n; k++) awkLaterAdd(c, e, x - x / l * C.step * k, y - y / l * C.step * k, C.r, awkDmg(dmg, C.mul), 0.08 + 0.07 * k, AWK_FX.crack);
       awkCount(e, 3);
     }
   } else if (e.poison){
-    const A = e.awk[0], C = e.awk[2], poi = bomb.poi[i], tx = -y / l, ty = x / l;
+    const A = awkNow(e, 1), B = awkNow(e, 2), C = awkNow(e, 3), poi = bomb.poi[i], tx = -y / l, ty = x / l;
     if (!poi) return;
-    for (let k = 0; k < A.n; k++){ const s = k % 2 ? 1 : -1; sporeAdd(x + tx * rad * 0.9 * s, y + ty * rad * 0.9 * s, rad * A.rk, poi, bomb.own[i], e, t >= 2 ? -x / l * e.awk[1].v : 0, t >= 2 ? -y / l * e.awk[1].v : 0); }
+    for (let k = 0; k < A.n; k++){   // (覚醒ごとに増える。3 つ目からは 1 つ外側に)
+      const s = (k % 2 ? 1 : -1) * (0.9 + (k >> 1) * 0.8);
+      sporeAdd(x + tx * rad * s, y + ty * rad * s, rad * A.rk, poi, bomb.own[i], e, t >= 2 ? -x / l * B.v : 0, t >= 2 ? -y / l * B.v : 0);
+    }
     awkCount(e, 1);
     if (t >= 2) awkCount(e, 2);
     if (t >= 3){
@@ -572,11 +596,11 @@ function awkBoom(i, c, e, x, y, now){
       awkCount(e, 3);
     }
   } else if (e.seeds){
-    const A = e.awk[0], B = e.awk[1];
+    const A = awkNow(e, 1), B = awkNow(e, 2);
     if (!seed){ awkZoneAdd(c, e, x, y, rad * A.rk, A.sec, A.hz, awkDmg(dmg, A.mul), AWK_FX.juice, 0, 0, 0); awkCount(e, 1); }
     if (seed === 1 && t >= 2){ bombSeeds(x, y, bomb.own[i], bomb.typ[i], Math.max(1, Math.round(dmg * B.pct / e.seedPct)), B.n, 2, t); awkCount(e, 2); }
     if (bomb.gold[i]){
-      awkFxAdd(AWK_FX.gold, x, y, rad, now, 640);
+      awkFxAdd(AWK_FX.gold, x, y, rad, now, 640, e);
       if (!c.id) hitPunch(x, y, 0.4);
       sfxAt("bomb/boom", x, y, c.id ? 0.6 : 1, 0.85);
       awkCount(e, 3);

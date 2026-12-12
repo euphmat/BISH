@@ -24,8 +24,8 @@ const steam = { full: 0, pistons: 0, vents: 0, geysers: 0, maxMul: 1 };   // 点
 const steamMul = (c, e) => 1 + (weaponStat(e, "press") / 100 - 1) * c.drill.steam;
 // このフレームに当てる回数 (ピストン打ち: 満圧なら k 倍)
 function steamHits(c, e, n){
-  const A = awkOf(e, 1);
-  return A && n > 0 && c.drill.steam >= 1 ? n * A.k : n;
+  const A = awkOf(e, 1);   // (覚醒ごとに、打撃の数が増え (k)、満圧の手前 (at) から打てる)
+  return A && n > 0 && c.drill.steam >= A.at ? n * Math.round(A.k) : n;
 }
 
 // 船 c の蒸気ドリル e の圧 (drillStep から。当てたあと。n = このフレームに当てた回数・dmg = 威力)
@@ -36,7 +36,7 @@ function steamStep(c, e, dt, now, n, dmg){
     const p0 = w.steam;
     w.steam = Math.min(1, w.steam + dt / e.steamSec);
     if (w.steam >= 1 && p0 < 1) steam.full++;
-    if (n > 0 && w.steam >= 1 && awkOf(e, 1)){ steam.pistons += n; awkCount(e, 1); }
+    { const A = awkOf(e, 1); if (n > 0 && A && w.steam >= A.at){ steam.pistons += n; awkCount(e, 1); } }
     steam.maxMul = Math.max(steam.maxMul, steamMul(c, e));
   } else if (w.steam > 0){
     w.steamIdle += dt;
