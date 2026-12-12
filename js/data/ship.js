@@ -16,7 +16,8 @@
    上限が大きいほど満タンまで時間がかかる (修復ドックを強化すると速くなる)。
 
    耐久の上限 = 基本値 + 自機のレベルの分 + 船体の強化の分 (shipMaxHp)。すべて整数
-     自機のレベルが上がっても武器の威力は上がらない。そのかわり耐久の上限が上がり、長く掘っていられる
+     自機のレベルが上がると、耐久の上限 (HULL_PER_LV)・積載量 (LV_CARGO_PCT %)・武器の威力 (data/equipment.js の LV_DMG_PCT %) のすべてが上がる
+     (ユーザーの指示。前は耐久だけで、武器の威力は上がらなかった)
    積載量 (CARGO) = 積み荷の上限。掘った素材はまず積み荷に入り、宇宙基地に入港すると倉庫へ移る。満杯になると拾えない
    船体と積載量の強化は宇宙基地でだけできる (右パネルの「機体」の枠)。船体 = 土・粘土 / 積載量 = 木材 / 耐圧コート = 泥 / ブースター = 石炭 (ユーザーの指示: 1 つの強化に 1〜2 の素材)
    ========================================================= */
@@ -69,7 +70,11 @@ const CARGO_CAP = [60, 65, 80, 100, 105, 125, 150, 160, 185, 220, 230, 260, 300,
 const CARGO_COST = rampCost(CARGO_CAP.length - 1, { wood: [54, 268] });   // なだらかに (少しずつ大きくなるように。前は 18 → 336 で、はじめの段が安すぎた)
 const CARGO = CARGO_CAP.map((cap, i) => i ? { cap, cost: CARGO_COST[i - 1] } : { cap });
 const cargoLv = () => clamp(Math.floor(state.cargoLv) || 1, 1, CARGO.length);
-const cargoCap = lv => Math.round(CARGO[(lv || cargoLv()) - 1].cap * gemCapK);
+/* 自機のレベルで積載量も上がる (ユーザーの指示: レベルアップで攻撃力・耐久・積載量のすべてを増やす)。レベル 1 つごとに LV_CARGO_PCT % ずつ。
+   サブ機の積載量 (自機の半分: game/sub.js の subCap) にも効く。me = 自機のレベル (省くといまのレベル) */
+const LV_CARGO_PCT = 3;
+const lvCargoK = me => 1 + LV_CARGO_PCT / 100 * (Math.max(1, me || state.lv) - 1);
+const cargoCap = (lv, me) => Math.round(CARGO[(lv || cargoLv()) - 1].cap * lvCargoK(me) * gemCapK);
 const cargoUpCost = () => cargoLv() < CARGO.length ? CARGO[cargoLv()].cost : null;
 const canCargoUp = () => { const c = cargoUpCost(); return !!c && hasMats(c); };
 function cargoUpgrade(){

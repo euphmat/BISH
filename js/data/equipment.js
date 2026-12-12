@@ -558,7 +558,14 @@ const weaponLv = e => clamp(Math.floor(state.wlv[e.key]) || 1, 1, weaponMaxLv(e)
 /* 宝石 (鉄芯晶) の分の上乗せ (data/gem.js の gemApply が書き直す。挿していなければ 0)。
    どの武器の威力にも足す固定値なので、硬い装甲に効く */
 let gemAddDmg = 0;
-const weaponDmg = (e, lv) => e.dmg ? e.dmg[(lv || weaponLv(e)) - 1] + gemAddDmg : 0;
+/* 自機のレベルで攻撃力が上がる (ユーザーの指示: レベルアップで攻撃力・耐久・積載量のすべてを増やす。前は「レベルで威力は上がらない」だった)。
+   レベル 1 つごとに、どの武器の威力も LV_DMG_PCT % ずつ (自機とサブ機・ボット・ボムの全部。強化の段の表の威力に上乗せする)。
+   上乗せは切り上げ = Lv2 からは、威力の小さい武器 (強化していないスターター・ドリルの 1 など) でも少なくとも 1 上がる。整数のかけ算だけで数える (小数の誤差で 1 ずれないように)。
+   宝石 (鉄芯晶) の固定値はそのあとに足す。大水晶の装甲は越えない (game/crystal.js の crystalHit が装甲までに止める = 1 ずつのまま)。
+   me = 自機のレベル (省くといまのレベル。見積もり用: tools/check.js の「10. バランス」) */
+const LV_DMG_PCT = 2;
+const lvDmg = (d, me) => d + Math.ceil(d * LV_DMG_PCT * (Math.max(1, me || state.lv) - 1) / 100);
+const weaponDmg = (e, lv, me) => e.dmg ? lvDmg(e.dmg[(lv || weaponLv(e)) - 1], me) + gemAddDmg : 0;
 // 覚醒の数 (強化の段が AWAKE_EVERY の倍数に届くごとに 1)。lv を省くといまの段
 const AWAKE_EVERY = 10;
 const weaponAwake = (e, lv) => e.awake ? Math.floor((lv || weaponLv(e)) / AWAKE_EVERY) : 0;
@@ -704,7 +711,8 @@ const awkOf = (e, t) => e.awk && awakeTier(e) >= t ? e.awk[t - 1] : null;
 // 威力の mul 倍 (整数。1 以上)
 const awkDmg = (dmg, mul) => Math.max(1, Math.round(dmg * mul));
 // 化石ボットの進化の追加効果の威力 (段の表 fxDmg か かむ力 × 太古の目覚め。整数・1 以上)。data/fossil.js の fosMul は関数の中から呼ぶ
-const fosFx = (e, lv) => Math.max(1, Math.round((e.fxDmg ? e.fxDmg[(lv || weaponLv(e)) - 1] : weaponDmg(e, lv)) * fosMul()));
+//   自機のレベルの分 (lvDmg) も上乗せする (ほかの武器と同じ。かむ力は weaponDmg の中で上乗せされる)
+const fosFx = (e, lv) => Math.max(1, Math.round((e.fxDmg ? lvDmg(e.fxDmg[(lv || weaponLv(e)) - 1]) : weaponDmg(e, lv)) * fosMul()));
 // 覚醒の段の効果で、掘る速さがおよそ何倍になるか (見積もり用: tools/check.js の「10. バランス」)
 const AWK_GAIN = [1, 1.1, 1.25, 1.45];
 
