@@ -3,6 +3,7 @@
    game/crystal.js - 司令塔の大水晶 (宇宙基地の上の段、司令塔のドームにはまった巨大な水晶)
 
    - 星核よりもとてつもなく硬い (CRYSTAL_HP・CRYSTAL_AR。data/station.js)。いまの武器では 1 回に 1 しか入らない
+     (自機のレベル・宝石で威力が上がっても、装甲までに止める: crystalHit)
    - 武器 (ドリル・ブレード) は cutCircle (game/drill.js) を通して、ブロックと同じように当たる。ダメージは整数
      (crystalDmg = max(1, 威力 − 装甲))。与ダメージの数字も出る (render/dmg-pop.js)
    - 大水晶は基地の壁の内側にあるので、削っている間も入港中 = 耐久は減らない (修復を待つ間に削れる)
@@ -86,7 +87,8 @@ function crystalHit(x, y, n, dmg, now, o, e){
   const f = Math.min(n, fragReady());
   if (f <= 0){ crystal.denyAt = now; crystal.denied += n; sndCrystal(false, o.contactX, o.contactY, now); return; }   // 共鳴が無い: ダメージは入らない (鈍い「コッ」)
   const b = crystalFeel(o.contactX, o.contactY, f, now), t = f + b;   // b = 一片が割れて、まとめてはじけ出る数
-  const d = Math.min(state.crystalHp, t * crystalDmg(dmg));
+  // 武器の威力は、自機のレベル・宝石の上乗せがあっても装甲までに止める (= 1 ずつ。大水晶を砕くのは星核砲: game/cannon.js)
+  const d = Math.min(state.crystalHp, t * crystalDmg(Math.min(dmg, CRYSTAL_AR)));
   state.crystalHp -= d;
   crystal.hitAt = now; crystal.total += t;
   const kill = state.crystalHp <= 0;

@@ -16,7 +16,8 @@
    上限が大きいほど満タンまで時間がかかる (修復ドックを強化すると速くなる)。
 
    耐久の上限 = 基本値 + 自機のレベルの分 + 船体の強化の分 (shipMaxHp)。すべて整数
-     自機のレベルが上がっても武器の威力は上がらない。そのかわり耐久の上限が上がり、長く掘っていられる
+     自機のレベルが上がると、耐久の上限 (HULL_PER_LV)・積載量 (LV_CARGO_PCT %)・武器の威力 (data/equipment.js の LV_DMG_PCT %) のすべてが上がる
+     (ユーザーの指示。前は耐久だけで、武器の威力は上がらなかった)
    積載量 (CARGO) = 積み荷の上限。掘った素材はまず積み荷に入り、宇宙基地に入港すると倉庫へ移る。満杯になると拾えない
    船体と積載量の強化は宇宙基地でだけできる (右パネルの「機体」の枠)。船体 = 土・粘土 / 積載量 = 木材 / 耐圧コート = 泥 / ブースター = 石炭 (ユーザーの指示: 1 つの強化に 1〜2 の素材)
    ========================================================= */
@@ -36,7 +37,8 @@ const HULL_HP = [0, 5, 20, 40, 45, 60, 80, 85, 105, 130, 140, 160, 190, 200, 225
    はじめの HULL_EASE 段は安くする (最初の段は もとの表の HULL_EASE_K 倍から、だんだん もとの表へ)。
    土と粘土は宇宙基地のまわりの広場の土手 (data/planet.js の SOIL_BANKS) で、出撃してすぐ集められる */
 const HULL_EASE = 8, HULL_EASE_K = 0.15;
-const HULL_COST = rampCost(HULL_HP.length - 1, { soil: [40, 1600], clay: [32, 1310] }).map((c, i) => {
+// (深い層の装備を足したとき、最後の段を 土 1600 → 1560・粘土 1310 → 1190 に下げた。星の土と粘土の 75% に収めるため)
+const HULL_COST = rampCost(HULL_HP.length - 1, { soil: [40, 1560], clay: [32, 1190] }).map((c, i) => {
   if (i >= HULL_EASE) return c;
   const k = HULL_EASE_K + (1 - HULL_EASE_K) * Math.pow(i / HULL_EASE, 1.5), o = {};
   for (const m in c) o[m] = Math.max(1, Math.round(c[m] * k));
@@ -68,7 +70,11 @@ const CARGO_CAP = [60, 65, 80, 100, 105, 125, 150, 160, 185, 220, 230, 260, 300,
 const CARGO_COST = rampCost(CARGO_CAP.length - 1, { wood: [54, 268] });   // なだらかに (少しずつ大きくなるように。前は 18 → 336 で、はじめの段が安すぎた)
 const CARGO = CARGO_CAP.map((cap, i) => i ? { cap, cost: CARGO_COST[i - 1] } : { cap });
 const cargoLv = () => clamp(Math.floor(state.cargoLv) || 1, 1, CARGO.length);
-const cargoCap = lv => Math.round(CARGO[(lv || cargoLv()) - 1].cap * gemCapK);
+/* 自機のレベルで積載量も上がる (ユーザーの指示: レベルアップで攻撃力・耐久・積載量のすべてを増やす)。レベル 1 つごとに LV_CARGO_PCT % ずつ。
+   サブ機の積載量 (自機の半分: game/sub.js の subCap) にも効く。me = 自機のレベル (省くといまのレベル) */
+const LV_CARGO_PCT = 3;
+const lvCargoK = me => 1 + LV_CARGO_PCT / 100 * (Math.max(1, me || state.lv) - 1);
+const cargoCap = (lv, me) => Math.round(CARGO[(lv || cargoLv()) - 1].cap * lvCargoK(me) * gemCapK);
 const cargoUpCost = () => cargoLv() < CARGO.length ? CARGO[cargoLv()].cost : null;
 const canCargoUp = () => { const c = cargoUpCost(); return !!c && hasMats(c); };
 function cargoUpgrade(){
@@ -108,7 +114,7 @@ coatApply();
    石炭は地表の岩の露頭と、浅い層の土を横切る石炭の筋で手に入る (data/planet.js)。深い所ほど多い。
    高速移動で減る耐久は倍率に比例 (boostEnergy): 同じ距離を進むのに使う耐久は倍率によらず同じ (遅いうちに耐久ばかり減る、にしない) */
 const BOOST_MULS = [2, 2.4, 2.8, 3.2, 3.6, 4, 4.5, 5, 5.5, 6, 6.6, 7.2, 7.8, 8.4, 9, 9.7, 10.4, 11.1, 11.8, 12.5];
-const BOOST_COST = rampCost(BOOST_MULS.length - 1, { coal: [10, 600] });   // 石炭だけ (はじめは露頭の分で数段・あとは深い所の石炭で。最終バランスで、星の石炭の 7 割を使うように)
+const BOOST_COST = rampCost(BOOST_MULS.length - 1, { coal: [10, 520] });   // 石炭だけ (はじめは露頭の分で数段・あとは深い所の石炭で。最終バランスで、星の石炭の 7 割を使うように。深い層の装備を足したとき最後の段を 600 → 520)
 const BOOST = BOOST_MULS.map((mul, i) => i ? { mul, cost: BOOST_COST[i - 1] } : { mul });
 const boostLv = () => clamp(Math.floor(state.boostLv) || 1, 1, BOOST.length);
 const boostMul = lv => BOOST[(lv || boostLv()) - 1].mul;

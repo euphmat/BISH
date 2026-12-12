@@ -25,7 +25,7 @@ const POP_GLYPHS = "0123456789.KMBTQai";
 const POP_UNIT = [[], [11], [12], [13], [14], [15, 16], [15, 17]];   // fmt の単位 "", K, M, B, T, Qa, Qi (字の番号)
 const POP_FONT = '800 32px "Avenir Next","Arial Black","Segoe UI","Hiragino Sans",system-ui,sans-serif';
 const POP_GF = 32, POP_PAD = 5, POP_GH = 48, POP_BASE = 34;   // 焼く字の大きさ・横の余白・1段の高さ・字の下端 (焼いた px)
-const POP_STYLES = 16;         // 色の段の上限 (札のキーの下 4 ビット)
+const POP_STYLES = 32;         // 色の段の上限 (札のキー = 字の並び × 32 + 色の段)
 const POP_SLOTS = 192, POP_SW = 176, POP_COLS = 8;              // 札の枚数 (よく出る数 × 色が収まるように)・1枚の幅 (焼いた px)・並べる列
 
 // 出ている数字 (リング。古い順に head - len 〜 head - 1)

@@ -61,6 +61,7 @@ function frame(now){
       updateBot(g, now);     // ボット
       updateBomb(g, now);    // ボム
       updateMoss(g, now);    // 苔の灯の胞子と、灯の中の回復 (game/moss.js)
+      updateDelve(g, now);   // 深い層の装備 (焼ける溶岩・連続発破・ドリル爆弾: game/delve.js・game/delve-bot.js)
       updateCannon(g, now);  // 星核砲 (game/cannon.js)
       updateWater(g);        // 水の流れ (惑星の中心へ)
       updateGem(g, now);     // 宝石 (ジェム) の効果 (機首・両翼・機体の分と、飛んでいるもの: game/gem.js)

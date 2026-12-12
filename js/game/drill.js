@@ -10,7 +10,7 @@
    - 止まっていても、先端が触れているブロックは削り続ける (壊れて届かなくなったら止まる)
    - 当てるたびに与ダメージの数字が出る (render/dmg-pop.js。とどめの一撃は大きく)
    - 壊したブロックの素材は飛び散り、拾うと積み荷に入る (game/drops.js。積載量まで。宇宙基地で倉庫へ移り、経験値もそこで入る: game/cargo.js)
-     経験値でレベルが上がると耐久の上限が増える (武器の威力は上がらない)
+     経験値でレベルが上がると、耐久の上限・積載量・武器の威力が上がる (ユーザーの指示)
    サブウェポン (game/blade.js) とボット (game/bot.js) も、ここの hitCount / cutCircle / damageBlock を使う
    武器は「船」(自機 SHIP_MAIN / サブ機 subs[k].ship: game/sub.js) を受け取って動く (drillStep)。updateDrill は自機の分 (耐久切れの知らせ・削る音)
    cutCircle は宇宙基地の大水晶にも当たる (game/crystal.js)
@@ -28,6 +28,7 @@ const drillMake = () => ({
   hitN: 0,            // このフレームに当てた回数 (音)
   voltN: 0,           // 導線ドリル: 次に電気が走るまでに当てた回数 (game/volt.js)
   steam: 0, steamIdle: 0, steamX: 0, steamY: 0, puffT: 0,   // 蒸気ドリル: 蒸気の圧 (0〜1)・離れてからの秒・最後に削った所・湯気の間かく (game/steam.js)
+  pile: 0, kick: 0,   // パイルバンカー: 杭のたまり (0〜1)・杭が伸びて戻る (1 → 0。描画) (game/delve.js)
 });
 const drill = drillMake();
 
@@ -81,7 +82,8 @@ function drillStep(c, dt, now){
   const e = equipOf(c.eq(), "nose"), w = c.drill, b = c.body;
   w.on = false; w.hitN = 0;
   let touch = false;
-  if (e && e.kind === "drill"){
+  if (e && e.pile){ touch = pileStep(c, e, dt, now); w.steam = 0; }   // パイルバンカー (game/delve.js)
+  else if (e && e.kind === "drill"){
     const live = c.live(), dmg = weaponDmg(e), hz = weaponStat(e, "hz"), n0 = hitCount(w, hz, dt), n = live ? n0 : 0;
     const tx = b.x + Math.cos(b.angle) * e.reach, ty = b.y + Math.sin(b.angle) * e.reach;
     if (e.press) hitMul = steamMul(c, e);   // 蒸気ドリル: 蒸気の圧の分だけ強く・満圧ならピストン打ち (game/steam.js)
@@ -139,7 +141,8 @@ function breakBlock(i, now){
   if (planetBroken >= PLANET_TOTAL) sndClear();
 }
 
-// 経験値 (宇宙基地での帰還の集計から: game/cargo.js)。レベルが上がると耐久の上限が増え、増えた分だけ耐久も回復する (武器の威力は上がらない)
+// 経験値 (宇宙基地での帰還の集計から: game/cargo.js)。レベルが上がると耐久の上限が増え、増えた分だけ耐久も回復する。
+//   積載量 (data/ship.js の lvCargoK) と武器の威力 (data/equipment.js の lvDmg) も上がる (ユーザーの指示)
 function addXp(n, now){
   state.xp += n;
   let up = 0;

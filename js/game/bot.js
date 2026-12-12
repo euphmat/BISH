@@ -71,6 +71,7 @@ const botMake = k => ({
   aw: new Float64Array(4), // 覚醒の大技を次に出せる時刻 (ms) など (game/awake.js・化石ボットの進化 game/fossil-bot.js)
   gm: gemBotMake(),        // 宝石 (ジェム) の効果の間かく (game/gem.js の GQB)
   ek: "",                  // いま付いているボットの装備のキー (付け替えたら狙い・間かくを初めから)
+  tur: 0, turT: 0, aimA: 0, ring: -1e9, ringK: 1,   // 砲台ボット: 0 = 移る / 1 = 脚を下ろした・下ろしてからの秒 / 土鈴ボットが最後に鳴った時刻と響きの大きさ (描画。game/delve-bot.js)
   fos: 0, fosN: 0, fosTo: 0, fosM: 0,   // 翼竜の運び屋: 0 = 待つ / 1 = 港へ運ぶ / 2 = 戻る・つかんだ数・行き先の港・つかんだ素材の絵 (game/fossil-bot.js)
 });
 const bots = BOT_SLOTS.map((s, k) => botMake(k));
@@ -121,7 +122,7 @@ function updateBot(dt, now){
 function updateOneBot(b, c, dt, now){
   const e = equipOf(c.eq(), b.slot), o = c.body, live = c.live();
   if (!e || e.kind !== "bot"){ b.active = false; b.target = -1; b.drop = -1; b.worm = false; b.fos = 0; return; }
-  if (b.ek !== e.key){ b.ek = e.key; b.target = -1; b.drop = -1; b.seekT = 0; b.hitT = 0; b.fos = 0; b.aw.fill(0); b.gm.fill(0); }   // 付け替えた: 前のボットの狙い・間かく (三葉虫の削る間かくなど) を持ち越さない
+  if (b.ek !== e.key){ b.ek = e.key; b.target = -1; b.drop = -1; b.seekT = 0; b.hitT = 0; b.fos = 0; b.tur = 0; b.aw.fill(0); b.gm.fill(0); }   // 付け替えた: 前のボットの狙い・間かく (三葉虫の削る間かくなど) を持ち越さない
   if (b.worm && !e.worm) b.worm = false;   // (ほかのボットに付け替えた)
   if (!b.active){ b.active = true; botPlace(b, o); }
   gemBotStep(b, c, e, live, dt, now);   // 宝石 (浮雲晶・腐葉晶・太古晶。どのボットでも。耐久は使わない: game/gem.js)
@@ -131,6 +132,8 @@ function updateOneBot(b, c, dt, now){
   if (dp > warp){ b.worm = false; botPlace(b, o); dp = Math.hypot(b.x - o.x, b.y - o.y); }
   if (e.grab){ flowerStep(b, c, e, o, dp, dt, now); return; }
   if (e.worm){ wormStep(b, c, e, o, live, dp, dt, now); return; }   // ワームボット (game/worm.js)
+  if (e.turret){ turretStep(b, c, e, o, live, dt, now); return; }   // 砲台ボット (game/delve-bot.js)
+  if (e.bell){ bellStep(b, c, e, o, live, dt, now); return; }       // 土鈴ボット (game/delve-bot.js)
 
   // 大水晶 (ユーザーの指示: ボットも大水晶を攻撃する): 持ち主が宇宙基地に入港していて共鳴があれば、ブロックの代わりに大水晶へ雷を落とす (game/crystal.js)
   const cry = live && shipAtCrystal(c);

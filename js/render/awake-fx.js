@@ -21,6 +21,9 @@ const AWK_FX_ART = [
   ["fx/awk_shell", 4, 0, 0], ["fx/awk_snatch", 16, 0, 1], ["fx/awk_wind", 16, 0, 0], ["fx/awk_frenzy", 16, 0, 1], ["fx/awk_stomp", 16, 0, 0],
   ["fx/awk_roar", 16, 0, 1],
   ["fx/awk_vent", 16, 0, 0], ["fx/awk_geyser", 16, 0, 0],   // 蒸気ドリル (圧力解放・湯気 / 間欠泉)
+  ["fx/awk_stake", 4, 1, 0], ["fx/awk_lava", 16, 0, 1], ["fx/awk_erupt", 16, 0, 1], ["fx/awk_ember", 4, 0, 1], ["fx/awk_flare", 16, 0, 1],   // 深い層の装備 (svg/equip-delve.js)
+  ["fx/awk_haze", 16, 0, 0], ["fx/awk_tooth", 3, 0, 0], ["fx/awk_disc", 10, 0, 0], ["fx/awk_toll", 16, 0, 1], ["fx/awk_chime", 4, 0, 0],
+  ["fx/awk_blast", 16, 0, 1], ["fx/awk_bullet", 4, 1, 1],
 ];
 const awkFxBaked = new Array(AWK_FX_ART.length).fill(null);
 // 番号 f の焼いた絵 (はじめて使うときに焼く。小さい絵ほど高い倍率で)

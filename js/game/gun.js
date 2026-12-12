@@ -45,11 +45,11 @@ const shots = {
 // pX・pY・pN・pAt = プリズム砲の光線の折れ線 (跳ね返った所の並び: game/prism.js)
 const RAY_MARKS = 12, PRISM_PTS = 18;
 const gunMake = () => ({ hitT: 0, on: false, flash: 0, aimed: false, rayX: 0, rayY: 0, rayAt: -1e9, rayN: 0, markX: new Float32Array(RAY_MARKS), markY: new Float32Array(RAY_MARKS),
-  pX: new Float32Array(PRISM_PTS), pY: new Float32Array(PRISM_PTS), pN: 0, pAt: -1e9 });
+  pX: new Float32Array(PRISM_PTS), pY: new Float32Array(PRISM_PTS), pN: 0, pAt: -1e9, flameAt: -1e9, flameR: 0 });   // (flameAt・flameR = 火炎放射器が最後に噴いた時刻と炎の長さ: game/delve.js)
 const gunsMake = () => ({ nose: gunMake(), wing: gunMake() });
 const guns = gunsMake();
 
-function shotsClear(){ shots.live.fill(0); shots.n = 0; awkClear(); gemClear(); }   // 覚醒の飛ぶもの・残るもの・少しあとの爆発と、宝石のリングも (game/awake.js・game/gem.js)
+function shotsClear(){ shots.live.fill(0); shots.n = 0; awkClear(); gemClear(); magmaClear(); delveBotClear(); }   // 覚醒の飛ぶもの・残るもの・少しあとの爆発と、宝石のリングも (game/awake.js・game/gem.js)
 
 // 船 c の銃口 m ([前, 横]) のワールドの位置 (out に書く)
 const gunOut = { x: 0, y: 0 };
@@ -86,6 +86,7 @@ function gunFire(c, e, now){
   if (mode === "prism") return prismFire(c, e, now);
   if (mode === "boom") return boomFire(c, e);
   if (mode === "snow") return snowFire(c, e);
+  if (mode === "flame") return flameFire(c, e, now);   // 火炎放射器 (弾は飛ばない: game/delve.js)
   const n = weaponStat(e, "count"), fan = e.shot.spread, jit = e.shot.jit, a0 = c.body.angle;
   for (let k = 0; k < e.muzzles.length; k++){
     const o = gunMuzzle(c, e.muzzles[k]), x = o.x, y = o.y;
@@ -128,6 +129,7 @@ function shotHit(i, now){
     if (!S.own[i] && now - S.sndAt > 90){ S.sndAt = now; sndHit(2, S.contactMat, S.contactX, S.contactY, S.contactI); }
     if (!state.fxLow && Math.random() < 0.35) spawnSparks(S.contactX, S.contactY, S.contactMat, now, a + Math.PI);
     gemNoseHit(c, e, S.dmg[i], now, S.contactX, S.contactY, S.contactI);   // 宝石 (機首の弾が当たった: game/gem.js)
+    if (e.burn && !c.docked()) magmaStick(c, e, S.contactI, S.dmg[i], now);   // 溶岩砲: 当たったブロックが焼ける (game/delve.js)
   }
   awkShotLand(c, e, x, y, a, S.dmg[i], hit && n > 0, now);   // 覚醒: 水しぶき・水素爆発・砂つぶて (game/awake.js)
   const k = S.splHead; S.splHead = (k + 1) % SPLASH_MAX;
