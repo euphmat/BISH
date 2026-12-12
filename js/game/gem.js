@@ -678,8 +678,8 @@ function gemShipStep(c, dt, now){
       } else T[GQ.snow] = 0.4;
     }
   }
-  // --- 機体 (自機とサブ機の全部に効く) ---
-  if (!GEM_HULL_BIT) return;
+  // --- 機体 (自機とサブ機の全部に効く。オプションには効かない = 自機の分と重ねない) ---
+  if (!GEM_HULL_BIT || c.opt) return;
   const ref = gemRef(c), H = GEM_HULL_BIT;
   // 炭火晶: 高速移動の噴射が後ろを焼き、燃える火の跡を残す
   const cl = GEMS.coal;

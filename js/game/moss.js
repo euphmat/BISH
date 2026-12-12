@@ -27,7 +27,7 @@ const moss = {
   heal: new Float32Array(MOSS_MAX), bud: new Float32Array(MOSS_MAX), gen: new Uint8Array(MOSS_MAX), tier: new Uint8Array(MOSS_MAX), big: new Uint8Array(MOSS_MAX),
   n: 0, head: 0,
   // 船ごと (SHIPS の番号): いまいる苔の灯の番号 + 1 (0 = いない)・回復した量 (描画の光)
-  inP: new Uint8Array(5), glow: new Float32Array(5),
+  inP: new Uint8Array(SHIP_ID_MAX), glow: new Float32Array(SHIP_ID_MAX),
   planted: 0, healed: 0, buds: 0, scattered: 0,   // 点検用
   contactX: 0, contactY: 0, contactMat: 0, contactI: -1,
 };
@@ -72,8 +72,9 @@ function mossBudAt(x, y, r){
   return false;
 }
 
-// 船 c の耐久を v (端数あり) 回復する (自機は fillEnergy。サブ機は端数 s.fill)
+// 船 c の耐久を v (端数あり) 回復する (自機は fillEnergy。サブ機は端数 s.fill。オプションは耐久を持たない = 自機の分で回復する)
 function shipHeal(c, v){
+  if (c.opt) return;
   if (!c.id){ const h0 = state.hp; fillEnergy(v); moss.healed += state.hp - h0; return; }
   const s = subs[c.id - 1], S = s.S;
   if (!S) return;

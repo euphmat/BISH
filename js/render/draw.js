@@ -328,6 +328,7 @@ function draw(now){
   drawWorldEdge();
   drawBoostFx(now);
   drawSub(now);       // サブ機 (render/sub.js)
+  drawOpts(now);      // オプション (render/option.js)
   drawEquipWorld(now);
   drawPlayerShip(now);
   drawHitFx(now);     // 砕けたブロックの光 (game/hitstop.js)
