@@ -36,7 +36,7 @@
        水鉄砲・サンドガン = 発射数 (count) / マッシュルームボム = 毒 (poison) と範囲 (radius) / フラワーボット = 回収範囲 (grabMul)
        導線ドリル = 電気が走る数 (volt) / プリズム砲 = 反射 (bounce) / 苔の灯 = 胞子の数 (spread) / 岩盤ハンマー = 回る輪と大きさ (orbit・radius)
      覚醒する段の強化は、素材ではなくフラグメントだけで払う (AWAKE_FRAG。ユーザーの指示)。
-     強化・覚醒に掘り進みの条件は無い (ユーザーの指示: 地表の制限を完全廃止。素材とフラグメントがあればいつでも)
+     強化・覚醒・制作に掘り進みの条件は無い (ユーザーの指示: 地表の制限・強化画面の地表の概念を完全廃止。素材とフラグメントがあればいつでも)
 
    回収の装備 (grab がある装備: フラワーボット。ユーザーの指示): 攻撃はしない (dmg も hz も無い)。
      grab: 強化の段ごとの回収範囲の表 (ワールド単位。dmg の代わりに段の数を決める)。持ち主からこの距離までの落とし物へ、ボットが自分で取りに行く
@@ -130,8 +130,6 @@ const lvTable = (a, z) => Array.from({ length: 100 }, (_, i) => Math.round(a + (
 const FOS_LV = 30;
 const fosTable = (a, z, dec) => { const p = Math.pow(10, dec || 0); return Array.from({ length: FOS_LV }, (_, i) => Math.round((a + (z - a) * i / (FOS_LV - 1)) * p) / p); };
 
-/* 深い層の装備 (ユーザーの指示: 浅い層を突破したあとの新装備) を作れるようになる掘り進み = 浅い層を DIG_NEXT (90%) 掘ったら (data/planet.js の digAt。深い層に入ったとき) */
-const DELVE_DIG = 1 + DIG_NEXT;
 const EQUIPS = {
   /* ドリル: 飛び道具ではなく、機首の先で触れたブロックを削る
      reach: 機体の中心から削る円の中心まで / radius: 削る円の半径 (ワールド単位)
@@ -436,7 +434,8 @@ const EQUIPS = {
   },
 
   /* ---------- 深い層の装備 (ユーザーの指示: 浅い層を突破したあとの新装備を、メイン・サブ・ボット・ボムに 2 つずつ) ----------
-     どれも **浅い層を DIG_NEXT (90%) 掘ってから作れる** (dig = DELVE_DIG。canCraft と右パネルの掘り進みの札)。深い層の硬いブロックのための武器で、効果はほかの武器と重ねない。
+     作るのに掘り進みの条件は無い (ユーザーの指示: 強化画面の地表の概念を完全廃止。前は浅い層を 90% 掘るまで作れなかった)。印は delve: 1。
+     深い層の硬いブロックのための武器で、効果はほかの武器と重ねない。
      素材は石・鉄・石炭・粘土・土・砂利・水・木材 (地表と浅い層で集まる素材の組み合わせ)。動きは game/delve.js (メインとサブ)・game/delve-bot.js (ボットとボム) */
   /* パイルバンカー (メインウェポン。鉄と石): 機首の杭を火薬で打ちこむ (kind drill の入れ物で、ドリルの代わりに game/delve.js の pileStep)。
      1 秒に hz 回ぶん杭がたまり、先端がブロックに触れていれば 1 発。威力 × pile 倍 (装甲と地圧を引いたあとに掛ける = hitMul) を先端に当て、
@@ -448,7 +447,7 @@ const EQUIPS = {
     dmg: lvTable(36, 290), hz: 1, reach: 22, radius: 8,
     pile: 4, depth: 2,   // pile = 1 発の倍率 (装甲と地圧を引いたあと) / depth = 奥へ突き抜けるブロックの数
     awake: { name: "杭の深さ", key: "depth", per: 1, unit: "個" },   // 覚醒 10 で 12 個
-    dig: DELVE_DIG,
+    delve: 1,   // 深い層の装備の印 (作る条件ではない。点検が見分ける)
     cost: { iron: 10, stone: 60, wood: 20 },
     up: rampCost(99, { stone: [2, 6] }),   // 石だけ
   },
@@ -464,7 +463,7 @@ const EQUIPS = {
     shot: { mode: "magma", speed: 430, range: 300, r: 4, spread: 0.1, jit: 0.02, snd: "gun/coral" },
     muzzles: [[27, 0]],
     awake: { name: "溶岩の流れ", key: "drip", per: 1, unit: "回" },   // 覚醒 10 で 12 回
-    dig: DELVE_DIG,
+    delve: 1,   // 深い層の装備の印 (作る条件ではない。点検が見分ける)
     cost: { coal: 30, stone: 40, clay: 30 },
     up: rampCost(99, { soil: [2, 8] }),   // 土だけ
   },
@@ -479,7 +478,7 @@ const EQUIPS = {
     shot: { mode: "flame", range: 60, r: 3, cone: 0.38, hits: 5, snd: "bot/puff" },   // (hits = 見積もりの、1 回に焼くブロックの数)
     muzzles: [[8.5, -11], [8.5, 11]],
     awake: { name: "炎の長さ", key: "reach", per: 6, pct: true },   // 覚醒 10 で 200%
-    dig: DELVE_DIG,
+    delve: 1,   // 深い層の装備の印 (作る条件ではない。点検が見分ける)
     cost: { coal: 40, clay: 20, wood: 20 },
     up: rampCost(99, { coal: [1, 3] }),   // 石炭だけ
   },
@@ -491,7 +490,7 @@ const EQUIPS = {
     desc: "鉄の刃を連ねた鋸を両翼から前へ突き出す。刃の帯に触れたブロックを休まず削り続ける。",
     dmg: lvTable(5, 105), hz: 7, at: [6, 11], len: 16, radius: 4,
     awake: { name: "刃の長さ", key: "len", per: 2, pct: true },   // 覚醒 10 で 200%
-    dig: DELVE_DIG,
+    delve: 1,   // 深い層の装備の印 (作る条件ではない。点検が見分ける)
     cost: { iron: 10, gravel: 60, wood: 20 },
     up: rampCost(99, { gravel: [2, 8] }),   // 砂利だけ
   },
@@ -505,7 +504,7 @@ const EQUIPS = {
     dmg: lvTable(16, 220), hz: 1, count: 2, range: 150, fireR: 110, stay: 3.5, speed: 300,
     turret: 1,
     awake: { name: "砲弾の数", key: "count", per: 1, unit: "発" },   // 覚醒 10 で 12 発
-    dig: DELVE_DIG,
+    delve: 1,   // 深い層の装備の印 (作る条件ではない。点検が見分ける)
     cost: { stone: 40, clay: 40, coal: 10 },
     up: rampCost(99, { clay: [2, 8] }),   // 粘土だけ
   },
@@ -519,7 +518,7 @@ const EQUIPS = {
     dmg: lvTable(12, 200), hz: 1, range: 140, ringR: 72, ahead: 30, speed: 280,
     bell: 1,
     awake: { name: "響きの広さ", key: "ringR", per: 6, pct: true },   // 覚醒 10 で 183%
-    dig: DELVE_DIG,
+    delve: 1,   // 深い層の装備の印 (作る条件ではない。点検が見分ける)
     cost: { clay: 60, water: 30 },
     up: rampCost(99, { clay: [1, 4], water: [1, 4] }),   // 粘土と水
   },
@@ -532,7 +531,7 @@ const EQUIPS = {
     dmg: lvTable(14, 230), hz: 1, radius: 16, throwV: 90, range: 420, count: 1,
     pulses: 2,
     awake: { name: "発破の回数", key: "pulses", per: 1, unit: "回" },   // 覚醒 10 で 12 回
-    dig: DELVE_DIG,
+    delve: 1,   // 深い層の装備の印 (作る条件ではない。点検が見分ける)
     cost: { coal: 20, soil: 60, clay: 20 },
     up: rampCost(99, { soil: [2, 8] }),   // 土だけ
   },
@@ -545,7 +544,7 @@ const EQUIPS = {
     dmg: lvTable(12, 220), hz: 1, radius: 14, throwV: 90, range: 420, count: 1,
     auger: 1, bore: 4, augerHz: 6, augerR: 7, augerSec: 4,
     awake: { name: "掘り進む長さ", key: "bore", per: 1, unit: "個" },   // 覚醒 10 で 14 個
-    dig: DELVE_DIG,
+    delve: 1,   // 深い層の装備の印 (作る条件ではない。点検が見分ける)
     cost: { gravel: 50, stone: 20, wood: 10 },
     up: rampCost(99, { gravel: [1, 4], water: [1, 4] }),   // 砂利と水
   },
@@ -808,8 +807,7 @@ const payMats = cost => { for (const m in cost){ if (m === FRAG_KEY) state.frag 
 // 素材が足りているか (基地の外でも見る: 右パネルの「作れる」の印)
 function canCraft(key){
   const e = EQUIPS[key];
-  return !!e && !!e.cost && !state.owned[key] && hasMats(e.cost) && (!e.fossil || fosDone(e.fossil))   // 化石ボットは図鑑でその種類がそろってから (data/fossil.js)
-    && (!e.dig || digAt(e.dig));   // 深い層の装備は、浅い層を掘り進んでから (DELVE_DIG)
+  return !!e && !!e.cost && !state.owned[key] && hasMats(e.cost) && (!e.fossil || fosDone(e.fossil));   // 化石ボットは図鑑でその種類がそろってから (data/fossil.js)
 }
 // 作ったら、そのスロットが空いていればすぐ付ける
 function craftItem(key){

@@ -111,17 +111,12 @@ function layerRecount(){
 }
 // いま掘っている地層 (上から見て、まだ残っている最初の地層)
 function layerNow(){ let k = 0; while (k < LAYERS.length - 1 && layers.left[k] <= 0) k++; return k; }
-/* 掘り進んだ所 v = 地層の番号 + その地層を掘った割合 (0.3 = 地表を 30%・1.9 = 浅い層を 90%)。
-   サブ機の解放の条件 (data/station.js の SUB_DIG)。上の地層は地圧があるので先に掘ってある (地層 k の割合だけを見る) */
-const layerDug = k => layers.total[k] ? 1 - layers.left[k] / layers.total[k] : 1;   // 地層 k の掘った割合 (0〜1)
-const digAt = v => { const k = Math.floor(v); return layerDug(k) >= v - k - 1e-9; };   // v まで掘ったか
+/* 地層 k の掘った割合 (0〜1)。強化・制作・サブ機には掘り進みの条件は無い (ユーザーの指示: 強化画面の地表の概念を完全廃止)。
+   使うのは、大水晶から出るフラグメントの数 (下の digLayer) だけ */
+const layerDug = k => layers.total[k] ? 1 - layers.left[k] / layers.total[k] : 1;
 // 掘り進んだ地層の番号 (上の地層を DIG_NEXT まで掘ったら次の地層)。大水晶から出るフラグメントの数を決める (data/station.js の fragYield)
 const DIG_NEXT = 0.9;
 function digLayer(){ let k = 0; while (k + 1 < LAYERS.length && layerDug(k) >= DIG_NEXT) k++; return k; }
-/* 「地層 k を全部掘った」を掘り進み (digAt の値) で表す。k + 1 では「地層 k + 1 を 0%」= いつでも届いてしまうため、ぎりぎり手前の 0.9999 に
-   (残りが 0.01% = 数ブロックまでは掘りつくしたとみなす。どこかに 1 つ残って先へ進めなくならないように)。サブ機の解放 (data/station.js の SUB_DIG) が使う */
-const DIG_FULL = 0.9999;
-const digFull = k => k + DIG_FULL;
 // いまの武器 (威力 dmg) を止める硬さ = 素材の装甲 + 地圧。毎フレーム呼んでよい
 const cellAr = i => (WEAK[i] ? 0 : MAT_AR[ORIG[i]]) + layers.press[LAYER[i]];
 // 威力 dmg で セル i に入るダメージ (1 以上の整数)。pierce = 装甲を無視する (毒。地圧は無視できない)

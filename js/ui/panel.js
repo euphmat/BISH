@@ -31,9 +31,9 @@
 
 let panelDirty = true;   // 構造が変わったら (装備の付け替え・制作・強化・入港・新素材・レベルアップ) 組み直す
 /* tiles: 並んでいるタイル (要素と、前に書いた値) / layout: タイルの並びの目印 / ready: そろったか (キー → 0〜2)
-   cost: 詳細の素材のバー / subs: サブ機の様子 / ship: 機体カードの中身の目印 / bulk: まとめて上げられる段の数 / dig: 掘り進みの札
+   cost: 詳細の素材のバー / subs: サブ機の様子 / ship: 機体カードの中身の目印 / bulk: まとめて上げられる段の数
    last: ジャンルごとに前に選んでいたもの (ジャンルのキー → 項目のキー。タブを押したときに戻す) */
-const panelEl = { tiles: [], layout: "", ready: {}, cost: [], subs: null, ship: "", bulk: 0, dig: null, last: {} };
+const panelEl = { tiles: [], layout: "", ready: {}, cost: [], subs: null, ship: "", bulk: 0, last: {} };
 // 詳細の下のボタン (index.html に置いたまま使い回す): 強化 (制作・購入) / まとめて / 最大の札
 const udBtn = { buy: $("udBuy"), text: $("udBuyText"), bulk: $("udBulk"), bulkN: $("udBulkN"), max: $("udMax") };
 // 詳細の部品 (index.html に置いたまま。変わった部品だけ書き換える)
@@ -122,7 +122,7 @@ function itemCostAt(t, lv){
     case "cannon": return lv < CANNON_COST.length ? CANNON_COST[lv] : null;
     case "golem": return lv < GOLEM_COST.length ? GOLEM_COST[lv] : null;
     case "gate": return lv < 1 ? GATE_COST : null;
-    case "subs": return lv < subStarMax() ? SUB_COST_MAPS[lv] : null;   // (掘り進みが足りない間も値段は見せる。買えない: itemLocked)
+    case "subs": return lv < subStarMax() ? SUB_COST_MAPS[lv] : null;
     case "skill": return lv < Math.max(1, subCount()) ? SKILL_COST_MAPS[t.sk] : null;   // (サブ機が無いときも値段は見せる。搭載はできない: itemLocked)
     default: return lv < facMaxLv(t.key) ? FACILITIES[t.key].up[lv - 1] : null;
   }
@@ -164,15 +164,13 @@ const golemIconKey = lv => "golem" + AWK_SUFFIX[golemTier(lv)];
 const buyLabel = t => t.kind === "subs" ? "購入" : t.kind === "skill" ? "搭載" : !itemNone(t) ? "強化" : BUILD_KINDS[t.kind] ? "建設" : itemFossil(t) ? "復元" : "制作";
 // 素材がそろったか: 2 = 倉庫の分でそろう (いま強化できる) / 1 = 積み荷と合わせればそろう (帰れば) / 0
 const costReady = c => !c ? 0 : hasMats(c) ? 2 : hasMatsSoon(c) ? 1 : 0;
-/* 次の 1 機を解放する掘り進み (サブ機だけ。data/station.js の SUB_DIG。地層の番号 + 割合。要らなければ 0) と、まだ足りないか。
-   武器の強化・覚醒に掘り進みの条件は無い (ユーザーの指示: 地表の制限を完全廃止) */
-// 開くのに要る掘り進み (サブ機の解放と、深い層の装備の制作 = data/equipment.js の dig)
-const itemDig = t => t.kind === "subs" ? (itemLv(t) < subStarMax() ? SUB_DIG[itemLv(t)] : 0) : t.kind === "equip" && !state.owned[t.key] && EQUIPS[t.key].dig ? EQUIPS[t.key].dig : 0;
+/* 強化・覚醒・制作・サブ機の購入に掘り進みの条件は無い (ユーザーの指示: 地表の制限・強化画面の地表の概念を完全廃止)。
+   開く条件は 図鑑 (化石ボット)・サブ機 (スキル)・増設基地 (ワープ門)・はじまりの星 (遺跡) だけ */
 // 化石ボットの復元は、図鑑でその種類の部位がそろってから (data/fossil.js)
 const itemFossil = t => t.kind === "equip" && !state.owned[t.key] && EQUIPS[t.key].fossil ? EQUIPS[t.key].fossil : "";
 // サブ機のスキルは、サブ機を持ってから
 const itemNoSub = t => t.kind === "skill" && !subCount();
-const itemLocked = t => { const v = itemDig(t), f = itemFossil(t); return (v > 0 && !digAt(v)) || (!!f && !fosDone(f)) || itemNoSub(t) || itemNoOut(t) || itemRuin(t); };
+const itemLocked = t => { const f = itemFossil(t); return (!!f && !fosDone(f)) || itemNoSub(t) || itemNoOut(t) || itemRuin(t); };
 const itemReady = t => itemLocked(t) ? 0 : costReady(itemCost(t));
 function panelReadyMap(){
   const r = {};
@@ -202,7 +200,7 @@ function bulkCount(t){
 function upgradeTargets(){
   const r = [];
   for (const k in PANEL_ITEMS){
-    const t = PANEL_ITEMS[k], cost = t.kind === "subs" || t.kind === "skill" || itemLocked(t) ? null : itemCost(t), lv = itemLv(t);   // (掘り進みが足りないものは出さない)
+    const t = PANEL_ITEMS[k], cost = t.kind === "subs" || t.kind === "skill" || itemLocked(t) ? null : itemCost(t), lv = itemLv(t);   // (開いていないものは出さない)
     if (cost) r.push({ name: itemName(t) + (lv ? ` Lv${lv + 1}` : ""), icon: itemArt(t, "bk-nsvg"), cost });
   }
   return r;
@@ -282,7 +280,7 @@ const tileHTML = t => `<button class="ptab k-${t.kind}" id="ut-${t.key}" role="t
   + `<i class="ut-eq" id="ute-${t.key}"></i><span class="pt-ico" id="uti-${t.key}">${itemArt(t, "pt-svg")}</span>`
   + `<span class="pt-name">${PANEL_SHORT[t.key]}</span><span class="pt-cap"><em class="pt-lv" id="utl-${t.key}"></em><i class="pt-awk" id="uta-${t.key}"></i></span>`
   + `<span class="pt-need" id="utn-${t.key}"></span><i class="pt-dot"></i><span class="pt-bar"><i class="carry" id="utc-${t.key}"></i><i id="utb-${t.key}"></i></span></button>`;
-// タイルの Lv の字: サブ機 = 持っている数 / その星で解放できる数 (掘り進みで開く)・まだ持っていない = 何をするか・いちばん上 = MAX
+// タイルの Lv の字: サブ機 = 持っている数 / その星で持てる数・まだ持っていない = 何をするか・いちばん上 = MAX
 const tileLvText = (t, lv, cost, own) => t.kind === "subs" ? `${lv}/${subStarMax()}` : !own ? BUILD_KINDS[t.kind] ? "建設" : itemFossil(t) ? "復元" : t.kind === "skill" ? "搭載" : "制作"
   : t.kind === "skill" ? `${lv}/${subCount()}` : cost ? "Lv" + lv : "MAX";
 // タイルの状態のクラス: on (選んでいる) / none (まだ持っていない) / now・soon (そろった) / max / wake (次の強化で覚醒) / lock (開いていない) / t1〜t3 (覚醒の段)
@@ -321,11 +319,11 @@ function setPanelGenre(key){
   panelDirty = true; updatePanel();
   $("panels").scrollTop = 0;
 }
-/* タイルの右上の「足りないもの」: 開く条件 (掘り進み・図鑑・サブ機) か、いちばん足りない素材。そろっていれば空 (▲ が出る)
+/* タイルの右上の「足りないもの」: 開く条件 (図鑑・サブ機・増設基地・星) か、いちばん足りない素材。そろっていれば空 (▲ が出る)
    返すのは目印のキー ("" / "ui:アイコン" / 素材のキー)。絵は変わったときだけ組む (tileNeedArt) */
 function tileNeed(t, c){
   if (panelEl.ready[t.key]) return "";
-  if (itemLocked(t)) return "ui:" + (itemFossil(t) ? "fossil" : itemNoSub(t) ? "sub" : itemNoOut(t) ? "out" + t.n : itemRuin(t) ? "planet" : "depth");
+  if (itemLocked(t)) return "ui:" + (itemFossil(t) ? "fossil" : itemNoSub(t) ? "sub" : itemNoOut(t) ? "out" + t.n : "planet");
   let worst = "", f = 1;
   for (const m in c){ const v = (costHave(m) + costCarry(m)) / c[m]; if (v < f){ f = v; worst = m; } }
   return worst === FRAG_KEY ? "ui:frag" : worst;
@@ -349,22 +347,14 @@ function costChips(id, cost, more){
       + `<span class="mc-bar"><i class="carry" id="costcar-${key}"></i><i id="costbar-${key}"></i></span></div>`;
   }).join("")}${more || ""}</div>`;
 }
-/* 掘り進みの札 (次の強化に掘り進みが要るとき): 地層のアイコン・地層の名前・掘った % / 要る %・バー。数は panelTick が書く。届いたら緑 (ok)
-   v = サブ機の SUB_DIG の値 (0.9999 = 地表を掘りつくす → 「100%」と出る) */
-function digChip(v){
-  const k = Math.floor(v), need = Math.round((v - k) * 100);
-  panelEl.dig = { k, need, v };
-  return `<div class="mchip dig${digAt(v) ? " ok" : ""}" id="chip-dig">${uiIcon("depth", "mc-ico")}<span class="mc-name">${LAYERS[k].name}</span>`
-    + `<span class="mc-n"><b id="dig-n"></b>/${need}%</span><span class="mc-bar"><i id="digbar"></i></span></div>`;
-}
 // 図鑑の札 (まだ復元できない化石ボット): 図鑑のアイコン・種類の名前・見つけた部位 / 4・バー。そろったら緑
 function fosChip(k){
   const n = fosCount(k);
   return `<div class="mchip dig${n >= FOS_PARTS ? " ok" : ""}">${uiIcon("fossil", "mc-ico")}<span class="mc-name">${FOS_BY_KEY[k].name}</span>`
     + `<span class="mc-n"><b>${n}</b>/${FOS_PARTS}</span><span class="mc-bar"><i style="transform:translateX(${(n / FOS_PARTS * 100 - 100).toFixed(0)}%)"></i></span></div>`;
 }
-// サブ機の札 (サブ機のスキル。サブ機を持つまで搭載できない): サブ機のアイコン・持っている数 / 解放できる数
-const subChip = () => `<div class="mchip dig">${uiIcon("sub", "mc-ico")}<span class="mc-name">サブ機</span><span class="mc-n"><b>${subCount()}</b>/${subLimit()}</span><span class="mc-bar"><i></i></span></div>`;
+// サブ機の札 (サブ機のスキル。サブ機を持つまで搭載できない): サブ機のアイコン・持っている数 / 1
+const subChip = () => `<div class="mchip dig">${uiIcon("sub", "mc-ico")}<span class="mc-name">サブ機</span><span class="mc-n"><b>${subCount()}</b>/1</span><span class="mc-bar"><i></i></span></div>`;
 // 増設基地の札 (ワープ門。つながる増設基地を建てるまで建てられない) / 星の札 (遺跡の素材の機能。はじまりの星でだけ)
 const outChip = k => `<div class="mchip dig">${uiIcon("out" + k, "mc-ico")}<span class="mc-name">${OUT_NAMES[k]}</span><span class="mc-n"><b>0</b>/1</span><span class="mc-bar"><i></i></span></div>`;
 const starChip = () => `<div class="mchip dig">${uiIcon("planet", "mc-ico")}<span class="mc-name">${STARS[RUINS_STAGE].name}</span><span class="mc-n"></span><span class="mc-bar"><i></i></span></div>`;
@@ -423,8 +413,8 @@ function lvTagHTML(t, lv, cost, own){
 
 // 詳細 (選んだもの 1 つ)。部品ごとに、文字列が変わったときだけ書き換える (setHTML)
 function renderDetail(){
-  panelEl.cost = []; panelEl.subs = null; panelEl.dig = null;
-  const t = panelItem(), lv = itemLv(t), cost = itemCostAt(t, lv), ready = itemReady(t), eq = t.kind === "equip", own = !itemNone(t), dig = itemDig(t);
+  panelEl.cost = []; panelEl.subs = null;
+  const t = panelItem(), lv = itemLv(t), cost = itemCostAt(t, lv), ready = itemReady(t), eq = t.kind === "equip", own = !itemNone(t);
   const e = eq ? EQUIPS[t.key] : null;
   // 次の強化で覚醒する: 覚醒の効果も いま → 次 で出す
   const gol = t.kind === "golem" && own;   // (遺跡のゴーレムも 3 段階に進化する: data/ruins.js)
@@ -466,7 +456,7 @@ function renderDetail(){
   setHTML(udEl.eff, eff);
   setHTML(udEl.extra, extra);
   setHTML(udEl.who, eq && own ? whoRow(t.key) : "");
-  setHTML(udEl.mats, cost ? costChips(t.key, cost, dig ? digChip(dig) : itemFossil(t) ? fosChip(itemFossil(t)) : itemNoSub(t) ? subChip()
+  setHTML(udEl.mats, cost ? costChips(t.key, cost, itemFossil(t) ? fosChip(itemFossil(t)) : itemNoSub(t) ? subChip()
     : itemRuin(t) ? starChip() : itemNoOut(t) ? outChip(t.n) : "") : "");
   // ボタンは作り直さない (押しっぱなしの指が外れない・押している途中で消えない)
   const multi = own && t.kind !== "subs" && t.kind !== "skill", dock = atBase();
@@ -479,7 +469,6 @@ function renderDetail(){
   setText(udBtn.bulkN, panelEl.bulk > 1 ? "×" + panelEl.bulk : "");
   // 数回/秒の書き換えのために、組み立てたあとで要素を拾う
   for (const c of panelEl.cost){ c.chip = $("chip-" + c.key); c.el = $("cost-" + c.key); c.bar = $("costbar-" + c.key); c.car = $("costcar-" + c.key); }
-  if (panelEl.dig) Object.assign(panelEl.dig, { chip: $("chip-dig"), n: $("dig-n"), bar: $("digbar") });
   if (t.kind === "subs") panelEl.subs = subs.map((s, k) => ({ row: $("subMini" + k), st: $("subSt" + k), mat: $("subMat" + k), hp: $("subHpFill" + k), cg: $("subCgFill" + k) }));
 }
 /* 付ける機体: 自機 | サブ1 … (持っている分)。付けている機体が光る。押すとそこへ付け替え、光っている所を押すと外す (どこでもできる)
@@ -597,13 +586,6 @@ function panelTick(){
     setBar(c.bar, have / c.need);
     setBar(c.car, (have + costCarry(c.m)) / c.need);
     setCls(c.chip, chipCls(c.m, matChipState(c.m, c.need)));
-  }
-  const d = panelEl.dig;   // 覚醒の段の掘り進み
-  if (d){
-    const ok = digAt(d.v), pc = Math.min(d.need, Math.floor(layerDug(d.k) * 100));
-    setText(d.n, ok ? d.need : pc);
-    setBar(d.bar, ok ? 1 : pc / d.need);
-    setCls(d.chip, "mchip dig" + (ok ? " ok" : ""));
   }
 }
 

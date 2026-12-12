@@ -630,7 +630,7 @@ body.rescuing #riskEdge { opacity:1; background:radial-gradient(ellipse at cente
 .ptab.none .pt-name { color:var(--dim); }
 .ptab.none .pt-lv { font-family:var(--font); font-size:9.5px; letter-spacing:.06em; color:var(--mute); }
 .ptab.none.now .pt-svg, .ptab.none.soon .pt-svg { opacity:.9; filter:none; }
-/* 開いていない (掘り進み・図鑑・サブ機を待っている): 絵を暗く */
+/* 開いていない (図鑑・サブ機・増設基地を待っている): 絵を暗く */
 .ptab.lock .pt-svg { opacity:.35; }
 /* 帰れば強化できる: 金の細い枠 / いま強化できる: 金の枠と、上から差す金の光 */
 .ptab.soon { border-color:rgba(255,200,61,.45); }
@@ -818,7 +818,7 @@ svg.unk { filter:brightness(0) drop-shadow(0 0 1.4px rgba(199,155,255,.95)); }
 .uc-eff.awk b.ue-nx, .up-card:not(.ready) .uc-eff.awk b.ue-nx { color:var(--gold); text-shadow:0 0 8px rgba(255,214,10,.45); }
 .uc-eff.awk.got b { color:var(--gold); }   /* 覚醒した効果 (いまの値) */
 .mchip.frag .mc-name { color:#c79bff; }     /* 覚醒の段・サブ機: フラグメント */
-.mchip.dig:not(.ok) { border-style:dashed; }   /* 覚醒の段: 惑星をここまで掘ると開く (まだ足りない) */
+.mchip.dig:not(.ok) { border-style:dashed; }   /* 開く条件の札 (図鑑・サブ機・増設基地・星): まだ足りない */
 
 /* 素材のバー: アイコン・名前・数・バー (積み荷の分の斜線の上に倉庫の分。transform で伸びる)。そろったら緑、積み荷と合わせればそろうなら黄 */
 .uc-mats { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0, 1fr); gap:6px; }

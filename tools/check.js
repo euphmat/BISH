@@ -241,8 +241,8 @@ function boot(){
     FACILITIES, FAC_KEYS, facLv, facVal, crystal, cpanel, CRYSTAL_X, CRYSTAL_Y, CRYSTAL_HP, CRYSTAL_AR, CRYSTAL_RY, CRYSTAL_CRACKS, crystalDmg, crystalStage, RESCUE_SEC, BANK_XP_SEC, cargoAdd, get cargoOpen(){ return cargoOpen; },
     drops, DROP_MAX, DROP_FRAG, DROP_MAG_R, DROP_MAG_KEEP, DROP_STACK_MAX, DROP_DRAW_CAP, dropMagR, dropArt, spawnDrop, updateDrops, drawDrops, dropsSave, dropsLoad, dropsClear, dropsWake, saveState, saveSoon, cargoFull, cargoAddN,
     LAYER, LAYERS, PRESS_MAX, SURFACE_D, layers, layerRecount, layerNow, cellAr, cellDmg, cellMaxHp, ANG_H, angIdx, GEN, BACK, DEAD, isAir, savePlanet, loadPlanet, water, updateWater, waterWakeAll, WATER_HZ, WATER_MOVES, destroyCell, BASE_LOW, BASE_CLEAR_ANG, surfaceR, get planetCv(){ return planetCv; },
-    subs, SHIPS, SUB_M, SUB_MAX, SUB_COSTS, SUB_STAGE_MAX, SUB_DIG, subLimit, subStarMax, digFull, DIG_FULL, subBuy, canBuySub, subNextCost, subCount, updateSubs, subMaxHp, subCap, subStatus, subRescueStart, nav, NAV_WALL, SUB_PAD_Y, FRAG_COST, FRAG_YIELDS, fragYield, digLayer, DIG_NEXT, FRAG_CHARGE_MAX,
-    FRAG_KEY, AWAKE_FRAG, upgradeTargets, digAt, layerDug, rampCost, costHave, SLOT_KEYS, grabRange, grabSuck, dropCol, dropColSet, dropFlowerCol, dropNearestFor, flowerFly,
+    subs, SHIPS, SUB_M, SUB_MAX, SUB_COSTS, SUB_STAGE_MAX, subStarMax, subBuy, canBuySub, subNextCost, subCount, updateSubs, subMaxHp, subCap, subStatus, subRescueStart, nav, NAV_WALL, SUB_PAD_Y, FRAG_COST, FRAG_YIELDS, fragYield, digLayer, DIG_NEXT, FRAG_CHARGE_MAX,
+    FRAG_KEY, AWAKE_FRAG, upgradeTargets, layerDug, rampCost, costHave, SLOT_KEYS, grabRange, grabSuck, dropCol, dropColSet, dropFlowerCol, dropNearestFor, flowerFly,
     hitstop, hitKill, hitPunch, hitstopStep, hitstopCommit, hitCam, drawHitFx, HITSTOP_SHARE, HITSTOP_TANK, HITSTOP_MAX, setHitOwn: n => { hitOwn = n; }, hitOwnNow: () => hitOwn, hitCamNow: () => [camX, camY],
     frost, FROZEN, FROST_MAX, frostClear, freezeCell, updateFrost, rang, RANG_MAX, snowB, SNOWB_MAX, throwsClear, updateThrows, gunRange, WORM_MAX, COAT, coatLv, coatPct, coatStage, coatUpgrade, coatApply, navMulBuild,
     shots, guns, updateGun, updateShots, shotsClear, SHOT_MAX, spores, SPORE_MAX, poisonDmg, weaponShots, weaponHitHz, GUN_KEYS, BOMB_KEYS,
@@ -259,7 +259,7 @@ function boot(){
     upFx, upgradeFx, spawnUpgradeFx, panelShown, panelEl, panelGo, PANEL_GROUPS, PANEL_ITEMS, PANEL_BRIEF, SHEET_MQ, setSheet, updateHUD, SUB_SKILLS, SKILL_KEYS, PRIO_N, PRIO_VAL, PRIO_RETRY, MAT_LEFT, subSkillBuy, canBuySkill, subSkillCount, subPrioSet, subPrioSync, subPrioReady, subTakes, subCanReach, MAT_LEFT_L, MAT_HP_L, setSkillModal, renderSkillModal, get skillOpen(){ return skillOpen; },
     volt, voltArcs, prism, mirrors, moss, mossFly, updateMoss, mossClear, mirrorsClear, SHIP_POW, hammer, hammerR, hammerHead, MOSS_MAX,
     steam, steamMul, steamHits, STEAM_HOLD, STEAM_TIP, get hitMul(){ return hitMul; }, set hitMul(v){ hitMul = v; },
-    delve, delveBot, magma, blast, auger, turretTrace, updateDelve, DELVE_DIG, MAGMA_MAX, drawDelve,
+    delve, delveBot, magma, blast, auger, turretTrace, updateDelve, MAGMA_MAX, drawDelve,
     cannon, cannonLv, cannonDone, cannonCost, cannonBuild, cannonFire, updateCannon, cannonArmed, starTravel, starNext, STAGE, STARS, STAR, NEON, LIQ, STAR_MATS, planetKeyOf, PLANET_NAME, PLANET_KEY,
     CANNON_COST, CANNON_CHARGE, CANNON_DMG, CANNON_CD, CANNON_X, CANNON_Y, crystalAlive, crystalBreak, fragReady, setTravel, get travelOpen(){ return travelOpen; }, drawCannon, BIOMES,
     GOLEM_COST, GOLEM_SPEED, GOLEM_BAG, GOLEM_DROP_WAIT_MS, GOLEM_AWAY, GOLEM_DROP_AWAY, GOLEM_GRAB_R, GOLEM_SEEK_DROP_R, golemFindDrop, GOLEM_LAND_GRAB, GOLEM_HOP_WAIT, golemJumpWorth, golemSuck, GOLEM_FLOAT_MAX, GOLEM_WORK, GOLEM_WORK_SEC, golemWorkHere, golemCanAttack, golemCanHit, GOLEM_LEG, GOLEM_HOME_X, GOLEM_HOME_Y, GOLEM_SEEK, GOLEM_MOVE, GOLEM_JUMP, GOLEM_LAND, GOLEM_HOME, GOLEM_THROW,
@@ -1766,25 +1766,26 @@ if (!QUICK){
       check(short && listed && G.state.owned[k] && ms.length >= 3 && ms.every(m => G.state.mats[m] === 0) && two,
         `組み合わせの装備: ${e.name}を ${ms.length} つの素材 (${ms.map(m => `${G.MATS[G.MAT_ID[m]].name} ${e.cost[m]}`).join("・")}) で作れる (1 つでも足りなければ作れない)・強化は水と砂利 (覚醒の段はフラグメント)`);
     }
-    // 深い層の装備 (ユーザーの指示: 浅い層を突破したあとの新装備を各枠 2 つ): 浅い層を 90% 掘るまでは素材がそろっても作れない (掘り進みの札)・掘ったら作れる
+    /* 深い層の装備 (ユーザーの指示: 浅い層を突破したあとの新装備を各枠 2 つ): 作るのに掘り進みの条件は無い
+       (ユーザーの指示: 強化画面の地表の概念を完全廃止)。地表も浅い層も 0% のままで、素材がそろえば作れる・掘り進みの札は出ない */
     {
-      const deep = Object.keys(E).filter(k => E[k].dig), L = G.layers, keep = L.left[1], bad = [];
+      const deep = Object.keys(E).filter(k => E[k].delve), L = G.layers, keep = [L.left[0], L.left[1]], bad = [];
+      L.left[0] = L.total[0]; L.left[1] = L.total[1];   // 地表も浅い層も 0% 掘った
       for (const k of deep){
-        const e = E[k];
-        for (const m in e.cost) G.state.mats[m] = e.cost[m];
-        L.left[1] = Math.ceil(L.total[1] * 0.2);    // 浅い層を 80% 掘った
+        const e = E[k], ms = Object.keys(e.cost);
+        for (const m of ms) G.state.mats[m] = e.cost[m] - 1;
         tab(k);
-        const locked = !G.canCraft(k) && buyOff() && (B.els.tabBody._html || "").includes('id="chip-dig"');
-        L.left[1] = Math.floor(L.total[1] * 0.05);  // 95% 掘った
+        const short = !G.canCraft(k) && buyOff();   // (素材が足りなければ作れない)
+        for (const m of ms) G.state.mats[m] = e.cost[m];
         tab(k);
-        const open = G.canCraft(k) && !buyOff();
+        const open = G.canCraft(k) && !buyOff() && !/mchip dig/.test(B.els.udMats._html || "") && !(B.els.tabBody._html || "").includes("chip-dig");
         craft(k);
-        if (!(locked && open && G.state.owned[k] && e.dig === G.DELVE_DIG)) bad.push(e.name);
+        if (!(short && open && G.state.owned[k] && !("dig" in e))) bad.push(e.name);
       }
-      L.left[1] = keep;
+      L.left[0] = keep[0]; L.left[1] = keep[1];
       const per = ["nose", "wing", "bot", "bomb"].every(s => deep.filter(k => E[k].slot === s).length === 2);
       check(deep.length === 8 && per && !bad.length,
-        `深い層の装備 ${deep.length} つ (機首・両翼・ボット・ボムに 2 つずつ): 浅い層を ${Math.round((G.DELVE_DIG - 1) * 100)}% 掘るまでは素材がそろっても作れず、掘り進みの札が出る・掘ったら作れる${bad.length ? ` (だめ: ${bad.join("・")})` : ""}`);
+        `深い層の装備 ${deep.length} つ (機首・両翼・ボット・ボムに 2 つずつ): 地表も浅い層も 0% のままで、素材がそろえば作れる (掘り進みの札は出ない)${bad.length ? ` (だめ: ${bad.join("・")})` : ""}`);
     }
     // 自機に付けて、地面の少し上 (ドリルは届かない高さ) から下を向いて撃つ
     for (const s of G.SLOT_KEYS) G.unequipSlot(s);
@@ -3240,8 +3241,8 @@ if (!QUICK){
     const p = G.player, S = G.state, M = G.SUB_M, W = S.wlv, C0 = G.SUB_COSTS[0];
     const sub = G.subs[0];
     // 買う: 宇宙基地でだけ・フラグメントが足りるときだけ
-    check(G.SUB_MAX === 4 && G.SUB_COSTS.join() === "1000,7000,18000,60000" && G.subLimit() === 1 && G.subStarMax() === 3,
-      `サブ機のしくみは 4 機まで (値段 ${G.SUB_COSTS.map(c => c.toLocaleString()).join(" / ")})・はじまりの星では はじめ 1 機 (掘り進むと ${G.subStarMax()} 機まで)`);
+    check(G.SUB_MAX === 4 && G.SUB_COSTS.join() === "1000,7000,18000,60000" && G.subStarMax() === 3,
+      `サブ機のしくみは 4 機まで (値段 ${G.SUB_COSTS.map(c => c.toLocaleString()).join(" / ")})・はじまりの星では はじめから ${G.subStarMax()} 機まで買える`);
     S.frag = C0 - 1; goBase();
     check(!G.canBuySub() && !G.subBuy(), `フラグメントが ${C0.toLocaleString()} に足りなければ買えない`);
     S.frag = C0 + 7; leaveBase();
@@ -3255,29 +3256,21 @@ if (!QUICK){
     const Sb = S.subs[0];
     check(G.subCount() === 1 && S.frag === 7 && sub.mode === M.DOCK && Math.hypot(sub.x - sub.padX, sub.y - sub.padY) < 1 && Sb.hp === G.subMaxHp(),
       `サブ機を ${C0.toLocaleString()} フラグメントで買うと、基地の発着台に満タン (耐久 ${Sb.hp}) で来る`);
-    S.frag = 999999; pick("hull"); pick("subs");
-    check(!G.subNextCost() && !G.canBuySub() && !G.subBuy() && G.subCount() === 1 && (B.els.tabBody._html || "").includes("data-subequip=\"0\"") && (B.els.tabBody._html || "").includes("1/3<")
-      && !B.els.udBuy.hidden && B.els.udBuy.disabled && B.els.udMax.hidden && (B.els.udMats._html || "").includes("地表") && (B.els.udMats._html || "").includes("/100%"),
-      "2 機目は地表を掘りつくすまで買えない: フラグメントがあっても押せず、掘り進みの札 (地表 … / 100%) が出る (詳細は 1/3)");
-    /* 解放できる数は掘り進みで増える (ユーザーの指示: 地表を 100% 削って浅い層に入ったら 2 機目・浅い層を全部削ったら 3 機目)。
-       地層の残りの数 (layers.left) を 0 にして、掘りつくしたことにして見る */
+    /* 2 機目にも掘り進みの条件は無い (ユーザーの指示: 強化画面の地表の概念を完全廃止。前は地表を掘りつくすまで買えなかった)。
+       地表を 0% 掘ったことにして見る (買うのは見るだけ: このあとの点検は 1 機で進める) */
     {
-      const L = G.layers.left, was = Array.from(L), lim = [G.subLimit()];
-      const dug = [];
-      for (let k = 0; k < 3; k++){ L[k] = 0; lim.push(G.subLimit()); dug.push(G.digAt(G.SUB_DIG[k + 1])); }
-      L[0] = was[0];
-      const back = G.subLimit();          // (地表に 1 つでも残っていれば、また 1 機まで)
-      const near = (L[0] = Math.ceil(G.layers.total[0] * 0.04), G.subLimit());   // 96% では開かない (ユーザーの指示: 100%)
-      for (let k = 0; k < was.length; k++) L[k] = was[k];
-      check(lim.join() === "1,2,3,3" && dug.join() === "true,true,true" && back === 1 && near === 1 && G.SUB_DIG[1] === G.digFull(0) && G.SUB_DIG[2] === G.digFull(1),
-        `サブ機は掘りつくすと 1 機ふえる: はじめ ${lim[0]} → 地表を全部削ると ${lim[1]} → 浅い層も ${lim[2]} 機 (はじまりの星は ${G.subStarMax()} 機まで。96% では ${near} 機のまま)`);
-      S.frag = G.SUB_COSTS[1]; L[0] = 0;
-      const can = G.canBuySub() && G.subNextCost() === G.SUB_COSTS[1];
-      pick("hull"); pick("subs");
-      const tile = !B.els.udBuy.disabled && (B.els.udMats._html || "").includes("フラグメント") && (B.els.tabBody._html || "").includes("1/3<");
+      const L = G.layers.left, was = Array.from(L);
+      for (let k = 0; k < was.length; k++) L[k] = G.layers.total[k];   // どの地層も 0% 掘った
+      S.frag = G.SUB_COSTS[1]; pick("hull"); pick("subs");
+      const html = B.els.udMats._html || "", can = G.canBuySub() && G.subNextCost() === G.SUB_COSTS[1];
+      const tile = !B.els.udBuy.hidden && !B.els.udBuy.disabled && html.includes("フラグメント") && !/mchip dig/.test(html) && !html.includes("/100%")
+        && (B.els.tabBody._html || "").includes("data-subequip=\"0\"") && (B.els.tabBody._html || "").includes("1/3<");
+      S.frag = G.SUB_COSTS[1] - 1; pick("hull"); pick("subs");
+      const short = !G.canBuySub() && B.els.udBuy.disabled;
       for (let k = 0; k < was.length; k++) L[k] = was[k];
       S.frag = 7; pick("hull"); pick("subs");
-      check(can && tile && !G.canBuySub(), `地表を掘りつくすと 2 機目 (${G.SUB_COSTS[1].toLocaleString()} フラグメント) が買える・掘り進みが戻れば また押せない`);
+      check(can && tile && short && G.subCount() === 1,
+        `2 機目 (${G.SUB_COSTS[1].toLocaleString()} フラグメント) は地表を 0% のままでも買える: 掘り進みの札は出ず、フラグメントが足りなければ押せない (詳細は 1/3)`);
     }
     S.frag = 7;
     check(G.subs.every(s => !G.NAV_WALL[G.w2g(s.padY) * G.D + G.w2g(s.padX)] && G.insideBase(s.padX, s.padY)) && new Set(G.subs.map(s => s.padX)).size === 4
@@ -3574,8 +3567,8 @@ if (!QUICK){
     // 7) 4 機そろえる (次のステージのぶん。しくみを見るため上限を 4 にする): 値段は順に上がり、4 機で買い止め。それぞれ別の武器で同時に動いても、詰まらず・耐久を切らさず・重くならない
     {
       goBase();
-      const lim0 = G.SUB_STAGE_MAX[0], dig0 = Array.from(G.SUB_DIG);
-      G.SUB_STAGE_MAX[0] = G.SUB_MAX; G.SUB_DIG.fill(0);   // (しくみを見るため、星ごとの上限と掘り進みの条件を外す)
+      const lim0 = G.SUB_STAGE_MAX[0];
+      G.SUB_STAGE_MAX[0] = G.SUB_MAX;   // (しくみを見るため、星ごとの上限を外す)
       let paid = true;
       for (let k = 1; k < G.SUB_MAX; k++){ S.frag = G.SUB_COSTS[k]; paid = paid && G.subBuy() && S.frag === 0; }
       S.frag = 999999;
@@ -3600,7 +3593,7 @@ if (!QUICK){
       for (let k = 1; k < 4; k++) for (const q of G.SLOT_KEYS) G.unequipSlot(q, S.subs[k].equip);
       runSub(60 * 2, () => G.subs.slice(1).every(s => s.docked));
       G.equipItem("drill_starter", "nose", Sb.equip);
-      G.SUB_STAGE_MAX[0] = lim0; dig0.forEach((v, k) => { G.SUB_DIG[k] = v; });
+      G.SUB_STAGE_MAX[0] = lim0;
     }
     // 8) 水はサブ機に流れ込まない・保存して読み込んでも残る
     {
@@ -3723,7 +3716,7 @@ if (!QUICK){
   check(broke && opened && went && reloaded === 1 && sv.stage === 1 && sv.cannon === 0 && sv.crystalHp === null && sv.mats.stone === 10 && !Object.keys(sv.cargo).length && sv.lv === 9 && sv.frag >= 1234 && !store[G1.PLANET_KEY],
     "大水晶が砕けると旅立ちの画面・次の星へ: 積み荷は倉庫へ、レベル・フラグメントはそのまま、星核砲と大水晶と惑星は新しく"
     + (broke && opened && went ? "" : ` (砕けた ${broke}・画面 ${opened}・旅立ち ${went})`));
-  // 次の星 (ネオンの星) で起動: 地形が違う・しくみ (ブロック数・洞窟の水・基地のすきま) は同じ・サブ機は また 1 機から (掘りつくすと 4 機まで)
+  // 次の星 (ネオンの星) で起動: 地形が違う・しくみ (ブロック数・洞窟の水・基地のすきま) は同じ・サブ機は 4 機まで買える
   const B2 = boot(), G2 = B2.G;
   B2.fire("startBtn", "click", {}); B2.step(3);
   {
@@ -3750,8 +3743,8 @@ if (!QUICK){
     }
   }
   const gap = (top - (G2.BASE_Y + G2.BASE_LOW)) / G2.BS;
-  check(G2.STAGE === 1 && G2.NEON && G2.PLANET_NAME !== G.PLANET_NAME && G2.BIOMES[0].name !== G.BIOMES[0].name && G2.state.mats.stone === 10 && G2.state.lv === 9 && G2.state.frag >= 1234 && G2.crystalAlive() && G2.state.crystalHp === G2.CRYSTAL_HP && !G2.cannonLv() && G2.atBase() && G2.subLimit() === 1 && G2.subStarMax() === 4 && !G2.starNext(),
-    `${G2.PLANET_NAME}: 宇宙基地から始まる・倉庫とレベルはそのまま・大水晶は無傷・サブ機は また ${G2.subLimit()} 機から (掘りつくすと ${G2.subStarMax()} 機まで。次の星はまだ無い)`);
+  check(G2.STAGE === 1 && G2.NEON && G2.PLANET_NAME !== G.PLANET_NAME && G2.BIOMES[0].name !== G.BIOMES[0].name && G2.state.mats.stone === 10 && G2.state.lv === 9 && G2.state.frag >= 1234 && G2.crystalAlive() && G2.state.crystalHp === G2.CRYSTAL_HP && !G2.cannonLv() && G2.atBase() && G2.subStarMax() === 4 && G2.subNextCost() === G2.SUB_COSTS[G2.subCount()] && !G2.starNext(),
+    `${G2.PLANET_NAME}: 宇宙基地から始まる・倉庫とレベルはそのまま・大水晶は無傷・サブ機は ${G2.subStarMax()} 機まで買える (次の星はまだ無い)`);
   check(G2.PLANET_TOTAL >= BUDGET.planetBlocks[0] && G2.PLANET_TOTAL <= BUDGET.planetBlocks[1] && diff > G2.NCELL * 0.05 && !air && wet > 1000 && G2.water.len === 0 && !inside && gap >= 0.5 && gap <= 4,
     `${G2.PLANET_NAME}の地形: ブロック ${G2.PLANET_TOTAL.toLocaleString()}・はじまりの星と ${(diff / G2.NCELL * 100).toFixed(0)}% 違う・洞窟は${G2.MATS[G2.LIQ].name}で満ちて流れない (${wet.toLocaleString()})・基地と地面のすきま ${gap.toFixed(1)} ブロック`);
   // ネオンの星の素材: はじまりの星より多い・どれも地形に出る・はじまりの星の素材は出ない・流れるものは霧
@@ -3816,7 +3809,7 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
   { let y = -6000; while (G.locationAt(0, y).depth < depthAt) y += 12; p.x = 0; p.y = y; }
   check(G.locationAt(p.x, p.y).depth >= depthAt, `計測地点: 地下 ${Math.floor(G.locationAt(p.x, p.y).depth)}m`);
   // 移動と掘削の処理時間 (全部の武器を付けて、下に押し当てて掘り続ける)
-  for (const k in G.EQUIPS){ if (G.EQUIPS[k].fossil || G.EQUIPS[k].dig) continue; G.state.owned[k] = true; G.equipItem(k); }   // (化石ボットと深い層の装備は別に見る)
+  for (const k in G.EQUIPS){ if (G.EQUIPS[k].fossil || G.EQUIPS[k].delve) continue; G.state.owned[k] = true; G.equipItem(k); }   // (化石ボットと深い層の装備は別に見る)
   for (const k of ["drill_starter", "blade_leaf", "bomb_soil"]) G.equipItem(k);   // もとの 4 つの武器で計る (足した武器は下で別に)
   G.state.hp = 1e6;   // 計測中に耐久が尽きないように
   key("s", true);
@@ -4526,7 +4519,7 @@ head("8. 音 (焼く・鳴らす・音量バランス)");
   }
   check(soft, soft ? `掘る音を聞く所: 下が土 (x ${p.x})` : "掘る音を聞く所: 下が土の所が見つからない (地形を変えたら探す範囲を広げる)");
   for (let gy = G.w2g(p.y) - 3; gy <= G.w2g(p.y) + 1; gy++) for (let gx = G.w2g(p.x) - 1; gx <= G.w2g(p.x) + 1; gx++) G.destroyCell(gy * G.D + gx);   // 自機が入る小さな穴
-  for (const k in G.EQUIPS){ if (G.EQUIPS[k].fossil || G.EQUIPS[k].dig) continue; G.state.owned[k] = true; G.equipItem(k); }   // (化石ボットと深い層の装備は別に見る)
+  for (const k in G.EQUIPS){ if (G.EQUIPS[k].fossil || G.EQUIPS[k].delve) continue; G.state.owned[k] = true; G.equipItem(k); }   // (化石ボットと深い層の装備は別に見る)
   ["bot_cloud", "bot_flower", ""].forEach((k, q) => { G.state.equip[G.BOT_SLOTS[q]] = k; });   // ボットも、もとの 2 体 (3 体とも埋まっていると、付け直しで外れる)
   for (const k of ["drill_starter", "blade_leaf", "bomb_soil"]) G.equipItem(k);   // ドリルのモーターを聞くので、もとの武器に (足した武器の音は「どの音も鳴らせる」で)
   G.state.hp = 1e6;   // 計測中に耐久が尽きないように
@@ -4694,7 +4687,7 @@ head("9. アセット図鑑");
    - 耐久と積載量の先に尽きた方で帰る。行き帰り 20 秒 + 深さ 1 ブロックに 0.2 秒 (サブ機は高速移動しないので 45 秒 + 0.3 秒) と、修復の時間
    寄り道・探索・迷う時間は入らないので、実際のプレイはこの 1.5〜2 倍ほどかかる */
 const EST_CLEAR = 0.96;
-const EST_SUB_SAVE = 2;   // 見積もりで、覚醒より先に貯めて買うサブ機の数 (1 機目 1,000・2 機目 10,000。解放できる数 subLimit() まで)
+const EST_SUB_SAVE = 2;   // 見積もりで、覚醒より先に貯めて買うサブ機の数 (1 機目 1,000・2 機目 7,000。その星で持てる数 subStarMax() まで)
 function estimateCore(G, maxSubs){
   const STEAM_EST = 0.8;   // 蒸気ドリルの圧の平均 (満ちるまでの間・ブロックを砕いて離れる間・帰り道の分を引いて)
   const NM = G.MATS.length, E = G.EQUIPS, F = G.FACILITIES, FK = G.FRAG_KEY, NL = G.LAYERS.length, wk = Object.keys(E).filter(k => !E[k].fossil);   // (化石ボットは図鑑しだいなので見積もらない)
@@ -4769,7 +4762,7 @@ function estimateCore(G, maxSubs){
     return { raw, main: ships[0].v, sub: ships.slice(1).reduce((a, q) => a + q.v, 0) };
   }
   const isAwake = (e, l) => l < G.weaponMaxLv(e) && FK in e.up[l - 1];
-  function buyAll(k, dig){
+  function buyAll(k){
     for (;;){
       // 素材で買えるもの (制作・覚醒でない段の強化・機体・基地): 持っている量に比べて安い順に
       let best = null;
@@ -4779,7 +4772,7 @@ function estimateCore(G, maxSubs){
         for (const c in cost){ const have = inv[G.MAT_ID[c]]; if (have < cost[c]) return; w = Math.max(w, cost[c] / have); }
         if (!best || w < best.w) best = { w, cost, fn };
       };
-      for (const key of wk){ const e = E[key], l = lv[key]; if (!l){ if (!e.dig || dig >= e.dig - 1e-9) see(e.cost, () => { lv[key] = 1; }); } else if (l < G.weaponMaxLv(e) && !isAwake(e, l)) see(e.up[l - 1], () => { lv[key]++; }); }
+      for (const key of wk){ const e = E[key], l = lv[key]; if (!l) see(e.cost, () => { lv[key] = 1; }); else if (l < G.weaponMaxLv(e) && !isAwake(e, l)) see(e.up[l - 1], () => { lv[key]++; }); }
       if (S.hull < G.HULL.length) see(G.HULL[S.hull].cost, () => { S.hull++; });
       if (S.cargo < G.CARGO.length) see(G.CARGO[S.cargo].cost, () => { S.cargo++; });
       if (S.coat < G.COAT.length) see(G.COAT[S.coat].cost, () => { S.coat++; });
@@ -4825,7 +4818,7 @@ function estimateCore(G, maxSubs){
       S.dig = k + done / tot[k];
       const fy = n / G.FRAG_COST * G.FRAG_YIELDS[done / tot[k] >= G.DIG_NEXT - 1e-9 ? k + 1 : k];   // (持ち帰って削る数は、掘り進んだ地層しだい: data/planet.js の digLayer)
       S.frag += fy; S.fragAll += fy;
-      buyAll(k, S.dig);
+      buyAll(k);
       mark(k);
     }
     phase.push({ h: (S.t - t0) / 3600, first: 1 / r0.raw, last: 1 / rates(k).raw, lv: Object.assign({}, lv), hull: S.hull, cargo: S.cargo, dock: S.dock, me: S.lv, subs: S.subs, hp: maxHp() });
@@ -4868,7 +4861,7 @@ head("10. バランス (星核までの道のり)");
   check(!under.length, under.length ? `使いきれない素材 (星にある量の ${BUDGET.costMin * 100}% より少ない): ${under.map(m => `${name(m)} ${((need[m] || 0) / supply[m] * 100).toFixed(0)}%`).join("・")}`
     : `星にある ${Object.keys(supply).length - decoKeys.length} 種の素材 (飾りの素材のほか) はどれも、制作と強化で ${BUDGET.costMin * 100}% 以上使う (フルに活用。いちばん少ないもの: ${shares.slice(-3).map(([m, r]) => `${name(m)} ${(r * 100).toFixed(0)}%`).join("・")})`);
   // 10-2. 星核までの時間の見積もり (地層を上から順に掘りつくす)
-  const t0 = performance.now(), est = estimateCore(G, G.subLimit()), solo = estimateCore(G, 0), ms = performance.now() - t0;
+  const t0 = performance.now(), est = estimateCore(G, G.subStarMax()), solo = estimateCore(G, 0), ms = performance.now() - t0;
   est.phase.forEach((p, k) => {
     console.log(`    ${G.LAYERS[k].name} (HP × ${G.LAYERS[k].hp}): ${p.h.toFixed(1)}h・自機の武器で平均のブロック 1 つ ${p.first.toFixed(1)} → ${p.last.toFixed(1)} 秒・終わるころ 自機 Lv${p.me}・耐久 ${p.hp.toLocaleString()}・船体 ${p.hull}・積載量 ${p.cargo}・修復 ${p.dock}・サブ機 ${p.subs}`);
     console.log(`        ${Object.keys(p.lv).map(w => `${G.EQUIPS[w].name} ${p.lv[w]}`).join(" / ")}`);
@@ -4894,7 +4887,7 @@ head("10. バランス (星核までの道のり)");
   check(est.hours >= lo && est.hours <= hi, `星核にたどり着くまで 約 ${est.hours.toFixed(1)} 時間 (むだなく動いたとき。目安 ${lo}〜${hi} 時間。実際のプレイはこの 1.5〜2 倍・計算 ${ms.toFixed(0)}ms)`);
   // 1 つの武器に注げば、星核までのフラグメントで覚醒しきれる (強化・覚醒に掘り進みの条件は無い: ユーザーの指示で地表の制限を廃止)
   {
-    const nSave = Math.min(EST_SUB_SAVE, G.subLimit()), spare = frags - G.SUB_COSTS.slice(0, nSave).reduce((a, b) => a + b, 0);
+    const nSave = Math.min(EST_SUB_SAVE, G.subStarMax()), spare = frags - G.SUB_COSTS.slice(0, nSave).reduce((a, b) => a + b, 0);
     console.log(`    星核までの覚醒 ${Object.keys(est.trace[est.trace.length - 1].lv).reduce((a, k) => a + G.weaponAwake(G.EQUIPS[k], est.trace[est.trace.length - 1].lv[k] || 1), 0)} 回`);
     check(perAwk <= spare, `1 つの武器の覚醒しきり ${perAwk.toLocaleString()} は星核までのフラグメント (サブ機 ${nSave} 機のあと ${spare.toLocaleString()}) で払える`);
   }

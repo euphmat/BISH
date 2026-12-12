@@ -10,7 +10,7 @@
 
    サブ機のきまり (ユーザーの指示: 完全に独立して、自機と同じように 採掘 → 素材を持ち帰る → 耐久を回復 をくり返す)
    - 宇宙基地でフラグメントで買う (subBuy)。値段は 1 機目から順に SUB_COSTS (data/station.js: 1,000 / 7,000 / 18,000 / 60,000)。
-     解放できる数は掘り進みで増える (SUB_DIG: 地表を全部削ったら 2 機目・浅い層を全部削ったら 3 機目 = ユーザーの指示)。星ごとの上限は SUB_STAGE_MAX。しくみは 4 機まで動く
+     持てる数は星ごとの上限 SUB_STAGE_MAX まで (掘り進みの条件は無い = ユーザーの指示)。しくみは 4 機まで動く
      右パネルの「機体」のタブ (ui/panel.js)。発着台は基地の誘導路の上に横に並ぶ (SUB_PAD_DX)
    - 持っているサブ機は state.subs (1 機 = { x, y, angle, hp, equip, cargo, sk, prio })。動きの状態は subs[k] (セーブしない)
    - 装備は、どの機体も付けていない装備 (予備) を付ける (装備モーダルの見出しで機体を切り替える: ui/equip-modal.js)。
@@ -187,19 +187,12 @@ function subSkillFix(S){
   });
 })();
 
-// いまの星で最後まで解放できるサブ機の数 (掘り進みを問わない上限。data/station.js の SUB_STAGE_MAX。右パネルの値段を出すのに使う)
+/* いまの星で持てるサブ機の数 (data/station.js の SUB_STAGE_MAX)。掘り進みの条件は無い (ユーザーの指示: 強化画面の地表の概念を完全廃止)。
+   前の星で買ったサブ機より少なくはならない */
 const subStarMax = () => Math.max(subCount(), Math.min(SUB_MAX, SUB_STAGE_MAX[Math.min(STAGE, SUB_STAGE_MAX.length - 1)]));
-/* いま解放できるサブ機の数 (ユーザーの指示: 地表を全部削ったら 2 機目・浅い層を全部削ったら 3 機目)。
-   n + 1 機目に要る掘り進みは SUB_DIG[n] (data/station.js)。前の星で買ったサブ機より少なくはならない */
-function subLimit(){
-  const cap = subStarMax();
-  let n = 0;
-  while (n < cap && digAt(SUB_DIG[n])) n++;
-  return Math.max(n, subCount());
-}
-// 次に買うサブ機の値段 (もう解放できる分を持っていれば 0)
-const subNextCost = () => subCount() < subLimit() ? SUB_COSTS[subCount()] : 0;
-const canBuySub = () => subCount() < subLimit() && state.frag >= subNextCost();
+// 次に買うサブ機の値段 (もう上限まで持っていれば 0)
+const subNextCost = () => subCount() < subStarMax() ? SUB_COSTS[subCount()] : 0;
+const canBuySub = () => subCount() < subStarMax() && state.frag >= subNextCost();
 // 買う (宇宙基地でだけ)。新しいサブ機は自分の発着台に満タンで来る
 function subBuy(){
   if (!atBase() || !canBuySub()) return false;
