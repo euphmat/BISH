@@ -21,7 +21,7 @@
             帰還計 (いまの様子・節目の知らせ・自機のまわりの計器)
             救難 (耐久が尽きると積み荷の一部を残骸として落とし、宇宙基地へ戻される・残骸は拾える)・危ないときの HUD
             積み荷の画面 (捨てる: タップ / ハッチへドラッグ・戻す・拾わない素材)
-            レベルアップで耐久が増え、武器の威力は変わらないこと
+            レベルアップで 耐久の上限・積載量・武器の威力が上がること (サブ機も)
             右パネルの強化 (タイルと詳細・押しっぱなし・まとめて・付け替え)・制作と強化は宇宙基地でだけ (リーフブレード / クラウドボット / 船体 / 積載量 / 基地の施設)・ブレードとボットがブロックを壊すこと
             当てるたびに与ダメージの数字が出ること (値・とどめ・書き方)
             操作 (押した方向へすぐ進み、機首だけがなめらかに回る)
@@ -229,14 +229,14 @@ function boot(){
     PLANET_TOTAL, MATS, MAT_LIST, EQUIPS, SLOTS, SLOT_TYPES, BOT_SLOTS, bots, SVG_ASSETS, shipAtCrystal, SOIL_BANKS, HULL_EASE, svgBody, TEX_PIXEL, EQUIP_ART, texSheet, texStats, texWarm, texPump, texQueue, svgStats,
     blockAlive, w2g, g2w, BS, D, PLAYER_R, locationAt, drillStats, isPaused, setZoom: z => { zoom = z; }, updatePlayer, updateDrill, draw, perf,
     equipItem, unequipSlot, setEquipModal, get equipOpen(){ return equipOpen; },
-    HP, MAXHP, ORIG, NCELL, cellAlive, weaponDmg, weaponDps, weaponStat, weaponAwake, weaponMaxAwake, awakeText, AWAKE_EVERY, thunder, bombsClear, canCraft, updateBlade, updateBot, blade, bot, updateBomb, bomb, BOMB_MAX,
+    HP, MAXHP, ORIG, NCELL, cellAlive, weaponDmg, LV_DMG_PCT, lvDmg, get gemAddDmg(){ return gemAddDmg; }, weaponDps, weaponStat, weaponAwake, weaponMaxAwake, awakeText, AWAKE_EVERY, thunder, bombsClear, canCraft, updateBlade, updateBot, blade, bot, updateBomb, bomb, BOMB_MAX,
     SFX, MAT_SFX, sfxBake, dspLoud, SND_LOUD, SND_SR, SND_MIX, MUSIC_SRC, snd, sndStats, bgm, gsnd, sfx, sndUnlock, sndPump, sndQueue, sndData,
     updateSound, volCurve, MUS_BPM,
     dmgPop, spawnDmgPop, drawDmgPops, popGlyphs, POP_G, POP_GLYPHS, fmt, damageBlock, EQUIP_KINDS,
     base, BASE_X, BASE_Y, insideBase, BASE_HALF_W, BASE_TOP, BASE_BOT, atBase, updateBase, shipMaxHp, HULL, HULL_BASE, HULL_PER_LV, hullLv, xpNeed, addXp,
     MAT_AR, MAT_ID, LIGHT, computeLight, blockDmg, cutCircle, weaponLv, weaponMaxLv, upCost, canUpgrade, upgradeItem, hullUpgrade, SEA, GC,
     ENERGY_TIME, ENERGY_BOOST, ENERGY_WORK, energyMul, energyMulR, NAV_MUL, BASE_SPEED, REPAIR_RATE, energy,
-    cargo, rescue, bank, bankUi, updateCargo, cargoRecount, cargoCap, cargoLv, CARGO, hasWreck, wreckCount, riskLevel, returnCost, DROP_PCT, repairRate, repairTime, whCount, whShown, WH_TIERS, WH_PILE_N, drawBase, whFly, whArrive,
+    cargo, rescue, bank, bankUi, updateCargo, cargoRecount, cargoCap, cargoLv, CARGO, LV_CARGO_PCT, lvCargoK, hasWreck, wreckCount, riskLevel, returnCost, DROP_PCT, repairRate, repairTime, whCount, whShown, WH_TIERS, WH_PILE_N, drawBase, whFly, whArrive,
     trip, updateTrip, CARGO_NEAR, TRIP_CALL_MS, bankCargo, sg, sgSubs, SG_REST, drawShipGauge, shipGaugeOn: () => [sg.hpA, sg.cgA], get matsOpen(){ return matsOpen; }, setMatsModal,
     FACILITIES, FAC_KEYS, facLv, facVal, crystal, cpanel, CRYSTAL_X, CRYSTAL_Y, CRYSTAL_HP, CRYSTAL_AR, CRYSTAL_RY, CRYSTAL_CRACKS, crystalDmg, crystalStage, RESCUE_SEC, BANK_XP_SEC, cargoAdd, get cargoOpen(){ return cargoOpen; },
     drops, DROP_MAX, DROP_FRAG, DROP_MAG_R, DROP_MAG_KEEP, DROP_STACK_MAX, DROP_DRAW_CAP, dropMagR, dropArt, spawnDrop, updateDrops, drawDrops, dropsSave, dropsLoad, dropsClear, dropsWake, saveState, saveSoon, cargoFull, cargoAddN,
@@ -1037,11 +1037,26 @@ if (!QUICK){
     }
     goBase(); B.step(60 * 3);
   }
-  // レベルアップ: 耐久の上限が増え、武器の威力は変わらない
+  // レベルアップ: 耐久の上限・積載量・武器の威力のすべてが上がる (ユーザーの指示)。サブ機の耐久と積載量 (自機の半分) にも効く
   {
-    const e = G.EQUIPS.drill_starter, d0 = G.weaponDmg(e), m0 = G.shipMaxHp(), lv0 = G.state.lv;
+    const e = G.EQUIPS.drill_starter, top = G.EQUIPS.bomb_soil, lv0 = G.state.lv, hp0 = G.state.hp;
+    const d0 = G.weaponDmg(e), t0 = G.weaponDmg(top, 100), m0 = G.shipMaxHp(), c0 = G.cargoCap(), sh0 = G.subMaxHp(), sc0 = G.subCap();
     G.addXp(G.xpNeed(G.state.lv), 90000);
-    check(G.state.lv === lv0 + 1 && G.weaponDmg(e) === d0 && G.shipMaxHp() === m0 + G.HULL_PER_LV, `レベルアップで耐久の上限が ${G.HULL_PER_LV} 増え、ドリルの威力 ${d0} は変わらない`);
+    const lv1 = G.state.lv, d1 = G.weaponDmg(e), m1 = G.shipMaxHp(), c1 = G.cargoCap(), sh1 = G.subMaxHp(), sc1 = G.subCap();
+    // 何レベルも上げたとき: 威力はレベルとともに上がる (下がらない)・整数・1 以上。自機 Lv1 は表のまま・Lv2 からは威力の小さい武器でも少なくとも 1 上がる (切り上げ)
+    const bad = [];
+    for (const [k, w] of Object.entries(G.EQUIPS)) if (w.dmg) for (let me = 1; me <= 60; me++) for (const l of [1, Math.ceil(w.dmg.length / 2), w.dmg.length]){
+      const v = G.weaponDmg(w, l, me);
+      if (!Number.isInteger(v) || v < 1 || v < G.weaponDmg(w, l, me - 1 || 1)) bad.push(`${k} Lv${l} 自機 Lv${me}: ${v}`);
+      if (me === 1 && v !== w.dmg[l - 1] + G.gemAddDmg) bad.push(`${k} Lv${l} 自機 Lv1: ${v} (表は ${w.dmg[l - 1]})`);
+      if (me > 1 && v <= w.dmg[l - 1] + G.gemAddDmg) bad.push(`${k} Lv${l} 自機 Lv${me}: ${v} (表の ${w.dmg[l - 1]} から上がらない)`);
+    }
+    const up10 = G.weaponDmg(e, 1, 11) / G.weaponDmg(e, 1, 1);
+    check(lv1 === lv0 + 1 && m1 === m0 + G.HULL_PER_LV && G.state.hp >= Math.min(m1, hp0 + G.HULL_PER_LV) && d1 >= d0 && G.weaponDmg(top, 100, lv1) > t0 && c1 > c0
+      && sh1 > sh0 && sc1 >= sc0 && !bad.length && up10 > 1.2,
+      bad.length ? `自機のレベルで威力がおかしい: ${bad.slice(0, 3).join(" | ")}`
+        : `レベルアップで 耐久の上限 ${G.fmt(m0)} → ${G.fmt(m1)} (+${G.HULL_PER_LV})・積載量 ${c0} → ${c1} (+${G.LV_CARGO_PCT}%)・威力 +${G.LV_DMG_PCT}% (${G.EQUIPS.bomb_soil.name} Lv100 ${t0} → ${G.weaponDmg(top, 100, lv1)})。`
+          + `サブ機も (耐久 ${sh0} → ${sh1}・積載量 ${sc0} → ${sc1})。自機 Lv1〜60 の威力はどれも 1 以上の整数で、レベルとともに上がる (Lv2 から少なくとも +1。強化していないドリルは自機 Lv11 で ${up10.toFixed(2)} 倍)`);
   }
   check((B.els.shipCard._html || "").includes("<svg"), "右パネルの機体カードに機体の絵が出る");
 
@@ -1221,7 +1236,7 @@ if (!QUICK){
     leaveBase(); upgrade("blade_leaf");
     check(G.weaponLv(e) === 1 && G.state.mats.leaves === need, "宇宙基地の外では強化できない");
     goBase(); upgrade("blade_leaf");
-    check(G.weaponLv(e) === 2 && G.weaponDmg(e) === e.dmg[1] && Object.keys(e.up[0]).every(m => G.state.mats[m] === 0), `入港して強化すると葉を ${need} 枚使い、Lv2・威力 ${e.dmg[0]} → ${e.dmg[1]}`);
+    check(G.weaponLv(e) === 2 && G.weaponDmg(e, 0, 1) === e.dmg[1] + G.gemAddDmg && Object.keys(e.up[0]).every(m => G.state.mats[m] === 0), `入港して強化すると葉を ${need} 枚使い、Lv2・威力 ${e.dmg[0]} → ${e.dmg[1]}`);
     // まとめて: 倉庫の素材で上げられるだけ一度に。フラグメントを払う段 (覚醒) の手前で止まる
     const sum = (a, b) => e.up.slice(a, b).reduce((t, c) => t + (c.leaves || 0), 0), frag0 = G.state.frag, lv0 = G.state.wlv.blade_leaf;
     G.state.mats.leaves = sum(1, 4) + 1; B.step(15);
@@ -1324,7 +1339,7 @@ if (!QUICK){
     tab("cargo");
     check(tabDot("data-tab", "cargo") && !tabDot("data-tab", "hull") && (B.els.tabBody._html || "").includes("積み荷の上限"), "積載量: 素材がそろうとタイルに印が付く");
     buy("cargo");
-    check(G.cargoLv() === 2 && G.cargoCap() === c.cap && Object.keys(c.cost).every(m => G.state.mats[m] === 0), `積載量を強化すると ${cap0} → ${G.cargoCap()} 個まで積める`);
+    check(G.cargoLv() === 2 && G.cargoCap() === Math.round(c.cap * G.lvCargoK()) && Object.keys(c.cost).every(m => G.state.mats[m] === 0), `積載量を強化すると ${cap0} → ${G.cargoCap()} 個まで積める`);
   }
   // 基地の施設: 基地のタブで、修復ドックを強化すると修復が速くなる (宇宙基地でだけ)
   {
@@ -1623,11 +1638,14 @@ if (!QUICK){
     const E = G.EQUIPS, d = E.drill_starter, bl = E.blade_leaf, bt = E.bot_cloud, bm = E.bomb_soil, A = G.AWAKE_EVERY;
     check(A === 10 && G.weaponAwake(d, 9) === 0 && G.weaponAwake(d, 10) === 1 && G.weaponAwake(d, 100) === 10 && [d, bl, bt, bm].every(e => G.weaponMaxLv(e) === 100 && G.weaponMaxAwake(e) === 10),
       `4つの武器は Lv100 まで育ち、Lv${A} ごとに覚醒が 1 つ (最大 ${G.weaponMaxAwake(d)})`);
-    check(G.weaponStat(d, "hz", 9) === d.hz && G.weaponStat(d, "hz", 10) === d.hz + 1 && G.weaponStat(d, "hz", 100) === d.hz + 10 && G.weaponDps(d, 10) === d.dmg[9] * (d.hz + 1),
+    check(G.weaponStat(d, "hz", 9) === d.hz && G.weaponStat(d, "hz", 10) === d.hz + 1 && G.weaponStat(d, "hz", 100) === d.hz + 10 && G.weaponDps(d, 10) === G.weaponDmg(d, 10) * (d.hz + 1),
       `ドリルの覚醒: 攻撃速度 ${d.hz} → ${G.weaponStat(d, "hz", 10)} → … ${G.weaponStat(d, "hz", 100)} 回/秒 (掘る力にも入る)`);
     // はじめの速さ: ドリルとブレードは遅く (水鉄砲がドリルより強い)、ブレードは覚醒でだんだん速くなる。ボムには届く距離がある (ユーザーの指示)
+    //   (はじめ = 自機 Lv1 で見る。自機のレベルでは威力が上がる: data/equipment.js の lvDmg)
+    const meS = G.state.lv; G.state.lv = 1;
     check([1, 50, 100].every(lv => G.weaponDps(E.gun_water, lv) > G.weaponDps(d, lv)) && G.weaponDps(d, 1) <= 4 && G.weaponDps(bl, 1) <= 2 && G.weaponStat(bl, "hz", 100) > 2 * bl.hz,
-      `毎秒の威力 (Lv1 / 50 / 100): ${[["ドリル", d], ["水鉄砲", E.gun_water], ["ブレード", bl]].map(([n, e]) => `${n} ${[1, 50, 100].map(lv => G.weaponDps(e, lv).toLocaleString()).join(" / ")}`).join("・")} (ブレードの速さ ${bl.hz} → ${G.weaponStat(bl, "hz", 100)} 回/秒)`);
+      `毎秒の威力 (Lv1 / 50 / 100): ${[["ドリル", d], ["水鉄砲", E.gun_water], ["ブレード", bl]].map(([n, e]) => `${n} ${[1, 50, 100].map(lv => G.weaponDps(e, lv).toLocaleString()).join(" / ")}`).join("・")} (ブレードの速さ ${bl.hz} → ${G.weaponStat(bl, "hz", 100)} 回/秒。自機 Lv1)`);
+    G.state.lv = meS;
     check(E.gun_water.shot.range > 2 * E.gun_sand.shot.range && Object.values(E).filter(e => e.slot === "bomb").every(e => e.range >= 300 && e.range <= 800), `水鉄砲の射程 ${(E.gun_water.shot.range / G.BS).toFixed(0)} ブロック・ボムの射程 ${Object.values(E).filter(e => e.slot === "bomb").map(e => `${e.name} ${(e.range / G.BS).toFixed(1)}`).join(" / ")} ブロック`);
     {
       const p = G.player, B0 = G.bomb;
@@ -1869,7 +1887,7 @@ if (!QUICK){
       W.bomb_mushroom = 20; G.bombsClear(); G.bomb.cd = 0; G.updateBomb(1 / 60, tt);
       let thrown = 0; for (let i = 0; i < G.BOMB_MAX; i++) if (G.bomb.st[i]) thrown = G.bomb.rad[i];
       check(G.weaponStat(mb, "poison", 9) === mb.poison && G.weaponStat(mb, "poison", 10) === mb.poison + mb.awake.per && r10 > mb.radius && Math.abs(thrown - G.weaponStat(mb, "radius", 20)) < 1e-6
-        && G.poisonDmg(mb, 100) === Math.floor(mb.dmg[99] * G.weaponStat(mb, "poison", 100) / 100) && G.poisonDmg(mb, 1) === 1 && G.awakeText(mb, 10) === `${mb.poison + mb.awake.per}%・${Math.round(r10 / mb.radius * 100)}%`,
+        && G.poisonDmg(mb, 100) === Math.floor(G.weaponDmg(mb, 100) * G.weaponStat(mb, "poison", 100) / 100) && G.poisonDmg(mb, 1) === 1 && G.awakeText(mb, 10) === `${mb.poison + mb.awake.per}%・${Math.round(r10 / mb.radius * 100)}%`,
         `マッシュルームボムの覚醒: 毒 ${G.awakeText(mb, 1)} → ${G.awakeText(mb, 10)} → … ${G.awakeText(mb, 100)} (毒・範囲。範囲は爆発にも: 半径 ${mb.radius} → ${r100.toFixed(1)}・毒の威力 Lv1 ${G.poisonDmg(mb, 1)} → Lv100 ${G.poisonDmg(mb, 100)})`);
       G.bombsClear();
     }
@@ -2160,9 +2178,11 @@ if (!QUICK){
       && frags() === 0 && S.frag === fr0 + 2 * Y && G.cargo.n === cargo0 && Number.isInteger(S.frag),
       `フラグメント (削った ${want} 回 × ${Y} = ${got1}) は、はじけ出たあと 自機へ自動で吸い込まれる (基地の隅 ${far.toFixed(0)} 離れていても)・自機が基地の外にいる間は基地の中で待つ・積み荷は ${cargo0} のまま`);
     // 威力によらず 1 回で同じ数 (強い武器で一気に増えない)
-    S.fragCharge = 30; const f0 = G.crystal.fragN;
+    //   装甲を越える威力 (自機のレベル・宝石の上乗せで上がった分) でも、大水晶は 1 ずつ (砕くのは星核砲: game/crystal.js の crystalHit)
+    S.fragCharge = 30; const f0 = G.crystal.fragN, h0 = S.crystalHp;
     G.crystalHit(G.CRYSTAL_X, G.CRYSTAL_Y + 30, 1, 100000, 600000, {}, e);
-    check(G.crystal.fragN === f0 + 1 && S.fragCharge === 30 - G.FRAG_COST, `威力によらず、1 回当てて出るのは ${Y} つ (共鳴 ${G.FRAG_COST})`);
+    check(G.crystal.fragN === f0 + 1 && S.fragCharge === 30 - G.FRAG_COST && h0 - S.crystalHp === 1,
+      `威力によらず、1 回当てて出るのは ${Y} つ (共鳴 ${G.FRAG_COST})・装甲を越える威力でも大水晶は 1 ずつ減る (${h0 - S.crystalHp})`);
     // 落ちているフラグメントは保存して読み込んでも残る
     G.saveState(); G.dropsLoad();
     check(frags() === Y, "落ちているフラグメントは保存して読み込んでも残る");
@@ -4695,7 +4715,13 @@ head("9. アセット図鑑");
    寄り道・探索・迷う時間は入らないので、実際のプレイはこの 1.5〜2 倍ほどかかる */
 const EST_CLEAR = 0.96;
 const EST_SUB_SAVE = 2;   // 見積もりで、覚醒より先に貯めて買うサブ機の数 (1 機目 1,000・2 機目 10,000。解放できる数 subLimit() まで)
+/* 自機のレベルで武器の威力が上がる (data/equipment.js の lvDmg)。威力の関数はいまのレベル (state.lv) を読むので、見積もりの間は見積もりのレベルを入れておく */
 function estimateCore(G, maxSubs){
+  const lv0 = G.state.lv;
+  G.state.lv = 1;
+  try { return estimateRun(G, maxSubs); } finally { G.state.lv = lv0; }
+}
+function estimateRun(G, maxSubs){
   const STEAM_EST = 0.8;   // 蒸気ドリルの圧の平均 (満ちるまでの間・ブロックを砕いて離れる間・帰り道の分を引いて)
   const NM = G.MATS.length, E = G.EQUIPS, F = G.FACILITIES, FK = G.FRAG_KEY, NL = G.LAYERS.length, wk = Object.keys(E).filter(k => !E[k].fossil);   // (化石ボットは図鑑しだいなので見積もらない)
   const cnt = [...Array(NL)].map(() => new Float64Array(NM)), hps = [...Array(NL)].map(() => new Float64Array(NM)), tot = new Float64Array(NL), mulS = new Float64Array(NL), depS = new Float64Array(NL);
@@ -4708,6 +4734,7 @@ function estimateCore(G, maxSubs){
   for (const k of wk) lv[k] = E[k].cost ? 0 : 1;
   const S = { hull: 1, cargo: 1, coat: 1, dock: 1, boost: 1, lv: 1, xp: 0, xpAll: 0, frag: 0, fragAll: 0, subs: 0, t: 0, items: 0, dig: 0 }, inv = new Float64Array(NM), subAt = [], phase = [];
   const maxHp = () => G.HULL_BASE + G.HULL_PER_LV * (S.lv - 1) + G.HULL[S.hull - 1].hp;
+  const capOf = () => Math.round(G.CARGO[S.cargo - 1].cap * G.lvCargoK(S.lv));   // (積載量も自機のレベルで上がる: data/ship.js の lvCargoK)
   // 地層 k の平均のブロックを壊すのに当てる回数 (地圧は 0 になったあと)
   //   mul = 装甲を引いたあとに掛ける倍率 (蒸気ドリルの圧: data/planet.js の hitMul)
   const hitsOf = (k, dmg, pierce, mul) => { let h = 0; for (let x = 1; x < NM; x++) if (cnt[k][x]) h += cnt[k][x] * Math.ceil(hps[k][x] / cnt[k][x] / ((pierce ? dmg : G.blockDmg(dmg, x)) * (mul || 1))); return h / tot[k]; };
@@ -4756,7 +4783,7 @@ function estimateCore(G, maxSubs){
   }
   // 船ごとの武器: 掘る速さの大きい武器から順に、みんなの合計がいちばん増える船 (その受け口が空いている船) へ
   function rates(k){
-    const ships = [...Array(S.subs + 1)].map(() => ({ list: [], used: {}, v: 0 })), hp = maxHp(), cap = G.CARGO[S.cargo - 1].cap;
+    const ships = [...Array(S.subs + 1)].map(() => ({ list: [], used: {}, v: 0 })), hp = maxHp(), cap = capOf();
     const of = (list, n) => n ? shipRate(list, k, Math.floor(hp / 2), Math.floor(cap / 2), 1.5, false) : shipRate(list, k, hp, cap, 3, true);
     let raw = 0;
     for (const w of wk.filter(x => E[x].dmg && lv[x]).sort((x, y) => rateOf(y, k) - rateOf(x, k))){
@@ -4817,11 +4844,12 @@ function estimateCore(G, maxSubs){
     for (let done = 0; done < goal - 1e-6;){
       const r = rates(k);
       if (!(r.main + r.sub > 0)) return { hours: Infinity, phase, trace };
-      const n = Math.min(goal - done, tot[k] / 100, G.CARGO[S.cargo - 1].cap), f = n / tot[k];
+      const n = Math.min(goal - done, tot[k] / 100, capOf()), f = n / tot[k];
       S.t += n / (r.main + r.sub);
       for (let x = 1; x < NM; x++){ const got = cnt[k][x] * f; inv[x] += got; const xp = got * G.MATS[x].xp * r.main / (r.main + r.sub); S.xp += xp; S.xpAll += xp; }   // (サブ機が持ち帰った分の経験値は入らない)
       S.items += n; done += n;
       while (S.xp >= G.xpNeed(S.lv)){ S.xp -= G.xpNeed(S.lv); S.lv++; }
+      G.state.lv = S.lv;   // (威力は自機のレベルで上がる)
       S.dig = k + done / tot[k];
       const fy = n / G.FRAG_COST * G.FRAG_YIELDS[done / tot[k] >= G.DIG_NEXT - 1e-9 ? k + 1 : k];   // (持ち帰って削る数は、掘り進んだ地層しだい: data/planet.js の digLayer)
       S.frag += fy; S.fragAll += fy;
