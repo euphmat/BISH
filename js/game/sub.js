@@ -89,6 +89,7 @@ const SUB_GATHER_FAIL = 3;     // 回収係: 山へ続けてこれだけ道が�
 const SHIP_MAIN = {
   id: 0, body: player, eq: () => state.equip, active: () => true, live: () => state.hp > 0,
   docked: () => base.docked, work: markWork, drill, blade, guns, bombW: bomb, bots, awk: awkMake(), gem: gemMake(),
+  sub: null, opt: null,   // sub = サブ機の動きの状態 (subs[k]) / opt = オプションの動きの状態 (game/option.js の opts[q])。自機はどちらも null
 };
 // サブ機 k の動きの状態 (セーブしない)。S = state.subs[k] (持っていなければ null)
 function subMake(k){
@@ -119,7 +120,7 @@ function subMake(k){
     gather: false, gatherI: -1, gatherCell: -1, gatherFail: 0, gathered: 0,
   };
   s.ship = {
-    id: k + 1, body: s, eq: () => s.S ? s.S.equip : SUB_NO_EQ, active: () => !!s.S,
+    id: k + 1, body: s, eq: () => s.S ? s.S.equip : SUB_NO_EQ, active: () => !!s.S, sub: s, opt: null,
     live: () => !!s.S && s.S.hp > 0 && s.mode !== SUB_M.RESCUE && !s.stow, docked: () => s.docked,
     work: () => { s.work = WORK_HOLD; },
     drill: drillMake(), blade: bladeMake(), guns: gunsMake(), bombW: { cd: 0, reload: 1 }, bots: BOT_SLOTS.map((_, q) => botMake(q)), awk: awkMake(), gem: gemMake(),
@@ -128,7 +129,7 @@ function subMake(k){
 }
 const SUB_NO_EQ = { nose: "", wing: "", bomb: "", bot: "", bot2: "", bot3: "" };   // 持っていないサブ機の装備 (空き)
 const subs = Array.from({ length: SUB_MAX }, (_, k) => subMake(k));
-const SHIPS = [SHIP_MAIN].concat(subs.map(s => s.ship));
+const SHIPS = [SHIP_MAIN].concat(subs.map(s => s.ship));   // (このあと game/option.js がオプション 2 機を足す: 番号 5・6)
 
 const subCount = () => state.subs.length;                      // 持っているサブ機の数
 const subMaxHp = () => Math.floor(shipMaxHp() / 2);            // 耐久と積載量は自機の半分 (ユーザーの指示)

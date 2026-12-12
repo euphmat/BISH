@@ -241,6 +241,7 @@ function boot(){
     FACILITIES, FAC_KEYS, facLv, facVal, crystal, cpanel, CRYSTAL_X, CRYSTAL_Y, CRYSTAL_HP, CRYSTAL_AR, CRYSTAL_RY, CRYSTAL_CRACKS, crystalDmg, crystalStage, RESCUE_SEC, BANK_XP_SEC, cargoAdd, get cargoOpen(){ return cargoOpen; },
     drops, DROP_MAX, DROP_FRAG, DROP_MAG_R, DROP_MAG_KEEP, DROP_STACK_MAX, DROP_DRAW_CAP, dropMagR, dropArt, spawnDrop, updateDrops, drawDrops, dropsSave, dropsLoad, dropsClear, dropsWake, saveState, saveSoon, cargoFull, cargoAddN,
     LAYER, LAYERS, PRESS_MAX, SURFACE_D, layers, layerRecount, layerNow, cellAr, cellDmg, cellMaxHp, ANG_H, angIdx, GEN, BACK, DEAD, isAir, savePlanet, loadPlanet, water, updateWater, waterWakeAll, WATER_HZ, WATER_MOVES, destroyCell, BASE_LOW, BASE_CLEAR_ANG, surfaceR, get planetCv(){ return planetCv; },
+    opts, OPT_MAX, OPT_COSTS, OPT_POS, OPT_SNAP, optBuy, canBuyOpt, optNextCost, optCount, updateOpts, onOpt, drawOpts, optAt, optSpot, SHIP_ID_MAX,
     subs, SHIPS, SUB_M, SUB_MAX, SUB_COSTS, SUB_STAGE_MAX, subStarMax, subBuy, canBuySub, subNextCost, subCount, updateSubs, subMaxHp, subCap, subStatus, subRescueStart, nav, NAV_WALL, SUB_PAD_Y, FRAG_COST, FRAG_YIELDS, fragYield, digLayer, DIG_NEXT, FRAG_CHARGE_MAX,
     FRAG_KEY, AWAKE_FRAG, upgradeTargets, layerDug, rampCost, costHave, SLOT_KEYS, grabRange, grabSuck, dropCol, dropColSet, dropFlowerCol, dropNearestFor, flowerFly,
     hitstop, hitKill, hitPunch, hitstopStep, hitstopCommit, hitCam, drawHitFx, HITSTOP_SHARE, HITSTOP_TANK, HITSTOP_MAX, setHitOwn: n => { hitOwn = n; }, hitOwnNow: () => hitOwn, hitCamNow: () => [camX, camY],
@@ -1212,7 +1213,7 @@ if (!QUICK){
   const tileCls = k => (B.els["ut-" + k] || {}).className || "";
   // タイルに「そろった」の印 (▲) があるか (now = いま強化できる / soon = 帰ればできる)
   const tabDot = (attr, k) => /\b(now|soon)\b/.test(tileCls(k));
-  const TILES = Object.keys(G.EQUIPS).concat("golem", "hull", "cargo", "coat", "boost", "subs", G.SKILL_KEYS.map(k => "sk_" + k), G.FAC_KEYS, "out0", "out1", "out2", "cannon", "gate0", "gate1");
+  const TILES = Object.keys(G.EQUIPS).concat("golem", "hull", "cargo", "coat", "boost", "opts", "subs", G.SKILL_KEYS.map(k => "sk_" + k), G.FAC_KEYS, "out0", "out1", "out2", "cannon", "gate0", "gate1");
   // タブ: 6 つのジャンル (アイコンと名前)。タブを押すと、そのジャンルのタイルだけが並ぶ
   const genre = k => B.fire("panelGenre", "click", { target: fakeEl("[data-genre]", { genre: k }) });
   const genreOn = k => new RegExp(`class="pf g-${k} on"[^>]*data-genre="${k}"`).test(B.els.panelGenre._html || "");
@@ -3811,6 +3812,170 @@ if (!QUICK){
   }
 }
 
+/* オプション (ユーザーの指示: 自機にだけ付く随伴機・機体の枠で買う・余った装備も付けられる。game/option.js)。
+   新しいゲームを別に起こして、買う → 装備を付ける → ついてくる → 掘る → 保存して読み込む、まで (このあとの点検のセーブを変えない) */
+{
+  const snap = Object.assign({}, store);
+  for (const k in store) delete store[k];
+  const B = boot(), G = B.G, S = G.state, p = G.player, W = S.wlv;
+  softPlanet(G);
+  B.fire("startBtn", "click", {}); B.step(2);
+  const goBase = () => { p.x = G.BASE_X; p.y = G.BASE_Y; B.step(15); };
+  const leaveBase = () => { p.x = G.BASE_X + G.BASE_HALF_W + 300; p.y = G.BASE_Y; B.step(15); };
+  const toSurface = () => { let y = -6000; while (G.locationAt(0, y).depth < -0.6) y += 2; p.x = 0; p.y = y; p.angle = Math.PI / 2; };
+  const pick = k => B.fire("panelTabs", "click", { target: fakeEl("[data-tab]", { tab: k }) });
+  const O1 = G.opts[0], O2 = G.opts[1], C = G.dropCol;
+  // a. しくみ: 船 (SHIPS) の 5・6 番目。耐久・積み荷は持たず、拾った物は自機へ
+  {
+    const ids = G.opts.map(o => o.ship.id), sub = 1 + G.SUB_MAX;
+    const own = G.opts.every(o => C.own[o.ship.id] === 0);
+    check(G.OPT_MAX === 2 && G.OPT_COSTS.join() === "3000,12000" && G.SHIPS.length === 1 + G.SUB_MAX + G.OPT_MAX && G.SHIPS.length <= G.SHIP_ID_MAX
+      && ids.join() === `${sub},${sub + 1}` && G.opts.every(o => G.SHIPS[o.ship.id] === o.ship && o.ship.opt === o && !o.ship.sub && !o.ship.active()) && own,
+      `オプションは 2 機まで (値段 ${G.OPT_COSTS.map(c => c.toLocaleString()).join(" / ")})・船の番号 ${ids.join(" / ")} (船は ${G.SHIPS.length} / ${G.SHIP_ID_MAX})・拾った物は自機の積み荷へ`);
+  }
+  // b. 買う: 宇宙基地でだけ・フラグメントが足りるときだけ・右パネルの機体の枠 (サブ機の前)
+  const C0 = G.OPT_COSTS[0];
+  S.frag = C0 - 1; goBase();
+  check(!G.canBuyOpt() && !G.optBuy() && !G.optCount(), `フラグメントが ${C0.toLocaleString()} に足りなければオプションは買えない`);
+  S.frag = C0 + 5; leaveBase();
+  check(!G.optBuy() && !G.optCount(), "オプションは宇宙基地でしか買えない");
+  goBase(); pick("opts");
+  {
+    const tiles = B.els.panelTabs._html || "", hullG = tiles.slice(tiles.indexOf("g-hull"), tiles.indexOf("g-base"));
+    const ok0 = hullG.includes('data-tab="opts"') && hullG.indexOf('data-tab="opts"') < hullG.indexOf('data-tab="subs"') && B.els.udBuyText._text === "購入" && !B.els.udBuy.disabled && B.els.udBulk.hidden
+      && (B.els.tabBody._html || "").includes("0/2<");
+    B.fire("udBuy", "click", {}); B.step(2);
+    const d = Math.hypot(O1.x - p.x, O1.y - p.y);
+    check(ok0 && G.optCount() === 1 && S.frag === 5 && O1.ship.active() && Math.abs(d - Math.hypot(G.OPT_POS[0][0], G.OPT_POS[0][1])) < 6 && Object.values(S.opts[0].equip).every(v => !v),
+      `「購入」は右パネルの機体の枠 (サブ機の前・まとめては無い)。${C0.toLocaleString()} フラグメントで買うと、自機のそば (${d.toFixed(0)}) に何も付けずに来る`);
+    pick("hull"); pick("opts");
+    check((B.els.tabBody._html || "").includes('data-optequip="0"') && (B.els.tabBody._html || "").includes("1/2<") && B.els.udBuy.disabled, "詳細にオプションの行 (押すと装備画面)・2 機目はフラグメントが足りないと押せない");
+    S.frag = G.OPT_COSTS[1]; pick("hull"); pick("opts");
+    B.fire("udBuy", "click", {}); B.step(2);
+    S.frag = 999999; pick("hull"); pick("opts");
+    check(G.optCount() === 2 && !G.optNextCost() && !G.canBuyOpt() && !G.optBuy() && G.optCount() === 2 && B.els.udBuy.disabled && (B.els.tabBody._html || "").includes("2/2<"), "2 機買うともう買えない (2/2)");
+    S.frag = 0;
+  }
+  // c. 余った装備を付ける: どの機体も付けていない装備を付ける・付けると自機から外れる
+  for (const k of ["blade_leaf", "bot_cloud", "gun_water", "gun_sand", "bomb_soil", "bot_flower"]) if (G.EQUIPS[k]){ S.owned[k] = true; W[k] = W[k] || 1; }
+  {
+    const E1 = S.opts[0].equip, E2 = S.opts[1].equip;
+    const spare0 = G.spareEquips().includes("blade_leaf");
+    G.equipItem("blade_leaf", "wing", E1);
+    const moved = G.equipItem("drill_starter", "nose", E1);
+    check(spare0 && moved && E1.wing === "blade_leaf" && E1.nose === "drill_starter" && S.equip.nose === "" && G.onOpt("drill_starter") === 1 && G.onOpt("blade_leaf") === 1
+      && !G.isEquipped("drill_starter") && !G.spareEquips().includes("drill_starter") && !G.spareEquips().includes("blade_leaf"),
+      "余った装備 (リーフブレード) をオプションに付けられる・自機のドリルを付けると自機からは外れる (予備にも出ない)");
+    G.equipItem("drill_starter");
+    check(S.equip.nose === "drill_starter" && E1.nose === "" && !G.onOpt("drill_starter"), "自機に付け直すと、オプションからは外れる");
+    G.equipItem("gun_water", "nose", E2); G.equipItem("bot_cloud", null, E2);
+    check(E2.nose === "gun_water" && G.SLOT_KEYS.some(q => q.startsWith("bot") && E2[q] === "bot_cloud") && G.onOpt("bot_cloud") === 2, "2 機目のオプションにも、別の装備 (水鉄砲・クラウドボット) を付けられる");
+  }
+  // d. 装備画面: 艦隊のカードで OP1 / OP2 に切り替え・倉庫の装備を押すと付く・機体の宝石 (胴) は無い
+  {
+    const ptr = (type, x, extra) => B.fire(type === "pointerdown" ? "equipOverlay" : "window", type, Object.assign({ pointerId: 1, clientX: x, clientY: 0, preventDefault(){} }, extra));
+    G.setEquipModal(true, "o0");
+    const card = (B.els.eqmWho._h || "").includes('class="eqf on opt" data-who="o0"') && (B.els.eqmWho._h || "").includes('data-who="o1"') && !B.els.eqmWho.hidden;
+    const art = (B.els.eqmShip._html || "").includes("#ffa94d") && B.els.eqmHull.hidden;
+    G.eqmSetFocus("wing");
+    ptr("pointerdown", 0, { target: fakeEl(".eqi", { key: "gun_sand" }) }); ptr("pointerup", 0);
+    const E1 = S.opts[0].equip;
+    check(G.eqmWho === "o0" && card && art && E1.wing === "gun_sand" && G.onOpt("gun_sand") === 1 && !G.onOpt("blade_leaf"),
+      "装備画面の艦隊のカードでオプションに切り替えられる (琥珀の絵・胴の宝石の枠は出ない)・倉庫の装備を押すとオプションに付く");
+    B.fire("eqmWho", "click", { target: fakeEl("[data-who]", { who: "main" }) });
+    const back = G.eqmWho === "main";
+    G.setEquipModal(true, "o5");
+    check(back && G.eqmWho === "main", "持っていないオプションを開こうとすると自機に戻る");
+    G.setEquipModal(false);
+    // 強化の詳細の「付ける機体」(OP1 / OP2) でも付け替えられる
+    goBase(); pick("blade_leaf");
+    const chip = (B.els.tabBody._html || "").includes('data-who="o0"') && (B.els.tabBody._html || "").includes("OP1");
+    B.fire("tabBody", "click", { target: fakeEl("[data-who]", { key: "blade_leaf", who: "o0" }) });
+    check(chip && E1.wing === "blade_leaf" && G.onOpt("blade_leaf") === 1 && G.spareEquips().includes("gun_sand"), "強化の詳細の「付ける機体」に OP1 / OP2 があり、押すとオプションに付く (前の装備は予備へ)");
+    B.fire("tabBody", "click", { target: fakeEl("[data-optequip]", { optequip: "1" }) });
+    check(G.equipOpen && G.eqmWho === "o1", "詳細のオプションの行を押すと、そのオプションの装備画面が開く");
+    G.setEquipModal(false);
+  }
+  // e. ついてくる: 自機の向きに合わせた両脇へ寄る・離れすぎたらすぐ移る
+  {
+    leaveBase();
+    p.angle = 0; B.step(60);
+    const near = G.opts.every(o => { G.optSpot(o.q); return Math.hypot(o.x - G.optAt.x, o.y - G.optAt.y) < 3; });
+    const side = O1.y < p.y && O2.y > p.y;
+    p.angle = Math.PI / 2; B.step(60);
+    const turn = O1.x > p.x && O2.x < p.x && Math.abs(O1.angle - p.angle) < 0.05;
+    p.x += G.OPT_SNAP * 3; B.step(1);
+    const snapd = G.opts.every(o => Math.hypot(o.x - p.x, o.y - p.y) < 50);
+    check(near && side && turn && snapd, "オプションは自機の両脇についてくる (自機が向きを変えると回りこむ・機首も同じ向き)・遠くへ移ると すぐそばへ");
+  }
+  // f. 掘る: 自機の武器が無くてもオプションが掘る・素材は自機が拾う・耐久の減る速さは変わらない・耐久が尽きると撃たない
+  {
+    const E1 = S.opts[0].equip, E2 = S.opts[1].equip;
+    for (const q of G.SLOT_KEYS){ S.equip[q] = ""; E2[q] = ""; }
+    E1.wing = ""; S.owned.drill_starter = true; G.equipItem("drill_starter", "nose", E1);
+    G.dropsClear(); S.cargo = {}; G.cargoRecount();
+    toSurface(); B.step(10);
+    const dead0 = (() => { let n = 0; for (let i = 0; i < G.NCELL; i++) if (G.ORIG[i] && !G.cellAlive(i)) n++; return n; })();
+    S.hp = 80; G.energy.debt = 0;
+    B.step(60 * 5);
+    const used = 80 - S.hp;
+    B.step(60 * 3);
+    const dead1 = (() => { let n = 0; for (let i = 0; i < G.NCELL; i++) if (G.ORIG[i] && !G.cellAlive(i)) n++; return n; })();
+    const got = G.cargo.n;
+    check(dead1 > dead0 && got > 0 && used <= 5 * (G.ENERGY_TIME + G.ENERGY_WORK) + 1,
+      `自機に武器が無くても、オプションのドリルが掘る (${dead1 - dead0} 個)・素材は自機が拾う (積み荷 ${got})・耐久は 5 秒で ${used} (自機だけで掘るのと同じ 1 秒 ${G.ENERGY_TIME + G.ENERGY_WORK} まで)`);
+    // 自機とオプション 2 機が同時に掘っても、減る速さは同じ
+    G.equipItem("blade_leaf", "wing", S.equip); G.equipItem("gun_water", "nose", E2);
+    toSurface(); B.step(10);
+    S.hp = 80; G.energy.debt = 0;
+    B.step(60 * 5);
+    const used3 = 80 - S.hp;
+    check(used3 <= 5 * (G.ENERGY_TIME + G.ENERGY_WORK) + 1, `自機とオプション 2 機が同時に掘っても、耐久の減る速さは変わらない (5 秒で ${used3})`);
+    // 耐久が尽きると撃たない (救難の前に直に回す)
+    toSurface(); G.optSpot(0); O1.x = G.optAt.x; O1.y = G.optAt.y;
+    S.hp = 0; const hp0 = Float64Array.from(G.HP);
+    for (let f = 0; f < 60; f++) G.updateOpts(1 / 60, B.now() + f * 16);
+    let hit = 0; for (let i = 0; i < G.NCELL; i++) if (G.HP[i] !== hp0[i]) hit++;
+    check(!O1.ship.live() && !hit, "自機の耐久が尽きると、オプションも撃たない");
+    S.hp = G.shipMaxHp();
+  }
+  // g. 重さ: 2 機に武器を付けて掘る間の updateOpts
+  {
+    // (自機を少しずつ地面へ沈める = オプションがいつもブロックに当たる。動かすのは updateOpts だけ)
+    toSurface(); B.step(5);
+    const E1 = S.opts[0].equip;
+    W.drill_starter = 60; W.gun_water = 60; G.equipItem("gun_sand", "wing", E1);
+    let ms = 0, worst = 0; const N = 240, hp0 = Float64Array.from(G.HP);
+    for (let f = 0; f < N; f++){
+      p.y += 0.6;
+      const t0 = performance.now(); G.updateOpts(1 / 60, B.now() + f * 16); G.updateShots(1 / 60, B.now() + f * 16);
+      const t = performance.now() - t0; ms += t; worst = Math.max(worst, t);
+    }
+    let hit = 0; for (let i = 0; i < G.NCELL; i++) if (G.HP[i] !== hp0[i]) hit++;
+    check(hit > 10 && ms / N < 0.5, `オプション 2 機 (ドリル・サンドガン / 水鉄砲) が掘り続けても軽い (${hit} 個に当てて 平均 ${(ms / N).toFixed(3)}ms / フレーム・いちばん重い ${worst.toFixed(2)}ms)`);
+    G.shotsClear(); W.drill_starter = 1; W.gun_water = 1;
+  }
+  // h. 描く: 焼いた機体と装備・自機とつなぐ光
+  {
+    G.setZoom(1.1);
+    const c0 = B.calls.n, b0 = B.calls.bad.length; G.drawOpts(B.now()); const nc = B.calls.n - c0;
+    check(nc > 3 && B.calls.bad.length === b0, `オプションを描く (描画命令 ${nc} 回)`);
+  }
+  // i. 保存と読み込み: 装備はそのまま・ほかの機体と重なる装備は外す
+  {
+    goBase(); G.saveState();
+    const sv = JSON.parse(store[G.SAVE_KEY]);
+    sv.opts[1].equip.nose = sv.equip.wing;   // (自機のリーフブレードを 2 機目にも書いた、こわれたセーブ)
+    sv.opts.push({ equip: {} });              // (3 機目は無い)
+    store[G.SAVE_KEY] = JSON.stringify(sv);
+    const B2 = boot(), G2 = B2.G, S2 = G2.state;
+    check(S2.opts.length === 2 && S2.opts[0].equip.nose === "drill_starter" && S2.equip.wing === "blade_leaf" && S2.opts[1].equip.nose === "" && G2.opts[0].ship.active() && Object.keys(S2.opts[0]).join() === "equip",
+      "オプションは保存される (読み込むと装備もそのまま・ほかの機体と重なる装備と 3 機目は捨てる)");
+  }
+  for (const k in store) delete store[k];
+  Object.assign(store, snap);   // (このあとの点検は、ここまでのセーブのまま)
+}
+
 /* 星核砲と次の星 (ユーザーの指示: 星核で組み上げ・大水晶を撃ち抜く・基地ごと次の星へ。次の星は霧のゴシック工業都市「ネオンの星」)。
    新しいゲームを別に起こして、組み上げ → 撃つ → 砕く → 旅立つ → 次の星で起動する、まで */
 {
@@ -4841,7 +5006,7 @@ function estimateRun(G, maxSubs){
   }
   const lv = {};
   for (const k of wk) lv[k] = E[k].cost ? 0 : 1;
-  const S = { hull: 1, cargo: 1, coat: 1, dock: 1, boost: 1, lv: 1, xp: 0, xpAll: 0, frag: 0, fragAll: 0, subs: 0, t: 0, items: 0, dig: 0 }, inv = new Float64Array(NM), subAt = [], phase = [];
+  const S = { hull: 1, cargo: 1, coat: 1, dock: 1, boost: 1, lv: 1, xp: 0, xpAll: 0, frag: 0, fragAll: 0, subs: 0, opts: 0, t: 0, items: 0, dig: 0 }, inv = new Float64Array(NM), subAt = [], optAt = [], phase = [];
   const maxHp = () => G.HULL_BASE + G.HULL_PER_LV * (S.lv - 1) + G.HULL[S.hull - 1].hp;
   const capOf = () => Math.round(G.CARGO[S.cargo - 1].cap * G.lvCargoK(S.lv));   // (積載量も自機のレベルで上がる: data/ship.js の lvCargoK)
   // 地層 k の平均のブロックを壊すのに当てる回数 (地圧は 0 になったあと)
@@ -4891,15 +5056,16 @@ function estimateRun(G, maxSubs){
     return 1 / (sec + trips * travel + (en + trips * tripEn) / F.dock.val[S.dock - 1]);
   }
   // 船ごとの武器: 掘る速さの大きい武器から順に、みんなの合計がいちばん増える船 (その受け口が空いている船) へ
+  //   自機はオプション (自機について飛び、自機の耐久と積み荷で掘る: game/option.js) の数だけ、同じ種類の受け口が多い (cap)
   function rates(k){
-    const ships = [...Array(S.subs + 1)].map(() => ({ list: [], used: {}, v: 0 })), hp = maxHp(), cap = capOf();
+    const ships = [...Array(S.subs + 1)].map((_, n) => ({ list: [], used: {}, v: 0, cap: n ? 1 : 1 + S.opts })), hp = maxHp(), cap = capOf();
     const of = (list, n) => n ? shipRate(list, k, Math.floor(hp / 2), Math.floor(cap / 2), 1.5, false) : shipRate(list, k, hp, cap, 3, true);
     let raw = 0;
     for (const w of wk.filter(x => E[x].dmg && lv[x]).sort((x, y) => rateOf(y, k) - rateOf(x, k))){
       let best = null, bg = -1, bv = 0;
-      ships.forEach((q, n) => { if (q.used[E[w].slot]) return; const v = of(q.list.concat(w), n); if (v - q.v > bg){ bg = v - q.v; best = q; bv = v; } });
+      ships.forEach((q, n) => { if ((q.used[E[w].slot] || 0) >= q.cap) return; const v = of(q.list.concat(w), n); if (v - q.v > bg){ bg = v - q.v; best = q; bv = v; } });
       if (!best) continue;
-      best.used[E[w].slot] = true; best.list.push(w); best.v = bv;
+      best.used[E[w].slot] = (best.used[E[w].slot] || 0) + 1; best.list.push(w); best.v = bv;
     }
     for (const w of ships[0].list) raw += rateOf(w, k);
     return { raw, main: ships[0].v, sub: ships.slice(1).reduce((a, q) => a + q.v, 0) };
@@ -4941,13 +5107,20 @@ function estimateRun(G, maxSubs){
         lv[key] = to; const g = (fleet() - now) / c; lv[key] = l;
         if (g > 0 && (!aw || g > aw.g)) aw = { key, c, g };
       }
+      // オプション (data/option.js): 覚醒と同じく、フラグメント 1 つあたりで船団の掘る速さがいちばん上がるなら買う
+      if (S.opts < G.OPT_MAX){
+        const c = G.OPT_COSTS[S.opts];
+        S.opts++; const g = (fleet() - now) / c; S.opts--;
+        if (g > 0 && (!aw || g > aw.g)) aw = { key: "", c, g };
+      }
       if (!aw || S.frag < aw.c) return;
-      S.frag -= aw.c; lv[aw.key]++;
+      S.frag -= aw.c;
+      if (aw.key) lv[aw.key]++; else { S.opts++; optAt.push(S.t / 3600); }
     }
   }
   // 1 歩 = 自機の積載量ぶん (1 回の出撃。地層の 1% より多くはしない)。出撃のたびに買う (少しずつ強くなるかを見るため)
   const trace = [];
-  const mark = k => trace.push({ t: S.t / 3600, k, dig: S.dig, items: S.items, frag: S.frag, me: S.lv, xp: S.xpAll, hull: S.hull, cargo: S.cargo, coat: S.coat, dock: S.dock, subs: S.subs, lv: Object.assign({}, lv) });
+  const mark = k => trace.push({ t: S.t / 3600, k, dig: S.dig, items: S.items, frag: S.frag, me: S.lv, xp: S.xpAll, hull: S.hull, cargo: S.cargo, coat: S.coat, dock: S.dock, subs: S.subs, opts: S.opts, lv: Object.assign({}, lv) });
   for (let k = 0; k < NL - 1; k++){
     const t0 = S.t, r0 = rates(k), goal = tot[k] * EST_CLEAR;
     for (let done = 0; done < goal - 1e-6;){
@@ -4965,13 +5138,13 @@ function estimateRun(G, maxSubs){
       buyAll(k);
       mark(k);
     }
-    phase.push({ h: (S.t - t0) / 3600, first: 1 / r0.raw, last: 1 / rates(k).raw, lv: Object.assign({}, lv), hull: S.hull, cargo: S.cargo, dock: S.dock, me: S.lv, subs: S.subs, hp: maxHp() });
+    phase.push({ h: (S.t - t0) / 3600, first: 1 / r0.raw, last: 1 / rates(k).raw, lv: Object.assign({}, lv), hull: S.hull, cargo: S.cargo, dock: S.dock, me: S.lv, subs: S.subs, opts: S.opts, hp: maxHp() });
   }
   const k = NL - 1, line = rates(k), t = (G.SEA - G.LAYERS[k].d) * 2 / (line.main + 1e-9);
   S.t += t; S.dig = k;
   mark(k);
-  phase.push({ h: t / 3600, first: 1 / line.raw, last: 1 / line.raw, lv: Object.assign({}, lv), hull: S.hull, cargo: S.cargo, dock: S.dock, me: S.lv, subs: S.subs, hp: maxHp() });
-  return { hours: S.t / 3600, phase, items: S.items, subAt, frag: S.frag, fragAll: S.fragAll, trace };
+  phase.push({ h: t / 3600, first: 1 / line.raw, last: 1 / line.raw, lv: Object.assign({}, lv), hull: S.hull, cargo: S.cargo, dock: S.dock, me: S.lv, subs: S.subs, opts: S.opts, hp: maxHp() });
+  return { hours: S.t / 3600, phase, items: S.items, subAt, optAt, frag: S.frag, fragAll: S.fragAll, trace };
 }
 head("10. バランス (星核までの道のり)");
 {
@@ -5007,22 +5180,23 @@ head("10. バランス (星核までの道のり)");
   // 10-2. 星核までの時間の見積もり (地層を上から順に掘りつくす)
   const t0 = performance.now(), est = estimateCore(G, G.subStarMax()), solo = estimateCore(G, 0), ms = performance.now() - t0;
   est.phase.forEach((p, k) => {
-    console.log(`    ${G.LAYERS[k].name} (HP × ${G.LAYERS[k].hp}): ${p.h.toFixed(1)}h・自機の武器で平均のブロック 1 つ ${p.first.toFixed(1)} → ${p.last.toFixed(1)} 秒・終わるころ 自機 Lv${p.me}・耐久 ${p.hp.toLocaleString()}・船体 ${p.hull}・積載量 ${p.cargo}・修復 ${p.dock}・サブ機 ${p.subs}`);
+    console.log(`    ${G.LAYERS[k].name} (HP × ${G.LAYERS[k].hp}): ${p.h.toFixed(1)}h・自機の武器で平均のブロック 1 つ ${p.first.toFixed(1)} → ${p.last.toFixed(1)} 秒・終わるころ 自機 Lv${p.me}・耐久 ${p.hp.toLocaleString()}・船体 ${p.hull}・積載量 ${p.cargo}・修復 ${p.dock}・サブ機 ${p.subs}・オプション ${p.opts}`);
     console.log(`        ${Object.keys(p.lv).map(w => `${G.EQUIPS[w].name} ${p.lv[w]}`).join(" / ")}`);
   });
   // 星全部のフラグメント: 地層ごとに、DIG_NEXT までは その地層の数・残りは次の地層の数 (掘り進んだ地層しだい: data/planet.js の digLayer)
   const Y = G.FRAG_YIELDS, NL = G.LAYERS.length, yAt = k => Y[Math.min(k, NL - 1)];
   const frags = Math.floor(est.fragAll), perAwk = G.AWAKE_FRAG.reduce((a, b) => a + b, 0);
   const all = Math.floor(G.LAYERS.reduce((a, L, k) => a + G.layers.total[k] / G.FRAG_COST * (G.DIG_NEXT * yAt(k) + (1 - G.DIG_NEXT) * yAt(k + 1)), 0));
-  console.log(`    フラグメント (1 回に ${G.LAYERS.map((L, k) => `${L.name} ${Y[k]}`).join("・")}): 星核までに 約 ${frags.toLocaleString()}・星全部で ${all.toLocaleString()} (武器 1 つの覚醒しきり ${perAwk.toLocaleString()}・サブ機 ${G.subStarMax()} 機まで ${G.SUB_COSTS.slice(0, G.subStarMax()).reduce((a, b) => a + b, 0).toLocaleString()})。サブ機は ${est.subAt.map((h, k) => `${k + 1} 機目 ${h.toFixed(1)}h`).join(" / ")}`);
-  // フラグメントもフルに活用 (ユーザーの指示): 使い道 (全部の武器の覚醒しきり・化石ボットの進化しきり・この星のサブ機とスキル) の合計が、星全部のフラグメントの fragUse に収まる
+  console.log(`    フラグメント (1 回に ${G.LAYERS.map((L, k) => `${L.name} ${Y[k]}`).join("・")}): 星核までに 約 ${frags.toLocaleString()}・星全部で ${all.toLocaleString()} (武器 1 つの覚醒しきり ${perAwk.toLocaleString()}・サブ機 ${G.subStarMax()} 機まで ${G.SUB_COSTS.slice(0, G.subStarMax()).reduce((a, b) => a + b, 0).toLocaleString()})。サブ機は ${est.subAt.map((h, k) => `${k + 1} 機目 ${h.toFixed(1)}h`).join(" / ")}・オプションは ${est.optAt.length ? est.optAt.map((h, k) => `${k + 1} 機目 ${h.toFixed(1)}h`).join(" / ") : "星核までに買わない"}`);
+  // フラグメントもフルに活用 (ユーザーの指示): 使い道 (全部の武器の覚醒しきり・化石ボットの進化しきり・この星のサブ機とスキル・オプション) の合計が、星全部のフラグメントの fragUse に収まる
   {
     const evo = Object.values(G.EQUIPS).filter(e => e.awake).reduce((a, e) => { for (let n = 1; n <= G.weaponMaxAwake(e); n++) a += G.awakeFragAt(e, n); return a; }, 0);
     const golemEvo = G.GOLEM_EVO_FRAG.reduce((a, b) => a + b, 0);   // 遺跡のゴーレムの進化 3 段 (ユーザーの指示)
     const nSub = G.subStarMax(), subs = G.SUB_COSTS.slice(0, nSub).reduce((a, b) => a + b, 0), skills = Object.values(G.SUB_SKILLS).reduce((a, k) => a + k.cost * nSub, 0);
-    const use = (evo + golemEvo + subs + skills) / all;
+    const optC = G.OPT_COSTS.reduce((a, b) => a + b, 0);   // オプション 2 機 (ユーザーの指示: 自機にだけ付く随伴機)
+    const use = (evo + golemEvo + subs + skills + optC) / all;
     check(use >= BUDGET.fragUse[0] && use <= BUDGET.fragUse[1] && Object.values(G.EQUIPS).every(e => e.awake && G.awakeTiers(e).length === 3 && G.weaponMaxAwake(e) >= G.awakeTiers(e)[2]),
-      `フラグメントもフルに活用: 覚醒・進化 ${evo.toLocaleString()} + ゴーレム ${golemEvo.toLocaleString()} + サブ機 ${subs.toLocaleString()} + スキル ${skills.toLocaleString()} = 星全部のフラグメント ${all.toLocaleString()} の ${(use * 100).toFixed(0)}% (目安 ${BUDGET.fragUse.map(v => v * 100).join("〜")}%。星核までに ${(frags / all * 100).toFixed(0)}%)・${Object.keys(G.EQUIPS).length} の装備と遺跡のゴーレムはどれも 3 段階に進化する`);
+      `フラグメントもフルに活用: 覚醒・進化 ${evo.toLocaleString()} + ゴーレム ${golemEvo.toLocaleString()} + サブ機 ${subs.toLocaleString()} + スキル ${skills.toLocaleString()} + オプション ${optC.toLocaleString()} = 星全部のフラグメント ${all.toLocaleString()} の ${(use * 100).toFixed(0)}% (目安 ${BUDGET.fragUse.map(v => v * 100).join("〜")}%。星核までに ${(frags / all * 100).toFixed(0)}%)・${Object.keys(G.EQUIPS).length} の装備と遺跡のゴーレムはどれも 3 段階に進化する`);
   }
   const [slo, shi] = BUDGET.subShare, sh = est.subAt.length ? est.subAt[0] / est.hours : Infinity;
   check(sh >= slo && sh <= shi && all >= G.SUB_COSTS.reduce((a, b) => a + b, 0), `1 機目のサブ機 (${G.SUB_COSTS[0].toLocaleString()}) は 約 ${est.subAt[0]?.toFixed(1)} 時間で買える (星核までの ${(sh * 100).toFixed(0)}%。目安 ${slo * 100}〜${shi * 100}%)・4 機とも星のブロックで買える`);

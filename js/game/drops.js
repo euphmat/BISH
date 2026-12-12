@@ -62,15 +62,17 @@ let dropFragAll = false;         // いま基地の中のフラグメントを�
 const dropIsFrag = m => m === DROP_FRAG;
 // 船の吸引範囲 (将来、強化で広げるならここ)
 const dropMagR = () => DROP_MAG_R;
-/* 拾う者: 0 = 自機 / k + 1 = サブ機 k / DROP_SHIPS + 船 × ボットの受け口の数 + 受け口 = その船のフラワーボット (dropFlowerCol)
-   位置・吸い寄せる範囲 r・持ち主の船 own (SHIPS の番号)・いま拾えるか。updateDrops のはじめに書く (毎フレーム何も作らない) */
-const DROP_SHIPS = 1 + SUB_COSTS.length;
+/* 拾う者: 0 = 自機 / k + 1 = サブ機 k / 1 + サブ機の数 + q = オプション q (体では拾わない。吸引範囲 0) /
+   DROP_SHIPS + 船 × ボットの受け口の数 + 受け口 = その船のフラワーボット (dropFlowerCol)
+   位置・吸い寄せる範囲 r・積み荷に入れる船 own (SHIPS の番号。オプションとそのフラワーボットは自機 = 0)・いま拾えるか。
+   updateDrops のはじめに書く (毎フレーム何も作らない) */
+const DROP_SHIPS = SHIPS.length;
 const DROP_COLS = DROP_SHIPS * (1 + BOT_SLOTS.length);
 const dropFlowerCol = (ship, k) => DROP_SHIPS + ship * BOT_SLOTS.length + k;
 // on = 素材を拾えるか (持ち主の積み荷に空きがある) / frag = フラグメントを拾えるか (自機だけ。積み荷とは別) /
 // hunt = 持ち主のサブ機が優先採掘で素材を追いかけている (優先の素材だけ拾う: game/sub.js の subTakes)
 const dropCol = { x: new Float32Array(DROP_COLS), y: new Float32Array(DROP_COLS), r: new Float32Array(DROP_COLS), own: new Uint8Array(DROP_COLS), on: new Uint8Array(DROP_COLS), frag: new Uint8Array(DROP_COLS), gem: new Uint8Array(DROP_COLS), suck: new Uint8Array(DROP_COLS), hunt: new Uint8Array(DROP_COLS) };
-for (let c = 0; c < DROP_COLS; c++) dropCol.own[c] = c < DROP_SHIPS ? c : ((c - DROP_SHIPS) / BOT_SLOTS.length) | 0;
+for (let c = 0; c < DROP_COLS; c++){ const s = c < DROP_SHIPS ? c : ((c - DROP_SHIPS) / BOT_SLOTS.length) | 0; dropCol.own[c] = SHIPS[s].opt ? 0 : s; }
 function dropColSet(){
   const C = dropCol;
   // 宝石 (蔦晶) が挿してあると、蔦が伸びている間だけ吸引範囲が広がる (game/gem.js の gemMagK)
@@ -81,6 +83,11 @@ function dropColSet(){
   for (let k = 0; k < SUB_MAX; k++){
     C.on[k + 1] = subDropCol(subs[k], C, k + 1) ? 1 : 0;   // game/sub.js (位置も書く)
     C.frag[k + 1] = 0; C.gem[k + 1] = subs[k].S && !subs[k].stow ? 1 : 0; C.r[k + 1] = magR; C.hunt[k + 1] = subs[k].hunt ? 1 : 0;
+  }
+  // オプション: 体では拾わない (r = 0)。拾えるかは自機と同じ (そのフラワーボットが自機の積み荷へ拾う)
+  for (let q = 0; q < OPT_MAX; q++){
+    const o = opts[q], s = o.ship.id;
+    C.x[s] = o.x; C.y[s] = o.y; C.r[s] = 0; C.on[s] = o.O ? C.on[0] : 0; C.frag[s] = C.gem[s] = C.hunt[s] = 0;
   }
   // フラワーボット: 飛んでいて、持ち主が拾えるときだけ
   for (let s = 0; s < DROP_SHIPS; s++){
@@ -93,7 +100,7 @@ function dropColSet(){
       if (!e.grab) C.suck[c] = 1;   // 宝石 (花蜜晶) だけで拾う者になったボット
       C.on[c] = C.on[s]; C.x[c] = b.x; C.y[c] = b.y;
       C.r[c] = e.grab ? grabSuck(e) * awkSuck(e, b) : gs;   // 覚醒: 花の香り・花吹雪 (game/awake.js)
-      if (C.on[c] && e.grab) C.r[s] = Math.max(C.r[s], magR * awkMag(e));                    // 覚醒: 花畑 (持ち主の吸引範囲)
+      if (C.on[c] && e.grab) C.r[C.own[c]] = Math.max(C.r[C.own[c]], magR * awkMag(e));      // 覚醒: 花畑 (持ち主の吸引範囲。オプションのフラワーボットは自機の)
     }
   }
 }

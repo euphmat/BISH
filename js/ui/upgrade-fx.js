@@ -153,7 +153,7 @@ function ufxStamp(kind, t, o, a, D){
   const N = upFx.N, e = EQUIPS[t.key], lv = itemLv(t);
   let main, sub = "";
   if (kind === "hold") main = "+" + upFx.combo;
-  else if (kind === "make"){ main = UFX_MADE[o.label] || "完成"; if (t.kind === "subs") sub = "サブ機 " + lv; }
+  else if (kind === "make"){ main = UFX_MADE[o.label] || "完成"; if (t.kind === "subs") sub = "サブ機 " + lv; else if (t.kind === "opts") sub = "オプション " + lv; }
   else if (kind === "awake"){
     const tier = awakeTier(e);
     main = awakeWord(e) + " " + weaponAwake(e);   // (化石ボットは「進化」)
