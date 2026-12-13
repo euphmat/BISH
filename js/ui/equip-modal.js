@@ -22,6 +22,7 @@
                      宝石 → ソケット (入れ替え)・受け口 (その装備の空きへ)・機体の札・倉庫 (外す)
      - PC: 倉庫の装備に乗せると、付けたときの姿を機体に映し、掘る力の差を見出しに出す
      - キー: E で開く / Esc で閉じる / ← → で機体を切り替える
+   見出しの [おすすめ] (全部の機体にいちばん火力の出る装備と宝石) [全部外す] (装備も宝石も) [戻す] は ui/equip-auto.js
    作り直すのは開いたとき・操作したときだけ (毎フレームではない)。宝石の部分は ui/gem.js
    開く: 右パネルの機体カード / E キー / スマホの左下メニュー / 強化の詳細のサブ機の行・宝石の点 (eqmShowItem)
    ========================================================= */
@@ -92,7 +93,7 @@ function setEquipModal(open, who, focus){
     eqmWhoFix();
     eqmHover = ""; eqmPreview = null; eqmJust = null; gemUiReset();
     renderEquipModal();
-  } else eqmEndDrag();
+  } else { eqmEndDrag(); eqmUndo = null; }   // (閉じたら「戻す」は消える)
   syncUiOpen();
 }
 /* 強化の詳細などから: その装備を付けている機体を開き、その受け口を選ぶ (宝石のタブで)。key = 装備のキー / GEM_HULL */
@@ -148,6 +149,7 @@ function renderEquipModal(){
   eqmRenderStage();
   eqmRenderInsp();
   eqmRenderStore();
+  eqmRenderAuto();   // 見出しの [おすすめ] [全部外す] [戻す] (ui/equip-auto.js)
 }
 
 /* 艦隊: 自機 | サブ1 … | OP1 … (持っている分)。様子は数字ではなく札と耐久の細いバー (オプションは自機の耐久で動くので、自機の耐久) */
@@ -300,6 +302,7 @@ function eqmRenderStore(){
 // change() が true なら音・保存・作り直し。just = 光らせる所
 function eqmCommit(change, sound, just){
   eqmPreview = null; eqmHover = "";
+  eqmUndo = null;   // ほかの付け替えをしたら「戻す」は消える (まとめての付け替えは change() の中でまた取っておく: ui/equip-auto.js)
   if (change()){
     sfx(sound);
     eqmJust = just || null;

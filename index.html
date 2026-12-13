@@ -175,6 +175,11 @@
         <h3 id="eqmTitle">装備</h3>
         <div class="eqm-stat" id="eqmStat"></div>
         <span class="eqm-sp"></span>
+        <div class="eqm-auto">
+          <button id="eqmBest" class="eqm-ab best" title="全部の機体に、いちばん火力の出る装備と宝石を付ける"></button>
+          <button id="eqmClear" class="eqm-ab clear" title="全部の機体の装備と宝石を外す"><span class="ea-i" id="eqmClearIco"></span><b>全部外す</b></button>
+          <button id="eqmUndo" class="eqm-ab undo" title="まとめて付け替える前に戻す" hidden><span class="ea-i" id="eqmUndoIco"></span><b>戻す</b></button>
+        </div>
         <button id="eqmUp" class="swap-btn"><span class="sw-ico" id="eqmUpIco"></span>強化</button>
         <button id="eqmClose" class="icon-btn" aria-label="閉じる">×</button>
       </header>
@@ -464,6 +469,7 @@
 <script src="js/ui/devhud.js"></script>
 <script src="js/ui/equip-modal.js"></script>
 <script src="js/ui/gem.js"></script>
+<script src="js/ui/equip-auto.js"></script>
 <script src="js/ui/cargo-modal.js"></script>
 <script src="js/ui/sub-skill.js"></script>
 <script src="js/ui/travel.js"></script>

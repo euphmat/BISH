@@ -330,6 +330,20 @@ body.rescuing #riskEdge { opacity:1; background:radial-gradient(ellipse at cente
 .eqm-stat em { font-style:normal; margin-left:6px; font-weight:700; font-variant-numeric:tabular-nums; animation:eqmPop .25s ease-out; }
 .eqm-stat em.up { color:#57e39a; } .eqm-stat em.down { color:#ff8a7a; }
 @keyframes eqmPop { from { transform:scale(1.5); opacity:0; } to { transform:none; opacity:1; } }
+/* まとめての付け替え (ui/equip-auto.js): おすすめ (金。全部の機体の掘る力の差 ▲) / 全部外す (赤) / 戻す */
+.eqm-auto { display:flex; align-items:center; gap:6px; flex:none; }
+.eqm-ab { display:inline-flex; align-items:center; gap:4px; height:30px; padding:0 11px 0 7px; cursor:pointer; border-radius:15px; white-space:nowrap;
+  font-size:11.5px; font-weight:700; letter-spacing:.06em; color:var(--cyan); border:1px solid var(--line-2); background:rgba(125,249,255,.08); transition:filter .12s, transform .12s; }
+.eqm-ab[hidden] { display:none; }
+.eqm-ab b { font-weight:700; }
+.ea-i { display:flex; }
+.ea-svg { width:16px; height:16px; display:block; }
+.eqm-ab.best { color:#ffe46a; border-color:rgba(255,214,10,.5); background:rgba(255,214,10,.09); }
+.eqm-ab.best em { font-style:normal; margin-left:2px; color:#57e39a; font-variant-numeric:tabular-nums; }
+.eqm-ab.clear { color:#ffb4aa; border-color:rgba(255,138,122,.42); background:rgba(255,138,122,.06); }
+.eqm-ab:not(:disabled):hover { filter:brightness(1.25); transform:translateY(-1px); }
+.eqm-ab:not(:disabled):active { transform:translateY(1px); }
+.eqm-ab:disabled { opacity:.35; cursor:default; }
 
 /* 3 つの段: 艦隊 (サブ機を持っているときだけ) | 機体 | 詳細 */
 .eqm-main { display:grid; grid-template-columns:minmax(0, 1fr) 272px; gap:10px; align-items:stretch; }

@@ -117,7 +117,7 @@ function gemStoreHTML(chip){
 function gemCommit(change, kind, k, at){
   if (change()){
     kind === "take" ? sfx("eq/detach") : (sfx("crystal/chip", 0.7, 1.22), sfx("eq/hover", 0.6, 1.5));
-    gemPickS = null;
+    gemPickS = null; eqmUndo = null;   // (宝石を挿し替えたら、まとめての付け替えの「戻す」は消える)
     gemNote = kind === "take" ? "" : gemLine(k);
     eqmJust = kind === "take" ? null : at || null;
     saveState();

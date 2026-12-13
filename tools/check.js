@@ -3547,6 +3547,37 @@ if (!QUICK){
     ptr2("pointerdown", 0, { target: fakeEl(".eqi", { key: "drill_starter" }) }); ptr2("pointerup", 0);
     check(S.equip.nose === "drill_starter" && Sb.equip.nose === "" && (B.els.eqmInv._html || "").includes('data-key="drill_starter"') === false,
       "ほかの機体に付いている装備も倉庫に札つきで並び、押すとここへ移る");
+    // まとめての付け替え (ui/equip-auto.js。ユーザーの指示): [全部外す] は装備も宝石も・[おすすめ] は全部の機体にいちばん火力の出る装備と宝石・[戻す]
+    {
+      const keep = { owned: Object.assign({}, S.owned), wlv: Object.assign({}, S.wlv), gems: Object.assign({}, S.gems), socket: JSON.parse(JSON.stringify(S.socket)),
+        eq: [S.equip, Sb.equip].map(m => Object.assign({}, m)) };
+      for (const k in S.owned) S.owned[k] = false;
+      for (const k of ["drill_starter", "gun_water", "blade_leaf", "bot_cloud"]) S.owned[k] = true;
+      S.wlv.gun_water = G.weaponMaxLv(G.EQUIPS.gun_water); S.wlv.drill_starter = G.AWAKE_EVERY; S.wlv.blade_leaf = 1; S.wlv.bot_cloud = 1;
+      S.gems = { crystal: 1, gravel: 2, water: 1, leaves: 1 }; S.socket = {}; G.gemApply();
+      G.setEquipModal(true, "main");
+      const lit = !B.els.eqmBest.disabled && (B.els.eqmBest._h || "").includes("おすすめ") && (B.els.eqmBest._h || "").includes("▲") && B.els.eqmUndo.hidden;
+      B.fire("eqmBest", "pointerenter", { pointerType: "mouse" });
+      const peek = (B.els.eqmStat._html || "").includes("▲");
+      B.fire("eqmBest", "pointerleave", {});
+      B.fire("eqmBest", "click", {});
+      const sk = o => (S.socket[o] || []).filter(Boolean).sort().join(",");
+      check(lit && peek && S.equip.nose === "gun_water" && Sb.equip.nose === "drill_starter" && S.equip.wing === "blade_leaf" && S.equip.bot === "bot_cloud"
+        && sk("gun_water") === "crystal,gravel,water" && sk("drill_starter") === "gravel" && !sk("blade_leaf") && G.gemUsed("crystal") === 1 && B.els.eqmBest.disabled && !B.els.eqmUndo.hidden,
+        "[おすすめ]: 強い装備から自機 → サブ機へ配り、宝石は強い装備の開いているソケットから火力の高い順に挿す (乗せると掘る力の差 ▲ が見える・押したあとは押せない・[戻す] が出る)");
+      B.fire("eqmClear", "click", {});
+      const none = [S.equip, Sb.equip].every(m => G.SLOT_KEYS.every(q => !m[q])) && Object.values(S.socket).every(a => !a.some(Boolean)) && G.gemUsed("crystal") === 0;
+      check(none && B.els.eqmClear.disabled && G.gemUsed("gravel") === 0 && !B.els.eqmUndo.hidden, "[全部外す]: 全部の機体の装備と、挿してある宝石を全部外す (押したあとは押せない)");
+      B.fire("eqmUndo", "click", {});
+      check(S.equip.nose === "gun_water" && Sb.equip.nose === "drill_starter" && sk("gun_water") === "crystal,gravel,water" && G.gemUsed("gravel") === 2 && B.els.eqmUndo.hidden,
+        "[戻す]: まとめて付け替える前の装備と宝石に戻る (戻したら消える)");
+      B.fire("eqmClear", "click", {});
+      ptr2("pointerdown", 0, { target: fakeEl(".eqi", { key: "drill_starter" }) }); ptr2("pointerup", 0);
+      check(S.equip.nose === "drill_starter" && B.els.eqmUndo.hidden, "ほかの付け替えをすると [戻す] は消える");
+      G.setEquipModal(false);
+      Object.assign(S.owned, keep.owned); Object.assign(S.wlv, keep.wlv); S.gems = keep.gems; S.socket = keep.socket;
+      Object.assign(S.equip, keep.eq[0]); Object.assign(Sb.equip, keep.eq[1]); G.gemApply();
+    }
     G.setEquipModal(false);
 
     /* AI を動かす (描画は飛ばして、ゲームの処理だけを 1/30 秒ずつ)。自機は基地にいる */
