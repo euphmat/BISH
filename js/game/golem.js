@@ -34,7 +34,7 @@
        2 (Lv6) 疾風の脚: 飛ぶ速さ × mul (golemSpeed。render/ruins.js で残像)
        3 (Lv9) 虹晶のファンネル: n 基が本体から離れて飛び、まわり range のむき出しのブロックを自分で選んで撃つ (golemFunStep。威力 × pct %)
      どれも耐久は使わない (ゴーレムに耐久は無い)。硬いブロック (装甲 + 地圧が威力より高い) は狙わない。大水晶は削らない (共鳴を勝手に使わない)
-   - 帰る (HOME) → 投げ入れる (THROW): 宇宙基地の屋根の上から倉庫へ (depositMain: 倉庫の区画へ飛ぶ・大水晶の共鳴も溜まる) → また外へ
+   - 帰る (HOME) → 投げ入れる (THROW): 宇宙基地の屋根の上から倉庫へ (depositMain: 倉庫の区画へ飛ぶ・大水晶の共鳴も溜まる。経験値は自機に入る = deliverXp) → また外へ
    - 自機 (入港しているときは除く)・出撃しているサブ機のそばには手を出さない (取り合わない): ブロックと浮いたかたまりは GOLEM_AWAY・
      落とし物は すぐそば (GOLEM_DROP_AWAY) だけ譲る (その人が吸い込める所。遠くに置き捨てられた山はゴーレムが拾う)
    - 生まれたときから浮いているもの (雲・浮島 …) は落とさない (gscan.nat)
@@ -902,6 +902,7 @@ function updateGolem(dt, now){
     }
     case GOLEM_THROW: {
       if (G.n > 0 && G.t >= GOLEM_THROW_AT){
+        deliverXp(state.golem.bag, now);   // 投げ入れた素材の経験値は自機に入る (game/cargo.js。ユーザーの指示)
         const n = depositMain(state.golem.bag, now, G.x + 10, G.y - 16);   // 倉庫の区画へ飛んでいく (render/base.js)・大水晶の共鳴も溜まる
         state.golem.bag = {}; G.n = 0; G.thrown += n; G.trips++;
         sfxAt("bomb/throw", G.x, G.y, 0.5, 0.7);

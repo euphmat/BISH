@@ -16,7 +16,7 @@
    - 装備は、どの機体も付けていない装備 (予備) を付ける (装備モーダルの見出しで機体を切り替える: ui/equip-modal.js)。
      装備は1つずつなので、付けるとほかの機体からは外れる
    - 耐久・積み荷は自機と同じきまり: 基地の外で 時間・掘る で耐久が減る (data/ship.js の ENERGY_*。深いほど早い: energyMul) / 拾った素材は積み荷へ (積載量まで) /
-     入港すると倉庫へ移り、大水晶の共鳴も溜まる (経験値は入らない: 自機のレベルが上がりすぎないように) / 修復は 1 秒に repairRate() ずつ /
+     入港すると倉庫へ移り、大水晶の共鳴も溜まり、持ち帰った分の経験値が自機に入る (deliverXp。ユーザーの指示) / 修復は 1 秒に repairRate() ずつ /
      耐久が尽きると積み荷の半分 (DROP_PCT) をその場に落とし (落とし物になる。だれでも拾える)、宇宙基地へ引き戻される
    - **建てた増設基地も港として使う** (ユーザーの指示: サブ機も建設した拠点を活用して休む): 帰るときは 宇宙基地と、建てた増設基地 (格納庫に積み荷が全部入るもの) の
      うち いちばん近い港へ (subPortPick。深さの倍率も入れた見積もり)。増設基地では積み荷を格納庫へ下ろし (輸送便が宇宙基地へ運ぶ = 共鳴はそこで溜まる)、
@@ -686,13 +686,14 @@ function subDropCol(s, C, c){
   C.x[c] = s.x; C.y[c] = s.y;
   return true;
 }
-// 入港: 積み荷を倉庫へ (素材のアイコンが倉庫の区画へ吸い込まれる)。経験値は入らない。持ち帰った数だけ大水晶の共鳴が溜まる
+// 入港: 積み荷を倉庫へ (素材のアイコンが倉庫の区画へ吸い込まれる)。持ち帰った分の経験値は自機に入る (deliverXp)。持ち帰った数だけ大水晶の共鳴が溜まる
 //   増設基地では格納庫へ (subBankOut)
 function subBank(s, now){
   if (s.at > 0){ subBankOut(s, s.at - 1, now); return; }
   const S = s.S, items = [];
   let total = 0;
   for (const k in S.cargo){ const n = S.cargo[k]; state.mats[k] = (state.mats[k] || 0) + n; items.push({ key: k, n }); total += n; }
+  if (total) deliverXp(S.cargo, now);   // game/cargo.js
   S.cargo = {}; s.n = 0;
   if (!total) return;
   items.sort((a, c) => c.n - a.n);
@@ -703,19 +704,23 @@ function subBank(s, now){
   sfxAt("dock", s.x, s.y, 0.5);
 }
 
-/* 増設基地 k に入港: 積み荷を格納庫へ (上限まで。あふれた分は積み荷に残る)。輸送便が宇宙基地の倉庫へ運び、そこで大水晶の共鳴が溜まる (game/outpost.js) */
+/* 増設基地 k に入港: 積み荷を格納庫へ (上限まで。あふれた分は積み荷に残る)。下ろした分の経験値はすぐ自機に入る (自機が増設基地に下ろすのと同じ)。
+   輸送便が宇宙基地の倉庫へ運び、そこで大水晶の共鳴が溜まる (game/outpost.js) */
+const subPut = {};   // (subBankOut が下ろした素材。経験値の計算に使い回す)
 function subBankOut(s, k, now){
-  const S = s.S, silo = state.out[k].silo;
+  const S = s.S, silo = state.out[k].silo, put = subPut;
   let room = outCap(k) - siloCount(k), total = 0;
   if (room <= 0 || !s.n) return;
+  for (const m in put) delete put[m];
   for (const m in S.cargo){
     if (room <= 0) break;
     const n = Math.min(S.cargo[m], room);
-    silo[m] = (silo[m] || 0) + n; room -= n; total += n;
+    silo[m] = (silo[m] || 0) + n; room -= n; total += n; put[m] = n;
     if (S.cargo[m] - n > 0) S.cargo[m] -= n; else delete S.cargo[m];
   }
   s.n -= total;
   if (!total) return;
+  deliverXp(put, now);       // game/cargo.js
   outpost.suckAt[k] = now;   // (格納庫が光る: render/outpost.js)
   s.trips++; s.banked += total; s.outBanked += total;
   panelDirty = true;
