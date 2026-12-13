@@ -9,7 +9,7 @@
             抱えている素材は背中の蔦の網に (多いほど大きく)。吸い寄せた素材のアイコンがゴーレムへ飛ぶ。
             衝撃で落ちているブロックは、そのブロックのテクスチャのまま描く。積み荷のゲージは render/ship-gauge.js
             進化の段 (data/ruins.js の GOLEM_TIERS) で絵が変わる (tierArt で、はじめてその段になったときに焼く):
-              段 1 石の拳 = 拳を振り下ろす動きと、当てた所の光 / 段 2 疾風の脚 = 飛ぶ間の残像 / 段 3 ファンネル = 離れて飛ぶ砲台と、撃つ光の筋
+              段 1 石の拳 = 腕ごと飛んで行く拳 (土ぼこりの尾)・殴った所ではじける輪 / 段 2 疾風の脚 = 飛ぶ間の残像 / 段 3 ファンネル = 離れて飛ぶ砲台と、撃つ光の筋
    焼くのは初めて描くとき。毎フレームは drawImage と簡単な図形だけ。配列やオブジェクトは毎フレーム作らない。画面の外は描かない
    ========================================================= */
 
@@ -124,13 +124,13 @@ function drawGolem(now){
     aF = p < 0.45 ? -2.9 + p * 0.6 : -2.6 + (p - 0.45) / 0.55 * 2.1;   // 振りかぶって、前へ投げ下ろす
     aB = 0.4;
   } else bob = Math.sin(now / 520) * 1.2;
-  // 石の拳 (進化 1): 当てた瞬間に、手前の腕を振り下ろした形から戻る
+  // 石の拳 (進化 1): 拳を飛ばした瞬間、腕を前へ突き出して、反動で体がのけぞる
   const ft = now - G.fistAt;
   if (tier >= 1 && ft >= 0 && ft < GOLEM_FIST_MS && mode !== GOLEM_JUMP && !(lt >= 0 && lt < 420)){
     const q = ft / GOLEM_FIST_MS;
-    aF = -0.8 + q * (0.95 + swing);
-    sq = 1 - 0.07 * (1 - q);
-    lean = 0.1 * (1 - q);
+    aF = -1.5 + q * (1.65 + swing); aB = -1.2 + q * (1.1 - swing);
+    sq = 1 - 0.06 * (1 - q);
+    lean = -0.12 * (1 - q);
   }
   const lift = G.h + bob + (standing ? 0 : 4);
   const cx = toScreenX(G.x + ux * lift), cy = toScreenY(G.y + uy * lift);
@@ -182,19 +182,56 @@ function drawGolem(now){
     ctx.globalAlpha = 1;
   }
   if (G.n > 0) golemPart(-17, -4, 0, A.bag, S * (0.75 + 0.6 * Math.min(1, G.n / golemBag())));   // 背中の蔦の網 (積み荷の量で大きく)
-  golemPart(-19, -8, aB, armA, S);    // 奥の腕
+  if (!golemFists[1].st) golemPart(-19, -8, aB, armA, S);    // 奥の腕 (拳を飛ばしている間は肩だけ = 腕ごと飛んでいる)
   uaXf(P.cx, P.cy, rot + f * lean, f, sq); uaImg(bodyA, 0, 0, S);   // 胴
-  golemPart(19, -8, aF, armA, S);     // 手前の腕
+  if (!golemFists[0].st) golemPart(19, -8, aF, armA, S);     // 手前の腕
   uaEnd();
-  // 石の拳の当てた所: 石の輪がはじける
-  if (tier >= 1 && ft >= 0 && ft < GOLEM_FIST_MS && !state.fxLow){
-    const q = ft / GOLEM_FIST_MS, hx = toScreenX(G.hx), hy = toScreenY(G.hy);
-    ctx.globalAlpha = 0.85 * (1 - q); ctx.strokeStyle = "#f0e6cc"; ctx.lineWidth = Math.max(1.2, 3 * S * (1 - q));
-    ctx.beginPath(); ctx.arc(hx, hy, Math.max(1, (6 + q * 26) * S), 0, Math.PI * 2); ctx.stroke();
-    ctx.globalAlpha = 1; ctx.lineWidth = 1;
-  }
+  drawGolemFists(now, armA, S);
   drawGolemFuns(now, A, S);
   drawGolemFly(now);
+}
+/* 石の拳 (進化 1): 飛んでいる腕 (拳を先に向けて)・うしろの土ぼこりの尾・殴った所ではじける石の輪と、まわりの範囲の輪 */
+function drawGolemFists(now, armA, S){
+  for (let k = 0; k < GOLEM_FIST_N; k++){
+    const f = golemFists[k];
+    // 殴った所 (戻っている間も残る)
+    const ht = now - f.hitAt;
+    if (ht >= 0 && ht < GOLEM_FIST_MS * 1.6){
+      const q = ht / (GOLEM_FIST_MS * 1.6), hx = toScreenX(f.hx), hy = toScreenY(f.hy), A = golemAwk(1), R = (A ? A.r : 30) * zoom;
+      if (hx + R + 40 * S > 0 && hx - R - 40 * S < CW && hy + R + 40 * S > 0 && hy - R - 40 * S < CH){
+        ctx.globalAlpha = 0.85 * (1 - q); ctx.strokeStyle = "#f0e6cc"; ctx.lineWidth = Math.max(1.2, 3.4 * S * (1 - q));
+        ctx.beginPath(); ctx.arc(hx, hy, Math.max(1, (6 + q * 22) * S + R * q), 0, Math.PI * 2); ctx.stroke();
+        if (!state.fxLow){
+          ctx.globalCompositeOperation = "lighter";
+          ctx.globalAlpha = 0.5 * (1 - q); ctx.strokeStyle = "#b99aff"; ctx.lineWidth = Math.max(1, 2 * S);
+          ctx.beginPath(); ctx.arc(hx, hy, Math.max(1, R * (0.4 + 0.6 * q)), 0, Math.PI * 2); ctx.stroke();
+          ctx.globalAlpha = 0.6 * (1 - q) * (1 - q); ctx.fillStyle = "#fff4d8";
+          ctx.beginPath(); ctx.arc(hx, hy, Math.max(1, (10 + 8 * q) * S), 0, Math.PI * 2); ctx.fill();
+          ctx.globalCompositeOperation = "source-over";
+        }
+        ctx.globalAlpha = 1; ctx.lineWidth = 1;
+      }
+    }
+    if (!f.st) continue;
+    const gx = f.st === 2 ? golemShoulderX(k) : f.tx, gy = f.st === 2 ? golemShoulderY(k) : f.ty;
+    let dx = gx - f.x, dy = gy - f.y;
+    const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+    const x = toScreenX(f.x), y = toScreenY(f.y), cull = 70 * S;
+    if (x + cull < 0 || x - cull > CW || y + cull < 0 || y - cull > CH) continue;
+    // 尾 (飛んで来た向きへ)
+    if (!state.fxLow){
+      const tl = (f.st === 1 ? 46 : 30) * S;
+      ctx.globalAlpha = 0.4; ctx.strokeStyle = "#cbbd9c"; ctx.lineWidth = Math.max(2, 9 * S);
+      ctx.beginPath(); ctx.moveTo(x - dx * 18 * S, y - dy * 18 * S); ctx.lineTo(x - dx * (18 * S + tl), y - dy * (18 * S + tl)); ctx.stroke();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = 0.35; ctx.strokeStyle = "#b99aff"; ctx.lineWidth = Math.max(1, 3.5 * S);
+      ctx.beginPath(); ctx.moveTo(x - dx * 14 * S, y - dy * 14 * S); ctx.lineTo(x - dx * (14 * S + tl * 1.3), y - dy * (14 * S + tl * 1.3)); ctx.stroke();
+      ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1; ctx.lineWidth = 1;
+    }
+    // 腕 (原点 = 肩。拳は肩から 22 先): 拳が進む向きの先になるように回す
+    uaXf(x - dx * 22 * S, y - dy * 22 * S, Math.atan2(-dx, dy), 1, 1); uaImg(armA, 0, 0, S);
+    uaEnd();
+  }
 }
 /* 虹晶のファンネル (進化 3): 狙う方へ向けて飛び、撃つと光の筋がのびる */
 function drawGolemFuns(now, A, S){

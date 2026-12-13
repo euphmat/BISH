@@ -30,7 +30,8 @@
        3. 足もとのむき出しのブロックをわずかに砕く (golemShockHit。ユーザーの指示: 初期状態でも衝撃波でわずかにダメージ)
      → 行き先の手前なら そのまま進み、着いていれば少し止まって (LAND) また探す
    - 進化 (3 段。data/ruins.js の GOLEM_TIERS と GOLEM_AWK。ユーザーの指示): 段が上がっても前の段の効果は残る
-       1 (Lv3) 石の拳: 攻撃の段 (WORK) で地面に足が着いている間、足もとのブロックを 1 秒に hz 回 拳でたたく (golemFistStep。威力そのまま)
+       1 (Lv3) 石の拳: 攻撃の段 (WORK) で地面に足が着いている間、1 秒に hz 回 拳を飛ばし、まわり range の広い範囲のブロックを殴る
+          (着いた所の半径 r をまとめて・続けて chain 回 別のブロックへ。golemFistStep / golemFistFly。威力そのまま)
        2 (Lv6) 疾風の脚: 飛ぶ速さ × mul (golemSpeed。render/ruins.js で残像)
        3 (Lv9) 虹晶のファンネル: n 基が本体から離れて飛び、まわり range のむき出しのブロックを自分で選んで撃つ (golemFunStep。威力 × pct %)
      どれも耐久は使わない (ゴーレムに耐久は無い)。硬いブロック (装甲 + 地圧が威力より高い) は狙わない。大水晶は削らない (共鳴を勝手に使わない)
@@ -65,8 +66,12 @@ const GSCAN_SEC = 6;           // つながり調べの間かく
 const GSCAN_SMALL = 512;       // 1 回のつながり調べで覚える小さなかたまりの数
 const GOLEM_POP = { kind: "hammer" };   // 与ダメージの数字の色 (石の色: data/equipment.js の EQUIP_KINDS。種類は 16 までなので岩盤ハンマーと同じ色)
 const GOLEM_FUN_POP = { kind: "prism" };   // ファンネルの光の数字の色 (虹晶の色)
-const GOLEM_FIST_SEEK = 0.3;   // 拳でたたくブロックを探す間かく (秒)
-const GOLEM_FIST_MS = 260;     // 拳を振り下ろす動きの長さ (描画)
+const GOLEM_FIST_SEEK = 0.3;   // 拳で狙うブロックが無かったとき、次に探すまで (秒)
+const GOLEM_FIST_MS = 260;     // 拳を飛ばした反動の長さ・当てた所の輪 (描画)
+const GOLEM_FIST_N = 2;        // 飛ばす拳の数 (左右の腕)
+const GOLEM_FIST_SPLASH = 6;   // 拳の 1 発で殴るブロックの数の上限 (着いた所の近い順)
+const GOLEM_FIST_CAND = 96;    // 狙いを散らして選ぶ候補の数
+const GOLEM_FIST_BACK = 1.4;   // 戻る速さ = 飛ぶ速さ × これ
 const GOLEM_FUN_MAX = 4;       // ファンネルの数の上限 (しくみ。いまは進化 3 で GOLEM_AWK[2].n 基)
 const GOLEM_FUN_SPEED = 420;   // ファンネルの速さ (ワールド単位 / 秒)
 const GOLEM_FUN_SEEK = 0.25;   // ファンネルが狙うブロックを探す間かく (秒)
@@ -87,10 +92,11 @@ const golem = {
   hop: GOLEM_HOP_SEC, going: 0,  // 次に跳ぶまでの秒・行き先へ向かっている途中か
   landAt: -1e9, lx: 0, ly: 0, sndAt: -1e9, pickAt: -1e9,   // 着地した時刻と足もと (衝撃の輪)・ブロックが積もる音の時刻・素材を拾った音の時刻
   n: 0,                          // 積み荷の数
-  hitT: 0, fi: -1, fistT: 0,     // 石の拳 (進化 1): 当てる間かくの溜め・狙っているセル・次に探すまでの秒
-  fistAt: -1e9, fx: 0, fy: 0, hx: 0, hy: 0,   // 拳を振り下ろした時刻・拳の位置・当てた所 (描画)
+  hitT: 0, fi: -1, fistT: 0, fistNext: 0,   // 石の拳 (進化 1): 飛ばす間かくの溜め・最後に狙ったセル・次に探すまでの秒・次に飛ばす腕
+  fistAt: -1e9,                  // 拳を飛ばした時刻 (反動の描画)
   got: 0, falls: 0, jumps: 0, thrown: 0, trips: 0,   // 拾った数・落としたブロック・跳んだ回数・投げ入れた数・投げ入れた回数 (点検用)
   shocks: 0, fists: 0, funs: 0,  // 衝撃・拳・ファンネルで当てた回数 (点検用)
+  fistHits: 0, fistFar: 0,       // 拳が殴ったブロックの数・拳が殴った所のいちばん遠い距離 (点検用)
 };
 /* 着いても跳ぶ意味が無かった (そこから衝撃が届かない) 浮いたかたまりは、GOLEM_SKIP_SEC のあいだ選ばない
    (選ぶ → 着く → 跳ばない → また選ぶ、をくり返して、見回りにも出ずに固まらないように) */
@@ -462,57 +468,115 @@ function golemShockHit(x, y, now){
   golem.shocks += n;
   return n;
 }
-// 拳でたたくブロック: (x, y) から reach 以内で、いちばん近いもの (無ければ -1)
-function golemFistTarget(x, y, reach, dmg){
-  const r = Math.ceil(reach / BS), cgx = w2g(x), cgy = w2g(y), r2 = reach * reach;
-  let best = -1, bd = Infinity;
+/* 石の拳 (進化 1。ユーザーの指示: かなりの広範囲を、拳を飛ばして攻撃する): 左右の腕の拳 GOLEM_FIST_N 個を飛ばす。
+   攻撃の段で足が地面に着いている間、1 秒に hz 回、腕に付いている拳を 1 つ、まわり range のむき出しのブロックへ飛ばす
+   (狙いは届く所のうちから散らして選ぶ = 広い範囲をまんべんなく砕く。ほかの拳・ファンネルが狙っている所は選ばない)。
+   拳は speed で飛び、着いた所の半径 r のブロックを GOLEM_FIST_SPLASH 個まで (近い順) 威力そのままで殴る。
+   殴ったあと、まだ chain 回あれば 届く所の別のブロックへ そのまま飛んで殴り (ユーザーの指示: 広範囲を複数攻撃してよい)、終わったら肩へ戻ってくる。
+   飛んでいる拳は、ゴーレムが跳んでも動いても最後まで飛んで戻る (golemFistFly。毎フレーム)。並びは起動時に作って使い回す */
+const golemFists = [];
+for (let k = 0; k < GOLEM_FIST_N; k++) golemFists.push({ k, st: 0, x: 0, y: 0, tx: 0, ty: 0, tgt: -1, left: 0, launchAt: -1e9, hitAt: -1e9, hx: 0, hy: 0 });
+const golemFistCand = new Int32Array(GOLEM_FIST_CAND);
+const golemFistSpl = new Int32Array(GOLEM_FIST_SPLASH), golemFistSplD = new Float32Array(GOLEM_FIST_SPLASH);
+// 拳 k の肩 (ワールド)。k = 0 は手前の腕・1 は奥の腕 (render/ruins.js の腕の付け根 (±19, −8) と同じ所)
+function golemShoulderX(k){ const G = golem, ox = (k ? -19 : 19) * G.face; return G.x - G.uy * ox + G.ux * 8; }
+function golemShoulderY(k){ const G = golem, ox = (k ? -19 : 19) * G.face; return G.y + G.ux * ox + G.uy * 8; }
+// ほかの拳かファンネルが狙っているか
+function golemFistTaken(i){
+  for (let k = 0; k < GOLEM_FIST_N; k++){ const f = golemFists[k]; if (f.st === 1 && f.tgt === i) return true; }
+  for (let k = 0; k < GOLEM_FUN_MAX; k++){ const o = golemFuns[k]; if (o.on && o.target === i) return true; }
+  return false;
+}
+// 拳で狙うブロック: ゴーレムから range 以内のむき出しのブロックのうちから、散らして 1 つ (無ければ -1)
+function golemFistTarget(range, dmg){
+  const G = golem, r = Math.ceil(range / BS), cgx = w2g(G.x), cgy = w2g(G.y), r2 = range * range;
+  let n = 0;
   for (let gy = cgy - r; gy <= cgy + r; gy++){
     for (let gx = cgx - r; gx <= cgx + r; gx++){
       if (!blockAlive(gx, gy)) continue;
-      const bx = g2w(gx), by = g2w(gy), cx = clamp(x, bx, bx + BS), cy = clamp(y, by, by + BS);
-      const d = (cx - x) * (cx - x) + (cy - y) * (cy - y);
-      if (d > r2 || d >= bd) continue;
       const i = gy * D + gx;
-      if (!golemCanHit(i, dmg)) continue;
-      bd = d; best = i;
+      if (LIGHT[i] !== 1) continue;   // むき出しのブロックだけ (拳は空を飛んで面に当たる)
+      const dx = golemCellX(i) - G.x, dy = golemCellY(i) - G.y;
+      if (dx * dx + dy * dy > r2 || !golemCanHit(i, dmg) || golemFistTaken(i)) continue;
+      if (n < GOLEM_FIST_CAND) golemFistCand[n] = i;   // (候補が多いときは、どれも同じ見込みで残す)
+      else { const q = (Math.random() * (n + 1)) | 0; if (q < GOLEM_FIST_CAND) golemFistCand[q] = i; }
+      n++;
     }
   }
-  return best;
+  return n ? golemFistCand[(Math.random() * Math.min(n, GOLEM_FIST_CAND)) | 0] : -1;
 }
-/* 石の拳 (進化 1): 地面に足が着いている間、足もとのブロックを 1 秒に hz 回たたく。
-   拳は足もとの、向いている側。狙ったブロックが壊れたら次を探す (0.3 秒ごと) */
+// 拳を飛ばす (攻撃の段で、足が地面に着いている間だけ呼ばれる)
 function golemFistStep(dt, now){
   const A = golemAwk(1);
   if (!A) return;
-  const G = golem, dmg = golemDmg(), n = hitCount(G, A.hz, dt);
-  G.fx = G.x - G.ux * (GOLEM_LEG - 10) - G.uy * G.face * 15;
-  G.fy = G.y - G.uy * (GOLEM_LEG - 10) + G.ux * G.face * 15;
-  if (G.fi >= 0 && !golemCanHit(G.fi, dmg)) G.fi = -1;
+  const G = golem, n = hitCount(G, A.hz, dt);
   G.fistT -= dt;
-  if (G.fi < 0){
-    if (G.fistT > 0){ hitSpend(G, A.hz, n, false); return; }
-    G.fistT = GOLEM_FIST_SEEK;
-    G.fi = golemFistTarget(G.x - G.ux * GOLEM_LEG, G.y - G.uy * GOLEM_LEG, A.reach, dmg);
-    if (G.fi < 0){ hitSpend(G, A.hz, n, false); return; }
-    const tx = golemCellX(G.fi) - G.x, ty = golemCellY(G.fi) - G.y, side = tx * -G.uy + ty * G.ux;
-    if (Math.abs(side) > 3) G.face = side > 0 ? 1 : -1;   // 狙う方を向く
-    G.fx = G.x - G.ux * (GOLEM_LEG - 10) - G.uy * G.face * 15;
-    G.fy = G.y - G.uy * (GOLEM_LEG - 10) + G.ux * G.face * 15;
+  if (n <= 0) return;
+  let f = null;
+  for (let q = 0; q < GOLEM_FIST_N && !f; q++){ const o = golemFists[(G.fistNext + q) % GOLEM_FIST_N]; if (o.st === 0) f = o; }
+  if (!f || G.fistT > 0){ hitSpend(G, A.hz, n, false); return; }   // (拳が戻るのを待つ・探す間かく)
+  const i = golemFistTarget(A.range, golemDmg());
+  if (i < 0){ G.fistT = GOLEM_FIST_SEEK; G.fi = -1; hitSpend(G, A.hz, n, false); return; }
+  const tx = golemCellX(i), ty = golemCellY(i), side = (tx - G.x) * -G.uy + (ty - G.y) * G.ux;
+  if (Math.abs(side) > 3) G.face = side > 0 ? 1 : -1;   // 狙う方を向く
+  f.st = 1; f.tgt = i; f.tx = tx; f.ty = ty; f.x = golemShoulderX(f.k); f.y = golemShoulderY(f.k); f.launchAt = now; f.left = A.chain;
+  G.fi = i; G.fistAt = now; G.fistNext = (f.k + 1) % GOLEM_FIST_N;
+  sfxAt("bomb/throw", f.x, f.y, 0.3, 0.8);
+  hitSpend(G, A.hz, 1, true);
+}
+// 拳が着いた所: 半径 r のブロックを近い順に GOLEM_FIST_SPLASH 個まで殴る。殴った数を返す
+function golemFistHit(f, A, now){
+  const G = golem, dmg = golemDmg(), x = f.tx, y = f.ty, R = A.r, R2 = R * R;
+  const gx0 = w2g(x - R), gx1 = w2g(x + R), gy0 = w2g(y - R), gy1 = w2g(y + R);
+  let n = 0;
+  for (let gy = gy0; gy <= gy1; gy++){
+    for (let gx = gx0; gx <= gx1; gx++){
+      if (!blockAlive(gx, gy)) continue;
+      const i = gy * D + gx;
+      if (!golemCanHit(i, dmg)) continue;
+      const bx = g2w(gx), by = g2w(gy), cx = clamp(x, bx, bx + BS), cy = clamp(y, by, by + BS);
+      const d = (x - cx) * (x - cx) + (y - cy) * (y - cy);
+      if (d > R2 || (n === GOLEM_FIST_SPLASH && d >= golemFistSplD[n - 1])) continue;
+      let q = Math.min(n, GOLEM_FIST_SPLASH - 1);   // (近い順に入れる)
+      while (q > 0 && golemFistSplD[q - 1] > d){ golemFistSplD[q] = golemFistSplD[q - 1]; golemFistSpl[q] = golemFistSpl[q - 1]; q--; }
+      golemFistSplD[q] = d; golemFistSpl[q] = i;
+      if (n < GOLEM_FIST_SPLASH) n++;
+    }
   }
-  const i = G.fi, bx = g2w(i % D), by = g2w((i / D) | 0);
-  const cx = clamp(G.fx, bx, bx + BS), cy = clamp(G.fy, by, by + BS);   // 当てる所 (拳にいちばん近い角)
-  // 届くかは **足もとから reach 以内** で見る (探すのと同じ距離。拳の位置で見ると、探して見つかったのに当てられない所ができる)
-  const lx = G.x - G.ux * GOLEM_LEG, ly = G.y - G.uy * GOLEM_LEG;
-  const near = (cx - lx) * (cx - lx) + (cy - ly) * (cy - ly) <= A.reach * A.reach;
-  if (near && n > 0){
-    const m = ORIG[i];
-    damageBlock(i, n * cellDmg(dmg, i), now, GOLEM_POP);
-    G.fistAt = now; G.hx = cx; G.hy = cy; G.fists += n;
-    spawnSparks(cx, cy, m, now, Math.atan2(G.fy - cy, G.fx - cx));
-    sfxAt("hammer/hit", cx, cy, 0.45, 1.05);
-    if (!cellAlive(i)) G.fi = -1;
-  } else if (!near) G.fi = -1;   // (届かない所へ動いた)
-  hitSpend(G, A.hz, n, near);
+  for (let k = 0; k < n; k++){ const i = golemFistSpl[k]; damageBlock(i, cellDmg(dmg, i), now, GOLEM_POP); }
+  f.hitAt = now; f.hx = x; f.hy = y;
+  G.fists++; G.fistHits += n;
+  const far = Math.hypot(x - G.x, y - G.y);
+  if (far > G.fistFar) G.fistFar = far;
+  if (n){
+    const m = ORIG[golemFistSpl[0]];
+    spawnSparks(x, y, m >= 0 ? m : 0, now, Math.atan2(G.y - y, G.x - x));
+    hitShake(x, y, 0.8, now);
+  }
+  sfxAt("hammer/hit", x, y, 0.5, 0.95);
+  return n;
+}
+// 飛んでいる拳を動かす (毎フレーム。行き = 狙った所へ・帰り = 肩へ。進化が外れたら腕へ戻す)
+function golemFistFly(dt, now){
+  const A = golemAwk(1);
+  for (let k = 0; k < GOLEM_FIST_N; k++){
+    const f = golemFists[k];
+    if (f.st === 0) continue;
+    if (!A){ f.st = 0; f.tgt = -1; continue; }
+    const back = f.st === 2, gx = back ? golemShoulderX(k) : f.tx, gy = back ? golemShoulderY(k) : f.ty;
+    const dx = gx - f.x, dy = gy - f.y, d = Math.hypot(dx, dy), step = A.speed * (back ? GOLEM_FIST_BACK : 1) * dt;
+    if (d <= step){
+      f.x = gx; f.y = gy;
+      if (back){ f.st = 0; f.tgt = -1; }
+      else {
+        golemFistHit(f, A, now);
+        f.tgt = -1;
+        const nx = f.left > 0 && golemCanAttack() ? golemFistTarget(A.range, golemDmg()) : -1;   // 次のブロックへ (届く所に残っていれば)
+        if (nx >= 0){ f.left--; f.tgt = nx; f.tx = golemCellX(nx); f.ty = golemCellY(nx); }
+        else f.st = 2;
+      }
+    } else { f.x += dx / d * step; f.y += dy / d * step; }
+  }
 }
 // ほかのファンネルが狙っているか
 function golemFunTaken(f, i){
@@ -607,7 +671,7 @@ function golemHitNear(x, y, R, dmg){
 // いまの場所で、立ったまま攻撃できるブロックがあるか (石の拳の届く所・ファンネルの届く所)
 function golemWorkHere(){
   const G = golem, f = golemAwk(1), u = golemAwk(3);
-  if (f && golemHitNear(G.x - G.ux * GOLEM_LEG, G.y - G.uy * GOLEM_LEG, f.reach, golemDmg())) return true;
+  if (f && golemHitNear(G.x, G.y, f.range, golemDmg())) return true;
   return !!u && golemHitNear(G.x, G.y, u.range, golemFunDmg());
 }
 
@@ -817,8 +881,9 @@ function updateGolem(dt, now){
   /* 拳とファンネルは攻撃の段 (その場に立って攻撃している間・その場で跳んでいる間) だけ。
      拾っている間・帰る前に待つ間も砕き続けると、素材が落ち続けて帰れなくなる (ユーザーの指示: 回収する素材が無ければ すぐ帰る) */
   const atk = out && (G.mode === GOLEM_WORK || (G.kind === 3 && (G.mode === GOLEM_JUMP || G.mode === GOLEM_LAND)));
-  if (atk && G.h <= 2) golemFistStep(dt, now);   // 進化 1: 足が地面に着いている間、拳でたたく
+  if (atk && G.h <= 2) golemFistStep(dt, now);   // 進化 1: 足が地面に着いている間、拳を飛ばす
   else G.fi = -1;
+  golemFistFly(dt, now);                         // 飛んでいる拳は最後まで飛んで戻る
   golemFunStep(dt, now, atk);                    // 進化 3: ファンネル (攻撃の段でなければ、本体のまわりを回る)
   if (out && G.mode !== GOLEM_JUMP && G.mode !== GOLEM_LAND){   // 跳ぶのは意味があるときだけ (ユーザーの指示)
     G.hop -= dt;

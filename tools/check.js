@@ -267,7 +267,7 @@ function boot(){
     GOLEM_HOP_SEC, GOLEM_JUMP_SEC, GOLEM_SHOCK, golemShock, golemFallQ, golemFlyAdd, golemSave, golemFall, golemShockAt, sgGolem,
     golem, gscan, gscanStep, golemComp, golemLandBelow, golemLandAt, golemLift, updateGolem, golemUpgrade, golemBuilt, golemLv, golemBag, golemSpeed, drawGolem, ruinsHere, RUINS_STAGE,
     GOLEM_LV, GOLEM_TIERS, GOLEM_EVO_FRAG, GOLEM_AWK, GOLEM_DMG, GOLEM_SHOCK_PCT, GOLEM_SHOCK_HIT, GOLEM_SHOCK_MAX, golemTier, golemAwk, golemDmg, golemShockDmg, golemFunDmg, golemFunN,
-    golemFuns, GOLEM_FUN_MAX, GOLEM_FUN_MS, GOLEM_FIST_MS, golemShockHit, golemEvoMeter, golemIconKey,
+    golemFuns, golemFists, GOLEM_FIST_N, GOLEM_FUN_MAX, GOLEM_FUN_MS, GOLEM_FIST_MS, golemShockHit, golemEvoMeter, golemIconKey,
     GEM_ICONS, GEMS, GEM_KEYS, GEM_N, GEM_SOCKETS, GEM_AWAKE_AT, GEM_HULL_LV, GEM_HULL, GEM_JITTER, GEM_PART_NAME, GEM_PARTS, gemOf, gemsOfPart, gemInfo, gemHave, gemSocket, gemSlots, gemSlotNeed, gemFits, gemUsed, gemFree, gemOwnedKeys, gemPut, gemTake, gemFreeSlot, gemApply, gemLoad, GEM_STAR_MAX, gemStar, gemStarText,
     gem, gemNeed, gemRoll, gemGot, gemClear, updateGem, gemShots, GEM_SHOT_MAX, gemFx, gemArcs, GEM_FX, GEM_FX_ART, gemWard, gemBombCount, gemAny: () => gemAnyOn, gemEvery: () => gemEveryK, gemMag: () => gemMagK, drawGem, gemSockRow, gemRender, gemTargets, gemStoreHTML, gemUiReset, gemUseKey, gemTapSocket, spawnGemDrop, DROP_GEM, dropIsGem, dropPct,
     gemBorns, gemBornAdd, GEM_BORN_MAX, GEM_BORN_MS, drawGemBorn, gemGetCard, ggEl, renderMatsModal, get matsTab(){ return matsTab; },
@@ -2968,10 +2968,16 @@ if (!QUICK){
         // 3) 進化 1 = 攻撃を覚える: 足もとのブロックを拳でたたいて壊し、落ちた素材は自分で拾う
         G.dropsClear();
         stand();
-        const f0 = Gm.fists, br0 = G.broken;
-        run(8);
-        check(Gm.fists > f0 && G.broken > br0 && G.golemAwk(1) && !G.golemAwk(2),
-          `進化 1「${G.GOLEM_AWK[0].name}」で攻撃を覚える: 8 秒で ${Gm.fists - f0} 回たたき、ブロックを ${G.broken - br0} 個壊した (威力 ${G.golemDmg()}・拾った ${Gm.got})`);
+        const f0 = Gm.fists, fh0 = Gm.fistHits, br0 = G.broken;
+        Gm.fistFar = 0;
+        let fly2 = 0;   // (2 つの拳が同時に飛んでいたフレーム)
+        for (let f = 0; f < 60 * 8; f++){ tickT(); if (G.golemFists.every(o => o.st)) fly2++; }
+        const fa = G.GOLEM_AWK[0];
+        // (ユーザーの指示: かなりの広範囲を、拳を飛ばして攻撃する・複数攻撃してよい)
+        check(Gm.fists > f0 && G.broken > br0 && G.golemAwk(1) && !G.golemAwk(2) && Gm.fistFar > 6 * G.BS && Gm.fistFar <= fa.range + G.BS
+          && Gm.fistHits - fh0 > Gm.fists - f0 && fly2 > 0 && fa.chain >= 1,
+          `進化 1「${fa.name}」で攻撃を覚える: 拳を飛ばして まわり ${(fa.range / G.BS).toFixed(0)} ブロックの広い範囲を殴る。8 秒で ${Gm.fists - f0} 発 (いちばん遠い所 ${(Gm.fistFar / G.BS).toFixed(1)} ブロック・`
+          + `1 発で着いた所のまわりも = 殴ったブロック ${Gm.fistHits - fh0}・続けて ${fa.chain} か所まで・左右の拳が同時に飛ぶ ${(fly2 / 60).toFixed(1)} 秒)、ブロックを ${G.broken - br0} 個壊した (威力 ${G.golemDmg()}・拾った ${Gm.got})`);
         /* 3b) ブロックの攻撃がメイン (ユーザーの指示): その場に立って攻撃し続け、素材が落ちても攻撃をやめない。
                攻撃を終えたら (GOLEM_WORK_SEC) まわりの素材を拾い、拾う物が無ければ すぐ持って帰る */
         G.dropsClear(); S.golem.bag = {}; Gm.n = 0;
@@ -2991,7 +2997,7 @@ if (!QUICK){
         G.dropsClear(); S.golem.bag = {}; Gm.n = 0;
         // (たたける物がたくさん残っている所。少ししか無いと 3 秒のうちに砕きつくして次の所へ行ってしまう)
         const hitN = () => {
-          const f = G.golemAwk(1), x = Gm.x - Gm.ux * G.GOLEM_LEG, y = Gm.y - Gm.uy * G.GOLEM_LEG, R = f.reach, r = Math.ceil(R / G.BS), cx = G.w2g(x), cy = G.w2g(y);
+          const f = G.golemAwk(1), x = Gm.x, y = Gm.y, R = f.range, r = Math.ceil(R / G.BS), cx = G.w2g(x), cy = G.w2g(y);
           let n = 0;
           for (let gy = cy - r; gy <= cy + r; gy++) for (let gx = cx - r; gx <= cx + r; gx++){
             const i = gy * G.D + gx;
@@ -3072,7 +3078,8 @@ if (!QUICK){
         const d0 = B.calls.n, arts = [];
         for (const lv of [1, 3, 6, 9]){
           S.golem.lv = lv;
-          Gm.mode = G.GOLEM_SEEK; Gm.t = 0.2; Gm.h = 0; Gm.landAt = -1e9; Gm.fistAt = t - 80; Gm.hx = Gm.x + 20; Gm.hy = Gm.y + 20;
+          Gm.mode = G.GOLEM_SEEK; Gm.t = 0.2; Gm.h = 0; Gm.landAt = -1e9; Gm.fistAt = t - 80;
+          G.golemFists.forEach((o, q) => { o.st = q + 1; o.x = Gm.x + 90; o.y = Gm.y + 40 * q; o.tx = Gm.x + 200; o.ty = Gm.y; o.hitAt = t - 60; o.hx = Gm.x + 120; o.hy = Gm.y + 30; });
           for (const f of G.golemFuns) if (f.on){ f.shotAt = t - 60; f.sx = f.x + 60; f.sy = f.y + 30; }
           G.drawGolem(t); G.draw(t + 16);
           arts.push(G.SVG_ASSETS["golem/body" + G.AWK_SUFFIX[G.golemTier()]] ? 1 : 0);
@@ -3081,10 +3088,11 @@ if (!QUICK){
         }
         check(B.calls.n > d0 && !B.calls.bad.length && arts.every(v => v) && G.golemIconKey(9) === "golem" + G.AWK_SUFFIX[3]
           && G.GOLEM_AWK.every(a => G.golemEvoMeter(9).includes(a.name) && G.golemEvoMeter(9).includes(`<em>${a.desc}</em>`)) && G.golemEvoMeter(9).includes("進化"),
-          "進化の段ごとの絵 (胴・腕・タイルのアイコン)・拳の一撃・ファンネルの光の筋・残像を描いて NaN なし。右パネルの詳細に進化メーターとバッジ 3 つ (名前と小さな解説)");
+          "進化の段ごとの絵 (胴・腕・タイルのアイコン)・飛んでいる拳と殴った所の輪・ファンネルの光の筋・残像を描いて NaN なし。右パネルの詳細に進化メーターとバッジ 3 つ (名前と小さな解説)");
         // 片づけ (このあとの点検は進化していないゴーレムで)
         S.golem.lv = 1; S.golem.bag = {}; S.frag = frag0; S.mats.ruin = ruin0;
         Gm.n = 0; Gm.fi = -1; Gm.fistAt = -1e9; Gm.mode = G.GOLEM_SEEK; Gm.vx = Gm.vy = 0;
+        for (const o of G.golemFists){ o.st = 0; o.tgt = -1; }
         Gm.x = G.GOLEM_HOME_X; Gm.y = G.GOLEM_HOME_Y;
         for (const f of G.golemFuns){ f.on = false; f.target = -1; }
         G.dropsClear();
