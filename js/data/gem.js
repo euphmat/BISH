@@ -88,8 +88,8 @@ const GEMS = {
   coal:     { part: "hull", name: "炭火晶", desc: "炎の尾を引く",         every: 1335, show: "pct",  pop: "bomb", pct: 20, hz: 4, r: 12, back: 20, fire: 0.3, fsec: 1.6, star: { pct: [30, 40, 48, 52] } },
   // 衝撃波: 機体が触れているブロックを削り、ときどき衝撃の輪がまわりへ走る
   stone:    { part: "hull", name: "堅岩晶", desc: "体当たりで衝撃波",     every: 3135, show: "pct",  pop: "hammer", pct: 30, hz: 1, r: 22, cd: 1.2, wave: 58, star: { pct: [45, 60, 71, 79] } },
-  // 草の刃: 基地の外で止まっている間、耐久が少しずつ戻り、まわりのブロックから草の刃が芽吹いて切る
-  grass:    { part: "hull", name: "若草晶", desc: "止まると草の刃が芽吹く", every: 545, show: "regen", pop: "moss", heal: 0.5, pct: 35, cd: 1.2, n: 3, range: 80, star: { heal: [0.8, 1.1, 1.33, 1.48] } },
+  // 草の刃: 基地の外にいる間 (動いていても)、耐久が少しずつ戻り、まわりのブロックから草の刃が芽吹いて切る
+  grass:    { part: "hull", name: "若草晶", desc: "まわりに草の刃が芽吹く", every: 545, show: "regen", pop: "moss", heal: 0.5, pct: 35, cd: 1.2, n: 3, range: 80, star: { heal: [0.8, 1.1, 1.33, 1.48] } },
   // 蔦の鞭: ときどき蔦の鞭がまわりのブロックを打ち、吸引範囲の外の山を引き寄せる (自機)
   vine:     { part: "hull", name: "蔦晶",   desc: "蔦の鞭が打ち引き寄せる", every: 40,  show: "k",    pop: "blade", cd: 2, k: 3, pct: 40, n: 3, range: 110, star: { k: [4, 5, 6, 7] } },
   // 古代の柱: ときどき古代の紋が浮かび、まわりのブロックから石の柱が突き上げる。1 回の出撃に 1 度だけ、耐久が尽きても耐える

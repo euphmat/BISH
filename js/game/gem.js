@@ -723,9 +723,9 @@ function gemShipStep(c, dt, now){
       }
     }
   }
-  // 若草晶: 止まっている間、耐久が少しずつ戻り、まわりのブロックから草の刃が芽吹く
+  // 若草晶: 基地の外にいる間 (動いていても)、耐久が少しずつ戻り、まわりのブロックから草の刃が芽吹く
   const gr = GEMS.grass;
-  if ((H & gr.bit) && live && !b.moving){
+  if ((H & gr.bit) && live){
     shipHeal(c, gr.heal * dt);
     if (!c.id && Math.random() < dt * 2) gemFxAdd(GEM_FX.heal, b.x, b.y, 22, now, 520);
     gemFired(gr);
