@@ -257,7 +257,7 @@ function boot(){
     FOSSILS, FOS_BY_KEY, FOS_HOME, FOS_PARTS, FOS_FULL, FOS_EVERY, FOS_WAKE_MUL, fosMask, fosCount, fosDone, fosAllDone, fosMul, fosPow, fossil, fossilFound, fossilWake, biomeAt, fosAnc, fosAncMul, ancMulOf, fosSize, fosBody, FOS_ANC_EVO, FOS_SIZE_TIER, get hitAnc(){ return hitAnc; }, set hitAnc(v){ hitAnc = v; },
     trilo, WEAK_MAX, weakKeep, fosBot, MUS_DY, setMuseum, get museumOpen(){ return museumOpen; }, renderMuseum,
     NEWS, NEWS_TAGS, setNews, setSettings, get newsOpen(){ return newsOpen; }, get settingsOpen(){ return settingsOpen; },
-    upFx, upgradeFx, spawnUpgradeFx, panelShown, panelEl, panelGo, PANEL_GROUPS, PANEL_ITEMS, PANEL_BRIEF, SHEET_MQ, setSheet, updateHUD, SUB_SKILLS, SKILL_KEYS, PRIO_N, PRIO_VAL, PRIO_RETRY, MAT_LEFT, subSkillBuy, canBuySkill, subSkillCount, subPrioSet, subPrioSync, subPrioReady, subTakes, subCanReach, MAT_LEFT_L, MAT_HP_L, setSkillModal, renderSkillModal, get skillOpen(){ return skillOpen; },
+    upFx, upgradeFx, spawnUpgradeFx, panelShown, panelEl, panelReadyMap, readyBadge, tileCls, itemLv, itemCostAt, panelGo, PANEL_GROUPS, PANEL_ITEMS, PANEL_BRIEF, SHEET_MQ, setSheet, updateHUD, SUB_SKILLS, SKILL_KEYS, PRIO_N, PRIO_VAL, PRIO_RETRY, MAT_LEFT, subSkillBuy, canBuySkill, subSkillCount, subPrioSet, subPrioSync, subPrioReady, subTakes, subCanReach, MAT_LEFT_L, MAT_HP_L, setSkillModal, renderSkillModal, get skillOpen(){ return skillOpen; },
     volt, voltArcs, prism, mirrors, moss, mossFly, updateMoss, mossClear, mirrorsClear, SHIP_POW, hammer, hammerR, hammerHead, MOSS_MAX,
     steam, steamMul, steamHits, STEAM_HOLD, STEAM_TIP, get hitMul(){ return hitMul; }, set hitMul(v){ hitMul = v; },
     delve, delveBot, magma, blast, auger, turretTrace, updateDelve, MAGMA_MAX, drawDelve,
@@ -1232,6 +1232,19 @@ if (!QUICK){
       `右パネルの強化は 6 つのジャンルのタブ (SVG のアイコンと名前・Ready は無い)。タブを押すとそのジャンルのタイルだけが並ぶ (全部で ${TILES.length} 枚)。倉庫は無い${wrong.length || noIco.length ? ` (おかしい: ${wrong.concat(noIco).join(" ")})` : ""}`);
     const nob = Object.keys(G.PANEL_ITEMS).filter(k => !G.PANEL_BRIEF[k] || G.PANEL_BRIEF[k].length > 20 || /\d/.test(G.PANEL_BRIEF[k].replace("2 倍", "")));
     check(!nob.length, `強化できるもの全部に、ごく短い説明 (20 字まで・数字は書かない) がある${nob.length ? ` (無い・長い: ${nob.join(" ")})` : ""}`);
+  }
+  {
+    // タブの数の札: 素材で強化できる数 (金・薄い金) と、フラグメントで払える強化の数 (紫) を別に数える (ユーザーの指示)
+    const f0 = G.state.frag, mats0 = G.state.mats;
+    G.state.frag = 1e9; G.state.mats = {};
+    const r = G.panelReadyMap(), r0 = G.panelEl.ready, ts = G.PANEL_ITEMS.subs, lv = G.itemLv(ts);
+    G.panelEl.ready = r;
+    const fcls = G.tileCls(ts, lv, G.itemCostAt(ts, lv), true);
+    G.panelEl.ready = r0; G.state.frag = f0; G.state.mats = mats0;
+    const b1 = G.readyBadge(["a", "b", "c", "d"], { a: 3, b: 2, c: 1, d: 0 }), b2 = G.readyBadge(["a"], { a: 3 }), b3 = G.readyBadge(["a"], { a: 1 });
+    check(r.subs === 3 && r.hull !== 3 && /pf-n frag[^>]*>1</.test(b1) && /pf-n now">2</.test(b1) && /pf-n frag[^>]*>1</.test(b2) && !/pf-n"|pf-n now/.test(b2)
+      && /pf-n">1</.test(b3) && !b3.includes("frag") && G.readyBadge(["a"], { a: 0 }) === "" && /\bfnow\b/.test(fcls),
+      "タブの数の札: フラグメントで払える強化 (サブ機の購入・覚醒 …) は紫の札で別に数える (素材の札は金のまま)・タイルの ▲ も紫");
   }
   const tab = k => { G.state.tab = "_"; B.fire("panelTabs", "click", { target: fakeEl("[data-tab]", { tab: k }) }); };
   const buy = k => { tab(k); B.fire("udBuy", "click", {}); };   // タイルを選んで大きなボタンを押す

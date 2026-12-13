@@ -762,8 +762,11 @@ body.rescuing #riskEdge { opacity:1; background:radial-gradient(ellipse at cente
 .pf:hover .pf-svg { opacity:1; }
 .pf.on { color:#04222b; background:linear-gradient(180deg, #c6fcff, #4fd0e6); box-shadow:0 2px 8px rgba(79,208,230,.28); }
 .pf.on .pf-svg { opacity:1; transform:scale(1.12); }
-.pf-n { position:absolute; top:2px; right:3px; z-index:1; min-width:14px; height:14px; padding:0 3px; border-radius:7px; font-size:9px; font-weight:800; line-height:14px; pointer-events:none; text-align:center; color:var(--warn); background:rgba(60,44,8,.95); font-variant-numeric:tabular-nums; }
+.pf-ns { position:absolute; top:2px; right:3px; z-index:1; display:flex; gap:2px; pointer-events:none; }
+.pf-n { display:block; min-width:14px; height:14px; padding:0 3px; border-radius:7px; font-size:9px; font-weight:800; line-height:14px; pointer-events:none; text-align:center; color:var(--warn); background:rgba(60,44,8,.95); font-variant-numeric:tabular-nums; }
 .pf-n.now { color:#241800; background:var(--gold); box-shadow:0 0 8px rgba(255,214,10,.6); }
+/* フラグメントで強化できる数 (覚醒・進化・サブ機の購入・スキル) は大水晶とフラグメントの紫 */
+.pf-n.frag { color:#fff; background:#8f5fe0; box-shadow:0 0 8px rgba(199,155,255,.6); }
 
 /* 枠: 見出し (名前 ──── ▲N) とタイルの 4 列。枠はいつも 1 行ぶんの幅 */
 .ugrid { flex:none; display:flex; flex-direction:column; gap:12px; }
@@ -834,6 +837,7 @@ body.rescuing #riskEdge { opacity:1; background:radial-gradient(ellipse at cente
 .ptab .pt-dot { display:none; }
 .ptab.now .pt-dot, .ptab.soon .pt-dot { display:block; }
 .ptab.soon .pt-dot { background:rgba(255,200,61,.5); }
+.ptab.fnow .pt-dot { background:#b98cff; }
 #mPanelDot.now { animation:dotPulse .8s ease-in-out infinite alternate; }   /* スマホの左下の「強化」の印 (ゲーム画面の上) */
 @keyframes dotPulse { from { transform:translateY(1px); opacity:.7; } to { transform:translateY(-1px); opacity:1; } }
 /* 左上: 付けている機体 (自機 = シアンの点 / サブ機 = 紫の番号) */

@@ -179,9 +179,14 @@ const itemFossil = t => t.kind === "equip" && !state.owned[t.key] && EQUIPS[t.ke
 const itemNoSub = t => t.kind === "skill" && !subCount();
 const itemLocked = t => { const f = itemFossil(t); return (!!f && !fosDone(f)) || itemNoSub(t) || itemNoOut(t) || itemRuin(t); };
 const itemReady = t => itemLocked(t) ? 0 : costReady(itemCost(t));
+// 一覧の印: 0 / 1 (帰ればそろう) / 2 (いま強化できる) / 3 (いま強化できる・フラグメントで払う = 覚醒・進化・サブ機の購入・スキル)。
+// 3 も「いま強化できる」(> 1) として扱い、タブの数の札だけ紫で別に数える (readyBadge。ユーザーの指示)
 function panelReadyMap(){
   const r = {};
-  for (const k in PANEL_ITEMS) r[k] = itemReady(PANEL_ITEMS[k]);
+  for (const k in PANEL_ITEMS){
+    const t = PANEL_ITEMS[k], v = itemReady(t);
+    r[k] = v > 1 && itemCost(t)[FRAG_KEY] ? 3 : v;
+  }
   return r;
 }
 // 次の強化までの割合 (いちばん足りない素材)。carry = 積み荷の分も数える
@@ -256,11 +261,12 @@ const itemEquipped = t => t.kind === "equip" && !!state.owned[t.key] && (isEquip
 // (装備のジャンルに足した装備でないもの = 遺跡のゴーレム は、いちばん後ろ)
 const inUseFirst = list => list.filter(t => t.kind !== "equip" ? !t.g.slot : itemEquipped(t)).concat(list.filter(t => t.kind === "equip" && !itemEquipped(t)), list.filter(t => t.kind !== "equip" && t.g.slot));
 const groupItems = g => inUseFirst(g.items.map(k => PANEL_ITEMS[k]));
-// タブの数の札: ジャンルで強化できる数 (金 = いま強化できるものがある)
+// タブの数の札: ジャンルで素材で強化できる数 (金 = いま強化できるものがある) と、フラグメントで強化できる数 (紫。ユーザーの指示: 別に出す)
 function readyBadge(keys, r){
-  let n = 0, now = false;
-  for (const k of keys){ const v = r[k]; if (v){ n++; if (v > 1) now = true; } }
-  return n ? `<b class="pf-n${now ? " now" : ""}">${n}</b>` : "";
+  let n = 0, now = false, f = 0;
+  for (const k of keys){ const v = r[k]; if (v === 3) f++; else if (v){ n++; if (v > 1) now = true; } }
+  if (!n && !f) return "";
+  return `<span class="pf-ns">${f ? `<b class="pf-n frag" aria-label="フラグメント ${f}">${f}</b>` : ""}${n ? `<b class="pf-n${now ? " now" : ""}">${n}</b>` : ""}</span>`;
 }
 // タブ 1 つ: アイコンと小さな名前 (読み上げも名前)
 const tabBtn = (g, on, badge) => `<button class="pf g-${g.key}${on ? " on" : ""}" role="tab" aria-selected="${on}" aria-label="${g.name}" title="${g.name}" data-genre="${g.key}">`
@@ -290,11 +296,11 @@ const tileHTML = t => `<button class="ptab k-${t.kind}" id="ut-${t.key}" role="t
 // タイルの Lv の字: サブ機 = 持っている数 / その星で持てる数・オプション = 持っている数 / 上限・まだ持っていない = 何をするか・いちばん上 = MAX
 const tileLvText = (t, lv, cost, own) => itemFleet(t) ? `${lv}/${itemFleetMax(t)}` : !own ? BUILD_KINDS[t.kind] ? "建設" : itemFossil(t) ? "復元" : t.kind === "skill" ? "搭載" : "制作"
   : t.kind === "skill" ? `${lv}/${subCount()}` : cost ? "Lv" + lv : "MAX";
-// タイルの状態のクラス: on (選んでいる) / none (まだ持っていない) / now・soon (そろった) / max / wake (次の強化で覚醒) / lock (開いていない) / t1〜t3 (覚醒の段)
+// タイルの状態のクラス: on (選んでいる) / none (まだ持っていない) / now・soon (そろった。fnow = フラグメントで払う = ▲ が紫) / max / wake (次の強化で覚醒) / lock (開いていない) / t1〜t3 (覚醒の段)
 function tileCls(t, lv, cost, own){
   const r = panelEl.ready[t.key], mine = own && t.kind === "equip", e = mine ? EQUIPS[t.key] : null;
   const tier = e ? awakeTier(e) : own && t.kind === "golem" ? golemTier(lv) : 0;   // 覚醒・進化の段で枠の色
-  return "ptab k-" + t.kind + (t.key === state.tab ? " on" : "") + (own ? "" : " none") + (r ? r > 1 ? " now" : " soon" : "") + (cost ? "" : " max")
+  return "ptab k-" + t.kind + (t.key === state.tab ? " on" : "") + (own ? "" : " none") + (r ? r > 1 ? " now" : " soon" : "") + (r === 3 ? " fnow" : "") + (cost ? "" : " max")
     + ((mine || t.kind === "golem") && cost && cost[FRAG_KEY] ? " wake" : "") + (cost && !r && itemLocked(t) ? " lock" : "") + (tier ? " t" + tier : "");
 }
 function updateTile(u){
