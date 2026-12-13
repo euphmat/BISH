@@ -242,7 +242,7 @@ function boot(){
     drops, DROP_MAX, DROP_FRAG, DROP_MAG_R, DROP_MAG_KEEP, DROP_STACK_MAX, DROP_DRAW_CAP, dropMagR, dropArt, spawnDrop, updateDrops, drawDrops, dropsSave, dropsLoad, dropsClear, dropsWake, saveState, saveSoon, cargoFull, cargoAddN,
     LAYER, LAYERS, PRESS_MAX, SURFACE_D, layers, layerRecount, layerNow, cellAr, cellDmg, cellMaxHp, ANG_H, angIdx, GEN, BACK, DEAD, isAir, savePlanet, loadPlanet, water, updateWater, waterWakeAll, WATER_HZ, WATER_MOVES, destroyCell, BASE_LOW, BASE_CLEAR_ANG, surfaceR, get planetCv(){ return planetCv; },
     opts, OPT_MAX, OPT_COSTS, OPT_POS, OPT_SNAP, optBuy, canBuyOpt, optNextCost, optCount, updateOpts, onOpt, drawOpts, optAt, optSpot, SHIP_ID_MAX,
-    subs, SHIPS, SUB_M, SUB_MAX, SUB_COSTS, SUB_STAGE_MAX, subStarMax, subBuy, canBuySub, subNextCost, subCount, updateSubs, subMaxHp, subCap, subStatus, subRescueStart, subPortPick, subStopAt, subBankOut, subGoHome, nav, NAV_WALL, SUB_PAD_Y, FRAG_COST, FRAG_YIELDS, fragYield, digLayer, DIG_NEXT, FRAG_CHARGE_MAX,
+    subs, SHIPS, SUB_M, SUB_MAX, SUB_COSTS, SUB_STAGE_MAX, subStarMax, subBuy, canBuySub, subNextCost, subCount, updateSubs, subMaxHp, subCap, subStatus, subRescueStart, subPortPick, subStopAt, subBankOut, subBank, deliverXp, subGoHome, nav, NAV_WALL, SUB_PAD_Y, FRAG_COST, FRAG_YIELDS, fragYield, digLayer, DIG_NEXT, FRAG_CHARGE_MAX,
     FRAG_KEY, AWAKE_FRAG, upgradeTargets, layerDug, rampCost, costHave, SLOT_KEYS, grabRange, grabSuck, dropCol, dropColSet, dropFlowerCol, dropNearestFor, flowerFly,
     hitstop, hitKill, hitPunch, hitstopStep, hitstopCommit, hitCam, drawHitFx, HITSTOP_SHARE, HITSTOP_TANK, HITSTOP_MAX, setHitOwn: n => { hitOwn = n; }, hitOwnNow: () => hitOwn, hitCamNow: () => [camX, camY],
     frost, FROZEN, FROST_MAX, frostClear, freezeCell, updateFrost, rang, RANG_MAX, snowB, SNOWB_MAX, throwsClear, updateThrows, gunRange, WORM_MAX, COAT, coatLv, coatPct, coatStage, coatUpgrade, coatApply, navMulBuild,
@@ -2679,7 +2679,10 @@ if (!QUICK){
       const jAtGot = Gm.jumps;   // 拾いきったときに跳んだ回数 (跳ばずに吸い寄せた = j0 のまま)
       let home = 0;
       for (; home < 3 && Gm.mode !== G.GOLEM_HOME && Gm.mode !== G.GOLEM_THROW && !Gm.trips; home += 1 / 60) tick();
+      const gx0 = (() => { let v = S.xp; for (let l = 1; l < S.lv; l++) v += G.xpNeed(l); return v; })(), gcx0 = S.cargoXp;
       for (let f = 0; f < 60 * 40 && !Gm.trips; f++) tick();
+      { const gx = (() => { let v = S.xp; for (let l = 1; l < S.lv; l++) v += G.xpNeed(l); return v; })() - gx0, want = 6 * G.MATS[G.MAT_ID.coal].xp;
+        check(Gm.trips === 1 && gx === want && S.cargoXp === gcx0, `ゴーレムが投げ入れた素材 (石炭 6) の経験値 ${gx} は自機に入る (ユーザーの指示。目安 ${want})`); }
       check(rested && farOff && seen && young && shy && Gm.got === 6 && Dr.items === 0 && jAtGot === j0 && home < 1.5 && Gm.trips === 1 && S.mats.coal === c0 + 6,
         `ゴーレムは 惑星のどこに落ちている山へも (宇宙基地の上から ${Math.round(Math.hypot(Dr.x[j] - G.GOLEM_HOME_X, Dr.y[j] - G.GOLEM_HOME_Y) || 0)} 離れていても) ${G.GOLEM_DROP_WAIT_MS / 1000} 秒落ちたままの山 (出撃中の自機の すぐそば ${G.GOLEM_DROP_AWAY} は除く) へ飛んで行き (${sec.toFixed(1)} 秒)、`
         + `跳ばなくても まわり ${G.GOLEM_GRAB_R} を積み荷へ吸い寄せる。回収するものが無くなったら ${home.toFixed(1)} 秒で持って帰る (積み荷 6 / ${cap})`
@@ -3546,6 +3549,21 @@ if (!QUICK){
       { const used = (G.crystal.fragN - fn0) * G.FRAG_COST;   // (入港している機体のボット・ボムが大水晶を削って使った分も足す)
         check(S.fragCharge + used >= Math.min(G.FRAG_CHARGE_MAX, sub.banked), `サブ機が持ち帰った分も大水晶の共鳴になる (${S.fragCharge + used}。そのうち入港中のボット・ボムが大水晶に使った分 ${used})`); }
       check(st.ms / st.frames < 0.6 && st.nav[7] < BUDGET.navSliceMs, `サブ機の処理 ${(st.ms / st.frames).toFixed(3)}ms / フレーム (いちばん長い ${st.worst.toFixed(2)}ms・道さがし 1 回 ${st.nav[7].toFixed(2)}ms。目安 ${BUDGET.navSliceMs}ms)`);
+    }
+    // 1b) サブ機が持ち帰った素材の経験値は自機に入る (ユーザーの指示)。宇宙基地の倉庫へでも、増設基地の格納庫へでも
+    {
+      const xpOf = k => G.MATS[G.MAT_ID[k]].xp, cum = () => { let v = S.xp; for (let l = 1; l < S.lv; l++) v += G.xpNeed(l); return v; };
+      const keep = { at: sub.at, cargo: Sb.cargo, n: sub.n, lv: S.out[0].lv, silo: S.out[0].silo }, cx0 = S.cargoXp;
+      Sb.cargo = { stone: 10, iron: 2 }; sub.n = 12; sub.at = 0;
+      const m0 = sumMats(), x0 = cum();
+      G.subBank(sub, B.now());
+      const gotMain = cum() - x0, wantMain = 10 * xpOf("stone") + 2 * xpOf("iron"), matsMain = sumMats() - m0;
+      S.out[0].lv = 1; S.out[0].silo = {}; Sb.cargo = { clay: 7 }; sub.n = 7;
+      const x1 = cum(); G.subBankOut(sub, 0, B.now());
+      const gotOut = cum() - x1, wantOut = 7 * xpOf("clay"), siloN = G.siloCount(0);
+      check(gotMain === wantMain && matsMain === 12 && gotOut === wantOut && siloN === 7 && S.cargoXp === cx0 && G.deliverXp({}, 0) === 0,
+        `サブ機が宇宙基地へ持ち帰った素材 (石 10・鉄 2) の経験値 ${gotMain} (目安 ${wantMain})・増設基地へ下ろした素材 (粘土 7) の経験値 ${gotOut} (目安 ${wantOut}) は自機に入る (ユーザーの指示)`);
+      Sb.cargo = keep.cargo; sub.n = keep.n; sub.at = keep.at; S.out[0].lv = keep.lv; S.out[0].silo = keep.silo;
     }
     // 2) ドリル Lv 20 + ブレード: 強い装備だと深く・たくさん掘る。満杯になったら帰る
     W.drill_starter = 20; W.blade_leaf = 20;
@@ -5238,7 +5256,7 @@ function estimateRun(G, maxSubs){
       if (!(r.main + r.sub > 0)) return { hours: Infinity, phase, trace };
       const n = Math.min(goal - done, tot[k] / 100, capOf()), f = n / tot[k];
       S.t += n / (r.main + r.sub);
-      for (let x = 1; x < NM; x++){ const got = cnt[k][x] * f; inv[x] += got; const xp = got * G.MATS[x].xp * r.main / (r.main + r.sub); S.xp += xp; S.xpAll += xp; }   // (サブ機が持ち帰った分の経験値は入らない)
+      for (let x = 1; x < NM; x++){ const got = cnt[k][x] * f; inv[x] += got; const xp = got * G.MATS[x].xp; S.xp += xp; S.xpAll += xp; }   // (サブ機が持ち帰った分の経験値も自機に入る: deliverXp)
       S.items += n; done += n;
       while (S.xp >= G.xpNeed(S.lv)){ S.xp -= G.xpNeed(S.lv); S.lv++; }
       G.state.lv = S.lv;   // (威力は自機のレベルで上がる)

@@ -483,7 +483,8 @@ function pteraDeliver(b, c, now){
     if (C[m] - n > 0) C[m] -= n; else delete C[m];
   }
   if (c.sub) c.sub.n -= total; else cargoRecount();
-  if (!c.sub && state.cargoXp > 0){   // 自機 (とオプション) の分は、運んだ分の経験値も入る
+  if (c.sub) deliverXp(mats, now);   // サブ機の分は、運んだ素材の経験値が自機に入る (game/cargo.js)
+  else if (state.cargoXp > 0){       // 自機 (とオプション) の分は、運んだ分の経験値も入る
     const xp = total >= before ? state.cargoXp : Math.floor(state.cargoXp * total / before);
     state.cargoXp -= xp; if (xp > 0) addXp(xp, now);
   }

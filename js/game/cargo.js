@@ -63,6 +63,15 @@ function cargoAddN(mat, n){
   cargo.n += t;
   return t;
 }
+/* サブ機・ゴーレム・翼竜が納品した素材 mats (キー → 数) の経験値を自機に入れる (ユーザーの指示: ほかの機体が持ち帰った分も自機の経験値に)。
+   数は自機が拾ったときと同じ (素材の xp × 数)。入れた経験値を返す */
+function deliverXp(mats, now){
+  let xp = 0;
+  for (const k in mats){ const n = mats[k], i = MAT_ID[k]; if (n > 0 && i !== undefined) xp += MATS[i].xp * n; }
+  xp = Math.floor(xp);
+  if (xp > 0) addXp(xp, now);   // game/drill.js
+  return xp;
+}
 function noteFull(){
   if (cargo.fullT > 0) return;
   cargo.fullT = 25;
