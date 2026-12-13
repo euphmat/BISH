@@ -5,21 +5,23 @@
    積み荷がいっぱいになったら基地へ戻る。ちゃんと外で活躍してから戻る)
 
    動き (数字は data/ruins.js)。行き先へはブロックを通り抜けて飛ぶ。耐久は無い。立つのは地面の上 (golemStandAt)
-   ユーザーの指示: **ブロックの攻撃がメイン・素材の回収はほどほどに・回収する素材が無ければ すぐ素材を持って帰還**
-   - 回収 (ほどほどに): 外にいる間は毎フレーム、まわり GOLEM_GRAB_R の落とし物を積み荷へ吸い寄せる (golemSuck。飛んでいる途中でも)。
-       着地の衝撃では、衝撃の届く範囲 (golemShock × GOLEM_LAND_GRAB) まで吸い寄せる。拾いに行く山は まわり GOLEM_SEEK_DROP_R の内だけ
+   ユーザーの指示: **惑星に落ちている素材を全部回収し、回収するものが無くなったら帰還する** (都度持って帰らない)・
+                   **回収の間に惑星の圧縮 (浮いたかたまりを落とす) を徹底する**・積み荷は前の 2 倍 (data/ruins.js の GOLEM_BAG)
+   - 回収: 外にいる間は毎フレーム、まわり GOLEM_GRAB_R の落とし物を積み荷へ吸い寄せる (golemSuck。飛んでいる途中でも)。
+       着地の衝撃では、衝撃の届く範囲 (golemShock × GOLEM_LAND_GRAB) まで吸い寄せる。拾いに行く山は **惑星のどこでも** (golemFindDrop)
    - 探す (SEEK): 積み荷がいっぱい → 帰る
-                  → その場で攻撃できる (GOLEM_WORK_SEC 秒まで) → 攻撃 (いちばん先)
-                  → まわりに落ちたままの山 (GOLEM_DROP_WAIT_MS たったもの。穴の底も) → 拾いに行く
+                  → その場で攻撃できる (1 回の外回りで GOLEM_WORK_SEC 秒まで) → 攻撃
+                  → 惑星に落ちたままの山 (GOLEM_DROP_WAIT_MS たったもの。穴の底・星の反対側も) → 拾いに行く
                   → 落ちたばかりの山がそばにある (golemDropPending) → 拾えるようになるまで待つ (1 回の外回りで GOLEM_PEND_SEC まで。拳で砕き続けて帰れなくならない)
-                  → 積み荷が 1 つでもある → **すぐ帰る**
-                  → 浮いたかたまり (近いもの) → 外まわりの見回り (となりの地面へ。行く途中でも、まわりに山が見つかれば山へ)
+                  → 浮いたかたまり (近いもの) → 横に立って跳び、惑星へ落とす (積み荷があっても = 回収の間の圧縮。続けて GOLEM_CHUNK_MISS 回落とせなければ、その外回りではあきらめる)
+                  → 積み荷が 1 つでもある → 回収するものが無くなったので帰る
+                  → 外まわりの見回り (となりの地面へ。行く途中でも、山が見つかれば山へ)
    - 攻撃 (WORK): **その場に立ってブロックを攻撃する** (石の拳で殴る・ファンネルを飛ばして撃つ)。進化していなければ (golemCanAttack が false) 見回って跳ぶ (着地の衝撃が攻撃)。
-       GOLEM_WORK_SEC 秒 か たたける物が無くなるまで立ち続ける (素材が落ちても攻撃をやめない。まわりは吸い寄せる)。終わったら まわりの素材を拾って帰る。
-       行き先に着いたとき・跳び終わったときも、攻撃できるブロックがあれば この段へ (golemAfterArrive)
+       GOLEM_WORK_SEC 秒 か たたける物が無くなるまで立ち続ける (素材が落ちても攻撃をやめない。まわりは吸い寄せる)。終わったら 惑星じゅうの素材を拾って帰る。
+       行き先に着いたとき・跳び終わったときも、攻撃できるブロックがあれば この段へ (golemAfterArrive。拾いに来たときは除く)
    - 跳ぶ (JUMP): **意味があるときだけ** (ユーザーの指示: 意味のない時はジャンプしない。golemJumpWorth):
        地面に足が着いていて (宙を飛んでいる間は跳ばない)、衝撃の届く所に 砕けるむき出しのブロック (外まわりだけ) か
-       落とせる浮いたかたまり (地中でも) があるとき。素材を拾いに行く途中も跳ばない (回収が先)。
+       落とせる浮いたかたまり (地中でも) があるとき。素材を拾いに行く途中は、浮いたかたまりが届くときだけ跳ぶ (圧縮の徹底。砕くだけなら回収が先)。
        意味が無ければ GOLEM_HOP_WAIT 秒あけてまた確かめる。跳ぶのは 行き先に着いたとき と、外にいる間は GOLEM_HOP_SEC ごと
        (かがんで → 跳んで → 着地)。着地 (golemLand) の衝撃で
        1. まわりの落とし物を広く吸い寄せて積み荷へ (上限まで)
@@ -81,6 +83,7 @@ const golem = {
   tj: -1, tm: 0,                 // 向かっている落とし物の枠・素材
   h: 0, ux: 0, uy: -1,           // ジャンプの高さ・立っている所の「上」(惑星の外の向き)
   idle: 0, pdir: 1, workT: 0, pend: 0,    // 仕事が見つからない秒・見回りの向き・いまの所で攻撃している秒 (GOLEM_WORK_SEC で次の所へ)・落ちたばかりの素材を待った秒 (GOLEM_PEND_SEC まで)
+  miss: 0,                       // 浮いたかたまりの横まで行ったのに落とせなかった回数 (続けて。GOLEM_CHUNK_MISS で その外回りは かたまりをあきらめる)
   hop: GOLEM_HOP_SEC, going: 0,  // 次に跳ぶまでの秒・行き先へ向かっている途中か
   landAt: -1e9, lx: 0, ly: 0, sndAt: -1e9, pickAt: -1e9,   // 着地した時刻と足もと (衝撃の輪)・ブロックが積もる音の時刻・素材を拾った音の時刻
   n: 0,                          // 積み荷の数
@@ -101,6 +104,17 @@ function golemSkipAdd(c){
 }
 function golemSkipped(c){
   for (let k = 0; k < GOLEM_SKIP_N; k++) if (golemSkipC[k] === c && golemSkipT[k] > golem.clock) return true;
+  return false;
+}
+/* 着いても吸い寄せられなかった落とし物の山 (枠の番号) も、しばらく選ばない (惑星じゅうの山を拾いに行くので、拾えない山の前で固まらないように) */
+const golemDropSkipJ = new Int32Array(GOLEM_SKIP_N).fill(-1), golemDropSkipT = new Float64Array(GOLEM_SKIP_N);
+let golemDropSkipI = 0;
+function golemDropSkipAdd(j){
+  golemDropSkipJ[golemDropSkipI] = j; golemDropSkipT[golemDropSkipI] = golem.clock + GOLEM_SKIP_SEC;
+  golemDropSkipI = (golemDropSkipI + 1) % GOLEM_SKIP_N;
+}
+function golemDropSkipped(j){
+  for (let k = 0; k < GOLEM_SKIP_N; k++) if (golemDropSkipJ[k] === j && golemDropSkipT[k] > golem.clock) return true;
   return false;
 }
 /* ファンネル (進化 3): 本体から離れて飛び、自分で狙って撃つ。耐久は無い。毎フレーム何も作らない */
@@ -320,8 +334,9 @@ function golemPickChunk(){
   }
   return false;
 }
-/* まわり GOLEM_SEEK_DROP_R の内に止まっている落とし物の山のうち、多くて近いもの (無ければ -1)。
-   ユーザーの指示 (回収はほどほどに) で、遠くの山は拾いに行かない (穴の底・地中でも、近ければ拾う) */
+/* 惑星のどこかに止まっている落とし物の山のうち、多くて近いもの (無ければ -1)。
+   ユーザーの指示: いま惑星に存在するものを全て回収する (穴の底・地中・星の反対側も。前は まわり 20 ブロックの内だけ)。
+   宇宙基地の壁の内側・自機とサブ機のすぐそば (その人が吸い込める所)・着いても拾えなかった山は選ばない */
 function golemFindDrop(x, y, now){
   const D_ = drops;
   if (!D_.n) return -1;
@@ -330,14 +345,14 @@ function golemFindDrop(x, y, now){
     if (D_.st[i] !== 2 || D_.m[i] === DROP_FRAG || dropIsGem(D_.m[i]) || now - D_.born[i] < GOLEM_DROP_WAIT_MS) continue;   // (フラグメントと宝石は自機だけが拾う)
     const px = D_.x[i], py = D_.y[i];
     const d = Math.hypot(px - x, py - y), s = D_.cnt[i] / (d + 600);
-    if (d <= GOLEM_SEEK_DROP_R && s > bs && !golemNearShip(px, py, GOLEM_DROP_AWAY)){ bs = s; best = i; }
+    if (s > bs && !insideBase(px, py) && !golemNearShip(px, py, GOLEM_DROP_AWAY) && !golemDropSkipped(i)){ bs = s; best = i; }
   }
   return best;
 }
-/* まわり GOLEM_SEEK_DROP_R に、まだ拾えない山 (飛んでいる・落ちたばかり) があるか。
+/* まわり GOLEM_PEND_R に、まだ拾えない山 (飛んでいる・落ちたばかり) があるか。
    帰る前に待つため (攻撃で砕いた素材を置いて帰らない) */
 function golemDropPending(x, y, now){
-  const D_ = drops, R2 = GOLEM_SEEK_DROP_R * GOLEM_SEEK_DROP_R;
+  const D_ = drops, R2 = GOLEM_PEND_R * GOLEM_PEND_R;
   if (!D_.n) return false;
   for (let i = 0; i < DROP_MAX; i++){
     const st = D_.st[i];
@@ -607,6 +622,7 @@ function golemLand(now){
   // 3. 足もとのむき出しのブロックをわずかに砕く (進化していなくても。ユーザーの指示)
   const cracked = golemShockHit(G.lx, G.ly, now);
   if (got || fell || cracked) G.idle = 0;
+  if (fell) G.miss = 0;   // (浮いたかたまりを落とせた: また次のかたまりへ)
   sfxAt("hammer/hit", x, y, 0.75, 0.4);
   if (fell) sfxAt("bomb/throw", x, y, 0.4, 0.5);   // (拾った音は golemSuck が鳴らす)
   hitShake(G.lx, G.ly, fell ? 2.6 : 1.4, now);
@@ -748,6 +764,12 @@ function golemJumpWorth(){
   if (golemShockPick(x, y, golemShockDmg()) > 0) return true;   // 砕けるむき出しのブロックがある (軽い方を先に見る)
   return golemChunkNear(x, y, golemShock());                    // 落とせる浮いたかたまりがある
 }
+/* 素材を拾いに行く途中に跳ぶか: 浮いたかたまりが衝撃の届く所にあるときだけ (ユーザーの指示: 回収中に惑星の圧縮を徹底する)。
+   砕けるブロックしか無いときは跳ばない (砕くと素材が増えて、回収が終わらない) */
+function golemJumpChunk(){
+  const G = golem, x = G.x - G.ux * GOLEM_LEG, y = G.y - G.uy * GOLEM_LEG;
+  return G.n < golemBag() && golemGrounded(x, y) && golemChunkNear(x, y, golemShock());
+}
 
 /* 行き先に着いた (跳び終わった) あと: 攻撃できるブロックがあれば その場に立って攻撃し (GOLEM_WORK。ユーザーの指示)、
    無ければ少し止まって (GOLEM_LAND) また仕事を探す */
@@ -771,8 +793,11 @@ function golemGoDrop(now){
   if (G.n >= golemBag()) return false;
   const j = golemFindDrop(G.x, G.y, now);
   if (j < 0) return false;
-  if (!golemStandAt(drops.x[j], drops.y[j])){ G.tx = drops.x[j]; G.ty = drops.y[j]; }   // 立てない所 (岩の中など) は、山まで飛んで吸い寄せる
+  const px = drops.x[j], py = drops.y[j];
+  // 立てない所 (岩の中など)・立つ所が山から離れている所 (吸い寄せが届かない) は、山まで飛んで吸い寄せる
+  if (!golemStandAt(px, py) || Math.hypot(G.tx - px, G.ty - py) > GOLEM_GRAB_R * 0.7){ G.tx = px; G.ty = py; }
   G.tj = j; G.tm = drops.m[j];
+  G.idle = 0;   // (拾いに行く山がある = 仕事がある。星の反対側まで飛ぶ間に「仕事が無い」で帰らない)
   return true;
 }
 
@@ -798,7 +823,10 @@ function updateGolem(dt, now){
   if (out && G.mode !== GOLEM_JUMP && G.mode !== GOLEM_LAND){   // 跳ぶのは意味があるときだけ (ユーザーの指示)
     G.hop -= dt;
     if (G.hop <= 0){
-      if (G.mode === GOLEM_MOVE && G.kind === 1) G.hop = GOLEM_HOP_WAIT;        // 素材を拾いに行く途中は跳ばない (回収が先)
+      if (G.mode === GOLEM_MOVE && G.kind === 1){   // 素材を拾いに行く途中: 浮いたかたまりが届くときだけ跳ぶ (圧縮の徹底)
+        if (golemJumpChunk()){ G.tx = G.x; G.ty = G.y; G.going = 0; golemJump(); }   // (その場で跳ぶ = 衝撃がかたまりに届く。着地したら また山へ: golemAfterArrive → SEEK)
+        else G.hop = GOLEM_HOP_WAIT;
+      }
       else if (!golemJumpWorth()) G.hop = GOLEM_HOP_WAIT;                       // 衝撃が何にも届かない (宙・地中・まわりに何も無い)
       else {
         if (G.mode === GOLEM_SEEK || G.mode === GOLEM_WORK){ G.tx = G.x; G.ty = G.y; G.going = 0; }   // (その場で)
@@ -817,14 +845,14 @@ function updateGolem(dt, now){
         G.tx = G.x; G.ty = G.y;
         break;
       }
-      if (golemGoDrop(now)) G.kind = 1;      // まわりの素材を拾う (ほどほどに: 近くの山だけ)
+      if (golemGoDrop(now)) G.kind = 1;      // 惑星に落ちている素材を拾う (どこにあっても。ユーザーの指示: いま惑星にあるものを全部回収する)
       else if (G.pend < GOLEM_PEND_SEC && golemDropPending(G.x, G.y, now)){ G.pend += GOLEM_LOOK_SEC; break; }   // 落ちたばかりの素材がそばにある: 拾えるようになるまで待つ (1 回の外回りで GOLEM_PEND_SEC まで)
-      else if (G.n > 0){ G.mode = GOLEM_HOME; G.t = 0; break; }   // 回収する素材が無い: すぐ素材を持って帰る (ユーザーの指示)
-      else if (golemPickChunk()) G.kind = 2;
-      else if (golemPatrol()) G.kind = 0;
-      else { G.workT = 0; break; }   // (見回りに出られない: その場でまた働く)
+      else if (G.miss < GOLEM_CHUNK_MISS && golemPickChunk()){ G.kind = 2; G.idle = 0; }   // 浮いたかたまりを落としに行く (積み荷があっても = 回収の間の圧縮の徹底)
+      else if (G.n > 0){ G.mode = GOLEM_HOME; G.t = 0; break; }   // 回収するものが無くなった: 素材を持って帰る (ユーザーの指示)
+      else if (golemPatrol()){ G.kind = 0; G.miss = 0; }
+      else { G.workT = 0; G.miss = 0; break; }   // (見回りに出られない: その場でまた働く)
       G.mode = GOLEM_MOVE; G.t = 0; G.going = 1;
-      if (G.kind !== 1) G.workT = 0;   // (別の所へ行く = 着いたらそこで働ける。素材を拾いに行くときは数え直さない = 拾ったら帰る)
+      if (G.kind === 0) G.workT = 0;   // (見回りで別の所へ行く = 着いたらそこで働ける。拾いに行く・かたまりを落としに行くときは数え直さない = 回収を終えたら帰る)
       break;
     }
     case GOLEM_MOVE: {
@@ -833,9 +861,10 @@ function updateGolem(dt, now){
       if (G.kind !== 1 && G.look <= 0){ G.look = GOLEM_LOOK_SEC; if (golemGoDrop(now)) G.kind = 1; }   // 途中でも、山が見つかれば山へ
       if (golemMove(G.tx, G.ty, dt) > GOLEM_REACH) break;
       G.going = 0;
+      if (G.kind === 1 && drops.st[G.tj] === 2 && drops.m[G.tj] === G.tm && G.n < golemBag()) golemDropSkipAdd(G.tj);   // (着いたのに吸い寄せられなかった山: しばらく選ばない)
       if (golemJumpWorth()) golemJump();   // 着いて、衝撃が届くものがあれば跳ぶ
       else {   // 意味がなければ跳ばず、その場で攻撃するか次の仕事へ
-        if (G.kind === 2) golemSkipAdd(G.tc);   // (浮いたかたまりの横に着いたのに届かない: しばらくそのかたまりは選ばない)
+        if (G.kind === 2){ golemSkipAdd(G.tc); G.miss++; }   // (浮いたかたまりの横に着いたのに届かない: しばらくそのかたまりは選ばない)
         golemAfterArrive(); G.hop = GOLEM_HOP_WAIT;
       }
       break;
@@ -856,14 +885,14 @@ function updateGolem(dt, now){
     }
     /* その場でブロックを攻撃する (ユーザーの指示: ブロックの攻撃がメイン。石の拳で殴る・ファンネルを飛ばして撃つ)。
        攻撃そのものは golemFistStep (立っている間) と golemFunStep (いつも) がする。ここは「動かずに そこにいる」段。
-       素材が落ちても攻撃をやめない (まわりは吸い寄せる)・長くいすぎたら SEEK へ (まわりを拾って帰る。1 か所を掘り下げ続けない) */
+       素材が落ちても攻撃をやめない (まわりは吸い寄せる)・長くいすぎたら SEEK へ (惑星じゅうの素材を拾い、浮いたかたまりを落としてから帰る。1 か所を掘り下げ続けない) */
     case GOLEM_WORK: {
       G.workT += dt;
       G.look -= dt;
       if (G.look > 0) break;
       G.look = GOLEM_LOOK_SEC;
       if (G.n >= golemBag()){ G.mode = GOLEM_HOME; G.t = 0; break; }
-      if (G.workT >= GOLEM_WORK_SEC || !golemWorkHere()){ G.mode = GOLEM_SEEK; G.look = 0; }   // 長くいすぎた・たたける物が無くなった → まわりを拾って帰る (か次の所へ)
+      if (G.workT >= GOLEM_WORK_SEC || !golemWorkHere()){ G.mode = GOLEM_SEEK; G.look = 0; }   // 長くいすぎた・たたける物が無くなった → 惑星じゅうの素材を拾って帰る (か次の所へ)
       break;
     }
     case GOLEM_HOME: {
@@ -877,7 +906,7 @@ function updateGolem(dt, now){
         state.golem.bag = {}; G.n = 0; G.thrown += n; G.trips++;
         sfxAt("bomb/throw", G.x, G.y, 0.5, 0.7);
       }
-      if (G.t >= GOLEM_THROW_SEC){ G.mode = GOLEM_SEEK; G.look = 0; G.idle = 0; G.workT = 0; G.pend = 0; G.hop = GOLEM_HOP_SEC; }
+      if (G.t >= GOLEM_THROW_SEC){ G.mode = GOLEM_SEEK; G.look = 0; G.idle = 0; G.workT = 0; G.pend = 0; G.miss = 0; G.hop = GOLEM_HOP_SEC; }
       break;
     }
   }

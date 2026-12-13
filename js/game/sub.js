@@ -17,7 +17,11 @@
      装備は1つずつなので、付けるとほかの機体からは外れる
    - 耐久・積み荷は自機と同じきまり: 基地の外で 時間・掘る で耐久が減る (data/ship.js の ENERGY_*。深いほど早い: energyMul) / 拾った素材は積み荷へ (積載量まで) /
      入港すると倉庫へ移り、大水晶の共鳴も溜まる (経験値は入らない: 自機のレベルが上がりすぎないように) / 修復は 1 秒に repairRate() ずつ /
-     耐久が尽きると積み荷の半分 (DROP_PCT) をその場に落とし (落とし物になる。だれでも拾える)、基地へ引き戻される
+     耐久が尽きると積み荷の半分 (DROP_PCT) をその場に落とし (落とし物になる。だれでも拾える)、宇宙基地へ引き戻される
+   - **建てた増設基地も港として使う** (ユーザーの指示: サブ機も建設した拠点を活用して休む): 帰るときは 宇宙基地と、建てた増設基地 (格納庫に積み荷が全部入るもの) の
+     うち いちばん近い港へ (subPortPick。深さの倍率も入れた見積もり)。増設基地では積み荷を格納庫へ下ろし (輸送便が宇宙基地へ運ぶ = 共鳴はそこで溜まる)、
+     宇宙基地の outRep % の速さで修復して、そこからまた出撃する。通りがかった増設基地では荷を下ろすだけ (subStopAt)。
+     武器の無いサブ機・増設基地への道が引けなかったときは宇宙基地へ。救難は宇宙基地へ引き戻す
    - 耐久の上限と積載量は自機の半分 (ユーザーの指示: 強すぎた。subMaxHp / subCap)
    - 高速移動はしない (ユーザーの指示: 速すぎた)。いつも自機のふつうの速さ (SUB_SPEED)
    - 拾わない素材 (state.skip) は、サブ機も拾わない (掘るのも、ほかに掘る物が無いときだけ)
@@ -26,6 +30,7 @@
    考え方 (AI)
    - 状態 (s.mode): 入港 (修復・次の行き先を考える) → 出撃 (道をたどって掘る) ⇄ 回収 (散らばった素材を拾う) → 帰還 → 入港 …
      武器がボットとボムだけなら、掘れるブロックのそばの空気まで行き、しばらく浮かんで待つ (浮遊)
+     港 (s.at = いま中にいる港 / s.port = 帰る港・休んでいる港 / s.fromP = 出てきた港): 0 = 宇宙基地・k + 1 = 増設基地 k・−1 = どこでもない
    - 道さがし (nav): 惑星の格子の上のダイクストラ (掘る所さがし) / A* (帰り道)。1 フレームに NAV_SLICE ノードずつ進める (重くならないように)
      道さがしの表は1つだけで、サブ機が順番に使う (navAsk で頼み、空いたら順に始まる。帰りの見積もりは後回し)。だから機体が増えても 1 フレームの重さは同じ
      コスト (秒): 空気 = 1 マス進む時間 / ブロック = 進む時間 + 掘る時間 × SUB_DIG_W (耐久を多く使う)。水は × 2 (洞窟を開けると水が流れ込む)。
@@ -84,6 +89,8 @@ const NAV_CLAIM = 3;               // ほかのサブ機が向かっているブ
 const SUB_M = { DOCK: 0, GO: 1, SWEEP: 2, HOVER: 3, HOME: 4, RESCUE: 5 };
 const NAV_MINE = 1, NAV_HOMEJ = 2, NAV_HOMEBG = 3, NAV_GATHER = 4;   // 道さがしの種類 (掘る所 / 帰り道 / 帰りの見積もり / 回収係が落とし物の山へ)
 const SUB_GATHER_FAIL = 3;     // 回収係: 山へ続けてこれだけ道が引けなかったら、帰ってしばらく待つ
+const SUB_OUT_LY = 0;          // 増設基地の発着台 (基地の座標で、原点 = 発着台の中心からの縦。横は SUB_PAD_DX)
+const SUB_PORT_BAN = 30000;    // 増設基地への道が引けなかったら、この間 (ミリ秒) は宇宙基地へ帰る
 
 /* ---------- 船 ---------- */
 const SHIP_MAIN = {
@@ -95,6 +102,10 @@ const SHIP_MAIN = {
 function subMake(k){
   const s = {
     k, S: null, padX: BASE_X + SUB_PAD_DX[k], padY: SUB_PAD_Y,
+    // 港ごとの発着台 (0 = 宇宙基地・k + 1 = 増設基地 k) と、いまの港 (上のコメント)・帰り道の見積もりの港 (homeP。bgP = 見積もり中)・増設基地へ帰らない時刻 (portBan)
+    pX: [BASE_X + SUB_PAD_DX[k]].concat(OUT_ANGS.map((_, q) => outWX(q, SUB_PAD_DX[k], SUB_OUT_LY))),
+    pY: [SUB_PAD_Y].concat(OUT_ANGS.map((_, q) => outWY(q, SUB_PAD_DX[k], SUB_OUT_LY))),
+    at: 0, port: 0, fromP: 0, homeP: 0, bgP: 0, portBan: -1e9,
     x: BASE_X + SUB_PAD_DX[k], y: SUB_PAD_Y, angle: Math.PI / 2, vx: 0, vy: 0, moving: false,
     mode: SUB_M.DOCK, docked: true, out: false,   // out = 基地の外で動いている (水が流れ込まない・落とし物を拾う)
     n: 0,                       // 積み荷の個数
@@ -112,7 +123,7 @@ function subMake(k){
     stow: false,                // 武器をしまっている (帰り道。掘るときだけ出す)
     sweepT: 0, sweepCnt: 0, dropI: -1, dropT: 0, scanT: 0, young: 0, hoverT: 0, hoverX: 0, hoverY: 0,
     rescueT: 0, rescueAt: -1e9, dockAt: -1e9, sndT: k * 0.05,
-    trips: 0, banked: 0, rescues: 0, warps: 0, mined: 0,   // 記録 (点検用)
+    trips: 0, banked: 0, rescues: 0, warps: 0, mined: 0, outRests: 0, outBanked: 0,   // 記録 (点検用。outRests = 増設基地で休んだ回数・outBanked = 増設基地の格納庫へ下ろした数)
     // 優先採掘 (スキル): rank = 素材の番号 → 優先の順 (1〜3。0 = 優先ではない) / hunt = いま追いかけている優先の素材 (0 = ふだんどおり) /
     // prioMiss = この時刻 (ミリ秒) までは優先の素材を探さない (届く所に無かった) / hunted = 優先の素材を掘った数 (点検用)
     rank: new Uint8Array(MATS.length), hunt: 0, prioMiss: -1e9, hunted: 0,
@@ -182,7 +193,7 @@ function subSkillFix(S){
     if (isFinite(S.x) && isFinite(S.y) && !planetFresh){
       s.x = S.x; s.y = S.y; s.angle = isFinite(S.angle) ? S.angle : Math.PI / 2;
       resolveCollision(s, SUB_R);
-      s.docked = insideBase(s.x, s.y);
+      s.at = portAt(s.x, s.y); s.docked = s.at >= 0; s.port = s.fromP = Math.max(0, s.at);   // (宇宙基地か、建てた増設基地の中)
       s.mode = s.docked ? SUB_M.DOCK : SUB_M.HOME;   // 外にいたら、まず帰る
     }
   });
@@ -202,7 +213,7 @@ function subBuy(){
   S.hp = subMaxHp();
   state.subs.push(S);
   s.S = S; s.n = 0; s.x = s.padX; s.y = s.padY; s.angle = Math.PI / 2;
-  s.mode = SUB_M.DOCK; s.docked = true; s.think = 0.5;
+  s.mode = SUB_M.DOCK; s.docked = true; s.think = 0.5; s.at = s.port = s.fromP = 0;
   subPrioSync(s);
   return true;
 }
@@ -492,7 +503,11 @@ function navStart(s){
     navBegin(NAV_MINE, s, s.reqMax);
     nav.gMax = s.reqG;
   } else {
-    nav.goal = kind === NAV_GATHER ? s.gatherCell : w2g(s.padY) * D + w2g(s.padX);   // (回収係は落とし物の山へ。武器が無いので空気の中だけ)
+    // 帰り道は 帰る港の発着台へ (帰りの見積もりも、いま帰るならどの港かを選んで: bgP)。回収係は落とし物の山へ (武器が無いので空気の中だけ)
+    if (kind === NAV_HOMEJ) s.port = subHomePort(s);
+    else if (kind === NAV_HOMEBG) s.bgP = subPortPick(s);
+    const q = kind === NAV_HOMEJ ? s.port : s.bgP;
+    nav.goal = kind === NAV_GATHER ? s.gatherCell : w2g(s.pY[q]) * D + w2g(s.pX[q]);
     navBegin(kind, s, NAV_HOME);
   }
 }
@@ -672,7 +687,9 @@ function subDropCol(s, C, c){
   return true;
 }
 // 入港: 積み荷を倉庫へ (素材のアイコンが倉庫の区画へ吸い込まれる)。経験値は入らない。持ち帰った数だけ大水晶の共鳴が溜まる
+//   増設基地では格納庫へ (subBankOut)
 function subBank(s, now){
+  if (s.at > 0){ subBankOut(s, s.at - 1, now); return; }
   const S = s.S, items = [];
   let total = 0;
   for (const k in S.cargo){ const n = S.cargo[k]; state.mats[k] = (state.mats[k] || 0) + n; items.push({ key: k, n }); total += n; }
@@ -686,6 +703,51 @@ function subBank(s, now){
   sfxAt("dock", s.x, s.y, 0.5);
 }
 
+/* 増設基地 k に入港: 積み荷を格納庫へ (上限まで。あふれた分は積み荷に残る)。輸送便が宇宙基地の倉庫へ運び、そこで大水晶の共鳴が溜まる (game/outpost.js) */
+function subBankOut(s, k, now){
+  const S = s.S, silo = state.out[k].silo;
+  let room = outCap(k) - siloCount(k), total = 0;
+  if (room <= 0 || !s.n) return;
+  for (const m in S.cargo){
+    if (room <= 0) break;
+    const n = Math.min(S.cargo[m], room);
+    silo[m] = (silo[m] || 0) + n; room -= n; total += n;
+    if (S.cargo[m] - n > 0) S.cargo[m] -= n; else delete S.cargo[m];
+  }
+  s.n -= total;
+  if (!total) return;
+  outpost.suckAt[k] = now;   // (格納庫が光る: render/outpost.js)
+  s.trips++; s.banked += total; s.outBanked += total;
+  panelDirty = true;
+  sfxAt("dock", s.x, s.y, 0.5);
+}
+
+/* ---------- 港 (ユーザーの指示: サブ機も建設した拠点を活用して休む) ----------
+   港 p = 0 (宇宙基地) / k + 1 (増設基地 k)。発着台は s.pX[p], s.pY[p] */
+// 増設基地の港 p に、いまの積み荷が全部入るか
+const subOutFits = (s, p) => p > 0 && outBuilt(p - 1) && outCap(p - 1) - siloCount(p - 1) >= s.n;
+// 港 p へ帰ってよいか (宇宙基地はいつも。増設基地は 格納庫に積み荷が入り・武器があり・道が引けなかったばかりでないとき)
+const subPortOk = (s, p) => p === 0 || (p > 0 && subOutFits(s, p) && subClock >= s.portBan && (subCanMine(s) || subCanGather(s)));
+// 港 p までの見積もり (まっすぐの距離 × 深さの倍率)
+const subPortCost = (s, p) => Math.hypot(s.x - s.pX[p], s.y - s.pY[p]) * energyMulPath(s.x, s.y, s.pX[p], s.pY[p]);
+// いま帰るなら、どの港か: 帰ってよい港のうち いちばん近い所 (武器が無ければ宇宙基地 = 付け替えを待つ)
+function subPortPick(s){
+  let best = 0, bd = subPortCost(s, 0);
+  for (let p = 1; p <= OUT_N; p++){
+    if (!subPortOk(s, p)) continue;
+    const d = subPortCost(s, p);
+    if (d < bd){ bd = d; best = p; }
+  }
+  return best;
+}
+// 帰る港: 帰り道の見積もり (耐久で帰る頃を決めた道) の港がまだ使えれば そこ・無ければ選び直す
+function subHomePort(s){
+  const p = s.homeE >= 0 ? s.homeP : -1;
+  return p >= 0 && subPortOk(s, p) ? p : subPortPick(s);
+}
+// 入った港 (s.at) で止まって休むか: 帰っている途中・引き戻されたとき。通りがかった増設基地 (帰る港でない) では、荷を下ろすだけで通りすぎる
+const subStopAt = s => s.mode === SUB_M.RESCUE || (s.mode === SUB_M.HOME && (s.at === 0 || s.at === s.port || subPortOk(s, s.at)));
+
 /* ---------- 帰る ---------- */
 // 帰りに要る耐久の見積もり (帰り道の A* の結果から。まだ無ければ、まっすぐの距離から多めに)
 function subHomeNeed(s){
@@ -693,9 +755,10 @@ function subHomeNeed(s){
   const max = subMaxHp(), reserve = max * SUB_RESERVE + 3;
   let e;
   const mul = energyMul(s.x, s.y);   // ここでの減る速さ (深いほど大きい)
+  let p = s.homeP;   // 帰る港 (帰り道の見積もりの港。まだ見積もりが無ければ、いま選ぶ港)
   if (s.homeE >= 0) e = s.homeE + Math.hypot(s.x - s.homeX, s.y - s.homeY) / SUB_SPEED * ENERGY_TIME * 1.5 * energyMulPath(s.x, s.y, s.homeX, s.homeY);
-  else e = Math.hypot(s.x - s.padX, s.y - s.padY) / SUB_SPEED * ENERGY_TIME * 2.5 * energyMulPath(s.x, s.y, s.padX, s.padY);
-  e = Math.min(e, s.track);          // 来た道をそのまま帰れる (出撃してから進んだ分より多くは要らない)
+  else { p = subPortPick(s); e = Math.hypot(s.x - s.pX[p], s.y - s.pY[p]) / SUB_SPEED * ENERGY_TIME * 2.5 * energyMulPath(s.x, s.y, s.pX[p], s.pY[p]); }
+  if (p === s.fromP) e = Math.min(e, s.track);   // 出てきた港へは 来た道をそのまま帰れる (出撃してから進んだ分より多くは要らない)
   return Math.ceil(e * SUB_HOME_K + reserve + (1.5 + subWaitAllow()) * mul);   // (1.5 = 帰り道を引く間に減る分)
 }
 // 道さがしの順番を待つ間に減る耐久の分 (ほかのサブ機が多いほど待つ。地表での分)
@@ -704,6 +767,7 @@ const subWaitAllow = () => (subCount() - 1) * 0.6;
 function subGoHome(s, sweep){
   if (s.wait) navDrop(s);
   s.wait = 0; s.pathN = 0; s.direct = 0; s.wantHome = true; s.digCell = -1;
+  s.port = subHomePort(s);   // (帰り道を引くときに、もう一度選び直す: navStart)
   if (sweep && s.n < subCap()){ subSweepStart(s); return true; }
   s.mode = SUB_M.HOME;
   return true;
@@ -918,17 +982,21 @@ function subRescueStart(s, now, keep){
     s.rescues++;
   } else s.warps++;
   navDrop(s);
-  s.pathN = 0;
+  s.pathN = 0; s.port = 0;   // (救難は宇宙基地へ)
   s.mode = SUB_M.RESCUE; s.rescueT = RESCUE_SEC; s.rescueAt = now;
   sfxAt("ui/warn", s.x, s.y, 0.7);
 }
-// 入港した (壁の内側に入った)
+// 入港した (宇宙基地の壁の内側・増設基地の箱に入った)。通りがかった増設基地では荷を下ろすだけ (行き先はそのまま)
 function subDock(s, now){
+  const stop = subStopAt(s);
+  if (s.at > 0 && !stop){ subBank(s, now); return; }
   s.dockAt = now; s.debt = 0; s.work = 0; s.hunt = 0; s.gather = false;
   subBank(s, now);
-  if (s.mode === SUB_M.HOME || s.mode === SUB_M.RESCUE){
+  if (stop){
     navDrop(s);
     s.mode = SUB_M.DOCK; s.think = 0.5 + s.k * 0.4; s.pathN = 0; s.wantHome = false; s.direct = 0; s.homeE = -1; s.stuckN = 0;
+    s.port = s.at;   // (ここで休む)
+    if (s.at > 0) s.outRests++;
   }
 }
 
@@ -949,7 +1017,8 @@ function updateSubs(dt, now){
 function updateSub(s, dt, now){
   const S = s.S, M = SUB_M;
   // 帰りの見積もり (ほかの道さがしをしていない間に、ときどき)
-  if (navTake(s, NAV_HOMEBG) === 1){ s.homeE = nav.outE; s.homeX = s.x; s.homeY = s.y; }
+  if (navTake(s, NAV_HOMEBG) === 1){ s.homeE = nav.outE; s.homeX = s.x; s.homeY = s.y; s.homeP = s.bgP; }
+  s.at = portAt(s.x, s.y);   // (点検などで動かされても、いまの港から考える)
   s.moving = s.holding = false;
   const ox = s.x, oy = s.y;
   s.stow = s.mode === M.HOME && !s.direct;   // 帰り道: 武器をしまう (掘るときは subFollow が出す)
@@ -961,12 +1030,14 @@ function updateSub(s, dt, now){
     case M.HOME: subModeHome(s, dt, now); break;
     case M.RESCUE:
       s.rescueT -= dt;
-      if (s.rescueT <= 0){ s.x = s.padX; s.y = s.padY; s.angle = Math.PI / 2; s.mode = M.HOME; }   // 次の行で入港する
+      if (s.rescueT <= 0){ s.x = s.padX; s.y = s.padY; s.angle = Math.PI / 2; s.mode = M.HOME; s.port = 0; }   // 次の行で入港する
       break;
   }
-  // 入港 / 出撃
-  const inside = insideBase(s.x, s.y);
+  // 入港 / 出撃 (宇宙基地と、建てた増設基地)
+  s.at = portAt(s.x, s.y);
+  const inside = s.at >= 0;
   if (inside !== s.docked){ s.docked = inside; if (inside) subDock(s, now); }
+  if (inside) s.fromP = s.at;   // (出撃したら、この港から数える: subHomeNeed)
   s.out = !s.docked && s.mode !== M.RESCUE;
   // 武器 (自機と同じ処理。耐久はサブ機の分を使う)
   hitOwn = s.k + 1;   // サブ機の攻撃ではヒットストップしない (game/hitstop.js)
@@ -985,9 +1056,11 @@ function updateSub(s, dt, now){
 
 // 入港中: 発着台へ寄せて修復。満タンになったら行き先を考える
 function subModeDock(s, dt, now){
-  subMoveToward(s, s.padX, s.padY, SUB_SPEED * 0.6, dt, false);
-  s.angle = turnToward(s.angle, Math.PI / 2, dt);
+  const q = s.port;   // (休んでいる港の発着台。増設基地では惑星の中心へ機首を向ける)
+  subMoveToward(s, s.pX[q], s.pY[q], SUB_SPEED * 0.6, dt, false);
+  s.angle = turnToward(s.angle, q ? OUT_ANGS[q - 1] + Math.PI : Math.PI / 2, dt);
   if (s.S.hp < subMaxHp()) return;
+  if (q && !subCanMine(s) && !subCanGather(s)){ subGoHome(s, false); return; }   // 増設基地で武器を外された: 宇宙基地で付け替えを待つ
   if (s.wait === NAV_GATHER){   // 回収係: 山への道
     if (!subGatherTake(s, now)) return;
     if (s.gather){ s.mode = SUB_M.GO; s.homeE = -1; s.homeT = 1; s.stuckN = 0; s.sweepCnt = 0; s.allOut = false; }
@@ -1084,12 +1157,13 @@ function subModeHover(s, dt, now){
 }
 // 帰還: 発着台への道を引いてたどる (引けなければ、まっすぐ向かって掘り進む)
 function subModeHome(s, dt, now){
-  if (s.docked){ subDock(s, now); return; }   // (引き戻されて、もう壁の内側にいる)
+  if (s.docked && subStopAt(s)){ subDock(s, now); return; }   // (引き戻されて、もう壁の内側にいる・帰る港の中にいる)
   if (s.wait === NAV_HOMEJ){
     if (navPending(s, NAV_HOMEJ)){ s.holding = true; return; }
     s.wait = 0;
     const r = navTake(s, NAV_HOMEJ);
-    if (r === 1){ subAdopt(s, NAV_HOMEJ); s.homeE = nav.outE; s.homeX = s.x; s.homeY = s.y; }
+    if (r === 1){ subAdopt(s, NAV_HOMEJ); s.homeE = nav.outE; s.homeX = s.x; s.homeY = s.y; s.homeP = s.port; }
+    else if (r === 0 && s.port > 0){ s.portBan = now + SUB_PORT_BAN; s.port = 0; s.homeE = -1; s.pathN = 0; return; }   // 増設基地への道が引けない: しばらく宇宙基地へ帰る
     else if (r === 0) s.direct = 1;
     else return;   // (受け取りそこねた: 頼み直す)
   }
@@ -1116,7 +1190,10 @@ function subEnergy(s, dt, now){
   const S = s.S, max = subMaxHp();
   if (s.docked){
     s.debt = 0; s.work = 0;
-    if (S.hp < max){ s.fill += repairRate() * dt; if (s.fill >= 1){ const k = Math.floor(s.fill); s.fill -= k; S.hp = Math.min(max, S.hp + k); } }
+    if (S.hp < max){   // (増設基地では宇宙基地の outRep % の速さ: 自機と同じ)
+      s.fill += repairRate() * (s.at > 0 ? outRep(s.at - 1) / 100 : 1) * dt;
+      if (s.fill >= 1){ const k = Math.floor(s.fill); s.fill -= k; S.hp = Math.min(max, S.hp + k); }
+    }
     else s.fill = 0;
     return;
   }

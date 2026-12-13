@@ -49,7 +49,7 @@ const crystal = {
 };
 /* ボットとボムも大水晶を攻撃する (ユーザーの指示): 船 c が宇宙基地に入港していて、大水晶を削れる (共鳴がある) ときだけ狙う。
    サブ機は宇宙基地にしか入港しない。自機は増設基地では狙わない。当てるのは crystalHit (共鳴が足りる回数だけ。音は「キン」だけ) */
-const shipAtCrystal = c => c.docked() && (!!c.sub || base.port === 0) && crystalAlive() && fragReady() > 0;   // (自機とオプションは宇宙基地に入港しているときだけ。増設基地では削らない)
+const shipAtCrystal = c => c.docked() && (c.sub ? c.sub.at === 0 : base.port === 0) && crystalAlive() && fragReady() > 0;   // (宇宙基地に入港しているときだけ。増設基地で休んでいるサブ機・自機とオプションは削らない)
 // ボットが大水晶のまわりに浮かぶ位置 (船 id のボット k ごとに、上の側の扇へ散らす)。o に x, y を書く
 function crystalPerch(id, k, gap, now, o){
   const n = id * 3 + k, a = -Math.PI / 2 + (((n * 0.618034) % 1) - 0.5) * 2.8 + Math.sin(now / 900 + n) * 0.08;
