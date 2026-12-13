@@ -330,22 +330,30 @@ const EQUIPS = {
     cost: { fossil: 25 },
     up: rampCost(FOS_LV - 1, { fossil: [2, 9] }),
   },
-  // アンモナイト: 水を飲む。持ち主から range 以内の水のブロックへ泳いで行き、1 秒に pow 個飲みほす (水の素材になって飛び散る)
+  /* アンモナイト: 水を飲む。持ち主から range 以内の水のブロックへ泳いで行き、1 秒に pow 個飲みほす (水の素材になって飛び散る)。
+     主な攻撃 = 噴流 (ユーザーの指示: 攻撃方法を持たなかった): 飲む水が無い間は、持ち主のまわりのむき出しのブロックへ 1 秒に jetHz 回、
+     水の槍を撃ち込む。槍は当たったブロックから奥へ jet 個を貫き、それぞれに 威力 (fxDmg) × jetMul % (1 以上)。
+     飲んだ水は殻に tank 個まで溜まり、溜めた水があるうちは 1 発ごとに 1 つ使って威力 × wetMul % (飲むほど強く撃てる) */
   bot_ammo: {
     slot: "bot", kind: "bot", art: "equip/bot_ammo", fossil: "ammo",
     name: "アンモナイト",
-    desc: "よみがえったアンモナイト。水のブロックを飲みほして、洞窟の水を抜く。",
+    desc: "よみがえったアンモナイト。水を飲みほし、殻に溜めた水を槍のように撃ち出して壁を貫く。",
     pow: fosTable(1.5, 10, 1), stat: "水を飲む", unit: "/秒", fxDmg: fosTable(34, 280), range: 230, speed: 270, anc: fosTable(8, 37),
+    jetHz: 1.2, jet: 3, jetMul: 80, wetMul: 200, tank: 12,
     awake: { name: "泳ぐ範囲", key: "range", per: 70, pct: true },   // 進化 3 で 191%
     cost: { fossil: 25 },
     up: rampCost(FOS_LV - 1, { fossil: [2, 9] }),
   },
-  // 翼竜: 運び屋。持ち主の積み荷が take 割を超えると、pow 個をつかんでいちばん近い港 (宇宙基地か増設基地) へ運び、戻ってくる
+  /* 翼竜: 運び屋。持ち主の積み荷が take 割を超えると、pow 個をつかんでいちばん近い港 (宇宙基地か増設基地) へ運び、戻ってくる。
+     主な攻撃 = 石落とし (ユーザーの指示: 攻撃方法を持たなかった): 運んでいない間は、持ち主から dropRange 以内のむき出しのブロックへ
+     1 秒に dropHz 回、空から石を投げ落とす。石は星の中心へ引かれて落ち、dropPierce 個に 威力 (fxDmg) × dropMul % を当て、
+     最後に半径 dropR で 威力 × dropEnd % にはじける */
   bot_ptera: {
     slot: "bot", kind: "bot", art: "equip/bot_ptera", fossil: "ptera",
     name: "翼竜",
-    desc: "よみがえった翼竜。積み荷をつかんで基地へ運び、また戻ってくる。",
+    desc: "よみがえった翼竜。空から石を落として岩を砕き、積み荷をつかんで基地へ運ぶ。",
     pow: fosTable(14, 160), stat: "1 回で運ぶ", unit: "個", fxDmg: fosTable(42, 320), take: 0.3, speed: 1150, anc: fosTable(8, 37),
+    dropHz: 0.9, dropRange: 210, dropPierce: 2, dropMul: 100, dropR: 12, dropEnd: 60,
     awake: { name: "飛ぶ速さ", key: "speed", per: 300, pct: true },   // 進化 3 で 175%
     cost: { fossil: 35 },
     up: rampCost(FOS_LV - 1, { fossil: [2, 9] }),

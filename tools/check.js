@@ -2468,6 +2468,38 @@ if (!QUICK){
       check(drank >= 2 && G.broken - b0 >= drank && S.hp === G.shipMaxHp() && G.energy.work === 0,
         `アンモナイト: まわりの水へ泳いで行き、1 秒に ${G.fosPow(E.bot_ammo)} 個ずつ飲みほす (4 秒で ${drank} 個)・耐久は使わない`);
       G.dropsClear();
+      // 主な攻撃 (ユーザーの指示: アンモナイトと翼竜は攻撃方法を持たなかった): 水の無い所では、噴流 / 石落とし でまわりの壁を攻撃する
+      const tank = bt.fosN;
+      const dryWall = () => { for (let i = 0; i < G.NCELL; i++){ if (G.cellAlive(i) && G.ORIG[i] === G.MAT_ID.soil && dryOk(i)) return i; } return -1; };   // (まわりに水の無い地表の土)
+      const dryOk = i => {
+        if (G.LIGHT[i] !== 1 || G.LAYER[i] !== 0) return false;
+        const gx = i % G.D, gy = (i / G.D) | 0;
+        for (let y = gy - 18; y <= gy + 18; y++) for (let x = gx - 18; x <= gx + 18; x++){ const j = y * G.D + x; if (G.cellAlive(j) && G.ORIG[j] === G.MAT_ID.water) return false; }
+        return true;
+      };
+      const hpAround = () => { let h = 0; const cx = G.w2g(p.x), cy = G.w2g(p.y); for (let gy = cy - 16; gy <= cy + 16; gy++) for (let gx = cx - 16; gx <= cx + 16; gx++){ const i = gy * G.D + gx; if (G.cellAlive(i)) h += G.HP[i]; } return h; };
+      {
+        park(dryWall()); bt.target = -1; bt.seekT = 0; bt.fosN = 0;
+        const j0 = FB.jets, jc0 = FB.jetCells, h0 = hpAround();
+        run(4);
+        const jets = FB.jets - j0, cells = FB.jetCells - jc0, dealt = h0 - hpAround();
+        bt.fosN = 3; bt.target = -1; bt.seekT = 0;
+        const w0 = FB.wetJets;
+        run(3);
+        const wet = FB.wetJets - w0;
+        check(tank > 0 && jets >= 3 && cells >= jets && dealt > 0 && wet === 3 && bt.fosN === 0 && S.hp === G.shipMaxHp() && G.energy.work === 0,
+          `アンモナイトの噴流: 水の無い所では 1 秒に ${E.bot_ammo.jetHz} 回、壁へ水の槍を撃ち込んで奥へ貫く (4 秒で ${jets} 発・${cells} ブロック・HP ${dealt})・飲んだ水を殻に溜め (${tank} 個)、溜めた水で撃つと威力 × ${E.bot_ammo.wetMul / 100} (3 発で 3 つ使う)・耐久は使わない`);
+      }
+      G.unequipSlot("bot"); G.equipItem("bot_ptera", "bot"); hp0();
+      {
+        park(dryWall()); bt.fos = 0; bt.aw.fill(0);
+        const st0 = FB.stones, h0 = hpAround();
+        for (let f = 0; f < 60 * 4; f++){ t += 1000 / 60; G.updateBot(1 / 60, t); G.updateGun(1 / 60, t); }   // (石は覚醒の飛ぶもののリングを飛ぶ)
+        const stones = FB.stones - st0, dealt = h0 - hpAround();
+        check(stones >= 3 && dealt > 0 && S.hp === G.shipMaxHp() && G.energy.work === 0,
+          `翼竜の石落とし: 運んでいない間は 1 秒に ${E.bot_ptera.dropHz} 回、持ち主のまわりのブロックへ空から石を投げ落とす (4 秒で ${stones} 個・HP ${dealt})・耐久は使わない`);
+        G.shotsClear();
+      }
       // 翼竜: 積み荷が多くなると、つかんでいちばん近い港へ運ぶ
       G.unequipSlot("bot"); G.equipItem("bot_ptera", "bot"); hp0();
       for (const o of S.out){ o.silo = {}; o.fly = null; }
@@ -4473,7 +4505,7 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     }
     const F = G2.fosBot;
     check(wet >= 0 && worst < BUDGET.updateMs && dnMax < BUDGET.drawCallsDetail && !B2.calls.bad.length && G2.trilo.scrapes > 0 && F.snatched > B0.snatched && F.stomps > B0.stomps && F.roars > B0.roars,
-      `化石ボットの進化 (最大の段): 削った列 ${G2.trilo.scrapes} (${G2.trilo.cells} ブロック)・飲んだ水 ${F.drank - B0.drank}・つかみ取り ${F.snatched - B0.snatched}・足音 ${F.stomps - B0.stomps}・咆哮 ${F.roars - B0.roars}・運んだ ${F.trips - B0.trips} 回 ${worst.toFixed(3)}ms / フレーム・描画命令 ${dnMax.toLocaleString()} 回`);
+      `化石ボットの進化 (最大の段): 削った列 ${G2.trilo.scrapes} (${G2.trilo.cells} ブロック)・飲んだ水 ${F.drank - B0.drank}・噴流 ${F.jets - B0.jets}・石落とし ${F.stones - B0.stones}・つかみ取り ${F.snatched - B0.snatched}・足音 ${F.stomps - B0.stomps}・咆哮 ${F.roars - B0.roars}・運んだ ${F.trips - B0.trips} 回 ${worst.toFixed(3)}ms / フレーム・描画命令 ${dnMax.toLocaleString()} 回`);
     for (const f of G.FOSSILS){ const a = G.EQUIPS[f.bot].awkI, b = G2.EQUIPS[f.bot].awkI; for (let q = 0; q < 3; q++) G.awk.fired[a * 3 + q] += G2.awk.fired[b * 3 + q]; }
     for (const k in store) delete store[k];
     Object.assign(store, snap);   // (このあとの点検は、ここまでのセーブのまま)

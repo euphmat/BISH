@@ -7,9 +7,11 @@
      三葉虫 (trilo)      層削ぎ: 持ち主のまわり range の壁 (むき出しのブロック) のうち、面にそって長く並んでいる所に取り付き、
                          1 秒に hz 回、その面にそって並ぶ line 個のブロックをまとめて削る (削り跡は drawTrilo)。壁を溝のように広げ、地層を掘りつくすのが速い
      アンモナイト (ammo) 水を飲む: 持ち主のまわりの水のブロックへ泳いで行き、1 秒に pow 個飲みほす (水の素材になって飛び散る)。
-                         水の洞窟を抜ける・水鉄砲とフラワーボットの強化に使う水が集まる
+                         水の洞窟を抜ける・水鉄砲とフラワーボットの強化に使う水が集まる。飲んだ水は殻に tank 個まで溜まる (b.fosN)
+                         主な攻撃 = 噴流: 飲む水が無い間は、まわりのむき出しのブロックへ水の槍を撃ち込み、奥へ jet 個を貫く (溜めた水があれば 1 つ使って威力 × wetMul %)
      翼竜 (ptera)        運び屋: 持ち主の積み荷が take 割を超えると、pow 個をつかんでいちばん近い港 (宇宙基地か増設基地: game/outpost.js) へ運び、戻ってくる。
                          つかんだ素材は着いたときに積み荷から下ろす (飛んでいる間にセーブしても、なくならない)。自機の分は経験値も入る
+                         主な攻撃 = 石落とし: 運んでいない間は、持ち主のまわりのむき出しのブロックへ空から石を投げ落とす (星の中心へ引かれて落ち、貫いてはじける。awkShots のリング)
      ティラノ (rex)      大あご: 持ち主のまわり range のうち、めずらしい素材を先に狙って突進し、半径 biteR を 1 秒に hz 回かみ砕く。
                          **装甲を無視する** (地圧は無視できない: data/planet.js の cellDmg)
    **進化** (ユーザーの指示: はじまりの星の装備は全部 3 段階に進化・化石も。Lv10・20・30): 進化ごとに data/equipment.js の awake の性能が上がり、
@@ -49,7 +51,11 @@ const trilo = {
   n: 0, sweepAt: 0,                          // 生きている印の数・次に消えた印を外す時刻
   scrapes: 0, cells: 0, marks: 0,            // 削った回数・削ったブロックの数・付けた印 (点検用)
 };
-const fosBot = { drank: 0, bites: 0, trips: 0, carried: 0, snatched: 0, stomps: 0, roars: 0 };   // 点検用 (飲んだ水・かんだ回数・運んだ回数と数・つかみ取り・足音・咆哮)
+const fosBot = { drank: 0, bites: 0, trips: 0, carried: 0, snatched: 0, stomps: 0, roars: 0, jets: 0, jetCells: 0, wetJets: 0, stones: 0 };   // 点検用 (飲んだ水・かんだ回数・運んだ回数と数・つかみ取り・足音・咆哮・噴流の数と当てたブロックと溜めた水で撃った数・落とした石)
+const AMMO_JET_SEEK = 0.3;     // アンモナイトが噴流で撃つ壁を探す間かく (水が無いとき)
+const AMMO_JET_STAND = 46;     // 噴流を撃つときに壁から離れて浮かぶ距離 (体の大きさを掛ける)
+const AMMO_JET_FIRE = 80;      // この距離より近ければ撃てる (体の大きさを掛ける)
+const PTERA_STONE_SPEED = 430; // 翼竜が投げ落とす石の速さ
 const WEAK_SWEEP_MS = 1000;    // 消えた印 (弱点看破の装甲) を戻す間かく (描いていない間も: updateBot から)
 // 大水晶から十分はなれているか (進化の追加効果は大水晶に当てない: 共鳴をボットが勝手に使わない)
 const fosAwayCrystal = (x, y, reach) => !crystalAlive() || Math.hypot(x - CRYSTAL_X, y - CRYSTAL_Y) > reach + CRYSTAL_RX + 40;
@@ -306,11 +312,16 @@ function ammoFind(b, o, range){
 function ammoStep(b, c, e, o, live, dt, now){
   b.spin = (b.spin + dt * (1.5 + b.pull * 8)) % (Math.PI * 2);
   const W = LIQ;
-  if (b.target >= 0 && (!cellAlive(b.target) || ORIG[b.target] !== W || !live)) b.target = -1;   // (持ち主の耐久が尽きたら飲まない)
+  if (b.target >= 0 && (!cellAlive(b.target) || !live || (b.fos ? ORIG[b.target] === W || c.docked() : ORIG[b.target] !== W))){ b.target = -1; b.fos = 0; }   // (持ち主の耐久が尽きたら飲まない・撃たない)
   b.seekT -= dt;
-  if (b.target < 0 && b.seekT <= 0 && live){ b.seekT = AMMO_SEEK_SEC; b.target = ammoFind(b, o, weaponStat(e, "range")); }   // (進化で泳ぐ範囲が広がる)
+  if (b.target < 0 && b.seekT <= 0 && live){   // 飲む水を先に (進化で泳ぐ範囲が広がる)。無ければ噴流で撃つ壁
+    const range = weaponStat(e, "range");
+    b.seekT = AMMO_SEEK_SEC; b.fos = 0; b.target = ammoFind(b, o, range);
+    if (b.target < 0 && !c.docked() && fosAwayCrystal(o.x, o.y, range)){ b.target = ammoJetFind(b, o, range, ammoJetDmg(e, b)); b.fos = b.target >= 0 ? 1 : 0; if (b.target < 0) b.seekT = AMMO_JET_SEEK; }
+  }
   if (live) ammoShell(b, c, e, o, now);
   if (b.target < 0){ b.pull = Math.max(0, b.pull - dt * 3); fosOrbit(b, o, e, dt); return; }
+  if (b.fos){ ammoJetStep(b, c, e, dt, now); return; }
   const i = b.target, cx = g2w(i % D) + BS / 2, cy = g2w((i / D) | 0) + BS / 2, l = Math.hypot(cx, cy) || 1;
   const z = fosBody(e);
   fosSteer(b, cx + cx / l * 16 * z, cy + cy / l * 16 * z, e.speed, dt);   // 水のすぐ外側 (惑星の外の向き) に浮かぶ
@@ -323,10 +334,70 @@ function ammoStep(b, c, e, o, live, dt, now){
   b.zapAt = now; b.bolt[0] = cx; b.bolt[1] = cy;   // 飲みこむ渦の演出 (render/art.js)
   breakBlock(i, now);   // 水のブロックがなくなり、水の素材が飛び散る (game/drill.js)
   b.target = -1; b.seekT = 0;
+  b.fosN = Math.min(e.tank, b.fosN + 1);   // 殻に水を溜める (噴流の威力になる)
   fosBot.drank++;
   ammoBubbles(c, e, cx, cy);
   ammoGulp(b, c, e, cx, cy, now);
 }
+/* ---------- アンモナイトの主な攻撃: 噴流 (ユーザーの指示: 攻撃方法を持たなかった) ----------
+   飲む水が無い間は、持ち主のまわりのむき出しのブロックへ、殻に溜めた水を槍のように撃ち込む。槍は当たったブロックから奥へ jet 個を貫く。
+   溜めた水 (b.fosN。飲むと増える) があるうちは 1 発ごとに 1 つ使って威力 × wetMul %。ボットなので耐久は使わない・大水晶は狙わない */
+// 1 発の威力 (溜めた水があれば強く。整数・1 以上)
+const ammoJetDmg = (e, b) => Math.max(1, Math.round(fosFx(e) * e.jetMul / 100 * (b.fosN > 0 ? e.wetMul / 100 : 1)));
+// 撃つ壁を選ぶ: 持ち主 o から range 以内のむき出しのブロック (水ではない・装甲 + 地圧が威力に届くもの・ほかのボットが狙っていないもの) のうち、自分に近いもの
+function ammoJetFind(b, o, range, dmg){
+  const r = Math.ceil(range / BS), cgx = w2g(o.x), cgy = w2g(o.y), r2 = range * range, W = LIQ;
+  let best = -1, bd = Infinity;
+  for (let gy = cgy - r; gy <= cgy + r; gy++){
+    for (let gx = cgx - r; gx <= cgx + r; gx++){
+      if (!blockAlive(gx, gy)) continue;
+      const i = gy * D + gx;
+      if (LIGHT[i] !== 1 || ORIG[i] === W || cellAr(i) >= dmg) continue;
+      const cx = g2w(gx) + BS / 2, cy = g2w(gy) + BS / 2;
+      if ((cx - o.x) * (cx - o.x) + (cy - o.y) * (cy - o.y) > r2) continue;
+      const d = (cx - b.x) * (cx - b.x) + (cy - b.y) * (cy - b.y);
+      if (d < bd && !botTaken(b, i)){ bd = d; best = i; }
+    }
+  }
+  return best;
+}
+// 壁から少し離れて浮かび、壁へ向けて 1 秒に jetHz 回撃つ
+function ammoJetStep(b, c, e, dt, now){
+  const i = b.target, cx = cellCX(i), cy = cellCY(i), z = fosBody(e);
+  let ax = b.x - cx, ay = b.y - cy;
+  const al = Math.hypot(ax, ay) || 1;
+  ax /= al; ay /= al;
+  fosSteer(b, cx + ax * AMMO_JET_STAND * z, cy + ay * AMMO_JET_STAND * z, e.speed, dt);
+  b.face = cx > b.x ? 1 : -1;
+  b.pull = Math.max(0, b.pull - dt * 2);
+  b.hitT -= dt;
+  if (al > AMMO_JET_FIRE * z || b.hitT > 0) return;
+  b.hitT = 1 / e.jetHz;
+  ammoJet(b, c, e, cx, cy, -ax, -ay, now);
+  b.target = -1; b.fos = 0; b.seekT = 0;   // (撃つたびに選び直す: 水が見つかれば飲みに行く)
+}
+/* 噴流を 1 発: (x, y) の壁から (nx, ny) の向きへ、奥の jet 個のブロックを貫く (水のセルは通りぬける)。半マスずつ進んで、同じセルには 1 回だけ */
+function ammoJet(b, c, e, x, y, nx, ny, now){
+  const wet = b.fosN > 0, dmg = ammoJetDmg(e, b), n = Math.max(1, Math.round(weaponStat(e, "jet"))), W = LIQ, ho = hitOwn;
+  if (wet){ b.fosN--; fosBot.wetJets++; }
+  let hit = 0, last = -1, ex = x, ey = y;
+  hitOwn = c.id; hitAnc = fosAnc(e);   // (太古の力: 地層の硬さの上乗せを無視する)
+  for (let d = 0; d <= (n + 2) * BS && hit < n; d += BS * 0.5){
+    const px = x + nx * d, py = y + ny * d, gx = w2g(px), gy = w2g(py), j = gy * D + gx;
+    if (j === last || !blockAlive(gx, gy)) continue;
+    last = j;
+    if (ORIG[j] === W) continue;
+    damageBlock(j, cellDmg(dmg, j), now, e);
+    ex = px; ey = py; hit++;
+  }
+  hitOwn = ho; hitAnc = 0;
+  fosBot.jets++; fosBot.jetCells += hit;
+  b.pull = 0.7;   // (撃った瞬間、殻のまわりが青く光る: render/museum.js)
+  awkArcAdd(1, b.x, b.y, ex, ey, now);   // 水の槍 (render/awake-fx.js の光線と同じ帯)
+  awkFxAdd(AWK_FX.splash, ex, ey, BS * (wet ? 1.1 : 0.8), now, 320, e);
+  sfxAt("gun/water", b.x, b.y, c.id ? 0.22 : 0.4, wet ? 0.9 : 1.25);
+}
+
 // 進化 1 泡ぶく: 飲んだ所から泡が空の側へのぼり、ブロックに当たるとはじける
 function ammoBubbles(c, e, x, y){
   const A = awkOf(e, 1);
@@ -353,6 +424,7 @@ function ammoGulp(b, c, e, x, y, now){
   }
   if (!n) return;
   fosBot.drank += n;
+  b.fosN = Math.min(e.tank, b.fosN + n);
   awkFxAdd(AWK_FX.gulp, x, y, (r + 0.5) * BS, now, 620, e);
   sfxAt("gun/water", x, y, 0.6, 0.6);
   awkCount(e, 2);
@@ -397,6 +469,7 @@ function pteraStep(b, c, e, o, dt, now){
   fosOrbit(b, o, e, dt);
   pteraDive(b, c, e, o, now);
   if (b.fos) return;
+  pteraStone(b, c, e, o, dt, now);   // 主な攻撃: 石落とし
   b.hitT -= dt;
   if (b.hitT > 0) return;
   b.hitT = 0.5;
@@ -415,6 +488,36 @@ function pteraStep(b, c, e, o, dt, now){
   b.fosM = top ? MAT_ID[top] : 0;
   b.fos = 1; b.zapAt = now;
   sfxAt("fossil/flap", b.x, b.y, 0.8);
+}
+/* ---------- 翼竜の主な攻撃: 石落とし (ユーザーの指示: 攻撃方法を持たなかった) ----------
+   運んでいない間、1 秒に dropHz 回、持ち主から dropRange 以内のむき出しのブロック (装甲 + 地圧が威力に届くもの) へ、空から石を投げ落とす。
+   石は星の中心へ引かれて落ち (awkShots の grav)、dropPierce 個を貫いて、最後に半径 dropR ではじける。ボットなので耐久は使わない・大水晶は狙わない */
+function pteraStone(b, c, e, o, dt, now){
+  b.aw[2] -= dt;
+  if (b.aw[2] > 0) return;
+  b.aw[2] = 1 / e.dropHz;
+  if (!c.live() || !c.active() || c.docked() || !fosAwayCrystal(o.x, o.y, e.dropRange)) return;
+  const dmg = Math.max(1, Math.round(fosFx(e) * e.dropMul / 100)), R = e.dropRange;
+  const r = Math.ceil(R / BS), cgx = w2g(o.x), cgy = w2g(o.y), r2 = R * R;
+  let best = -1, bd = Infinity;
+  for (let gy = cgy - r; gy <= cgy + r; gy++){
+    for (let gx = cgx - r; gx <= cgx + r; gx++){
+      if (!blockAlive(gx, gy)) continue;
+      const i = gy * D + gx;
+      if (LIGHT[i] !== 1 || ORIG[i] === LIQ || cellAr(i) >= dmg) continue;
+      const cx = g2w(gx) + BS / 2, cy = g2w(gy) + BS / 2, dx = cx - o.x, dy = cy - o.y;
+      if (dx * dx + dy * dy > r2) continue;
+      const d = (cx - b.x) * (cx - b.x) + (cy - b.y) * (cy - b.y) + Math.random() * 1600;   // (近い所から。少しばらす)
+      if (d < bd){ bd = d; best = i; }
+    }
+  }
+  if (best < 0){ b.aw[2] = 0.3; return; }
+  const cx = cellCX(best), cy = cellCY(best), dist = Math.hypot(cx - b.x, cy - b.y);
+  awkShotAdd(c, e, b.x, b.y, Math.atan2(cy - b.y, cx - b.x), PTERA_STONE_SPEED, dist + BS * 4, 5, dmg, e.dropPierce, AWK_FX.rock, true,
+    AWK_END.blast, e.dropR, Math.max(1, Math.round(fosFx(e) * e.dropEnd / 100)), AWK_FX.crack);
+  b.face = cx > b.x ? 1 : -1; b.zapAt = now;
+  fosBot.stones++;
+  sfxAt("fossil/flap", b.x, b.y, c.id ? 0.3 : 0.5, 1.7);
 }
 // 進化 1 つかみ取り: cd 秒ごとに、持ち主のまわりの空気に面したブロック (残りの HP がいちばん少ないもの) へ急降下する (b.fos = 3)
 function pteraDive(b, c, e, o, now){
