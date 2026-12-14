@@ -279,7 +279,7 @@ function eqmRenderStore(){
   const cur = eqmEq(), owned = Object.keys(EQUIPS).filter(k => state.owned[k] && !isEquipped(k, cur));
   setHTML(eqmEl.tabs, `<button class="es-tab${eqmTab === "eq" ? " on" : ""}" data-tab="eq" role="tab" aria-selected="${eqmTab === "eq"}">${uiIcon("g_main", "es-ti")}装備<em>${owned.length}</em></button>`
     + (haveGem ? `<button class="es-tab gem${eqmTab === "gem" ? " on" : ""}" data-tab="gem" role="tab" aria-selected="${eqmTab === "gem"}">${uiIcon("gem", "es-ti")}宝石<em>${gemOwnedKeys().reduce((c, k) => c + gemHave(k), 0)}</em></button>` : "")
-    + (haveSword ? `<button class="es-tab sw${eqmTab === "sword" ? " on" : ""}" data-tab="sword" role="tab" aria-selected="${eqmTab === "sword"}">${uiIcon("sword", "es-ti")}剣<em>${swordOwnedKeys().reduce((c, k) => c + swordHave(k), 0)}</em></button>` : ""));
+    + (haveSword ? `<button class="es-tab sw${eqmTab === "sword" ? " on" : ""}" data-tab="sword" role="tab" aria-selected="${eqmTab === "sword"}">${uiIcon("sword", "es-ti")}秘宝<em>${swordOwnedKeys().reduce((c, k) => c + swordHave(k), 0)}</em></button>` : ""));
   if (eqmTab === "sword"){   // 剣 (ui/sword.js。絞り込みは無い)
     setHTML(eqmEl.chips, "");
     setCls(eqmEl.main, "eqm-store sw");

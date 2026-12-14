@@ -55,9 +55,9 @@ const DROP_FRAG = 255;
 /* 宝石 (ジェム) の落とし物: DROP_GEM + 宝石の番号 (data/gem.js の GEM_KEYS の番号)。
    拾うと積み荷ではなく持ち物 (state.gems) に入る (積載量を使わない・耐久切れでも落とさない)。拾えるのは自機とサブ機 */
 const DROP_GEM = 160;
-/* 剣 (激レア鉱石を砕くと出る: game/sword.js) の落とし物: DROP_SWORD + 剣の番号 (data/sword.js の SWORD_KEYS の番号)。
-   宝石と同じく持ち物 (state.swords) に入り、拾えるのは自機だけ。dropIsGem は宝石と剣の両方 (= 持ち物になる落とし物) で真 */
-const DROP_SWORD = 224;
+/* 秘宝 (激レア鉱石を砕くと出る: game/sword.js) の落とし物: DROP_SWORD + 秘宝の番号 (data/sword.js の SWORD_KEYS の番号)。
+   宝石と同じく持ち物 (state.swords) に入り、拾えるのは自機だけ。dropIsGem は宝石と秘宝の両方 (= 持ち物になる落とし物) で真 */
+const DROP_SWORD = 192;   // (秘宝 40 個: 192〜231。宝石は 160〜188)
 const dropIsGem = m => m >= DROP_GEM && m < DROP_FRAG;
 const dropIsSword = m => m >= DROP_SWORD && m < DROP_FRAG;
 const DROP_FRAG_WAIT_MS = 380;   // フラグメントがはじけ出てから、自機へ吸い込まれ始めるまで (はじけるのを見せる)

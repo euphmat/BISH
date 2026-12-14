@@ -1,78 +1,145 @@
 "use strict";
 /* =========================================================
-   data/sword.js - 剣と激レア鉱石の表 (ユーザーの指示: はじまりの星には激レア鉱石が合計 30 種類眠っていて、
-   その鉱石ブロックを砕くと 剣 が手に入る。剣は自機・サブ機・オプションに付けられ、さまざまな効果を持つ)
+   data/sword.js - 秘宝 (激レア武器) と激レア鉱石・レアな雲の表
+   (ユーザーの指示: はじまりの星に激レア鉱石が眠り、砕くと武器が手に入る。
+    → 作り直し: 全部ちがう面白い攻撃・属性攻撃 (氷の槍 …)・いろんな種類の武器に。鉱石ブロックの絵もこだわる。
+      序盤の雲にもレアな雲を足して、合わせて 40 種)
 
-   - 剣は「属性 6 つ × 型 5 つ」= 30 本 (SWORDS。キー = <属性>_<型>)。激レア鉱石も 1 本に 1 種 (名前は SW_ELEMS.ore + SW_MOTIONS.ore)
-       型   = 振り方 (薙ぎ払い・突き・回転斬り・飛ぶ斬撃・連撃) / 属性 = 当てたときの追加の効果 (深く斬る・焼く・凍らせる・雷・装甲を断つ・地を揺らす)
-       どの剣も 型と属性の組み合わせが 1 つだけ = 効果は 30 本とも全部ちがう
-   - 剣は 機体ごとに 1 本 (新しい枠「剣」。装備の受け口とは別)。自機・サブ機 4 機・オプション 2 機に付けられる (state.swordOn = 機体 → 剣のキー)。
-     同じ剣を何本も持っていれば、持っている数だけの機体に付けられる
-   - **手に入れるほど強くなる** (宝石と同じ考え方): 同じ剣を持っている数がそのまま ★ (★1〜SWORD_STAR_MAX)。★ で威力の % が上がる (SW_STAR_K)
+   - 秘宝は 40 個 (SWORD_LIST の順 = 番号 = 鉱石の番号 RARE − 1)。どれも武器の種類も攻撃もちがう (弓・槍・斧・鞭・大鎌・錨・竪琴・大砲 …)。
+     攻撃の働きは game/sword.js の SW_ACT (キーごとに 1 つ)・絵は js/svg/sword.js・描画は js/render/sword.js・画面は js/ui/sword.js
+   - 出る所 (tier): 0 = 空のレアな雲 (はじまりの星の雲のブロック。序盤から) / 1 = 浅い層 / 2 = 深い層 / 3 = 地底 の激レア鉱石。深いほど強い
+   - 秘宝は 機体ごとに 1 つ (枠「秘宝」。装備の受け口とは別)。自機・サブ機 4 機・オプション 2 機に付けられる (state.swordOn = 機体 → 秘宝のキー)。
+     同じ秘宝を何個も持っていれば、持っている数だけの機体に付けられる
+   - **手に入れるほど強くなる** (宝石と同じ考え方): 同じ秘宝を持っている数がそのまま ★ (★1〜SW_STAR_MAX)。★ で威力の % が上がる (SW_STAR_K)
    - 威力 = 付けている船のいちばん強い武器の威力 (game/gem.js の gemRef。無ければ段ごとの下限 SW_TIER_BASE × 自機のレベル) × pct %。整数 1 以上
-   - 激レア鉱石 (RARE): はじまりの星の生まれたときのブロックに、1 種あたり ORE_PER 個ずつ埋まっている (合計 90 個)。
-     段 (属性で決まる) ごとに深さがちがう: 段 1 = 浅い層 / 段 2 = 深い層 / 段 3 = 地底。深い鉱石ほど強い剣
+   - 激レア鉱石・レアな雲 (RARE): はじまりの星の生まれたときのブロックに、1 種あたり ORE_PER 個ずつ (合計 120 個)。
      場所は星の種から決まる (乱数の種つき) のでセーブしない (壊したかは惑星のセーブ = DEAD でわかる)。
-     「削った惑星を全部戻す」と鉱石も戻る = もう一度掘ると同じ剣がもう 1 本 (★ が上がる)
-     ブロックの素材はもとのまま (HP・装甲・地圧もそのまま)。絵だけ鉱石を重ね (render/sword.js)、砕くと剣が飛び散る (game/sword.js)
-   - 働きは game/sword.js、絵は js/svg/sword.js、描画は js/render/sword.js、装備画面の枠は js/ui/sword.js
+     「削った惑星を全部戻す」と鉱石も戻る = もう一度掘ると同じ秘宝がもう 1 つ (★ が上がる)
+     ブロックの素材はもとのまま (HP・装甲・地圧もそのまま)。絵だけ鉱石を重ね (render/sword.js)、砕くと秘宝が飛び散る (game/sword.js)
+   - 内部の名前は前の形 (剣) のまま: sword* / SW_* / state.swords (セーブと画面の部品をそのまま使う)
    ========================================================= */
 
-/* 属性: name = 剣の名前の頭 / ore = 鉱石の名前の頭 / tier = 段 (鉱石の深さと強さ) / pop = 与ダメージの数字の色 (EQUIP_KINDS) / desc = 解説の後ろ
-     鋭 (silver): 威力 × SW_SHARP / 炎 (flame): 当てた所が燃え続ける / 氷 (frost): 当てたブロックを凍らせる (どの武器も 1.5 倍: game/frost.js) /
-     雷 (volt): 当てた所から雷がまわりのブロックへ跳ぶ / 蝕 (rot): 装甲を無視する (地圧は無視できない) / 震 (amber): 少しあとに地面が揺れて爆ぜる */
-const SW_ELEMS = {
-  silver: { name: "白銀", ore: "銀", tier: 1, pop: "saw",    desc: "で深く斬る" },
-  flame:  { name: "紅蓮", ore: "炎", tier: 1, pop: "flame",  desc: "で焼き焦がす" },
-  frost:  { name: "蒼氷", ore: "氷", tier: 2, pop: "ice",    desc: "で凍らせる" },
-  volt:   { name: "紫電", ore: "雷", tier: 2, pop: "prism",  desc: "で雷が跳ぶ" },
-  rot:    { name: "翠蝕", ore: "翠", tier: 3, pop: "poison", desc: "で装甲を断つ" },
-  amber:  { name: "琥珀", ore: "琥", tier: 3, pop: "turret", desc: "で地を揺らす" },
-};
-/* 型: name = 剣の名前の後ろ / ore = 鉱石の名前の後ろ / desc = 解説の頭 / hz = 1 秒に振る回数 / reach = 届く長さ (ブロック) / pct = 威力の % (段 1 のとき)
-     薙ぎ払い (slash): 前の扇 (arc = 半分の開き rad) / 突き (thrust): 前へまっすぐ / 回転斬り (spin): まわり全部 /
-     飛ぶ斬撃 (wave): 三日月の刃が飛び、pierce 回まで突き抜ける / 連撃 (combo): 前を速く何度も */
-const SW_MOTIONS = {
-  slash:  { name: "大太刀", ore: "鋼玉", desc: "薙ぎ払い", hz: 1.2, reach: 2.4, pct: 100, arc: 1.05 },
-  thrust: { name: "細剣",   ore: "針晶", desc: "突き",     hz: 1.7, reach: 3.4, pct: 80 },
-  spin:   { name: "双刃",   ore: "輪石", desc: "回転斬り", hz: 0.8, reach: 2.0, pct: 90 },
-  wave:   { name: "飛燕剣", ore: "翼晶", desc: "飛ぶ斬撃", hz: 0.9, reach: 7,   pct: 85, speed: 340, pierce: 4 },
-  combo:  { name: "小太刀", ore: "牙石", desc: "連撃",     hz: 4,   reach: 1.6, pct: 35 },
-};
-const SW_TIER_K = [0, 0.6, 0.8, 1];          // 段ごとの威力の倍率 (pct に掛ける)
-const SW_TIER_BASE = [0, 12, 40, 90];        // 船に武器が無いときの威力の下限 (自機のレベルの分も上がる)
-const SW_TIER_LAYER = [0, 1, 2, 3];          // 段ごとの鉱石の地層 (LAYERS の番号)
-const SW_TIER_DEPTH = [0, [9, 24], [28, 56], [62, 100]];   // 段ごとの鉱石の深さ (地表からのブロック数)
-const SW_SHARP = 1.3;                        // 白銀 (鋭): 威力の倍率
+/* 秘宝の表。
+     key = キー / tier = 出る所 / name = 名前 / type = 武器の種類 / ore = 鉱石 (雲) の名前 / desc = 小さな解説 (12 字まで・数字は書かない・どれも別の文)
+     hz = 1 秒に攻撃する回数 / reach = 攻撃を始める距離 (ブロック) / pct = 威力の % (段の倍率 SW_TIER_K を掛ける前) / pose = 機体のそばでの構え (render/sword.js)
+     pop = 与ダメージの数字の色 (EQUIP_KINDS) / col = 色 [明るい, 主, 暗い, 光 (r,g,b)] / pierce = 装甲を無視する / around = まわり全部を見る (前だけでなく)
+     そのほかの数字は攻撃ごと (game/sword.js の SW_ACT が読む) */
+const SWORD_LIST = [
+  /* ---------- 空のレアな雲 (tier 0: 序盤の雲の中に眠る) ---------- */
+  { key: "rainbow", tier: 0, name: "虹の弓", type: "弓", ore: "虹雲", desc: "矢が七色に分かれる", hz: 0.9, reach: 7, pct: 70, pose: "aim",
+    pop: "prism", col: ["#ffffff", "#ff8ad8", "#6a3aa8", "255,170,230"], speed: 520, split: 7 },
+  { key: "thunder", tier: 0, name: "雷鼓", type: "太鼓", ore: "雷雲", desc: "雷を呼び落とす", hz: 0.7, reach: 6, pct: 90, pose: "raise", around: true,
+    pop: "turret", col: ["#fffbe0", "#ffd84a", "#5a4a1a", "255,226,110"], n: 3, ms: 380, r: 0.95 },
+  { key: "rain", tier: 0, name: "雨雲の傘", type: "傘", ore: "雨雲", desc: "雨粒を降らせる", hz: 0.35, reach: 6, pct: 26, pose: "raise",
+    pop: "water", col: ["#e8f6ff", "#6fb6f0", "#24486e", "130,190,255"], sec: 2.6, gap: 0.07, w: 2.2 },
+  { key: "whirl", tier: 0, name: "旋風の扇", type: "扇", ore: "旋雲", desc: "竜巻を走らせる", hz: 0.45, reach: 6, pct: 34, pose: "swing",
+    pop: "blade", col: ["#f0fff6", "#7fe0b8", "#1f6a52", "140,240,200"], sec: 2.2, speed: 95, r: 1.05, tick: 6 },
+  { key: "cotton", tier: 0, name: "綿雲の杖", type: "杖", ore: "綿雲", desc: "跳ねる綿玉を撃つ", hz: 0.8, reach: 6, pct: 60, pose: "aim",
+    pop: "coral", col: ["#fff4fa", "#ffb8d8", "#a04878", "255,190,220"], speed: 300, bounce: 6, r: 0.75 },
+  { key: "dawn", tier: 0, name: "茜の手鏡", type: "鏡", ore: "茜雲", desc: "光線で薙ぎ払う", hz: 0.5, reach: 6, pct: 34, pose: "aim",
+    pop: "drill", col: ["#fff6dc", "#ffa04a", "#a8361e", "255,170,90"], sec: 0.5, arc: 1.1, tick: 0.05, pierceN: 3 },
+  { key: "stardust", tier: 0, name: "星屑のワンド", type: "ワンド", ore: "夜光雲", desc: "星屑をまき散らす", hz: 0.6, reach: 6, pct: 46, pose: "raise",
+    pop: "turret", col: ["#fffbe6", "#ffe27a", "#26306e", "255,236,150"], n: 8, r: 0.7 },
+  { key: "hail", tier: 0, name: "雹のスリング", type: "スリング", ore: "雹雲", desc: "雹を連射する", hz: 0.8, reach: 6, pct: 30, pose: "aim",
+    pop: "snow", col: ["#ffffff", "#bfe4ff", "#3e6a96", "200,235,255"], n: 6, gap: 0.06, speed: 560 },
+  { key: "scale", tier: 0, name: "鱗雲の円盤", type: "円盤", ore: "鱗雲", desc: "円盤が周りを回る", hz: 0.33, reach: 3.2, pct: 34, pose: "raise", around: true,
+    pop: "bot", col: ["#ffffff", "#b8d8ff", "#4a5f9a", "190,220,255"], n: 3, sec: 3, orbit: 2.3, spin: 3.6 },
+  { key: "plume", tier: 0, name: "彩雲の羽根", type: "投げ矢", ore: "彩雲", desc: "追いかける羽根", hz: 0.7, reach: 7, pct: 40, pose: "aim", around: true,
+    pop: "coral", col: ["#fffaf0", "#ffc89a", "#7a4ab0", "255,210,170"], n: 4, speed: 300, pierceN: 2 },
+
+  /* ---------- 浅い層の激レア鉱石 (tier 1) ---------- */
+  { key: "icespear", tier: 1, name: "氷の槍", type: "槍", ore: "氷槍石", desc: "槍が貫き凍らせる", hz: 0.8, reach: 7, pct: 95, pose: "thrust",
+    pop: "ice", col: ["#ffffff", "#8fe6ff", "#1f5c96", "140,225,255"], speed: 640, pierceN: 6, freeze: 3 },
+  { key: "fireaxe", tier: 1, name: "炎の斧", type: "斧", ore: "火打石", desc: "炎が燃え広がる", hz: 0.9, reach: 2.4, pct: 120, pose: "swing",
+    pop: "flame", col: ["#fff2c4", "#ff8a3a", "#a8240c", "255,130,60"], arc: 0.8, sec: 2.2, burnHz: 2, burnPct: 30, gen: 3 },
+  { key: "maul", tier: 1, name: "大地の戦槌", type: "戦槌", ore: "地鳴石", desc: "衝撃波が輪に広がる", hz: 0.55, reach: 2.2, pct: 150, pose: "swing",
+    pop: "hammer", col: ["#f4ead8", "#b08a5a", "#4a3218", "220,180,120"], waves: 3, gapMs: 80, wavePct: 55 },
+  { key: "trident", tier: 1, name: "水の三叉槍", type: "三叉槍", ore: "水脈石", desc: "三つ又で突き水が噴く", hz: 1.1, reach: 3.2, pct: 70, pose: "thrust",
+    pop: "water", col: ["#eafcff", "#4fc8e8", "#0f4a6e", "90,200,240"], spread: 0.38, spoutPct: 60 },
+  { key: "whip", tier: 1, name: "茨の鞭", type: "鞭", ore: "茨石", desc: "しなる鞭で打つ", hz: 1.3, reach: 4.6, pct: 50, pose: "swing",
+    pop: "moss", col: ["#f2ffd8", "#7cc84a", "#2a4a12", "150,230,110"], seg: 8, tipK: 2 },
+  { key: "scythe", tier: 1, name: "砂の大鎌", type: "大鎌", ore: "砂鉄石", desc: "大鎌で刈り取る", hz: 0.6, reach: 2.7, pct: 105, pose: "spin", around: true,
+    pop: "sand", col: ["#fff8dc", "#e8c66a", "#6a4a10", "240,200,110"], arc: 2.6, r0: 1.1 },
+  { key: "gauntlet", tier: 1, name: "雷の手甲", type: "手甲", ore: "雷銅鉱", desc: "拳の連打で雷撃", hz: 5, reach: 1.6, pct: 34, pose: "thrust",
+    pop: "copper", col: ["#fff4e2", "#ffa65a", "#5a2208", "255,190,110"], every: 6, boltR: 1.7, boltPct: 160 },
+  { key: "dart", tier: 1, name: "毒の吹き矢", type: "吹き矢", ore: "毒針石", desc: "刺さった針が蝕む", hz: 1.4, reach: 7, pct: 26, pose: "aim", pierce: true,
+    pop: "poison", col: ["#f6ffd2", "#b4e83a", "#3a4a0a", "190,240,80"], speed: 700, sec: 3.6, tickHz: 3 },
+  { key: "pendulum", tier: 1, name: "琥珀の振り子", type: "振り子", ore: "琥珀石", desc: "振り子の刃が往復", hz: 6, reach: 2.6, pct: 30, pose: "pendulum",
+    pop: "bell", col: ["#fff2cc", "#ffb43a", "#7a3e08", "255,190,80"], swing: 1.15, r: 0.85 },
+  { key: "shuriken", tier: 1, name: "風の手裏剣", type: "手裏剣", ore: "風切石", desc: "跳ね返る手裏剣", hz: 0.9, reach: 6, pct: 38, pose: "aim",
+    pop: "saw", col: ["#f4fff8", "#a8e0c8", "#2a5a48", "180,240,215"], n: 3, spread: 0.32, speed: 460, bounce: 4 },
+
+  /* ---------- 深い層の激レア鉱石 (tier 2) ---------- */
+  { key: "magmablade", tier: 2, name: "溶岩の大剣", type: "大剣", ore: "溶岩石", desc: "溶岩の溜まりを残す", hz: 0.6, reach: 3, pct: 140, pose: "swing",
+    pop: "magma", col: ["#fff0c0", "#ff6a1a", "#3a0c04", "255,110,40"], arc: 1.15, pools: 2, sec: 3, poolPct: 35, r: 1.1 },
+  { key: "thunderstaff", tier: 2, name: "雷霆の杖", type: "杖", ore: "雷霆晶", desc: "雷が連鎖して跳ぶ", hz: 0.8, reach: 6, pct: 90, pose: "aim", around: true,
+    pop: "prism", col: ["#fbf0ff", "#c08aff", "#3a1478", "200,150,255"], hops: 6, hop: 2.6, fall: 0.85 },
+  { key: "anchor", tier: 2, name: "重力の錨", type: "錨", ore: "重力石", desc: "重力の渦で砕く", hz: 0.32, reach: 6, pct: 40, pose: "throw",
+    pop: "hammer", col: ["#efe6ff", "#8a6ad8", "#1c0f3a", "160,120,255"], speed: 380, sec: 3, r0: 1, r1: 2.3, tick: 4 },
+  { key: "crossbow", tier: 2, name: "玻璃の弩", type: "弩", ore: "玻璃石", desc: "矢の跡に結晶が生える", hz: 0.7, reach: 8, pct: 80, pose: "aim",
+    pop: "prism", col: ["#ffffff", "#d8c8ff", "#5a4a9a", "220,210,255"], speed: 760, pierceN: 3, spikes: 8, spikeMs: 420, spikePct: 70 },
+  { key: "kusari", tier: 2, name: "鎖鎌", type: "鎖鎌", ore: "鎖鉄鉱", desc: "鎌を投げて引き戻す", hz: 0.65, reach: 6, pct: 70, pose: "throw",
+    pop: "saw", col: ["#f4f6f8", "#c8d0da", "#2a2f38", "210,220,235"], speed: 520, spinSec: 0.45, r: 0.8 },
+  { key: "harp", tier: 2, name: "響きの竪琴", type: "竪琴", ore: "響石", desc: "音の波が奥まで響く", hz: 0.6, reach: 5, pct: 60, pose: "aim",
+    pop: "bell", col: ["#f0fffc", "#7fe8d8", "#1a5a52", "130,240,220"], waves: 6, gapMs: 60, half: 0.45 },
+  { key: "shield", tier: 2, name: "鏡の大盾", type: "大盾", ore: "鏡銀鉱", desc: "盾で前を押し潰す", hz: 0.7, reach: 2.2, pct: 110, pose: "thrust",
+    pop: "pile", col: ["#ffffff", "#d0e4f4", "#3a5068", "220,240,255"], rows: 3, gapMs: 70, w: 3.2 },
+  { key: "flask", tier: 2, name: "酸のフラスコ", type: "フラスコ", ore: "酸晶石", desc: "酸が下へ溶かし進む", hz: 0.4, reach: 6, pct: 50, pose: "throw", pierce: true,
+    pop: "poison", col: ["#f2ffe0", "#9cf03a", "#22500a", "170,255,90"], speed: 330, drops: 3, sec: 3.2, tick: 5 },
+  { key: "twinblade", tier: 2, name: "磁鉄の双剣", type: "双剣", ore: "磁鉄鉱", desc: "双剣が渦を巻く", hz: 0.55, reach: 5, pct: 46, pose: "throw",
+    pop: "saw", col: ["#ffffff", "#ff7a8a", "#3a6ad8", "255,140,170"], dist: 3.6, orbit: 1.25, sec: 1.1, speed: 420 },
+  { key: "hourglass", tier: 2, name: "時の砂時計", type: "砂時計", ore: "時砂石", desc: "刻んだ傷が遅れて爆ぜる", hz: 0.5, reach: 4, pct: 30, pose: "raise", around: true,
+    pop: "turret", col: ["#fff8e0", "#f0c870", "#5a3a10", "250,215,130"], n: 6, ms: 1200, k: 4 },
+
+  /* ---------- 地底の激レア鉱石 (tier 3) ---------- */
+  { key: "skyspear", tier: 3, name: "天槍", type: "槍", ore: "天降石", desc: "天から槍が降る", hz: 0.45, reach: 7, pct: 110, pose: "raise", around: true,
+    pop: "drill", col: ["#ffffff", "#ffe8a0", "#8a5a10", "255,240,180"], n: 5, high: 10, speed: 900, pierceN: 4 },
+  { key: "voidscythe", tier: 3, name: "黒曜の大鎌", type: "大鎌", ore: "虚曜石", desc: "裂け目が呑み込む", hz: 0.45, reach: 3, pct: 120, pose: "swing",
+    pop: "prism", col: ["#f0e0ff", "#9a4af0", "#14061f", "160,80,255"], arc: 1, len: 3.4, sec: 2.6, tick: 5, riftPct: 30 },
+  { key: "sunstaff", tier: 3, name: "太陽の錫杖", type: "錫杖", ore: "陽光石", desc: "小さな太陽を灯す", hz: 0.3, reach: 4, pct: 42, pose: "raise",
+    pop: "flame", col: ["#fffbe0", "#ffb020", "#a83a0a", "255,200,80"], sec: 3.2, r: 1.5, dist: 2.2, tick: 4 },
+  { key: "meteor", tier: 3, name: "流星錘", type: "流星錘", ore: "隕鉄", desc: "隕石を落とす", hz: 0.4, reach: 7, pct: 260, pose: "raise",
+    pop: "blast", col: ["#fff0d8", "#ff7a3a", "#4a1a10", "255,140,80"], high: 13, speed: 760, r: 2.1 },
+  { key: "horn", tier: 3, name: "氷竜の角笛", type: "角笛", ore: "氷竜晶", desc: "吹雪で凍てつかせる", hz: 0.6, reach: 4.6, pct: 60, pose: "aim",
+    pop: "ice", col: ["#ffffff", "#9ad8ff", "#1a3a6e", "160,215,255"], half: 0.42, puffs: 3, gapMs: 90, freeze: 2.5, maxFreeze: 14 },
+  { key: "cannon", tier: 3, name: "光の大砲", type: "大砲", ore: "光核石", desc: "溜めて極太の光線", hz: 0.33, reach: 8, pct: 190, pose: "aim",
+    pop: "drill", col: ["#ffffff", "#fff0a0", "#a07a10", "255,245,170"], charge: 700, len: 10, w: 1.7 },
+  { key: "narwhal", tier: 3, name: "螺旋の角槍", type: "角槍", ore: "螺旋石", desc: "螺旋を描いて穿つ", hz: 0.7, reach: 7, pct: 85, pose: "thrust",
+    pop: "coral", col: ["#f4fffe", "#8ae8e0", "#1a5a6a", "150,240,230"], speed: 300, amp: 1, freq: 16, pierceN: 10, range: 10 },
+  { key: "darkorb", tier: 3, name: "闇の宝珠", type: "宝珠", ore: "闇晶", desc: "玉が分裂し続ける", hz: 0.45, reach: 7, pct: 95, pose: "aim",
+    pop: "prism", col: ["#efe0ff", "#7a3ad8", "#12061e", "140,70,230"], speed: 280, gens: 3, fork: 0.9, r: 0.9 },
+  { key: "knives", tier: 3, name: "千刃の投げナイフ", type: "投げナイフ", ore: "千刃石", desc: "刃を扇に投げ放つ", hz: 0.75, reach: 6, pct: 50, pose: "aim",
+    pop: "saw", col: ["#ffffff", "#d8e0ea", "#3a4250", "225,235,250"], n: 9, spread: 1.4, speed: 620, pierceN: 2 },
+  { key: "phantom", tier: 3, name: "虹晶の剣", type: "剣", ore: "幻虹石", desc: "幻の剣が舞い飛ぶ", hz: 0.4, reach: 7, pct: 95, pose: "swing", around: true,
+    pop: "prism", col: ["#ffffff", "#c8f0ff", "#6a3ab0", "200,230,255"], n: 6, wait: 0.35, speed: 640, pierceN: 3 },
+];
+
+const SW_TIER_K = [0.55, 0.65, 0.85, 1.05];  // 段ごとの威力の倍率 (pct に掛ける)
+const SW_TIER_BASE = [6, 12, 40, 90];        // 船に武器が無いときの威力の下限 (自機のレベルの分も上がる)
+const SW_TIER_LAYER = [0, 1, 2, 3];          // 段ごとの地層 (LAYERS の番号。0 = 空の雲)
+const SW_TIER_DEPTH = [null, [9, 24], [28, 56], [62, 100]];   // 段ごとの鉱石の深さ (地表からのブロック数)
+const SW_TIER_NAME = ["空の雲", "浅い層", "深い層", "地底"];
 const SW_STAR_MAX = 5;
 const SW_STAR_K = [1, 1.15, 1.3, 1.42, 1.52];   // ★1〜★5 の威力の倍率
-// 属性の効果の数字 (炎: 燃える秒・1 秒に焼く回数・威力 % / 雷: 跳ぶ数・届く長さ (ブロック)・威力 % / 氷: 凍る秒 / 震: 遅れ (ms)・半径 (ブロック)・威力 %)
-const SW_BURN = { sec: 2.4, hz: 2, pct: 30, r: 0.6 };
-const SW_VOLT = { n: 3, hop: 2.4, pct: 50 };
-const SW_FREEZE = 3;
-const SW_QUAKE = { ms: 350, r: 1.2, pct: 60 };
 
-/* 剣の表 (属性の順 × 型の順。i = 番号 = 鉱石の番号 RARE − 1) */
+/* 表を整える (番号・威力・数字の色) */
 const SWORDS = {};
-for (const el of SW_EL_KEYS) for (const mo of SW_MO_KEYS){
-  const E = SW_ELEMS[el], M = SW_MOTIONS[mo], key = el + "_" + mo;
-  SWORDS[key] = {
-    key, el, mo, tier: E.tier,
-    name: E.name + "の" + M.name, ore: E.ore + M.ore,
-    desc: M.desc + E.desc,                       // 小さな解説 (12 字まで・数字は書かない・どれも別の文)
-    hz: M.hz, reach: M.reach * BS, arc: M.arc || 0, speed: M.speed || 0, pierce: M.pierce || 0,
-    pct: Math.round(M.pct * SW_TIER_K[E.tier] * (el === "silver" ? SW_SHARP : 1)),
-    popO: { kind: E.pop, pierce: el === "rot" },  // 与ダメージの数字の色 (と、蝕は装甲を無視する: game/drill.js の cutCircle)
-  };
-}
-const SWORD_KEYS = Object.keys(SWORDS);
-SWORD_KEYS.forEach((k, i) => { SWORDS[k].i = i; });
+SWORD_LIST.forEach((s, i) => {
+  s.i = i;
+  s.reach *= BS;
+  s.pct = Math.round(s.pct * SW_TIER_K[s.tier]);
+  s.pierce = !!s.pierce;
+  s.popO = { kind: s.pop, pierce: s.pierce };   // 与ダメージの数字の色 (と、装甲を無視するか: game/drill.js の cutCircle と同じ形)
+  SWORDS[s.key] = s;
+});
+const SWORD_KEYS = SWORD_LIST.map(s => s.key);
 const SWORD_N = SWORD_KEYS.length;
 
 /* 画面に出す数字 (ユーザーの方針: 名前と、いちばん大事な数字だけ) */
 const swordPct = s => Math.round(s.pct * SW_STAR_K[swordStar(s.key) - 1]);
 const swordInfo = s => `威力 ${swordPct(s)}%・${s.hz}/秒`;
-const SW_TIER_NAME = ["", "浅い層", "深い層", "地底"];
+// おすすめで付ける順 (段の下限の威力 × % × 速さ。ui/equip-auto.js)
+const swordPow = s => SW_TIER_BASE[s.tier] * swordPct(s) * s.hz;
 
 /* ---------- 持っている数と付けている機体 (セーブ: state.swords / state.swordOn) ---------- */
 // 機体の名前 (装備画面の eqmWho と同じ: "main" = 自機 / "0"〜"3" = サブ機 / "o0"〜"o1" = オプション)。並びは SHIPS の番号と同じ
@@ -87,7 +154,7 @@ function swordUsed(k){ let n = 0; for (const w of SWORD_WHO) if (state.swordOn[w
 const swordFree = k => swordHave(k) - swordUsed(k);
 // k を付けている機体 (except 以外。無ければ "")
 const swordWhere = (k, except) => SWORD_WHO.find(w => w !== except && state.swordOn[w] === k) || "";
-/* 機体 who に剣 k を付ける (宇宙基地の外でもできる = 付け替えと同じ)。余りが無ければ、ほかの機体から外して移す。できたら true */
+/* 機体 who に秘宝 k を付ける (宇宙基地の外でもできる = 付け替えと同じ)。余りが無ければ、ほかの機体から外して移す。できたら true */
 function swordPut(k, who){
   if (!SWORDS[k] || !SWORD_WHO.includes(who) || swordHave(k) <= 0 || state.swordOn[who] === k) return false;
   if (swordFree(k) <= 0){ const o = swordWhere(k, who); if (!o) return false; state.swordOn[o] = ""; }
@@ -102,7 +169,7 @@ function swordTake(who){
   return true;
 }
 
-/* 作り置き: 船の番号 → 付けている剣の番号 (−1 = 無し)。付け替え・読み込みのときだけ作り直す (毎フレームは読むだけ) */
+/* 作り置き: 船の番号 → 付けている秘宝の番号 (−1 = 無し)。付け替え・読み込みのときだけ作り直す (毎フレームは読むだけ) */
 const SWORD_ON = new Int8Array(SHIP_ID_MAX).fill(-1);
 let swordAnyOn = false;
 function swordApply(){
@@ -110,7 +177,7 @@ function swordApply(){
   swordAnyOn = false;
   SWORD_WHO.forEach((w, id) => { const k = swordOf(w); if (k){ SWORD_ON[id] = SWORDS[k].i; swordAnyOn = true; } });
 }
-/* 読み込んだセーブを整える: 持っていない剣・持っている数より多く付けている剣を外す */
+/* 読み込んだセーブを整える: 無い秘宝 (前の形の剣のキーも)・持っている数より多く付けている秘宝を外す */
 function swordLoad(){
   if (!isPlainObj(state.swords)) state.swords = {};
   if (!isPlainObj(state.swordOn)) state.swordOn = {};
@@ -126,9 +193,9 @@ function swordLoad(){
   swordApply();
 }
 
-/* ---------- 激レア鉱石 (はじまりの星の生まれたときのブロックに埋める) ----------
-   RARE[セル] = 剣の番号 + 1 (0 = 鉱石ではない)。ORE_CELLS = 置いたセルの一覧 (描画と点検が速くなめる) */
-const ORE_PER = 3;           // 1 種あたりの数 (30 種 × 3 = 90 個)
+/* ---------- 激レア鉱石とレアな雲 (はじまりの星の生まれたときのブロックに埋める) ----------
+   RARE[セル] = 秘宝の番号 + 1 (0 = 鉱石ではない)。ORE_CELLS = 置いたセルの一覧 (描画と点検が速くなめる) */
+const ORE_PER = 3;           // 1 種あたりの数 (40 種 × 3 = 120 個)
 const ORE_GAP = 4;           // 鉱石どうしは、このマスより近くに置かない
 const RARE = new Uint8Array(NCELL);
 let ORE_CELLS = new Int32Array(0);
@@ -137,12 +204,37 @@ let ORE_CELLS = new Int32Array(0);
   let seed = (PLANET_SEED * 2654435761 + 0x5eed) >>> 0;
   const rnd = () => { seed = (seed + 0x6d2b79f5) >>> 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const cells = [];
-  const near = (gx, gy) => cells.some(j => Math.abs(j % D - gx) < ORE_GAP && Math.abs(((j / D) | 0) - gy) < ORE_GAP);
+  const near = (gx, gy, gap) => cells.some(j => Math.abs(j % D - gx) < gap && Math.abs(((j / D) | 0) - gy) < gap);
   const ok = (i, tier) => GEN[i] && GEN[i] !== LIQ && BACK[i] && LAYER[i] === SW_TIER_LAYER[tier];
-  for (let tier = 1; tier <= 3; tier++){
+  // 種類の並びを混ぜて、同じ種類が星のぐるり (1/3 周ずつ) に散らばるように置く
+  const kindsOf = tier => {
     const kinds = SWORD_KEYS.filter(k => SWORDS[k].tier === tier);
-    // 種類の並びを混ぜて、同じ種類が星のぐるり (1/3 周ずつ) に散らばるように置く
     for (let q = kinds.length - 1; q > 0; q--){ const r = Math.floor(rnd() * (q + 1)); const t = kinds[q]; kinds[q] = kinds[r]; kinds[r] = t; }
+    return kinds;
+  };
+  // 空のレアな雲: 雲のブロックのうち、狙った方角にいちばん近いもの (雲のかたまりどうしは離す)
+  {
+    const kinds = kindsOf(0), n = kinds.length * ORE_PER, list = [];
+    for (let i = 0; i < NCELL; i++) if (GEN[i] === MAT_ID.cloud) list.push(i);
+    const angOf = i => Math.atan2(((i / D) | 0) - GC + 0.5, i % D - GC + 0.5);
+    const a0 = rnd() * Math.PI * 2;
+    for (let j = 0; j < n && list.length; j++){
+      const want = a0 + (j + 0.5 + (rnd() - 0.5) * 0.6) / n * Math.PI * 2;
+      let put = -1, bd = Infinity;
+      for (const i of list){
+        let da = angOf(i) - want;
+        da -= Math.round(da / (Math.PI * 2)) * Math.PI * 2;
+        const d = Math.abs(da) + rnd() * 0.02;
+        if (d < bd && !near(i % D, (i / D) | 0, 7)){ bd = d; put = i; }
+      }
+      if (put < 0) continue;
+      RARE[put] = SWORDS[kinds[j % kinds.length]].i + 1;
+      cells.push(put);
+    }
+  }
+  // 地中の激レア鉱石
+  for (let tier = 1; tier <= 3; tier++){
+    const kinds = kindsOf(tier);
     const n = kinds.length * ORE_PER, [d0, d1] = SW_TIER_DEPTH[tier], a0 = rnd() * Math.PI * 2;
     for (let j = 0; j < n; j++){
       const k = kinds[j % kinds.length];
@@ -152,7 +244,7 @@ let ORE_CELLS = new Int32Array(0);
         const r = ANG_H[angIdx(a)] - d, gx = Math.floor(GC + Math.cos(a) * r), gy = Math.floor(GC + Math.sin(a) * r);
         if (gx < 1 || gy < 1 || gx >= D - 1 || gy >= D - 1) continue;
         const i = gy * D + gx;
-        if (ok(i, tier) && !near(gx, gy)) put = i;
+        if (ok(i, tier) && !near(gx, gy, ORE_GAP)) put = i;
       }
       if (put < 0) continue;
       RARE[put] = SWORDS[k].i + 1;
@@ -161,5 +253,5 @@ let ORE_CELLS = new Int32Array(0);
   }
   ORE_CELLS = Int32Array.from(cells);
 })();
-// セル i がいま激レア鉱石か (生まれたときのブロックが残っている: 水が流れ込んだ・ゴーレムが運んだブロックは鉱石ではない)。剣の番号 (無ければ −1)
+// セル i がいま激レア鉱石 (レアな雲) か (生まれたときのブロックが残っている: 水が流れ込んだ・ゴーレムが運んだブロックは鉱石ではない)。秘宝の番号 (無ければ −1)
 const oreAt = i => RARE[i] && DEAD[i] === 0 && ORIG[i] === GEN[i] ? RARE[i] - 1 : -1;

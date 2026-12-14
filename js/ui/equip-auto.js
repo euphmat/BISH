@@ -56,10 +56,10 @@ function eaPlanBest(){
     const a = socket[o] || (socket[o] = []);
     if (gemFits(k, o) && a.length < gemSlots(o) && !a.includes(k)){ a.push(k); break; }
   }
-  // 剣 (ui/sword.js): 強い順に、自機 → サブ機 → オプション へ 1 本ずつ (同じ剣は持っている数まで)
+  // 秘宝 (ui/sword.js): 強い順に、自機 → サブ機 → オプション へ 1 本ずつ (同じ剣は持っている数まで)
   const sword = {}, blades = [];
   for (const k of swordOwnedKeys()) for (let n = swordHave(k); n > 0; n--) blades.push(k);
-  const swPow = k => { const s = SWORDS[k]; return SW_TIER_BASE[s.tier] * swordPct(s) * s.hz; };
+  const swPow = k => swordPow(SWORDS[k]);
   blades.sort((a, b) => swPow(b) - swPow(a));
   for (const who of eqmFleetList()){ const k = blades.shift(); if (k) sword[who] = k; }
   return { eq, socket, sword };

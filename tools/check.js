@@ -259,7 +259,7 @@ function boot(){
     NEWS, NEWS_TAGS, setNews, setSettings, restorePlanets, get newsOpen(){ return newsOpen; }, get settingsOpen(){ return settingsOpen; },
     upFx, upgradeFx, spawnUpgradeFx, panelShown, panelEl, panelReadyMap, readyBadge, tileCls, itemLv, itemCostAt, panelGo, PANEL_GROUPS, PANEL_ITEMS, PANEL_BRIEF, SHEET_MQ, setSheet, updateHUD, SUB_SKILLS, SKILL_KEYS, PRIO_N, PRIO_VAL, PRIO_RETRY, MAT_LEFT, subSkillBuy, canBuySkill, subSkillCount, subPrioSet, subPrioSync, subPrioReady, subTakes, subCanReach, MAT_LEFT_L, MAT_HP_L, setSkillModal, renderSkillModal, get skillOpen(){ return skillOpen; },
     volt, voltArcs, prism, mirrors, moss, mossFly, updateMoss, mossClear, mirrorsClear, SHIP_POW, hammer, hammerR, hammerHead, MOSS_MAX,
-    SWORDS, SWORD_KEYS, SWORD_N, SWORD_WHO, SW_TIER_LAYER, SW_EL_KEYS, SW_MO_KEYS, ORE_PER, ORE_CELLS, RARE, oreAt, sword, swordHave, swordStar, swordOf, swordPut, swordTake, swordFree, swordLoad, swordApply, swordOwnedKeys, swordGot, swordClear, DROP_SWORD, DROP_GEM, GEM_N_: () => GEM_N, SW_FOCUS, swordStep, swordDmg, SWORD_ON, get swordAnyOn(){ return swordAnyOn; },
+    SWORDS, SWORD_LIST, SWORD_KEYS, SWORD_N, SWORD_WHO, SW_TIER_LAYER, SW_TIER_NAME, SW_ACT, swShots, swZones, swLater, ORE_PER, ORE_CELLS, RARE, oreAt, sword, swordHave, swordStar, swordOf, swordPut, swordTake, swordFree, swordLoad, swordApply, swordOwnedKeys, swordGot, swordClear, DROP_SWORD, DROP_GEM, GEM_N_: () => GEM_N, SW_FOCUS, swordStep, swordDmg, SWORD_ON, get swordAnyOn(){ return swordAnyOn; },
     eaPlanBest, eaPlanClear, eaApply, eaSnap,
     steam, steamMul, steamHits, STEAM_HOLD, STEAM_TIP, get hitMul(){ return hitMul; }, set hitMul(v){ hitMul = v; },
     delve, delveBot, magma, blast, auger, turretTrace, updateDelve, MAGMA_MAX, drawDelve,
@@ -788,24 +788,32 @@ head("5. 抜け (素材・装備・コードで使っている名前)");
     // 手に入れたときの豪華な演出の絵 (キャンバスと、画面のまん中の札の両方で使う)
     for (const n of ["fx/gem_rays", "fx/gem_halo", "fx/gem_twinkle"]) if (!G.SVG_ASSETS[n]) missing.push(`宝石を見つけた演出の絵 ${n} (js/svg/gem-fx.js)`);
   }
-  /* 剣と激レア鉱石 (ユーザーの指示: はじまりの星に激レア鉱石 30 種・砕くと剣) */
+  /* 秘宝と激レア鉱石・レアな雲 (ユーザーの指示: 全部ちがう面白い攻撃・属性攻撃・いろんな種類の武器。鉱石の絵もこだわる・序盤の雲にもレアな雲。合わせて 40 種) */
   {
-    const swMiss = [], swDesc = new Set(), swName = new Set(), oreName = new Set();
+    const swMiss = [], swDesc = new Set(), swName = new Set(), oreName = new Set(), perTier = [0, 0, 0, 0];
+    const POSES = ["aim", "raise", "swing", "thrust", "spin", "pendulum", "throw"];
     for (const k of G.SWORD_KEYS){
       const sw = G.SWORDS[k];
-      if (!G.SVG_ASSETS["sword/" + k]) swMiss.push(`剣の絵 sword/${k} (js/svg/sword.js)`);
+      if (!G.SVG_ASSETS["sword/" + k]) swMiss.push(`秘宝の絵 sword/${k} (js/svg/sword.js)`);
       if (!G.SVG_ASSETS["ore/" + k]) swMiss.push(`鉱石の絵 ore/${k} (js/svg/sword.js)`);
-      if (!sw.desc || [...sw.desc].length > 12 || /[0-9０-９]/.test(sw.desc)) swMiss.push(`剣「${sw.name}」の解説 (12 字まで・数字は書かない): ${sw.desc}`);
-      if (swDesc.has(sw.desc)) swMiss.push(`剣の解説「${sw.desc}」が 2 つある`); swDesc.add(sw.desc);
-      if (swName.has(sw.name)) swMiss.push(`剣の名前「${sw.name}」が 2 つある`); swName.add(sw.name);
+      if (typeof G.SW_ACT[k] !== "function") swMiss.push(`秘宝「${sw.name}」の攻撃 SW_ACT.${k} (game/sword.js)`);
+      if (!POSES.includes(sw.pose)) swMiss.push(`秘宝「${sw.name}」の構え ${sw.pose}`);
+      if (!Array.isArray(sw.col) || sw.col.length !== 4 || !/^\d+,\d+,\d+$/.test(sw.col[3])) swMiss.push(`秘宝「${sw.name}」の色`);
+      if (!sw.desc || [...sw.desc].length > 12 || /[0-9０-９]/.test(sw.desc)) swMiss.push(`秘宝「${sw.name}」の解説 (12 字まで・数字は書かない): ${sw.desc}`);
+      if (swDesc.has(sw.desc)) swMiss.push(`秘宝の解説「${sw.desc}」が 2 つある`); swDesc.add(sw.desc);
+      if (swName.has(sw.name)) swMiss.push(`秘宝の名前「${sw.name}」が 2 つある`); swName.add(sw.name);
       if (oreName.has(sw.ore)) swMiss.push(`鉱石の名前「${sw.ore}」が 2 つある`); oreName.add(sw.ore);
-      if (!(sw.hz > 0) || !(sw.reach > 0) || !(sw.pct > 0) || ![1, 2, 3].includes(sw.tier)) swMiss.push(`剣「${sw.name}」の数字`);
-      if (!G.EQUIP_KINDS[sw.popO.kind]) swMiss.push(`剣「${sw.name}」の数字の色 ${sw.popO.kind} (EQUIP_KINDS)`);
+      if (!(sw.hz > 0) || !(sw.reach > 0) || !(sw.pct > 0) || ![0, 1, 2, 3].includes(sw.tier) || !sw.type) swMiss.push(`秘宝「${sw.name}」の数字`);
+      if (!G.EQUIP_KINDS[sw.popO.kind]) swMiss.push(`秘宝「${sw.name}」の数字の色 ${sw.popO.kind} (EQUIP_KINDS)`);
+      perTier[sw.tier]++;
+      const kb = (() => { const a = G.SVG_ASSETS["sword/" + k]; return a ? (typeof a.body === "function" ? a.body({}) : a.body).length / 1024 : 0; })();
+      const ko = (() => { const a = G.SVG_ASSETS["ore/" + k]; return a ? (typeof a.body === "function" ? a.body({}) : a.body).length / 1024 : 0; })();
+      if (kb > 12 || ko > 12) swMiss.push(`秘宝「${sw.name}」の絵が 12KB を超える`);
     }
-    if (G.SWORD_N !== 30) swMiss.push(`剣は 30 種 (いまは ${G.SWORD_N})`);
-    if (!G.SVG_ASSETS["ui/sword"]) swMiss.push("剣の札の絵 ui/sword");
-    if (G.DROP_SWORD < G.DROP_GEM + G.GEM_N_() || G.DROP_SWORD + G.SWORD_N > G.DROP_FRAG) swMiss.push(`落とし物の番号: 剣 ${G.DROP_SWORD}〜 が宝石・フラグメントと重なる`);
-    check(!swMiss.length, swMiss.length ? `剣: ${swMiss.slice(0, 4).join(" / ")}` : `剣 ${G.SWORD_N} 本 (属性 ${G.SW_EL_KEYS.length} × 型 ${G.SW_MO_KEYS.length}): 剣と鉱石の絵・名前・解説 (12 字・どれも別)・数字・落とし物の番号がそろっている`);
+    if (G.SWORD_N !== 40 || perTier.some(n => n !== 10)) swMiss.push(`秘宝は 40 種 (空の雲・浅い層・深い層・地底 10 ずつ。いまは ${perTier.join(" / ")})`);
+    if (!G.SVG_ASSETS["ui/sword"]) swMiss.push("秘宝の札の絵 ui/sword");
+    if (G.DROP_SWORD < G.DROP_GEM + G.GEM_N_() || G.DROP_SWORD + G.SWORD_N > G.DROP_FRAG) swMiss.push(`落とし物の番号: 秘宝 ${G.DROP_SWORD}〜 が宝石・フラグメントと重なる`);
+    check(!swMiss.length, swMiss.length ? `秘宝: ${swMiss.slice(0, 4).join(" / ")}` : `秘宝 ${G.SWORD_N} 種 (空のレアな雲 10・激レア鉱石 30): 武器と鉱石の絵・攻撃・構え・名前・解説 (12 字・どれも別)・数字・落とし物の番号がそろっている`);
   }
   if (missing.length) missing.forEach(m => ng("無い: " + m));
   else ok(`覚醒の段の絵とバッジのアイコン ${tierN} 枚 (覚醒 ${G.AWAKE_TIERS.join("・")} の 3 段)・攻撃の追加効果の絵 ${G.AWK_FX_ART.length} 種・効果の小さな解説 ${descN} 文がそろっている`),
@@ -3517,9 +3525,10 @@ if (!QUICK){
     audio.media = media0; audio.els = els0;
   }
 
-  /* ----- 剣と激レア鉱石 (ユーザーの指示: はじまりの星に激レア鉱石が 30 種眠っていて、砕くと剣が出る。
-       剣は自機・サブ機・オプションに付けられ、どれも効果がちがう。宝石とは別のもの) -----
-     剣はブロックを壊すので、ここまでのセーブから別のゲームを起こして試す */
+  /* ----- 秘宝と激レア鉱石・レアな雲 (ユーザーの指示: はじまりの星に激レア鉱石が眠っていて、砕くと武器が出る。
+       → 作り直し: 全部ちがう面白い攻撃・属性攻撃・いろんな種類の武器。序盤の雲にもレアな雲。合わせて 40 種。
+       秘宝は自機・サブ機・オプションに付けられる。宝石とは別のもの) -----
+     秘宝はブロックを壊すので、ここまでのセーブから別のゲームを起こして試す */
   {
     const snap = Object.assign({}, store), media0 = audio.media, els0 = audio.els;
     const B = boot(), G = B.G;
@@ -3529,22 +3538,23 @@ if (!QUICK){
     const ptr = (type, x, extra) => B.fire(type === "pointerdown" ? "equipOverlay" : "window", type, Object.assign({ pointerId: 9, clientX: x, clientY: 0, preventDefault(){} }, extra));
     G.dropsClear();
 
-    // a. 鉱石の置き場所: 30 種 × ORE_PER 個。どれも段の地層の、生まれたときからあるブロック (水ではない)
+    // a. 置き場所: 40 種 × ORE_PER 個。空のレアな雲は雲のブロック・激レア鉱石は段の地層の、生まれたときからあるブロック (水ではない)
     {
       const cnt = new Array(G.SWORD_N).fill(0), bad = [];
       for (const i of G.ORE_CELLS){
         const si = G.RARE[i] - 1, sw = G.SWORDS[G.SWORD_KEYS[si]];
         if (!sw){ bad.push("番号"); continue; }
         cnt[si]++;
-        if (G.LAYER[i] !== G.SW_TIER_LAYER[sw.tier]) bad.push(`${sw.ore} の地層 ${G.LAYER[i]}`);
+        if (sw.tier ? G.LAYER[i] !== G.SW_TIER_LAYER[sw.tier] : G.GEN[i] !== G.MAT_ID.cloud) bad.push(`${sw.ore} の地層 ${G.LAYER[i]}`);
         if (!G.GEN[i] || G.MATS[G.GEN[i]].liquid) bad.push(`${sw.ore} が水の中`);
         if (G.oreAt(i) !== si) bad.push(`${sw.ore} が見えない`);
       }
       check(G.ORE_CELLS.length === G.SWORD_N * G.ORE_PER && cnt.every(n => n === G.ORE_PER) && !bad.length,
-        `激レア鉱石: ${G.SWORD_N} 種 × ${G.ORE_PER} 個 = ${G.ORE_CELLS.length} 個が、浅い層・深い層・地底に埋まっている` + (bad.length ? ` (${bad.slice(0, 3).join(" / ")})` : ""));
+        `激レア鉱石とレアな雲: ${G.SWORD_N} 種 × ${G.ORE_PER} 個 = ${G.ORE_CELLS.length} 個が、空の雲・浅い層・深い層・地底にある` + (bad.length ? ` (${bad.slice(0, 3).join(" / ")})` : ""));
     }
 
-    // b. 砕くと剣が飛び出し、拾うと持ち物 (state.swords) に入る (積み荷ではない・満杯でも拾える)。はじめての剣は自機に付く・2 本目で ★2
+    // b. 砕くと秘宝が飛び出し、拾うと持ち物 (state.swords) に入る (積み荷ではない・満杯でも拾える)。はじめての秘宝は自機に付く・2 つ目で ★2
+    //    (空のレアな雲と、地中の激レア鉱石の両方で)
     {
       S.swords = {}; S.swordOn = {}; G.swordLoad();
       S.cargo = { stone: G.cargoCap() }; G.cargoRecount();
@@ -3557,9 +3567,15 @@ if (!QUICK){
       let got = 0;
       for (let f = 0; f < 60 * 8 && !got && d >= 0; f++){ p.x = G.drops.x[d]; p.y = G.drops.y[d] + 20; B.step(1); got = G.swordHave(k); }
       check(gone && got === 1 && G.cargo.n === G.cargoCap() && G.swordOf("main") === k,
-        "鉱石を砕くと剣が飛び出し、拾うと持ち物に入る (積み荷が満杯でも拾える)。はじめての剣は自機に付く");
+        "レアな雲を砕くと秘宝が飛び出し、拾うと持ち物に入る (積み荷が満杯でも拾える)。はじめての秘宝は自機に付く");
       G.swordGot(si, 1, p.x, p.y, B.now());
-      check(G.swordStar(k) === 2 && G.SWORDS[k].pct > 0, "同じ剣を 2 本持つと ★2 (威力が上がる)");
+      check(G.swordStar(k) === 2 && G.SWORDS[k].pct > 0, "同じ秘宝を 2 つ持つと ★2 (威力が上がる)");
+      // 地中の激レア鉱石も
+      const i2 = G.ORE_CELLS.find(j => G.SWORDS[G.SWORD_KEYS[G.RARE[j] - 1]].tier === 3), si2 = G.RARE[i2] - 1;
+      G.dropsClear(); G.damageBlock(i2, 1e9, B.now());
+      let d2 = -1;
+      for (let q = 0; q < G.DROP_MAX && d2 < 0; q++) if (G.drops.st[q] && G.drops.m[q] === G.DROP_SWORD + si2) d2 = q;
+      check(G.oreAt(i2) < 0 && d2 >= 0, "地底の激レア鉱石を砕いても秘宝が飛び出す");
       S.cargo = {}; G.cargoRecount(); G.dropsClear();
     }
 
@@ -3569,13 +3585,13 @@ if (!QUICK){
       S.swords = { [k]: 1, [k2]: 1 }; S.swordOn = {}; G.swordLoad();
       const a1 = G.swordPut(k, "main"), a2 = G.swordPut(k, "0"), a3 = G.swordPut(k2, "o1");
       check(a1 && a2 && a3 && !G.swordOf("main") && G.swordOf("0") === k && G.swordOf("o1") === k2 && G.SWORD_ON[0] === -1 && G.SWORD_ON[1] === G.SWORDS[k].i,
-        "剣はサブ機・オプションにも付く (1 本は 1 つの機体だけ: 余りが無ければ前の機体から移る)");
-      S.swords = { [k]: 1, bogus: 3 }; S.swordOn = { main: k, "0": k, o1: "bogus", zz: k }; G.swordLoad();
-      check(!S.swords.bogus && G.swordOf("main") === k && !G.swordOf("0") && !G.swordOf("o1") && !("zz" in S.swordOn),
-        "読み込んだセーブを整える (無い剣・持っている数より多く付けた剣・無い機体は外す)");
+        "秘宝はサブ機・オプションにも付く (1 つは 1 つの機体だけ: 余りが無ければ前の機体から移る)");
+      S.swords = { [k]: 1, bogus: 3, flame_slash: 2 }; S.swordOn = { main: k, "0": k, o1: "bogus", o0: "flame_slash", zz: k }; G.swordLoad();
+      check(!S.swords.bogus && !S.swords.flame_slash && !G.swordOf("o0") && G.swordOf("main") === k && !G.swordOf("0") && !G.swordOf("o1") && !("zz" in S.swordOn),
+        "読み込んだセーブを整える (無い秘宝・前の形の剣・持っている数より多く付けた秘宝・無い機体は外す)");
     }
 
-    // d. 振る: 30 本とも、地中で振ると当たり、属性の効果 (燃える・凍る・雷が跳ぶ・地が揺れる)・飛ぶ斬撃が出る。宇宙基地では振らない
+    // d. 攻撃: 40 個とも、地中で使うと当たる。燃え広がる・凍る・雷が跳ぶ・分かれる・飛ぶもの・残るもの・あとで当たるもの が出る。宇宙基地では攻撃しない
     {
       for (const q of G.SLOT_KEYS) G.unequipSlot(q);   // ほかの武器が道を開けないように
       S.swords = {}; for (const k of G.SWORD_KEYS) S.swords[k] = 1;
@@ -3588,33 +3604,38 @@ if (!QUICK){
         if (cells.some(j => Math.hypot(j % G.D - gx, ((j / G.D) | 0) - gy) < 14)) continue;
         cells.push(i);
       }
-      const t0 = performance.now(), f0 = G.sword.fired.slice(), st0 = Object.assign({}, G.sword);
+      const t0 = performance.now(), f0 = G.sword.fired.slice(), a0 = G.sword.acts.slice(), st0 = Object.assign({}, G.sword);
+      let over = "";
       G.SWORD_KEYS.forEach((k, n) => {
-        G.swordPut(k, "main");
+        G.swordPut(k, "main"); G.swordClear();
+        let most = 0;
         const ci = cells[n % cells.length];
         for (let f = 0; f < 60 * 3; f++){
           if (f % 20 === 0){ p.x = G.g2w(ci % G.D) + G.BS / 2; p.y = G.g2w((ci / G.D) | 0) + G.BS / 2; S.hp = G.shipMaxHp(); }
           B.step(1);
+          most = Math.max(most, G.swShots.n + G.swZones.n + G.swLater.n);
+          if (G.swShots.n < 0 || G.swShots.n > 128 || G.swZones.n < 0 || G.swZones.n > 48 || G.swLater.n < 0 || G.swLater.n > 96) over = `${G.SWORDS[k].name} のリングの数`;
+          if (f % 30 === 0){ try { G.draw(B.now()); } catch (e){ over = `${G.SWORDS[k].name} を描けない: ${e.message}`; } }
         }
       });
       const ms = performance.now() - t0;
-      const miss = G.SWORD_KEYS.filter(k => G.sword.fired[G.SWORDS[k].i] === f0[G.SWORDS[k].i]).map(k => G.SWORDS[k].name);
-      const fx = ["burns", "freezes", "chains", "quakes", "shots"].filter(q => !(G.sword[q] > st0[q]));
-      check(cells.length >= 10 && !miss.length && !fx.length,
-        miss.length || fx.length ? `剣が当たらない: ${miss.slice(0, 4).join("・")} ${fx.join("・")}` : `剣 ${G.SWORD_N} 本とも地中で振ると当たる・燃える / 凍る / 雷が跳ぶ / 地が揺れる / 飛ぶ斬撃が出る (${(ms / (G.SWORD_N * 180)).toFixed(2)}ms/フレーム)`);
+      const miss = G.SWORD_KEYS.filter(k => G.sword.fired[G.SWORDS[k].i] === f0[G.SWORDS[k].i] || G.sword.acts[G.SWORDS[k].i] === a0[G.SWORDS[k].i]).map(k => G.SWORDS[k].name);
+      const fx = ["burns", "freezes", "chains", "shots", "splits", "zones", "laters"].filter(q => !(G.sword[q] > st0[q]));
+      check(cells.length >= 10 && !miss.length && !fx.length && !over,
+        miss.length || fx.length || over ? `秘宝が当たらない: ${miss.slice(0, 4).join("・")} ${fx.join("・")} ${over}` : `秘宝 ${G.SWORD_N} 個とも地中で使うと当たる・燃え広がる / 凍る / 雷が跳ぶ / 分かれる / 飛ぶもの・残るもの・あとで当たるもの が出る・描ける (${(ms / (G.SWORD_N * 180)).toFixed(2)}ms/フレーム)`);
       // 宇宙基地 (入港中) では振らない = 大水晶を削らない
       G.swordPut(G.SWORD_KEYS[0], "main");
       p.x = G.BASE_X; p.y = G.BASE_Y; B.step(30);
       const sw0 = G.sword.swings, hp0 = S.crystalHp;
       B.step(60 * 3);
-      check(G.base.docked && G.sword.swings === sw0 && (S.crystalHp === hp0 || (isNaN(S.crystalHp) && isNaN(hp0))), "宇宙基地に入港している間は剣を振らない (大水晶を削らない)");
+      check(G.base.docked && G.sword.swings === sw0 && (S.crystalHp === hp0 || (isNaN(S.crystalHp) && isNaN(hp0))), "宇宙基地に入港している間は秘宝で攻撃しない (大水晶を削らない)");
       // 描く (NaN・例外が出ない)
       let drawOk = true;
       try { G.draw(B.now()); } catch (e){ drawOk = false; }
-      check(drawOk, "鉱石と剣を描ける");
+      check(drawOk, "鉱石と秘宝を描ける");
     }
 
-    // e. 装備画面の剣 (ui/sword.js): 持っていない間は出ない。「剣」の札を押すと 剣の詳細と倉庫の剣のタブ。押すと見ている機体へ付く・外す
+    // e. 装備画面の秘宝 (ui/sword.js): 持っていない間は出ない。「秘宝」の札を押すと 秘宝の詳細と倉庫の秘宝のタブ。押すと見ている機体へ付く・外す
     {
       S.swords = {}; S.swordOn = {}; G.swordLoad();
       G.setEquipModal(true, "main", "nose");
@@ -3632,20 +3653,20 @@ if (!QUICK){
       B.fire("eqmInsp", "click", { target: fakeEl("[data-act]", { act: "swoff" }) });
       const off2 = !G.swordOf("main");
       G.setEquipModal(false);
-      check(off && on && foc && put && off2, "装備画面の剣: 持っていない間は出ない。「剣」の札で剣のタブになり、押すと付く・外す");
+      check(off && on && foc && put && off2, "装備画面の秘宝: 持っていない間は出ない。「秘宝」の札で秘宝のタブになり、押すと付く・外す");
       // おすすめ / 全部外す
       const plan = G.eaPlanBest();
       G.eaApply(plan);
       const best = !!G.swordOf("main");
       G.eaApply(G.eaPlanClear());
-      check(best && !G.swordOf("main"), "おすすめで剣も付き、全部外すで剣も外れる");
-      // 素材の画面の「剣」のタブ
+      check(best && !G.swordOf("main"), "おすすめで秘宝も付き、全部外すで秘宝も外れる");
+      // 素材の画面の「秘宝」のタブ
       G.setMatsModal(true);
       B.fire("mtmTabs", "click", { target: fakeEl("[data-mtab]", { mtab: "sword" }) });
       const body = B.els.mtmBody._html || "";
       G.setMatsModal(false);
-      check(G.matsTab === "sword" && body.includes("#s_sword_" + k) && body.includes("？？？") && body.includes("#s_ore_"),
-        "素材の画面の「剣」のタブ: 手に入れた剣は絵と名前、まだの剣は鉱石の影と？？？");
+      check(G.matsTab === "sword" && body.includes("#s_sword_" + k) && body.includes("？？？") && body.includes("#s_ore_") && body.includes("空のレアな雲") && body.includes("地底の激レア鉱石"),
+        "素材の画面の「秘宝」のタブ: 出る所ごとに並び、手に入れた秘宝は絵と名前、まだの秘宝は鉱石 (雲) の絵と？？？");
     }
     S.swords = {}; S.swordOn = {}; G.swordLoad(); G.swordClear(); G.dropsClear();
 
