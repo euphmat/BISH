@@ -33,10 +33,10 @@ const eaBlank = () => { const o = {}; for (const s of SLOT_KEYS) o[s] = ""; retu
 function eaSnap(){
   const socket = {};
   for (const o in state.socket) if (Array.isArray(state.socket[o])) socket[o] = state.socket[o].slice();
-  return { eq: shipEquipMaps().map(m => Object.assign(eaBlank(), m)), socket };
+  return { eq: shipEquipMaps().map(m => Object.assign(eaBlank(), m)), socket, sword: Object.assign({}, state.swordOn) };
 }
 // 全部外したときの様子
-const eaPlanClear = () => ({ eq: shipEquipMaps().map(eaBlank), socket: {} });
+const eaPlanClear = () => ({ eq: shipEquipMaps().map(eaBlank), socket: {}, sword: {} });
 // おすすめの様子 (付けはしない。機体の並びは shipEquipMaps と同じ = 自機・サブ機・オプション)
 function eaPlanBest(){
   const maps = shipEquipMaps(), eq = maps.map(eaBlank), pool = {};
@@ -56,7 +56,13 @@ function eaPlanBest(){
     const a = socket[o] || (socket[o] = []);
     if (gemFits(k, o) && a.length < gemSlots(o) && !a.includes(k)){ a.push(k); break; }
   }
-  return { eq, socket };
+  // 剣 (ui/sword.js): 強い順に、自機 → サブ機 → オプション へ 1 本ずつ (同じ剣は持っている数まで)
+  const sword = {}, blades = [];
+  for (const k of swordOwnedKeys()) for (let n = swordHave(k); n > 0; n--) blades.push(k);
+  const swPow = k => { const s = SWORDS[k]; return SW_TIER_BASE[s.tier] * swordPct(s) * s.hz; };
+  blades.sort((a, b) => swPow(b) - swPow(a));
+  for (const who of eqmFleetList()){ const k = blades.shift(); if (k) sword[who] = k; }
+  return { eq, socket, sword };
 }
 // 様子を付ける (宝石は全部外してから挿し直し、作り置きの表を 1 回だけ作り直す)
 function eaApply(plan){
@@ -64,6 +70,8 @@ function eaApply(plan){
   for (const o in state.socket) state.socket[o] = ["", "", ""];
   for (const o in plan.socket){ const a = gemSocket(o); plan.socket[o].forEach((k, n) => { if (n < GEM_SOCKETS) a[n] = k; }); }
   gemApply();
+  state.swordOn = Object.assign({}, plan.sword || {});
+  swordApply();
 }
 // 様子がいまと同じか (宝石はソケットの並びによらず、挿してある組で見る)
 function eaSame(plan){
@@ -72,6 +80,8 @@ function eaSame(plan){
   const key = a => (a || []).filter(Boolean).sort().join(",");
   for (const o in state.socket) if (key(state.socket[o]) !== key(plan.socket[o])) return false;
   for (const o in plan.socket) if (key(state.socket[o]) !== key(plan.socket[o])) return false;
+  const sw = plan.sword || {};
+  for (const w of SWORD_WHO) if ((swordOf(w) || "") !== (sw[w] || "")) return false;
   return true;
 }
 // 全部の機体の掘る力の合計

@@ -49,7 +49,7 @@ const gunMake = () => ({ hitT: 0, on: false, flash: 0, aimed: false, rayX: 0, ra
 const gunsMake = () => ({ nose: gunMake(), wing: gunMake() });
 const guns = gunsMake();
 
-function shotsClear(){ shots.live.fill(0); shots.n = 0; awkClear(); gemClear(); magmaClear(); delveBotClear(); }   // 覚醒の飛ぶもの・残るもの・少しあとの爆発と、宝石のリングも (game/awake.js・game/gem.js)
+function shotsClear(){ shots.live.fill(0); shots.n = 0; awkClear(); gemClear(); magmaClear(); delveBotClear(); swordClear(); }   // 覚醒の飛ぶもの・残るもの・少しあとの爆発と、宝石のリングも (game/awake.js・game/gem.js)
 
 // 船 c の銃口 m ([前, 横]) のワールドの位置 (out に書く)
 const gunOut = { x: 0, y: 0 };

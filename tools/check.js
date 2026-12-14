@@ -259,6 +259,8 @@ function boot(){
     NEWS, NEWS_TAGS, setNews, setSettings, restorePlanets, get newsOpen(){ return newsOpen; }, get settingsOpen(){ return settingsOpen; },
     upFx, upgradeFx, spawnUpgradeFx, panelShown, panelEl, panelReadyMap, readyBadge, tileCls, itemLv, itemCostAt, panelGo, PANEL_GROUPS, PANEL_ITEMS, PANEL_BRIEF, SHEET_MQ, setSheet, updateHUD, SUB_SKILLS, SKILL_KEYS, PRIO_N, PRIO_VAL, PRIO_RETRY, MAT_LEFT, subSkillBuy, canBuySkill, subSkillCount, subPrioSet, subPrioSync, subPrioReady, subTakes, subCanReach, MAT_LEFT_L, MAT_HP_L, setSkillModal, renderSkillModal, get skillOpen(){ return skillOpen; },
     volt, voltArcs, prism, mirrors, moss, mossFly, updateMoss, mossClear, mirrorsClear, SHIP_POW, hammer, hammerR, hammerHead, MOSS_MAX,
+    SWORDS, SWORD_KEYS, SWORD_N, SWORD_WHO, SW_TIER_LAYER, SW_EL_KEYS, SW_MO_KEYS, ORE_PER, ORE_CELLS, RARE, oreAt, sword, swordHave, swordStar, swordOf, swordPut, swordTake, swordFree, swordLoad, swordApply, swordOwnedKeys, swordGot, swordClear, DROP_SWORD, DROP_GEM, GEM_N_: () => GEM_N, SW_FOCUS, swordStep, swordDmg, SWORD_ON, get swordAnyOn(){ return swordAnyOn; },
+    eaPlanBest, eaPlanClear, eaApply, eaSnap,
     steam, steamMul, steamHits, STEAM_HOLD, STEAM_TIP, get hitMul(){ return hitMul; }, set hitMul(v){ hitMul = v; },
     delve, delveBot, magma, blast, auger, turretTrace, updateDelve, MAGMA_MAX, drawDelve,
     cannon, cannonLv, cannonDone, cannonCost, cannonBuild, cannonFire, updateCannon, cannonArmed, starTravel, starNext, STAGE, STARS, STAR, NEON, LIQ, STAR_MATS, planetKeyOf, PLANET_NAME, PLANET_KEY,
@@ -277,6 +279,9 @@ function boot(){
   // ms = 画面のリフレッシュの間隔 (省くと 60Hz)
   const step = (n, ms) => { for (let i = 0; i < n; i++){ t += ms || 1000 / 60; audio.now = t / 1000; const q = rafQ; rafQ = []; q.forEach(f => f(t)); } };
   const runTimer = () => { const f = timer.fn; timer.fn = null; if (f) f(); return !!f; };
+  /* 激レア鉱石の剣は、ほかの点検が掘っている間にたまたま拾うことがある (はじめての剣は自機に付く)。
+     セーブに残った剣が次に起こしたゲームで勝手に振らないように、起こすたびに外しておく (剣の点検は自分で持たせる) */
+  context.__G.state.swords = {}; context.__G.state.swordOn = {}; context.__G.swordLoad();
   return { G: context.__G, fire, step, els, calls, now: () => t, runTimer };
 }
 
@@ -782,6 +787,25 @@ head("5. 抜け (素材・装備・コードで使っている名前)");
     for (const n of ["ui/gem", "ui/socket", "ui/socket_lock", "gem/bit", "gem/edge", "gem/weight"]) if (!G.SVG_ASSETS[n]) missing.push(`宝石の絵 ${n} (js/svg/gems.js)`);
     // 手に入れたときの豪華な演出の絵 (キャンバスと、画面のまん中の札の両方で使う)
     for (const n of ["fx/gem_rays", "fx/gem_halo", "fx/gem_twinkle"]) if (!G.SVG_ASSETS[n]) missing.push(`宝石を見つけた演出の絵 ${n} (js/svg/gem-fx.js)`);
+  }
+  /* 剣と激レア鉱石 (ユーザーの指示: はじまりの星に激レア鉱石 30 種・砕くと剣) */
+  {
+    const swMiss = [], swDesc = new Set(), swName = new Set(), oreName = new Set();
+    for (const k of G.SWORD_KEYS){
+      const sw = G.SWORDS[k];
+      if (!G.SVG_ASSETS["sword/" + k]) swMiss.push(`剣の絵 sword/${k} (js/svg/sword.js)`);
+      if (!G.SVG_ASSETS["ore/" + k]) swMiss.push(`鉱石の絵 ore/${k} (js/svg/sword.js)`);
+      if (!sw.desc || [...sw.desc].length > 12 || /[0-9０-９]/.test(sw.desc)) swMiss.push(`剣「${sw.name}」の解説 (12 字まで・数字は書かない): ${sw.desc}`);
+      if (swDesc.has(sw.desc)) swMiss.push(`剣の解説「${sw.desc}」が 2 つある`); swDesc.add(sw.desc);
+      if (swName.has(sw.name)) swMiss.push(`剣の名前「${sw.name}」が 2 つある`); swName.add(sw.name);
+      if (oreName.has(sw.ore)) swMiss.push(`鉱石の名前「${sw.ore}」が 2 つある`); oreName.add(sw.ore);
+      if (!(sw.hz > 0) || !(sw.reach > 0) || !(sw.pct > 0) || ![1, 2, 3].includes(sw.tier)) swMiss.push(`剣「${sw.name}」の数字`);
+      if (!G.EQUIP_KINDS[sw.popO.kind]) swMiss.push(`剣「${sw.name}」の数字の色 ${sw.popO.kind} (EQUIP_KINDS)`);
+    }
+    if (G.SWORD_N !== 30) swMiss.push(`剣は 30 種 (いまは ${G.SWORD_N})`);
+    if (!G.SVG_ASSETS["ui/sword"]) swMiss.push("剣の札の絵 ui/sword");
+    if (G.DROP_SWORD < G.DROP_GEM + G.GEM_N_() || G.DROP_SWORD + G.SWORD_N > G.DROP_FRAG) swMiss.push(`落とし物の番号: 剣 ${G.DROP_SWORD}〜 が宝石・フラグメントと重なる`);
+    check(!swMiss.length, swMiss.length ? `剣: ${swMiss.slice(0, 4).join(" / ")}` : `剣 ${G.SWORD_N} 本 (属性 ${G.SW_EL_KEYS.length} × 型 ${G.SW_MO_KEYS.length}): 剣と鉱石の絵・名前・解説 (12 字・どれも別)・数字・落とし物の番号がそろっている`);
   }
   if (missing.length) missing.forEach(m => ng("無い: " + m));
   else ok(`覚醒の段の絵とバッジのアイコン ${tierN} 枚 (覚醒 ${G.AWAKE_TIERS.join("・")} の 3 段)・攻撃の追加効果の絵 ${G.AWK_FX_ART.length} 種・効果の小さな解説 ${descN} 文がそろっている`),
@@ -3461,6 +3485,8 @@ if (!QUICK){
       // 素材の画面: 持っていない間は宝石のタブを出さない
       S.gems = {}; S.socket = {}; G.gemLoad();
       G.setMatsModal(true);
+      S.swords = {}; S.swordOn = {}; G.swordLoad();   // (掘っている間に激レア鉱石の剣を拾っていることがある: 剣のタブも出さない)
+      G.renderMatsModal();
       const tabOff = B.els.mtmTabs.hidden;
       S.gems = { coral: 2, soil: 1 }; G.gemLoad();
       G.renderMatsModal();
@@ -3488,6 +3514,143 @@ if (!QUICK){
 
     for (const q in store) delete store[q];
     Object.assign(store, snap);   // (このあとの点検は、ここまでのセーブのまま)
+    audio.media = media0; audio.els = els0;
+  }
+
+  /* ----- 剣と激レア鉱石 (ユーザーの指示: はじまりの星に激レア鉱石が 30 種眠っていて、砕くと剣が出る。
+       剣は自機・サブ機・オプションに付けられ、どれも効果がちがう。宝石とは別のもの) -----
+     剣はブロックを壊すので、ここまでのセーブから別のゲームを起こして試す */
+  {
+    const snap = Object.assign({}, store), media0 = audio.media, els0 = audio.els;
+    const B = boot(), G = B.G;
+    softPlanet(G);
+    B.fire("startBtn", "click", {}); B.step(2);
+    const p = G.player, S = G.state;
+    const ptr = (type, x, extra) => B.fire(type === "pointerdown" ? "equipOverlay" : "window", type, Object.assign({ pointerId: 9, clientX: x, clientY: 0, preventDefault(){} }, extra));
+    G.dropsClear();
+
+    // a. 鉱石の置き場所: 30 種 × ORE_PER 個。どれも段の地層の、生まれたときからあるブロック (水ではない)
+    {
+      const cnt = new Array(G.SWORD_N).fill(0), bad = [];
+      for (const i of G.ORE_CELLS){
+        const si = G.RARE[i] - 1, sw = G.SWORDS[G.SWORD_KEYS[si]];
+        if (!sw){ bad.push("番号"); continue; }
+        cnt[si]++;
+        if (G.LAYER[i] !== G.SW_TIER_LAYER[sw.tier]) bad.push(`${sw.ore} の地層 ${G.LAYER[i]}`);
+        if (!G.GEN[i] || G.MATS[G.GEN[i]].liquid) bad.push(`${sw.ore} が水の中`);
+        if (G.oreAt(i) !== si) bad.push(`${sw.ore} が見えない`);
+      }
+      check(G.ORE_CELLS.length === G.SWORD_N * G.ORE_PER && cnt.every(n => n === G.ORE_PER) && !bad.length,
+        `激レア鉱石: ${G.SWORD_N} 種 × ${G.ORE_PER} 個 = ${G.ORE_CELLS.length} 個が、浅い層・深い層・地底に埋まっている` + (bad.length ? ` (${bad.slice(0, 3).join(" / ")})` : ""));
+    }
+
+    // b. 砕くと剣が飛び出し、拾うと持ち物 (state.swords) に入る (積み荷ではない・満杯でも拾える)。はじめての剣は自機に付く・2 本目で ★2
+    {
+      S.swords = {}; S.swordOn = {}; G.swordLoad();
+      S.cargo = { stone: G.cargoCap() }; G.cargoRecount();
+      const i = G.ORE_CELLS[0], si = G.RARE[i] - 1, k = G.SWORD_KEYS[si];
+      const ores0 = G.sword.ores;
+      G.damageBlock(i, 1e9, B.now());
+      let d = -1;
+      for (let q = 0; q < G.DROP_MAX && d < 0; q++) if (G.drops.st[q] && G.drops.m[q] === G.DROP_SWORD + si) d = q;
+      const gone = G.oreAt(i) < 0 && G.sword.ores === ores0 + 1 && d >= 0;
+      let got = 0;
+      for (let f = 0; f < 60 * 8 && !got && d >= 0; f++){ p.x = G.drops.x[d]; p.y = G.drops.y[d] + 20; B.step(1); got = G.swordHave(k); }
+      check(gone && got === 1 && G.cargo.n === G.cargoCap() && G.swordOf("main") === k,
+        "鉱石を砕くと剣が飛び出し、拾うと持ち物に入る (積み荷が満杯でも拾える)。はじめての剣は自機に付く");
+      G.swordGot(si, 1, p.x, p.y, B.now());
+      check(G.swordStar(k) === 2 && G.SWORDS[k].pct > 0, "同じ剣を 2 本持つと ★2 (威力が上がる)");
+      S.cargo = {}; G.cargoRecount(); G.dropsClear();
+    }
+
+    // c. 付ける: 自機・サブ機・オプション (1 本は 1 つの機体だけ。余りが無ければ移す)・セーブを整える
+    {
+      const k = G.SWORD_KEYS[0], k2 = G.SWORD_KEYS[1];
+      S.swords = { [k]: 1, [k2]: 1 }; S.swordOn = {}; G.swordLoad();
+      const a1 = G.swordPut(k, "main"), a2 = G.swordPut(k, "0"), a3 = G.swordPut(k2, "o1");
+      check(a1 && a2 && a3 && !G.swordOf("main") && G.swordOf("0") === k && G.swordOf("o1") === k2 && G.SWORD_ON[0] === -1 && G.SWORD_ON[1] === G.SWORDS[k].i,
+        "剣はサブ機・オプションにも付く (1 本は 1 つの機体だけ: 余りが無ければ前の機体から移る)");
+      S.swords = { [k]: 1, bogus: 3 }; S.swordOn = { main: k, "0": k, o1: "bogus", zz: k }; G.swordLoad();
+      check(!S.swords.bogus && G.swordOf("main") === k && !G.swordOf("0") && !G.swordOf("o1") && !("zz" in S.swordOn),
+        "読み込んだセーブを整える (無い剣・持っている数より多く付けた剣・無い機体は外す)");
+    }
+
+    // d. 振る: 30 本とも、地中で振ると当たり、属性の効果 (燃える・凍る・雷が跳ぶ・地が揺れる)・飛ぶ斬撃が出る。宇宙基地では振らない
+    {
+      for (const q of G.SLOT_KEYS) G.unequipSlot(q);   // ほかの武器が道を開けないように
+      S.swords = {}; for (const k of G.SWORD_KEYS) S.swords[k] = 1;
+      S.swordOn = {}; G.swordLoad();
+      const cells = [];
+      for (let i = G.D + 1; i < G.NCELL - G.D - 1 && cells.length < G.SWORD_N; i += 3){
+        if (!G.cellAlive(i) || !G.cellAlive(i - 1) || !G.cellAlive(i + 1) || !G.cellAlive(i - G.D) || !G.cellAlive(i + G.D)) continue;
+        const gx = i % G.D, gy = (i / G.D) | 0;
+        if (Math.hypot(gx - G.GC + 0.5, gy - G.GC + 0.5) > G.SEA - 4) continue;
+        if (cells.some(j => Math.hypot(j % G.D - gx, ((j / G.D) | 0) - gy) < 14)) continue;
+        cells.push(i);
+      }
+      const t0 = performance.now(), f0 = G.sword.fired.slice(), st0 = Object.assign({}, G.sword);
+      G.SWORD_KEYS.forEach((k, n) => {
+        G.swordPut(k, "main");
+        const ci = cells[n % cells.length];
+        for (let f = 0; f < 60 * 3; f++){
+          if (f % 20 === 0){ p.x = G.g2w(ci % G.D) + G.BS / 2; p.y = G.g2w((ci / G.D) | 0) + G.BS / 2; S.hp = G.shipMaxHp(); }
+          B.step(1);
+        }
+      });
+      const ms = performance.now() - t0;
+      const miss = G.SWORD_KEYS.filter(k => G.sword.fired[G.SWORDS[k].i] === f0[G.SWORDS[k].i]).map(k => G.SWORDS[k].name);
+      const fx = ["burns", "freezes", "chains", "quakes", "shots"].filter(q => !(G.sword[q] > st0[q]));
+      check(cells.length >= 10 && !miss.length && !fx.length,
+        miss.length || fx.length ? `剣が当たらない: ${miss.slice(0, 4).join("・")} ${fx.join("・")}` : `剣 ${G.SWORD_N} 本とも地中で振ると当たる・燃える / 凍る / 雷が跳ぶ / 地が揺れる / 飛ぶ斬撃が出る (${(ms / (G.SWORD_N * 180)).toFixed(2)}ms/フレーム)`);
+      // 宇宙基地 (入港中) では振らない = 大水晶を削らない
+      G.swordPut(G.SWORD_KEYS[0], "main");
+      p.x = G.BASE_X; p.y = G.BASE_Y; B.step(30);
+      const sw0 = G.sword.swings, hp0 = S.crystalHp;
+      B.step(60 * 3);
+      check(G.base.docked && G.sword.swings === sw0 && (S.crystalHp === hp0 || (isNaN(S.crystalHp) && isNaN(hp0))), "宇宙基地に入港している間は剣を振らない (大水晶を削らない)");
+      // 描く (NaN・例外が出ない)
+      let drawOk = true;
+      try { G.draw(B.now()); } catch (e){ drawOk = false; }
+      check(drawOk, "鉱石と剣を描ける");
+    }
+
+    // e. 装備画面の剣 (ui/sword.js): 持っていない間は出ない。「剣」の札を押すと 剣の詳細と倉庫の剣のタブ。押すと見ている機体へ付く・外す
+    {
+      S.swords = {}; S.swordOn = {}; G.swordLoad();
+      G.setEquipModal(true, "main", "nose");
+      const off = B.els.eqmSword.hidden && !(B.els.eqmTabs._h || "").includes('data-tab="sword"');
+      const k = G.SWORD_KEYS[7], k2 = G.SWORD_KEYS[20];
+      S.swords = { [k]: 1, [k2]: 2 }; G.swordLoad();
+      G.renderEquipModal();
+      const on = !B.els.eqmSword.hidden && (B.els.eqmTabs._h || "").includes('data-tab="sword"');
+      B.fire("eqmSword", "click", {});
+      const inv = B.els.eqmInv._html || "";
+      const foc = G.eqmFocus === G.SW_FOCUS && G.eqmTab === "sword" && inv.includes(`data-sword="${k}"`) && inv.includes(`data-sword="${k2}"`);
+      ptr("pointerdown", 10, { target: fakeEl(".swi", { sword: k2 }) });
+      ptr("pointerup", 10, {});
+      const put = G.swordOf("main") === k2 && (B.els.eiHead._h || "").includes(G.SWORDS[k2].name);
+      B.fire("eqmInsp", "click", { target: fakeEl("[data-act]", { act: "swoff" }) });
+      const off2 = !G.swordOf("main");
+      G.setEquipModal(false);
+      check(off && on && foc && put && off2, "装備画面の剣: 持っていない間は出ない。「剣」の札で剣のタブになり、押すと付く・外す");
+      // おすすめ / 全部外す
+      const plan = G.eaPlanBest();
+      G.eaApply(plan);
+      const best = !!G.swordOf("main");
+      G.eaApply(G.eaPlanClear());
+      check(best && !G.swordOf("main"), "おすすめで剣も付き、全部外すで剣も外れる");
+      // 素材の画面の「剣」のタブ
+      G.setMatsModal(true);
+      B.fire("mtmTabs", "click", { target: fakeEl("[data-mtab]", { mtab: "sword" }) });
+      const body = B.els.mtmBody._html || "";
+      G.setMatsModal(false);
+      check(G.matsTab === "sword" && body.includes("#s_sword_" + k) && body.includes("？？？") && body.includes("#s_ore_"),
+        "素材の画面の「剣」のタブ: 手に入れた剣は絵と名前、まだの剣は鉱石の影と？？？");
+    }
+    S.swords = {}; S.swordOn = {}; G.swordLoad(); G.swordClear(); G.dropsClear();
+
+    for (const q in store) delete store[q];
+    Object.assign(store, snap);
     audio.media = media0; audio.els = els0;
   }
 

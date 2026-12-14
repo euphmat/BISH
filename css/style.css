@@ -445,6 +445,32 @@ body.rescuing #riskEdge { opacity:1; background:radial-gradient(ellipse at cente
 .eqm-hull.valid { border-color:var(--cyan); border-style:dashed; animation:gsFit .8s ease-in-out infinite alternate; }
 .eqm-hull.over { border-style:solid; border-color:#fff; background:rgba(125,249,255,.2); transform:scale(1.06); animation:none; }
 .eh-svg { width:16px; height:16px; display:block; }
+/* 剣の札 (ui/sword.js): 機体の枠の右下。剣を持っている間だけ */
+.eqm-sword { position:absolute; right:10px; bottom:10px; z-index:2; display:flex; align-items:center; gap:5px; height:28px; padding:0 10px 0 6px; cursor:pointer; touch-action:none;
+  font-size:11px; color:var(--dim); border-radius:14px; border:1px solid rgba(255,214,10,.3); background:rgba(3,8,13,.85); transition:border-color .12s, color .12s, box-shadow .12s; }
+.eqm-sword[hidden] { display:none; }
+.eqm-sword:hover { color:#fff; border-color:rgba(255,214,10,.6); }
+.eqm-sword b { letter-spacing:.08em; }
+.eqm-sword em { font-style:normal; font-size:10px; color:#ffd60a; }
+.eqm-sword em.none { color:var(--dim); }
+.eqm-sword.has { color:#fff; }
+.eqm-sword.focus { color:#fff; border-color:#fff; box-shadow:0 0 12px rgba(255,214,10,.35); }
+.esw-svg { width:18px; height:18px; display:block; }
+.ei-art.sw { box-shadow:inset 0 0 18px color-mix(in srgb, var(--sc) 45%, transparent); }
+.sw-star { color:#ffd60a !important; }
+/* 倉庫の「剣」のタイル */
+.swi { position:relative; display:grid; grid-template-rows:auto auto auto; justify-items:center; gap:1px; padding:6px 4px 5px; min-width:0; cursor:pointer; touch-action:none;
+  border-radius:10px; border:1px solid color-mix(in srgb, var(--sc) 40%, transparent); background:linear-gradient(180deg, color-mix(in srgb, var(--sc) 16%, rgba(6,12,20,.9)), rgba(4,8,14,.92)); color:#fff; font:inherit; }
+.swi:hover { border-color:var(--sc); }
+.swi.on { border-color:#fff; box-shadow:0 0 10px color-mix(in srgb, var(--sc) 60%, transparent); }
+.swi.away { opacity:.7; }
+.swi.t3 { border-width:1.5px; }
+.swi-art { width:40px; height:40px; }
+.swi-svg { width:100%; height:100%; display:block; filter:drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
+.swi b { font-size:10.5px; font-weight:800; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.swi em { font-style:normal; font-size:9.5px; color:#ffd60a; }
+.swi-n { position:absolute; top:3px; right:5px; font-style:normal; font-size:10px; font-weight:800; color:#e6d8ff; }
+.eqm-store.sw .es-chips { display:none; }
 
 /* 詳細: 選んでいる受け口の装備 (か空き・機体) */
 .eqm-insp { min-width:0; display:flex; flex-direction:column; gap:8px; padding:10px; border-radius:12px; border:1px solid rgba(125,249,255,.18);

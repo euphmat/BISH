@@ -121,13 +121,14 @@ function updateDrill(dt, now){
 }
 
 function breakBlock(i, now){
-  const m = ORIG[i];
+  const m = ORIG[i], ore = RARE[i] ? oreAt(i) : -1;   // 激レア鉱石 (壊す前に見る: data/sword.js)
   if (!destroyCell(i)) return;
   const mat = MATS[m], gx = i % D, gy = (i / D) | 0;
   const cx = g2w(gx) + BS / 2, cy = g2w(gy) + BS / 2;
   // 素材はその場に飛び散る。自機が近づくと拾って積み荷へ (満杯・拾わない素材は残る。game/drops.js)。経験値も積み荷と一緒に、宇宙基地で入る
   spawnDrop(cx, cy, m, now);
   gemRoll(m, cx, cy, now);   // 宝石 (ジェム): その素材を決まった数だけ掘ると 1 つ出る (game/gem.js)
+  if (ore >= 0) oreBroke(ore, cx, cy, now);   // 激レア鉱石: 剣が飛び散る (game/sword.js)
   dropsWake(gx, gy);   // このブロックに乗っていた素材は、また落ちる
   if (!state.found[mat.key]){
     state.found[mat.key] = true;

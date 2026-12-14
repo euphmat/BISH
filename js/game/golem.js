@@ -225,7 +225,7 @@ function gscanStep(dt){
   }
 }
 
-/* セル i をふくむかたまりが浮いているか確かめる: GOLEM_FLOAT_MAX 個以内で閉じていて、生まれたときから浮いているもの・凍ったブロックをふくまない。
+/* セル i をふくむかたまりが浮いているか確かめる: GOLEM_FLOAT_MAX 個以内で閉じていて、生まれたときから浮いているもの・凍ったブロック・激レア鉱石をふくまない。
    浮いていれば数 (セルは gscan.list)、でなければ -1 */
 function golemComp(i){
   const F = gscan;
@@ -235,7 +235,7 @@ function golemComp(i){
   mark[i] = st; list[n++] = i;
   for (let h = 0; h < n; h++){
     const c = list[h];
-    if ((F.nat[c] && ORIG[c] === GEN[c]) || FROZEN[c]) return -1;
+    if ((F.nat[c] && ORIG[c] === GEN[c]) || FROZEN[c] || oreAt(c) >= 0) return -1;   // (激レア鉱石は動かさない: 砕くと剣が出る所。data/sword.js)
     for (let q = 0; q < 8; q++){
       const j = c + GSCAN_NB[q];
       if (mark[j] === st || !gsSolid(j)) continue;

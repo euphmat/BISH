@@ -165,6 +165,15 @@
     html += `<div class="card fx">${svgInline(n, "")}<div class="lbl">宝石の効果 <code>${n}</code></div></div>`;
   html += `</div>`;
 
+  // ---- 剣と激レア鉱石 (はじまりの星に 30 種。鉱石を砕くと剣が出る。属性 6 × 型 5) ----
+  html += `<h2 id="sec-sword">剣と激レア鉱石 <small>${SW_EL_KEYS.length * SW_MO_KEYS.length} 種 ・ 属性 (${SW_EL_KEYS.join(" / ")}) × 型 (${SW_MO_KEYS.join(" / ")})</small></h2><div class="grid">`;
+  for (const el of SW_EL_KEYS) for (const mo of SW_MO_KEYS){
+    const k = el + "_" + mo;
+    html += `<div class="card"><div class="ico">${svgInline("sword/" + k, "")}</div><div class="lbl"><code>sword/${k}</code></div></div>`;
+    html += `<div class="card"><div class="ico">${svgInline("ore/" + k, "")}</div><div class="lbl">鉱石 <code>ore/${k}</code></div></div>`;
+  }
+  html += `<div class="card">${svgInline("ui/sword", "")}<div class="lbl"><code>ui/sword</code></div></div></div>`;
+
   // ---- UI アイコン ----
   const uiNames = Object.keys(SVG_ASSETS).filter(n => n.startsWith("ui/"));
   html += `<h2 id="sec-ui">UI アイコン <small>${uiNames.length} 個</small></h2><div class="grid icons">`;

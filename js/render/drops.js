@@ -26,7 +26,7 @@ function dropDrawOne(i, count){
   const mi = D_.m[i], st = D_.st[i], size = V.size, now = V.now;
   const fr = mi === DROP_FRAG, gm = dropIsGem(mi);
   const A = fr ? dropFragArt || (dropFragArt = svgBake("ui/frag", 5))
-    : dropArt[mi] || (dropArt[mi] = svgBake(gm ? "gem/" + GEM_KEYS[mi - DROP_GEM] : "mat/" + MATS[mi].key, 2.5));
+    : dropArt[mi] || (dropArt[mi] = dropIsSword(mi) ? svgBake("ore/" + SWORD_KEYS[mi - DROP_SWORD], 2.5) : svgBake(gm ? "gem/" + GEM_KEYS[mi - DROP_GEM] : "mat/" + MATS[mi].key, 2.5));   // (剣は鉱石の絵で落ちている)
   if (!A.ready) return;
   // 出た瞬間はふくらむ (0.18秒) / 止まっていると揺れる / 吸い寄せられると少し縮む / 山は少し大きい
   const age = (now - D_.born[i]) / 180, c = D_.cnt[i];

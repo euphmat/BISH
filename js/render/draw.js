@@ -315,6 +315,7 @@ function draw(now){
   if (NEON) drawNeonSky();   // ネオンの星の霧の宙域と月
   drawGrid();
   drawPlanet(now);
+  drawOres(now);      // はじまりの星の激レア鉱石 (render/sword.js)
   if (NEON) drawNeonFog();   // 地表をかすませる霧の帯 (render/blocks.js)
   drawBase(now);      // 宇宙基地 (render/base.js)
   drawOutposts(now);  // 増設基地と輸送便 (render/outpost.js)
@@ -331,6 +332,7 @@ function draw(now){
   drawOpts(now);      // オプション (render/option.js)
   drawEquipWorld(now);
   drawPlayerShip(now);
+  drawSwords(now);    // 機体に付けた剣・振った跡・飛ぶ斬撃 (render/sword.js)
   drawHitFx(now);     // 砕けたブロックの光 (game/hitstop.js)
   drawFx(now);
   drawFossilFx(now);  // 化石の部位を見つけた所に浮かぶ骨 (render/museum.js)

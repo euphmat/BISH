@@ -29,8 +29,8 @@
 
 let equipOpen = false;
 let eqmWho = "main";      // 見ている機体 ("main" = 自機 / "0"〜"3" = サブ機 k / "o0"〜"o1" = オプション q)
-let eqmFocus = "nose";    // 選んでいる受け口 (SLOT_KEYS のどれか / GEM_HULL = 機体)
-let eqmTab = "eq";        // 倉庫のタブ: "eq" = 装備 / "gem" = 宝石
+let eqmFocus = "nose";    // 選んでいる受け口 (SLOT_KEYS のどれか / GEM_HULL = 機体 / SW_FOCUS = 剣: ui/sword.js)
+let eqmTab = "eq";        // 倉庫のタブ: "eq" = 装備 / "gem" = 宝石 / "sword" = 剣
 let eqmChip = "";         // 倉庫の絞り込み ("all" / 種類・部位のキー。"" = 選んでいる受け口に合わせる)
 let eqmHover = "";        // PC: 倉庫で乗せている装備 (機体に映す)
 let eqmDrag = null;       // 引いている物 { kind: "eq" | "gem" | "tap", key, from, id, x0, y0, moving, over, tap }
@@ -56,8 +56,8 @@ function eqmWhoFix(){
   if (eqmOpt() && eqmFocus === GEM_HULL) eqmFocus = "nose";
 }
 // 選んでいる受け口の種類 (宝石の部位と同じ名前。機体は "hull") / 宝石を挿す相手 (装備のキー / GEM_HULL / 空きなら "")
-const eqmFocusType = () => eqmFocus === GEM_HULL ? "hull" : slotType(eqmFocus);
-const eqmOwner = () => eqmFocus === GEM_HULL ? GEM_HULL : eqmEq()[eqmFocus] || "";
+const eqmFocusType = () => eqmFocus === GEM_HULL ? "hull" : eqmFocus === SW_FOCUS ? "all" : slotType(eqmFocus);
+const eqmOwner = () => eqmFocus === GEM_HULL ? GEM_HULL : eqmFocus === SW_FOCUS ? "" : eqmEq()[eqmFocus] || "";
 const EQM_ICON = { nose: "g_main", wing: "g_sub", bot: "g_bot", bomb: "g_bomb", hull: "g_ship" };
 const EQM_TYPE = { nose: "メイン", wing: "サブ", bot: "ボット", bomb: "ボム", hull: "機体" };
 const eqmShort = k => PANEL_SHORT[k] || (EQUIPS[k] ? EQUIPS[k].name : "");
@@ -89,7 +89,7 @@ function setEquipModal(open, who, focus){
   if (open){
     clearInput(); if (window.mobileStickReset) mobileStickReset();
     if (focus) eqmSetFocus(focus, true);
-    else if (!SLOTS[eqmFocus] && eqmFocus !== GEM_HULL) eqmFocus = "nose";
+    else if (!SLOTS[eqmFocus] && eqmFocus !== GEM_HULL && !(eqmFocus === SW_FOCUS && swordOwnedKeys().length)) eqmFocus = "nose";
     eqmWhoFix();
     eqmHover = ""; eqmPreview = null; eqmJust = null; gemUiReset();
     renderEquipModal();
@@ -107,6 +107,13 @@ function eqmShowItem(key, tab){
 }
 // 受け口を選ぶ。絞り込みはその種類に合わせる。quiet = 音を出さない
 function eqmSetFocus(f, quiet){
+  if (f === SW_FOCUS){   // 剣 (ui/sword.js)
+    if (!swordOwnedKeys().length) return;
+    const same = f === eqmFocus;
+    eqmFocus = f; eqmChip = ""; eqmTab = "sword"; gemUiReset();
+    if (!same) sfx("eq/hover", 0.8, dspSemi(9));
+    return;
+  }
   if (f !== GEM_HULL && !SLOTS[f]) return;
   if (f === GEM_HULL && eqmOpt()) return;   // (オプションには機体の宝石が無い)
   const same = f === eqmFocus;
@@ -114,6 +121,7 @@ function eqmSetFocus(f, quiet){
   eqmChip = "";
   if (f === GEM_HULL && gemOwnedKeys().length) eqmTab = "gem";
   else if (f !== GEM_HULL && !eqmEq()[f]) eqmTab = "eq";   // 空きの受け口: 付けられる装備を見せる
+  else if (eqmTab === "sword") eqmTab = "eq";
   gemUiReset();
   if (!quiet && !same) sfx("eq/hover", 0.8, f === GEM_HULL ? dspSemi(-5) : SND_HOVER_RATE[slotType(f)] || 1);
 }
@@ -140,7 +148,7 @@ function eqmDelta(key, slot){
   return digPower(eq) - digPower(cur);
 }
 // 種類 t の受け口のうち、key を付けるならどこか (選んでいる受け口が合えばそこ → 空いている所 → 最初の所)
-const eqmSlotFor = key => { const e = EQUIPS[key]; return e && eqmFocus !== GEM_HULL && slotType(eqmFocus) === e.slot ? eqmFocus : slotFor(key, eqmEq()); };
+const eqmSlotFor = key => { const e = EQUIPS[key]; return e && SLOTS[eqmFocus] && slotType(eqmFocus) === e.slot ? eqmFocus : slotFor(key, eqmEq()); };
 const eqmDiamonds = e => { const a = weaponAwake(e); return a ? `<i class="eq-awk t${awakeTier(e)}">◆${a}</i>` : ""; };
 
 /* ---------- 作る (開いたとき・操作したときだけ) ---------- */
@@ -217,6 +225,7 @@ function eqmRenderStage(){
   const hullOver = d && d.over && d.over.t === "hull";
   setCls(eqmEl.hull, "eqm-hull" + (eqmFocus === GEM_HULL ? " focus" : "") + (dGem && gemFits(dGem.key, GEM_HULL) ? " valid" : "") + (hullOver ? " over" : ""));
   setHTML(eqmEl.hull, `${uiIcon("g_ship", "eh-svg")}<b>機体</b><em>Lv${hullLv()}</em>${eqmPips(GEM_HULL)}`);
+  swordStageRender();   // 剣の札 (ui/sword.js)
   // 掘る力 (付け替えを試している間は差)
   const p = digPower(equip), now = digPower(cur);
   setHTML(eqmEl.stat, p
@@ -229,7 +238,8 @@ function eqmRenderStage(){
 function eqmRenderInsp(){
   const f = eqmFocus, eq = eqmEq(), sub = eqmSub();
   let head = "", body = "", acts = "";
-  if (f === GEM_HULL){
+  if (f === SW_FOCUS) ({ head, body, acts } = swordInspParts());   // 剣 (ui/sword.js)
+  else if (f === GEM_HULL){
     const hp = sub ? subMaxHp() : shipMaxHp(), cap = sub ? subCap() : cargoCap();
     head = `<span class="ei-art hull">${svgUse(sub ? "ship/sub" : "ship/body", "ei-svg")}</span>`
       + `<span class="ei-tt"><small>${uiIcon("g_ship", "ei-ty")}機体</small><b>${sub ? "サブ" + (sub.k + 1) : "自機"}</b><em>船体 Lv${hullLv()}</em></span>`;
@@ -258,17 +268,24 @@ function eqmRenderInsp(){
   setHTML(eqmEl.head, head);
   setHTML(eqmEl.body, body);
   setHTML(eqmEl.acts, acts);
-  setCls(eqmEl.insp, "eqm-insp" + (f === GEM_HULL ? " hull" : eq[f] ? " full" : " none") + (sub ? " sub" : eqmOpt() ? " opt" : ""));
+  setCls(eqmEl.insp, "eqm-insp" + (f === GEM_HULL ? " hull" : f === SW_FOCUS ? (swordOf(eqmWho) ? " full sw" : " none sw") : eq[f] ? " full" : " none") + (sub ? " sub" : eqmOpt() ? " opt" : ""));
   gemRender();   // 宝石のソケット (ui/gem.js)
 }
 
 /* 倉庫: タブ (装備 | 宝石)・絞り込み・タイル */
 function eqmRenderStore(){
-  const haveGem = gemOwnedKeys().length > 0;
-  if (!haveGem) eqmTab = "eq";
+  const haveGem = gemOwnedKeys().length > 0, haveSword = swordOwnedKeys().length > 0;
+  if ((!haveGem && eqmTab === "gem") || (!haveSword && eqmTab === "sword")) eqmTab = "eq";
   const cur = eqmEq(), owned = Object.keys(EQUIPS).filter(k => state.owned[k] && !isEquipped(k, cur));
   setHTML(eqmEl.tabs, `<button class="es-tab${eqmTab === "eq" ? " on" : ""}" data-tab="eq" role="tab" aria-selected="${eqmTab === "eq"}">${uiIcon("g_main", "es-ti")}装備<em>${owned.length}</em></button>`
-    + (haveGem ? `<button class="es-tab gem${eqmTab === "gem" ? " on" : ""}" data-tab="gem" role="tab" aria-selected="${eqmTab === "gem"}">${uiIcon("gem", "es-ti")}宝石<em>${gemOwnedKeys().reduce((c, k) => c + gemHave(k), 0)}</em></button>` : ""));
+    + (haveGem ? `<button class="es-tab gem${eqmTab === "gem" ? " on" : ""}" data-tab="gem" role="tab" aria-selected="${eqmTab === "gem"}">${uiIcon("gem", "es-ti")}宝石<em>${gemOwnedKeys().reduce((c, k) => c + gemHave(k), 0)}</em></button>` : "")
+    + (haveSword ? `<button class="es-tab sw${eqmTab === "sword" ? " on" : ""}" data-tab="sword" role="tab" aria-selected="${eqmTab === "sword"}">${uiIcon("sword", "es-ti")}剣<em>${swordOwnedKeys().reduce((c, k) => c + swordHave(k), 0)}</em></button>` : ""));
+  if (eqmTab === "sword"){   // 剣 (ui/sword.js。絞り込みは無い)
+    setHTML(eqmEl.chips, "");
+    setCls(eqmEl.main, "eqm-store sw");
+    setHTML(eqmEl.inv, swordStoreHTML());
+    return;
+  }
   const ft = eqmFocusType(), types = eqmTab === "gem" ? GEM_PARTS : SLOT_TYPES;
   const chip = eqmChip || (eqmTab === "eq" && ft === "hull" ? "all" : ft);
   setHTML(eqmEl.chips, `<button class="es-chip${chip === "all" ? " on" : ""}" data-chip="all">全部</button>` + types.map(t =>
@@ -277,7 +294,7 @@ function eqmRenderStore(){
   setCls(eqmEl.main, "eqm-store" + (eqmTab === "gem" ? " gem" : "") + (d && d.over && d.over.t === "store" ? " over" : "") + (d && d.from && d.from.t !== "store" ? " can" : ""));
   if (eqmTab === "gem"){ setHTML(eqmEl.inv, gemStoreHTML(chip)); return; }
   // 装備: 選んでいる受け口に付けられるもの → ほかの種類。付けると掘る力が上がる順
-  const fs = eqmFocus !== GEM_HULL ? eqmFocus : "";
+  const fs = SLOTS[eqmFocus] ? eqmFocus : "";
   const list = owned.filter(k => chip === "all" || EQUIPS[k].slot === chip);
   const rank = k => (fs && EQUIPS[k].slot === slotType(fs) ? 0 : 1);
   list.sort((a, b) => rank(a) - rank(b) || eqmDelta(b, eqmSlotFor(b)) - eqmDelta(a, eqmSlotFor(a)));
@@ -341,7 +358,7 @@ function eqmSwitch(who){
   if (who === eqmWho || !eqmEqOf(who)) return;
   eqmWho = who; eqmPreview = null; eqmHover = ""; gemUiReset();
   eqmWhoFix();
-  if (eqmFocus !== GEM_HULL && !eqmEq()[eqmFocus]){ const f = SLOT_KEYS.find(s => eqmEq()[s]); if (f) eqmFocus = f; }
+  if (SLOTS[eqmFocus] && !eqmEq()[eqmFocus]){ const f = SLOT_KEYS.find(s => eqmEq()[s]); if (f) eqmFocus = f; }
   sfx("ui/tab", 1, dspSemi(eqmWho === "main" ? 0 : eqmIsOpt(eqmWho) ? [2, 4][+eqmWho.slice(1)] || 2 : [5, 7, 9, 12][+eqmWho] || 5));
   renderEquipModal();
 }
@@ -396,6 +413,8 @@ const eqmSameOver = (a, b) => a === b || (!!a && !!b && a.t === b.t && a.slot ==
 eqmEl.root.addEventListener("pointerdown", e => {
   if (eqmDrag) return;
   const t = e.target, base = { id: e.pointerId, x0: e.clientX, y0: e.clientY, moving: false, over: null };
+  const swt = t.closest(".swi");
+  if (swt){ eqmDrag = Object.assign(base, { kind: "tap", key: "", from: null, tap: { t: "sword", key: swt.dataset.sword } }); e.preventDefault(); return; }   // 剣 (押すだけ)
   const tile = t.closest(".eqi"), gtile = t.closest(".gmi"), gs = t.closest(".gs"), sock = t.closest(".socket");
   if (tile){
     if (!tile.dataset.key) return;   // まだ作っていない装備 (押すと強化の画面へ: 下の click)
@@ -468,6 +487,7 @@ function eqmTap(t){
     case "gs": gemTapSocket(t.owner, t.n); return;
     case "slot": eqmSetFocus(t.slot); renderEquipModal(); return;
     case "hull": eqmSetFocus(GEM_HULL); renderEquipModal(); return;
+    case "sword": swordUseKey(t.key); return;
   }
 }
 window.addEventListener("pointerup", e => eqmPointerUp(e, false));
@@ -501,7 +521,7 @@ eqmEl.tabs.addEventListener("click", e => {
   const b = e.target.closest("[data-tab]");
   if (!b || b.dataset.tab === eqmTab) return;
   eqmTab = b.dataset.tab; eqmChip = "";
-  sfx("ui/tab", 1, dspSemi(eqmTab === "gem" ? 7 : 0));
+  sfx("ui/tab", 1, dspSemi(eqmTab === "gem" ? 7 : eqmTab === "sword" ? 9 : 0));
   eqmRenderStore();
 });
 eqmEl.chips.addEventListener("click", e => {
@@ -515,7 +535,8 @@ eqmEl.insp.addEventListener("click", e => {
   const b = e.target.closest("[data-act]");
   if (!b) return;
   const act = b.dataset.act;
-  if (act === "off" && eqmFocus !== GEM_HULL) eqmCommit(() => unequipSlot(eqmFocus, eqmEq()), "eq/detach");
+  if (act === "swoff") eqmCommit(() => swordTake(eqmWho), "eq/detach");   // 剣を外す
+  else if (act === "off" && SLOTS[eqmFocus]) eqmCommit(() => unequipSlot(eqmFocus, eqmEq()), "eq/detach");
   else if (act === "up") panelGo(b.dataset.key);
   else if (act === "skill"){ const s = eqmSub(); if (s) setSkillModal(true, s.k); }   // 優先採掘の設定へ
 });

@@ -16,6 +16,7 @@ function restorePlanets(reload){
     if (!drops.st[i] || !drops.cnt[i]) continue;
     const m = drops.m[i], n = drops.cnt[i];
     if (m === DROP_FRAG) state.frag += n;
+    else if (dropIsSword(m)){ const k = SWORD_KEYS[m - DROP_SWORD]; if (k) state.swords[k] = (state.swords[k] || 0) + n; }
     else if (dropIsGem(m)){ const k = GEM_KEYS[m - DROP_GEM]; if (k) state.gems[k] = (state.gems[k] || 0) + n; }
     else if (MATS[m]) put({ [MATS[m].key]: n });
   }

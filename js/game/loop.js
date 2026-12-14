@@ -66,6 +66,7 @@ function frame(now){
       updateCannon(g, now);  // 星核砲 (game/cannon.js)
       updateWater(g);        // 水の流れ (惑星の中心へ)
       updateGem(g, now);     // 宝石 (ジェム) の効果 (機首・両翼・機体の分と、飛んでいるもの: game/gem.js)
+      updateSword(g, now);   // 剣 (自機・サブ機・オプションに付けた剣を振る・飛ぶ斬撃・燃える所: game/sword.js)
       updateGolem(g, now);   // 遺跡のゴーレム (落とし物を集めて基地へ・浮いたブロックを運ぶ: game/golem.js)
       updateDrops(g, now);   // 飛び散った素材 (落ちる・吸い寄せて拾う)
       hitstopCommit(now);     // このフレームの手ごたえをまとめて、止める

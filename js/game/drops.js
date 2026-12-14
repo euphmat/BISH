@@ -55,7 +55,11 @@ const DROP_FRAG = 255;
 /* 宝石 (ジェム) の落とし物: DROP_GEM + 宝石の番号 (data/gem.js の GEM_KEYS の番号)。
    拾うと積み荷ではなく持ち物 (state.gems) に入る (積載量を使わない・耐久切れでも落とさない)。拾えるのは自機とサブ機 */
 const DROP_GEM = 160;
-const dropIsGem = m => m >= DROP_GEM && m < DROP_GEM + 64;
+/* 剣 (激レア鉱石を砕くと出る: game/sword.js) の落とし物: DROP_SWORD + 剣の番号 (data/sword.js の SWORD_KEYS の番号)。
+   宝石と同じく持ち物 (state.swords) に入り、拾えるのは自機だけ。dropIsGem は宝石と剣の両方 (= 持ち物になる落とし物) で真 */
+const DROP_SWORD = 224;
+const dropIsGem = m => m >= DROP_GEM && m < DROP_FRAG;
+const dropIsSword = m => m >= DROP_SWORD && m < DROP_FRAG;
 const DROP_FRAG_WAIT_MS = 380;   // フラグメントがはじけ出てから、自機へ吸い込まれ始めるまで (はじけるのを見せる)
 const DROP_FRAG_PULL = 1.6;      // フラグメントを吸い込む強さ (素材の何倍。基地の端からでもすぐ届く)
 let dropFragAll = false;         // いま基地の中のフラグメントを全部、自機へ吸い込むか (自機が宇宙基地の中にいる。dropColSet が書く)
@@ -113,6 +117,7 @@ const dropSkipped = m => m !== DROP_FRAG && !dropIsGem(m) && !!state.skip[MATS[m
 // 拾う者 c に素材 m を n 個積む。積めた数を返す。フラグメントは積み荷ではなく、そのまま持ち物 (state.frag) へ
 function dropColAdd(c, m, n, x, y, now){
   if (m === DROP_FRAG){ state.frag += n; return n; }
+  if (dropIsSword(m)) return swordGot(m - DROP_SWORD, n, x, y, now);   // 剣は持ち物へ (game/sword.js)
   if (dropIsGem(m)) return gemGot(m - DROP_GEM, n, x, y, now);   // 宝石は持ち物へ (game/gem.js)
   const o = dropCol.own[c], got = o ? subCargoAddN(subs[o - 1], MATS[m], n) : cargoAddN(MATS[m], n);
   if (got > 0 && dropCol.suck[c]) gemSucked();   // 宝石 (花蜜晶) で拾ったボット (game/gem.js)
@@ -240,9 +245,9 @@ function spawnFragDrop(x, y, x0, y0, n, now, k = 1){
   return i;
 }
 
-// 宝石が 1 つ飛び散る (game/gem.js の gemRoll から。上へ高く跳ね上がって目につく)
-function spawnGemDrop(x, y, gi, now){
-  const i = spawnDrop(x, y, DROP_GEM + gi, now), D_ = drops;
+// 宝石が 1 つ飛び散る (game/gem.js の gemRoll から。上へ高く跳ね上がって目につく)。剣も同じ (game/sword.js: id = DROP_SWORD + 剣の番号)
+function spawnGemDrop(x, y, gi, now, id){
+  const i = spawnDrop(x, y, id === undefined ? DROP_GEM + gi : id, now), D_ = drops;
   const len = Math.hypot(x, y) || 1, sp = 150 + Math.random() * 90, a = Math.random() * Math.PI * 2;
   D_.vx[i] = Math.cos(a) * sp * 0.4 + x / len * sp; D_.vy[i] = Math.sin(a) * sp * 0.4 + y / len * sp;
   return i;
@@ -457,7 +462,7 @@ function dropsLoad(){
   const v = new DataView(b.buffer);
   for (let o = 0; o + DROP_REC <= b.length && D_.n < DROP_MAX; o += DROP_REC){
     const x = v.getInt16(o, true), y = v.getInt16(o + 2, true), m = v.getUint8(o + 4), c = v.getUint16(o + 5, true);
-    if ((!MATS[m] && m !== DROP_FRAG && !(dropIsGem(m) && GEM_KEYS[m - DROP_GEM])) || !c) continue;
+    if ((!MATS[m] && m !== DROP_FRAG && !(dropIsSword(m) ? SWORD_KEYS[m - DROP_SWORD] : dropIsGem(m) && GEM_KEYS[m - DROP_GEM])) || !c) continue;
     const i = dropAlloc();
     D_.x[i] = x; D_.y[i] = y; D_.vx[i] = D_.vy[i] = 0; D_.m[i] = m; D_.cnt[i] = c;
     D_.ph[i] = Math.random() * 6.28; D_.born[i] = -1e9; D_.items += c;

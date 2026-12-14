@@ -13,8 +13,8 @@
    開く: 右上の素材のボタン (化石のボタンがあった所) / スマホは左下のメニューの「素材」 / I キー。「積み荷」で積み荷の画面 (ui/cargo-modal.js) へ
    ========================================================= */
 
-let matsOpen = false, matsTab = "mat";   // 開いているタブ: mat (素材) / gem (宝石)
-const mtmEl = { root: $("matsOverlay"), body: $("mtmBody"), frag: $("mtmFrag"), stock: $("mtmStock"), load: $("mtmLoad"), tabs: $("mtmTabs"), tab: { mat: $("mtmTabM"), gem: $("mtmTabG") } };
+let matsOpen = false, matsTab = "mat";   // 開いているタブ: mat (素材) / gem (宝石) / sword (剣: ui/sword.js)
+const mtmEl = { root: $("matsOverlay"), body: $("mtmBody"), frag: $("mtmFrag"), stock: $("mtmStock"), load: $("mtmLoad"), tabs: $("mtmTabs"), tab: { mat: $("mtmTabM"), gem: $("mtmTabG"), sword: $("mtmTabS") } };
 $("mtmIco").innerHTML = uiIcon("mats", "mtm-svg");
 $("mtmFragIco").innerHTML = uiIcon("frag", "mtm-fsvg");
 $("mtmCargoIco").innerHTML = uiIcon("cargo", "sw-svg");
@@ -22,6 +22,7 @@ $("matsIco").innerHTML = uiIcon("mats", "mats-btn-svg");
 $("mMatsIco").innerHTML = uiIcon("mats", "mats-btn-svg");
 $("mtmTabMat").innerHTML = uiIcon("mats", "mtm-tsvg");
 $("mtmTabGem").innerHTML = uiIcon("gem", "mtm-tsvg");
+$("mtmTabSword").innerHTML = uiIcon("sword", "mtm-tsvg");
 
 function setMatsModal(open){
   if (open === matsOpen || (open && !started)) return;
@@ -92,12 +93,14 @@ function renderMatsModal(){
   setText(mtmEl.frag, fmt(state.frag));
   setText(mtmEl.stock, fmt(stock));
   setText(mtmEl.load, fmt(cargo.n) + "/" + fmt(cargoCap()));
-  // 宝石のタブ (1 つでも手に入れてから出す。無い間は素材の一覧だけ)
-  const gemOn = gemOwnedKeys().length > 0;
-  if (!gemOn) matsTab = "mat";
-  setHidden(mtmEl.tabs, !gemOn);
+  // 宝石・剣のタブ (1 つでも手に入れてから出す。無い間は素材の一覧だけ)
+  const gemOn = gemOwnedKeys().length > 0, swordOn = swordOwnedKeys().length > 0;
+  if ((!gemOn && matsTab === "gem") || (!swordOn && matsTab === "sword")) matsTab = "mat";
+  setHidden(mtmEl.tabs, !gemOn && !swordOn);
+  setHidden(mtmEl.tab.gem, !gemOn);
+  setHidden(mtmEl.tab.sword, !swordOn);
   for (const q in mtmEl.tab) setCls(mtmEl.tab[q], "mtm-tab" + (q === matsTab ? " on" : ""));
-  setHTML(mtmEl.body, matsTab === "gem" ? mtmGemHTML() : h);
+  setHTML(mtmEl.body, matsTab === "gem" ? mtmGemHTML() : matsTab === "sword" ? mtmSwordHTML() : h);
 }
 
 /* ---------- 開く / 閉じる ---------- */
