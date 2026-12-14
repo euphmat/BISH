@@ -385,15 +385,15 @@ const EQUIPS = {
     cost: { copper: 180 },
     up: rampCost(99, { copper: [3, 4] }),   // 銅鉱石だけ (石の層の奥と地底)
   },
-  /* プリズム砲 (メインウェポン。水晶): 機首の水晶から光線を撃つ。光線は最初に当たったブロックで止まらずに **跳ね返り**、
-     bounce 回まで壁から壁へ跳ねて、跳ねるたびに当てる (1 回の光線で bounce + 1 個。game/prism.js)。跳ねるごとに虹の 7 色が変わる。
-     覚醒で跳ね返る数 (bounce) が増える。強化は水晶だけ */
+  /* プリズム砲 (メインウェポン。水晶): 機首の水晶から光線を count 本 (10 本。ユーザーの指示: 発射本数は 10 本以上) 扇に撃つ。
+     光線は最初に当たったブロックで止まらずに **跳ね返り**、bounce 回まで壁から壁へ跳ねて、跳ねるたびに当てる
+     (1 本の光線で bounce + 1 個。game/prism.js)。跳ねるごとに虹の 7 色が変わる。覚醒で跳ね返る数 (bounce) が増える。強化は水晶だけ */
   ray_prism: {
     slot: "nose", kind: "prism", art: "equip/ray_prism",
     name: "プリズム砲",
-    desc: "水晶のレンズに集めた光を撃つ。光線は壁で跳ね返り、虹の色を変えながら穴の中を跳ね回る。",
-    dmg: lvTable(3, 140), hz: 3, count: 1, bounce: 3,
-    shot: { mode: "prism", range: 240, r: 3, snd: "gun/prism" },   // range = 最初の光線の長さ (跳ねるごとに PRISM_LEG ずつ足す)
+    desc: "水晶のレンズに集めた光を 10 本撃つ。光線は壁で跳ね返り、虹の色を変えながら穴の中を跳ね回る。",
+    dmg: lvTable(3, 140), hz: 3, count: 10, bounce: 3,
+    shot: { mode: "prism", range: 240, r: 3, spread: 0.07, snd: "gun/prism" },   // spread = 光線 1 本ごとの角度 (rad。10 本で約 36° の扇)   // range = 最初の光線の長さ (跳ねるごとに PRISM_LEG ずつ足す)
     muzzles: [[27, 0]],
     awake: { name: "反射", key: "bounce", per: 1, unit: "回" },   // 覚醒 10 で 13 回
     cost: { crystal: 160 },

@@ -42,10 +42,10 @@ const shots = {
 
 // 船ごとに1つ (受け口ごとの撃つ間隔と、描画用の銃口の光)。自機は guns、サブ機は game/sub.js が gunsMake で作る
 // ray〜 = フロストレイの光線の絵 (届いた所・撃った時刻・貫いた所の並び: game/frost.js)
-// pX・pY・pN・pAt = プリズム砲の光線の折れ線 (跳ね返った所の並び: game/prism.js)
-const RAY_MARKS = 12, PRISM_PTS = 18;
+// pX・pY・pNs・pAt = プリズム砲の光線の折れ線 (PRISM_BEAMS 本ぶん。跳ね返った所の並び: game/prism.js)
+const RAY_MARKS = 12, PRISM_PTS = 18, PRISM_BEAMS = 10;   // 光線は 10 本 (ユーザーの指示: 発射本数は 10 本以上)
 const gunMake = () => ({ hitT: 0, on: false, flash: 0, aimed: false, rayX: 0, rayY: 0, rayAt: -1e9, rayN: 0, markX: new Float32Array(RAY_MARKS), markY: new Float32Array(RAY_MARKS),
-  pX: new Float32Array(PRISM_PTS), pY: new Float32Array(PRISM_PTS), pN: 0, pAt: -1e9, flameAt: -1e9, flameR: 0 });   // (flameAt・flameR = 火炎放射器が最後に噴いた時刻と炎の長さ: game/delve.js)
+  pX: new Float32Array(PRISM_BEAMS * PRISM_PTS), pY: new Float32Array(PRISM_BEAMS * PRISM_PTS), pNs: new Uint8Array(PRISM_BEAMS), pAt: -1e9, flameAt: -1e9, flameR: 0 });   // (flameAt・flameR = 火炎放射器が最後に噴いた時刻と炎の長さ: game/delve.js)
 const gunsMake = () => ({ nose: gunMake(), wing: gunMake() });
 const guns = gunsMake();
 

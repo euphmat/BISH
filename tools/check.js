@@ -4440,7 +4440,7 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
   // 掘り進んだ先の素材の武器 (導線ドリル + 岩盤ハンマー + 苔の灯 / プリズム砲) を最大の段で: 電気・跳ね返る光線・苔の灯・回るハンマー。描画も
   {
     const px = p.x, py = p.y, wlvKeep = Object.assign({}, G.state.wlv), eqKeep = Object.assign({}, G.state.equip), ownKeep = Object.assign({}, G.state.owned);
-    const v0 = G.volt.cells, h0 = G.hammer.hits, m0 = G.moss.planted, r0 = G.prism.bounces;
+    const v0 = G.volt.cells, h0 = G.hammer.hits, m0 = G.moss.planted, r0 = G.prism.bounces, pf0 = G.prism.fired;
     let t = 130000, mostM = 0, worst = 0, dworst = 0, dnMax = 0;
     for (const [nose, x, M] of [["drill_copper", -900, 600], ["ray_prism", 900, 600]]){
       { let y = 6000; while (G.locationAt(x, y).depth < depthAt) y -= 12; p.x = x; p.y = y; }   // (惑星の下の側: 地表の上の側で計る落とし物の点検の地形を変えない)
@@ -4459,8 +4459,8 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
       G.draw(t);
       const c0 = B.calls.n, t2 = performance.now(); G.draw(t + 16); dworst = Math.max(dworst, performance.now() - t2); dnMax = Math.max(dnMax, B.calls.n - c0);
     }
-    check(worst < BUDGET.updateMs && G.volt.cells > v0 && G.hammer.hits > h0 && G.moss.planted > m0 && G.prism.bounces > r0 && mostM <= G.MOSS_MAX + 128 && dnMax < BUDGET.drawCallsDetail && dworst < 8,
-      `掘り進んだ先の素材の武器 (最大の段: 電気が走った ${(G.volt.cells - v0).toLocaleString()}・ハンマー ${(G.hammer.hits - h0).toLocaleString()} 回・苔の灯 ${G.moss.planted - m0}・光線の反射 ${(G.prism.bounces - r0).toLocaleString()}) ${worst.toFixed(3)}ms / フレーム・描画命令 ${dnMax.toLocaleString()} 回・JS ${dworst.toFixed(2)}ms`);
+    check(worst < BUDGET.updateMs && G.volt.cells > v0 && G.hammer.hits > h0 && G.moss.planted > m0 && G.prism.bounces > r0 && G.EQUIPS.ray_prism.count >= 10 && G.prism.fired - pf0 >= 100 && mostM <= G.MOSS_MAX + 128 && dnMax < BUDGET.drawCallsDetail && dworst < 8,
+      `掘り進んだ先の素材の武器 (最大の段: 電気が走った ${(G.volt.cells - v0).toLocaleString()}・ハンマー ${(G.hammer.hits - h0).toLocaleString()} 回・苔の灯 ${G.moss.planted - m0}・光線 ${G.EQUIPS.ray_prism.count} 本・発射 ${(G.prism.fired - pf0).toLocaleString()} 本・反射 ${(G.prism.bounces - r0).toLocaleString()}) ${worst.toFixed(3)}ms / フレーム・描画命令 ${dnMax.toLocaleString()} 回・JS ${dworst.toFixed(2)}ms`);
     G.state.wlv = wlvKeep; Object.assign(G.state.equip, eqKeep); for (const k in G.state.owned) if (!(k in ownKeep)) delete G.state.owned[k];
     p.x = px; p.y = py; G.shotsClear(); G.bombsClear(); G.throwsClear(); G.frostClear(); G.mossClear(); G.mirrorsClear();
   }

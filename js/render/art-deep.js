@@ -102,22 +102,34 @@ let prismArt = null;
 function drawPrisms(now){
   for (let s = 0; s < SHIPS.length; s++){
     const c = SHIPS[s], g = c.guns.nose, age = (now - g.pAt) / PRISM_MS;
-    if (age < 0 || age >= 1 || g.pN < 2 || !c.active()) continue;
+    if (age < 0 || age >= 1 || !c.active()) continue;
     if (!prismArt) prismArt = { hit: svgBake("fx/prism_hit", 4) };
     const z = Math.max(zoom, SHIP_MIN_ZOOM), fade = 1 - age * age, w = (1.05 - 0.45 * age) * z;
     ctx.globalCompositeOperation = "lighter"; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.globalAlpha = fade;
-    for (let k = 0; k + 1 < g.pN; k++){
-      const x0 = toScreenX(g.pX[k]), y0 = toScreenY(g.pY[k]), x1 = toScreenX(g.pX[k + 1]), y1 = toScreenY(g.pY[k + 1]);
-      if (Math.max(x0, x1) < -40 || Math.max(y0, y1) < -40 || Math.min(x0, x1) > CW + 40 || Math.min(y0, y1) > CH + 40) continue;
-      const q = k % DP_RAINBOW.length;
-      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
-      ctx.strokeStyle = PRISM_GLOW[q]; ctx.lineWidth = 9 * w; ctx.stroke();
-      ctx.strokeStyle = DP_RAINBOW[q]; ctx.lineWidth = 3.4 * w; ctx.stroke();
-      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.3 * w; ctx.stroke();
+    /* 10 本ぶんの区間を、色と帯 (広い光・色の帯・白い芯) ごとに 1 つの道にまとめて描く (描画命令を増やさない) */
+    for (let layer = 0; layer < 3; layer++){
+      ctx.lineWidth = (layer === 0 ? 9 : layer === 1 ? 3.4 : 1.3) * w;
+      for (let q = 0; q < DP_RAINBOW.length; q++){
+        ctx.strokeStyle = layer === 0 ? PRISM_GLOW[q] : layer === 1 ? DP_RAINBOW[q] : "#ffffff";
+        ctx.beginPath();
+        for (let beam = 0; beam < PRISM_BEAMS; beam++){
+          const n = g.pNs[beam], o = beam * PRISM_PTS;
+          for (let k = 0; k + 1 < n; k++){
+            if (layer < 2 && (beam + k) % DP_RAINBOW.length !== q) continue;
+            const x0 = toScreenX(g.pX[o + k]), y0 = toScreenY(g.pY[o + k]), x1 = toScreenX(g.pX[o + k + 1]), y1 = toScreenY(g.pY[o + k + 1]);
+            if (Math.max(x0, x1) < -40 || Math.max(y0, y1) < -40 || Math.min(x0, x1) > CW + 40 || Math.min(y0, y1) > CH + 40) continue;
+            ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
+          }
+        }
+        ctx.stroke();
+        if (layer === 2) break;   // 白い芯は色ごとに分けない
+      }
     }
-    for (let k = 1; k < g.pN; k++){
-      uaXf(toScreenX(g.pX[k]), toScreenY(g.pY[k]), k * 1.3 + now / 200);
-      uaImg(prismArt.hit, 0, 0, z * (0.5 + 0.6 * age) * (k + 1 < g.pN ? 1 : 0.8));
+    for (let beam = 0; beam < PRISM_BEAMS; beam++){   // 虹のはじけは各光線の先だけ (10 本ぶん全部の跳ねた所に出すと重い・うるさい)
+      const n = g.pNs[beam], o = beam * PRISM_PTS;
+      if (n < 2) continue;
+      uaXf(toScreenX(g.pX[o + n - 1]), toScreenY(g.pY[o + n - 1]), beam * 1.3 + now / 200);
+      uaImg(prismArt.hit, 0, 0, z * (0.5 + 0.6 * age) * 0.8);
     }
     uaEnd();
     ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1; ctx.lineWidth = 1; ctx.lineCap = "butt";
