@@ -5,6 +5,37 @@
 
 let settingsOpen = false;
 
+/* 削った惑星を全部、生まれたときの姿に戻す (ユーザーの指示: 設定に置く)。
+   全部の星の惑星のセーブを消して読み込み直す。レベル・装備・倉庫・フラグメント・サブ機・増設基地・
+   大水晶の HP はそのまま。惑星に落ちている素材と残骸は、戻したブロックに埋まって取れなくならないよう
+   倉庫・持ち物へ入れてから戻す。自機・サブ機・ゴーレムは宇宙基地から始める (埋まらないように)。
+   reload = 読み込み直す関数 (点検では差しかえる) */
+function restorePlanets(reload){
+  const put = o => { for (const m in o) if (o[m] > 0){ state.mats[m] = (state.mats[m] || 0) + o[m]; state.found[m] = true; } };
+  for (let i = 0; i < DROP_MAX; i++){
+    if (!drops.st[i] || !drops.cnt[i]) continue;
+    const m = drops.m[i], n = drops.cnt[i];
+    if (m === DROP_FRAG) state.frag += n;
+    else if (dropIsGem(m)){ const k = GEM_KEYS[m - DROP_GEM]; if (k) state.gems[k] = (state.gems[k] || 0) + n; }
+    else if (MATS[m]) put({ [MATS[m].key]: n });
+  }
+  dropsClear();
+  state.drops = "";
+  put(state.wreckMats);
+  state.wreckX = state.wreckY = NaN; state.wreckXp = 0; state.wreckMats = {};
+  golemSave();   // 落ちている途中のブロックは、読み込むとゴーレムの積み荷になる
+  state.golem.x = state.golem.y = NaN;
+  for (const S of state.subs){ S.x = S.y = NaN; S.angle = Math.PI / 2; }
+  state.px = state.py = NaN; state.angle = Math.PI / 2;
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    STARS.forEach((_, k) => localStorage.removeItem(planetKeyOf(k)));   // 全部の星の分
+  } catch (e) {}
+  saveBlocked = true;   // (読み込み直すまでに、削った惑星を書き戻さない)
+  (reload || (() => location.reload()))();
+  return true;
+}
+
 function setSettings(open){
   if (open && equipOpen) setEquipModal(false);   // 設定と装備モーダルは同時に開かない
   if (open && cargoOpen) setCargoModal(false);   // 積み荷の画面も
@@ -38,6 +69,11 @@ function setSettings(open){
   // 枠の外 (暗い背景) を押したら閉じる
   $("settingsOverlay").addEventListener("click", e => { if (e.target.id === "settingsOverlay") setSettings(false); });
   window.addEventListener("keydown", e => { if (e.key === "Escape" && settingsOpen) setSettings(false); });
+
+  $("restorePlanetBtn").addEventListener("click", () => {
+    sfx("ui/warn");
+    if (confirm("削った惑星を全部、生まれたときの姿に戻しますか？ (掘った跡は元に戻せません。レベル・装備・倉庫の素材はそのままです)")) restorePlanets();
+  });
 
   $("resetBtn").addEventListener("click", () => {
     sfx("ui/warn");

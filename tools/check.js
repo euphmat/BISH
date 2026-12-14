@@ -256,7 +256,7 @@ function boot(){
     SAVE_KEY, OUT_HALF_W, OUT_BOT, OUT_GAP, outBoxHas, outWX, outWY, craftItem, REX_POP, OUT_N, OUT_NAMES, OUT_COLORS, OUT_CAP, OUT_LOAD, OUT_REP, OUT_COST, OUT_X, OUT_Y, OUT_R, OUT_ANGS, OUT_WAIT, outpost, outLv, outBuilt, outCap, outRep, outUpgrade, siloCount, portAt, nearestPort, outBank, updateOutposts, outFlyAt, insideOut, depositMain,
     FOSSILS, FOS_BY_KEY, FOS_HOME, FOS_PARTS, FOS_FULL, FOS_EVERY, FOS_WAKE_MUL, fosMask, fosCount, fosDone, fosAllDone, fosMul, fosPow, fossil, fossilFound, fossilWake, biomeAt, fosAnc, fosAncMul, ancMulOf, fosSize, fosBody, FOS_ANC_EVO, FOS_SIZE_TIER, get hitAnc(){ return hitAnc; }, set hitAnc(v){ hitAnc = v; },
     trilo, WEAK_MAX, weakKeep, fosBot, MUS_DY, setMuseum, get museumOpen(){ return museumOpen; }, renderMuseum,
-    NEWS, NEWS_TAGS, setNews, setSettings, get newsOpen(){ return newsOpen; }, get settingsOpen(){ return settingsOpen; },
+    NEWS, NEWS_TAGS, setNews, setSettings, restorePlanets, get newsOpen(){ return newsOpen; }, get settingsOpen(){ return settingsOpen; },
     upFx, upgradeFx, spawnUpgradeFx, panelShown, panelEl, panelReadyMap, readyBadge, tileCls, itemLv, itemCostAt, panelGo, PANEL_GROUPS, PANEL_ITEMS, PANEL_BRIEF, SHEET_MQ, setSheet, updateHUD, SUB_SKILLS, SKILL_KEYS, PRIO_N, PRIO_VAL, PRIO_RETRY, MAT_LEFT, subSkillBuy, canBuySkill, subSkillCount, subPrioSet, subPrioSync, subPrioReady, subTakes, subCanReach, MAT_LEFT_L, MAT_HP_L, setSkillModal, renderSkillModal, get skillOpen(){ return skillOpen; },
     volt, voltArcs, prism, mirrors, moss, mossFly, updateMoss, mossClear, mirrorsClear, SHIP_POW, hammer, hammerR, hammerHead, MOSS_MAX,
     steam, steamMul, steamHits, STEAM_HOLD, STEAM_TIP, get hitMul(){ return hitMul; }, set hitMul(v){ hitMul = v; },
@@ -543,6 +543,25 @@ softPlanet(G);
   if (G.newsOpen) bad.push("Esc で閉じない");
   check(!bad.length, bad.length ? `アップデート情報: ${bad.join(" | ")}` :
     `アップデート情報: ${N.length} 回分・${N.reduce((s, n) => s + n.items.length, 0)} 項目 (いちばん新しいのは ${N[0].v})・設定ボタンの左・読んでいなければ点・開くとゲームが止まる・ほかの画面とは同時に開かない`);
+}
+
+/* 設定の「削った惑星を全部戻す」(ユーザーの指示): 全部の星の惑星のセーブを消し、レベル・倉庫はそのまま。
+   落ちている素材・残骸は倉庫へ、フラグメントは持ち物へ。自機は宇宙基地から (位置 NaN) */
+{
+  const store0 = { ...store }, Br = boot(), Gr = Br.G, Sr = Gr.state;
+  Sr.lv = 9; Sr.mats.stone = 3; Sr.frag = 10; Sr.px = 123; Sr.py = 456;
+  Sr.wreckX = 1; Sr.wreckY = 2; Sr.wreckMats = { soil: 2 };
+  Gr.spawnDrop(0, -4000, Gr.MAT_ID.stone, 0, 4);
+  Gr.spawnDrop(0, -4000, Gr.DROP_FRAG, 0, 5);
+  store[Gr.planetKeyOf(0)] = "x"; store[Gr.planetKeyOf(1)] = "y";
+  let reloaded = 0;
+  const went = Gr.restorePlanets(() => { reloaded++; }), sv = JSON.parse(store[Gr.SAVE_KEY] || "{}");
+  const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  check(went && reloaded === 1 && html.includes('id="restorePlanetBtn"') && !store[Gr.planetKeyOf(0)] && !store[Gr.planetKeyOf(1)]
+    && sv.lv === 9 && sv.mats.stone === 7 && sv.mats.soil === 2 && sv.frag === 15 && sv.px === null && !Object.keys(sv.wreckMats).length && sv.drops === "",
+    `設定の「削った惑星を全部戻す」: 全部の星の惑星を新しく・レベル ${sv.lv} と倉庫はそのまま (石 3 + 落ちていた 4 = ${sv.mats.stone}・残骸の土 ${sv.mats.soil}・フラグメント 10 + 5 = ${sv.frag})・自機は宇宙基地から`);
+  for (const k of Object.keys(store)) delete store[k];
+  Object.assign(store, store0);
 }
 
 /* GitHub Pages (ユーザーの指示: ブランチは master 1 つだけ・master に push するたびに毎回デプロイ。.github/workflows/pages.yml):
