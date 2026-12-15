@@ -5171,6 +5171,8 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     if (has("bot_knight") && !(d("knightJumps") > 0 && d("knightHits") > 0 && d("knightCaps") > 0 && d("knightForks") > 0 && d("bigKnights") > 0 && d("bigKnightHits") > 0)) bad.push("鉄の騎士駒");
     if (has("gun_loom") && !(d("loomShots") > 0 && d("loomHits") > 0 && d("loomFrays") > 0 && d("loomTwins") > 0 && d("bigLooms") > 0 && d("bigLoomHits") > 0)) bad.push("機織りの杼砲");
     if (has("top_steel") && !(d("topThrows") > 0 && d("topSpins") > 0 && d("topHits") > 0 && d("topFlicks") > 0 && d("topTwins") > 0 && d("bigTops") > 0 && d("bigTopHits") > 0)) bad.push("鋼の独楽");
+    if (has("bomb_spring") && !(d("springBooms") > 0 && d("springPops") > 0 && d("springHits") > 0 && d("springBacks") > 0 && d("springTwins") > 0 && d("bigSprings") > 0 && d("bigSpringHits") > 0)) bad.push("ぜんまいの玉");
+    if (has("bot_chisel") && !(d("chiselCuts") > 0 && d("chiselHits") > 0 && d("chiselChips") > 0 && d("chiselTwins") > 0 && d("bigChisels") > 0 && d("bigChiselHits") > 0)) bad.push("鑿の石工");
     if (has("bomb_cross") && !(d("crossBooms") > 0 && d("crossHits") > 0 && d("crossEnds") > 0 && d("crossDiags") > 0 && d("bigCrosses") > 0 && d("bigCrossHits") > 0)) bad.push("十字路の信号玉");
     if (has("bot_pigeon") && !(d("pigeonDrops") > 0 && d("pigeonHits") > 0 && d("pigeonHomes") > 0 && d("pigeonSeals") > 0 && d("pigeonPairs") > 0 && d("bigPigeons") > 0 && d("bigPigeonHits") > 0)) bad.push("伝書鳩");
     if (has("gun_warp") && !(d("warps") > 0 && d("warpHits") > 0 && d("warpRifts") > 0 && d("warpTwins") > 0 && d("bigWarps") > 0 && d("bigWarpHits") > 0)) bad.push("転送砲");
@@ -5233,6 +5235,8 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
       + `騎士駒 ${d("knightJumps")} 跳び (当たり ${d("knightHits")}・駒取り ${d("knightCaps")}・両取り ${d("knightForks")}・八方跳び ${d("bigKnights")} (${d("bigKnightHits")})) / `
       + `杼砲 ${d("loomShots")} 段 (当たり ${d("loomHits")}・ほつれ ${d("loomFrays")}・二丁杼 ${d("loomTwins")}・大織機 ${d("bigLooms")} (${d("bigLoomHits")})) / `
       + `独楽 ${d("topThrows")} 個 (歩 ${d("topSpins")}・当たり ${d("topHits")}・はじき ${d("topFlicks")}・二つ独楽 ${d("topTwins")}・大独楽 ${d("bigTops")} (${d("bigTopHits")})) / `
+      + `ぜんまい ${d("springBooms")} 回 (爆ぜた ${d("springPops")}・当たり ${d("springHits")}・反動 ${d("springBacks")}・二重 ${d("springTwins")}・大ぜんまい ${d("bigSprings")} (${d("bigSpringHits")})) / `
+      + `石工 ${d("chiselCuts")} 回 (当たり ${d("chiselHits")}・欠け飛び ${d("chiselChips")}・二本鑿 ${d("chiselTwins")}・大彫刻 ${d("bigChisels")} (${d("bigChiselHits")})) / `
       + `十字路 ${d("crossBooms")} 回 (当たり ${d("crossHits")}・赤信号 ${d("crossEnds")}・斜め ${d("crossDiags")}・大交差点 ${d("bigCrosses")} (${d("bigCrossHits")})) / `
       + `鳩 ${d("pigeonDrops")} 通 (当たり ${d("pigeonHits")}・帰った ${d("pigeonHomes")}・封蝋 ${d("pigeonSeals")}・二羽 ${d("pigeonPairs")}・群れ ${d("bigPigeons")} (${d("bigPigeonHits")})) / `
       + `転送 ${d("warps")} 回 (当たり ${d("warpHits")}・空間の傷 ${d("warpRifts")}・二段 ${d("warpTwins")}・大転移 ${d("bigWarps")} (${d("bigWarpHits")})) / `

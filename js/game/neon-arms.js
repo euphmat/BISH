@@ -19,7 +19,7 @@ const SHARD_MAX = 192;        // 飛んでいるかけらの数の上限
 const SHARD_FAN = 0.75;       // かけらが飛び散る扇の半分の開き (rad)
 const SHARD_SPEED = 330;      // かけらの速さ
 const SHARD_R = 3;            // かけらの当たりの半径
-const NQ = { bell: 2, horn: 2, rose: 3, nave: 4, swing: 5, blaze: 6, volley: 2, ring: 5, city: 2, mine: 6, storm: 5, glow: 2, cut: 5, quake: 7, cloud: 2, fleet: 5, steam: 7, barrage: 2, haymaker: 5, leadrain: 6, grand: 1, foam: 4, crackrain: 7, bigsign: 0, world: 3, domino: 6, rail: 0, net: 3, anchor: 7, twig: 0, pin: 3, vortex: 7, helix: 0, pinch: 3, smoke: 6, warp: 0, grind: 3, cross: 6, rod: 0, wind: 3, grate: 6, seism: 0, press: 3, tether: 6, pano: 0, stone: 3, fuse: 6, loom: 0, top: 3 };   // 船の c.awk の番号 (機首 0〜2・両翼 3〜5: game/awake.js の AWK_Q と同じ分け方)
+const NQ = { bell: 2, horn: 2, rose: 3, nave: 4, swing: 5, blaze: 6, volley: 2, ring: 5, city: 2, mine: 6, storm: 5, glow: 2, cut: 5, quake: 7, cloud: 2, fleet: 5, steam: 7, barrage: 2, haymaker: 5, leadrain: 6, grand: 1, foam: 4, crackrain: 7, bigsign: 0, world: 3, domino: 6, rail: 0, net: 3, anchor: 7, twig: 0, pin: 3, vortex: 7, helix: 0, pinch: 3, smoke: 6, warp: 0, grind: 3, cross: 6, rod: 0, wind: 3, grate: 6, seism: 0, press: 3, tether: 6, pano: 0, stone: 3, fuse: 6, loom: 0, top: 3, spring: 6 };   // 船の c.awk の番号 (機首 0〜2・両翼 3〜5: game/awake.js の AWK_Q と同じ分け方)
 const WAVE_MAX = 32;          // 広がっている霧笛の波の数の上限
 const WAVE_STEP = BS * 0.9;   // 波がブロックに当たる輪の間かく (この幅ごとに 1 回)
 const WAVE_PT = BS * 0.8;     // 輪の上で当てる点の間かく
@@ -201,12 +201,20 @@ const TOP_MAX = 32;            // 回っている鋼の独楽の数 (リング)
 const TOP_GAP = 0.12;          // 独楽が 1 歩進む秒
 const TOP_STEP = 8;            // 独楽の 1 歩の長さ
 const TOP_HIT = 5;             // 独楽が足もとを削る半径
+const SPRING_MAX = 384;        // ぜんまいの玉の爆ぜる点の数 (リング)
+const SPRING_STEP = 9;         // 渦巻きの点の間かく
+const SPRING_R0 = 6;           // 渦巻きのはじめの半径
+const SPRING_GROW = 1.6;       // 1 点ごとに広がる半径
+const SPRING_GAP = 0.05;       // 1 点ごとに爆ぜ進む秒
+const SPRING_HIT = 5;          // 1 点が爆ぜる半径
+const CHISEL_HIT = 6;          // 鑿の石工が 1 回に削る半径
+const CHISEL_FACE = 0.25;      // 空気の面が 1 つ増えるごとに強くなる割合
 const WARP_FX = 32;            // 転送砲の門の光の数 (リング)
 const GRIND_FX = 32;           // 砥石車の火花の数 (リング)
 const GRIND_PT = 8;            // 砥石車が線の上で削る点の間かく
 const JET_FX = 64;            // 蒸気の絵の数 (リング)
 const PEND_POP = { kind: "bell" };   // 鉄球の数字の色
-const neonArm = { ticks: 0, stacks: 0, booms: 0, shards: 0, shardHits: 0, bells: 0, waves: 0, waveHits: 0, echoes: 0, gas: 0, gasCells: 0, burns: 0, gasHits: 0, owlPecks: 0, owlPerches: 0, owlDeep: 0, flaps: 0, feathers: 0, rusts: 0, rustBites: 0, rustSpread: 0, rustFalls: 0, decays: 0, hooks: 0, hookLatches: 0, hookYanks: 0, hookHops: 0, hookRips: 0, chainHits: 0, swings: 0, gearGrinds: 0, gearSparks: 0, gearBites: 0, bigGears: 0, shells: 0, shellDigs: 0, shellBooms: 0, shraps: 0, reBooms: 0, volleys: 0, bats: 0, batBites: 0, batSonics: 0, batCalls: 0, nightfalls: 0, reaps: 0, reapHits: 0, mistBlades: 0, backReaps: 0, reapRings: 0, bellsLeft: 0, tolls: 0, tollHits: 0, tollEchoes: 0, bellShards: 0, vespers: 0, tubes: 0, tubeLinks: 0, tubeZaps: 0, tubeHits: 0, tubeBursts: 0, tubeBranches: 0, neonCities: 0, fireworks: 0, blooms: 0, fireStars: 0, willows: 0, doubleBlooms: 0, starmines: 0, umbSpins: 0, umbHits: 0, umbDrops: 0, umbExtra: 0, umbStorms: 0, mice: 0, mouseDigs: 0, mouseGnaws: 0, mouseKids: 0, mouseMarches: 0, heatShots: 0, heatHits: 0, erupts: 0, heatSpread: 0, melts: 0, glows: 0, wires: 0, wireHits: 0, wireDoubles: 0, wireSparks: 0, wireSweeps: 0, wedges: 0, wedgeBooms: 0, wedgeHits: 0, wedgeCracks: 0, wedgeTwins: 0, quakes: 0, lamps: 0, lampHits: 0, lampTwins: 0, lampScorches: 0, lampFloods: 0, arcShots: 0, arcHits: 0, arcJumps: 0, arcCharges: 0, arcForks: 0, arcClouds: 0, planes: 0, planeHits: 0, confetti: 0, planeTurns: 0, fleets: 0, boilers: 0, jets: 0, jetHits: 0, scalds: 0, boilEights: 0, boilRoars: 0, pends: 0, pendHits: 0, pendSmashes: 0, pendTwins: 0, pendSpins: 0, gatVolleys: 0, gatBullets: 0, incends: 0, gatTwins: 0, gatBarrShots: 0, barrages: 0, fists: 0, fistHits: 0, fistWaves: 0, fistCombos: 0, haymakers: 0, leadBooms: 0, pellets: 0, leadMelts: 0, leadBounces: 0, leadRains: 0, spiderBites: 0, spiderHits: 0, venoms: 0, spiderTwins: 0, webs: 0, forkShots: 0, forkHits: 0, overtones: 0, chords: 0, grands: 0, bubbles: 0, bubblePops: 0, bubbleHits: 0, bigBubbles: 0, bubbleChains: 0, foams: 0, crackers: 0, crackForks: 0, crackRains: 0, crackHits: 0, crackPops: 0, tantrums: 0, organRings: 0, organEchoes: 0, organBlasts: 0, organHits: 0, basses: 0, signs: 0, signHits: 0, signBlinks: 0, signTwins: 0, bigSigns: 0, yoyos: 0, yoyoHits: 0, frictions: 0, yoyoBacks: 0, yoyoWorlds: 0, yoyoWorldHits: 0, dominoBooms: 0, dominos: 0, dominoHits: 0, dominoPushes: 0, dominoStacks: 0, bigDominos: 0, wispBurns: 0, wispHits: 0, foxfires: 0, wispTwins: 0, wispParades: 0, rails: 0, railHits: 0, railBurns: 0, railTwins: 0, bigRails: 0, bigRailHits: 0, nets: 0, netHits: 0, netKnots: 0, netTwins: 0, bigNets: 0, bigNetHits: 0, anchorBooms: 0, anchorTwins: 0, bigAnchors: 0, anchorHits: 0, anchorSteps: 0, anchorChains: 0, anchorEnds: 0, jellyStings: 0, jellyHits: 0, jellyShocks: 0, jellyExtra: 0, bigJellies: 0, bigJellyHits: 0, twigShots: 0, twigSplits: 0, twigHits: 0, twigBlooms: 0, twigTriples: 0, bigTwigs: 0, bigTwigHits: 0, pinShots: 0, pinHits: 0, pinBursts: 0, pinLinks: 0, pinBacks: 0, bigPins: 0, bigPinHits: 0, vortexBooms: 0, vortexSteps: 0, vortexHits: 0, vortexCores: 0, vortexTwins: 0, bigVortexes: 0, bigVortexHits: 0, mirrorShots: 0, mirrorHits: 0, mirrorTwins: 0, mirrorBacks: 0, kaleidos: 0, bigMirrors: 0, bigMirrorHits: 0, helixShots: 0, helixHits: 0, helixThreads: 0, helixTriples: 0, bigHelixes: 0, bigHelixHits: 0, pinches: 0, pinchDeep: 0, pinchRips: 0, pinchTwins: 0, bigPinches: 0, bigPinchHits: 0, smokeBooms: 0, smokeSteps: 0, smokeHits: 0, smokePuffs: 0, smokeTwins: 0, bigSmokes: 0, bigSmokeHits: 0, mothDusts: 0, mothHits: 0, mothTrails: 0, mothPairs: 0, bigMoths: 0, bigMothHits: 0, warps: 0, warpHits: 0, warpRifts: 0, warpTwins: 0, bigWarps: 0, bigWarpHits: 0, grinds: 0, grindHits: 0, grindSparks: 0, grindTwins: 0, bigGrinds: 0, bigGrindHits: 0, crossBooms: 0, crossHits: 0, crossEnds: 0, crossDiags: 0, bigCrosses: 0, bigCrossHits: 0, pigeonDrops: 0, pigeonHits: 0, pigeonHomes: 0, pigeonSeals: 0, pigeonPairs: 0, bigPigeons: 0, bigPigeonHits: 0, rodShots: 0, rodPins: 0, rodStrikes: 0, rodHits: 0, rodZaps: 0, rodDowns: 0, bigRods: 0, bigRodHits: 0, windPokes: 0, windPokeHits: 0, windReleases: 0, windHits: 0, windRewinds: 0, windTwins: 0, bigWinds: 0, bigWindHits: 0, grateBooms: 0, grateHits: 0, grateCores: 0, grateTwins: 0, bigGrates: 0, bigGrateHits: 0, scopeShots: 0, scopeHits: 0, scopeLines: 0, scopeLineHits: 0, scopeTwins: 0, bigScopes: 0, bigScopeHits: 0, quakeShots: 0, quakeCores: 0, quakeHits: 0, quakeAfters: 0, quakeDeeps: 0, bigQuakes: 0, bigQuakeHits: 0, stamps: 0, stampHits: 0, stampInks: 0, stampTwins: 0, bigStamps: 0, bigStampHits: 0, tetherBooms: 0, tetherLinks: 0, tetherHits: 0, tetherKnots: 0, tetherTris: 0, bigTethers: 0, bigTetherHits: 0, snailSteps: 0, snailHits: 0, slimeHits: 0, snailBlobs: 0, snailForks: 0, bigSnails: 0, bigSnailHits: 0, camShots: 0, camHits: 0, camKinds: 0, camDevs: 0, camTwins: 0, bigCams: 0, bigCamHits: 0, skips: 0, skipHops: 0, skipHits: 0, skipRipples: 0, skipTwins: 0, bigSkips: 0, bigSkipHits: 0, fuseBooms: 0, fusePops: 0, fuseHits: 0, fuseEnds: 0, fuseForks: 0, bigFuses: 0, bigFuseHits: 0, knightJumps: 0, knightHits: 0, knightCaps: 0, knightForks: 0, bigKnights: 0, bigKnightHits: 0, loomShots: 0, loomHits: 0, loomFrays: 0, loomTwins: 0, bigLooms: 0, bigLoomHits: 0, topThrows: 0, topSpins: 0, topHits: 0, topFlicks: 0, topTwins: 0, bigTops: 0, bigTopHits: 0 };   // 点検用の数
+const neonArm = { ticks: 0, stacks: 0, booms: 0, shards: 0, shardHits: 0, bells: 0, waves: 0, waveHits: 0, echoes: 0, gas: 0, gasCells: 0, burns: 0, gasHits: 0, owlPecks: 0, owlPerches: 0, owlDeep: 0, flaps: 0, feathers: 0, rusts: 0, rustBites: 0, rustSpread: 0, rustFalls: 0, decays: 0, hooks: 0, hookLatches: 0, hookYanks: 0, hookHops: 0, hookRips: 0, chainHits: 0, swings: 0, gearGrinds: 0, gearSparks: 0, gearBites: 0, bigGears: 0, shells: 0, shellDigs: 0, shellBooms: 0, shraps: 0, reBooms: 0, volleys: 0, bats: 0, batBites: 0, batSonics: 0, batCalls: 0, nightfalls: 0, reaps: 0, reapHits: 0, mistBlades: 0, backReaps: 0, reapRings: 0, bellsLeft: 0, tolls: 0, tollHits: 0, tollEchoes: 0, bellShards: 0, vespers: 0, tubes: 0, tubeLinks: 0, tubeZaps: 0, tubeHits: 0, tubeBursts: 0, tubeBranches: 0, neonCities: 0, fireworks: 0, blooms: 0, fireStars: 0, willows: 0, doubleBlooms: 0, starmines: 0, umbSpins: 0, umbHits: 0, umbDrops: 0, umbExtra: 0, umbStorms: 0, mice: 0, mouseDigs: 0, mouseGnaws: 0, mouseKids: 0, mouseMarches: 0, heatShots: 0, heatHits: 0, erupts: 0, heatSpread: 0, melts: 0, glows: 0, wires: 0, wireHits: 0, wireDoubles: 0, wireSparks: 0, wireSweeps: 0, wedges: 0, wedgeBooms: 0, wedgeHits: 0, wedgeCracks: 0, wedgeTwins: 0, quakes: 0, lamps: 0, lampHits: 0, lampTwins: 0, lampScorches: 0, lampFloods: 0, arcShots: 0, arcHits: 0, arcJumps: 0, arcCharges: 0, arcForks: 0, arcClouds: 0, planes: 0, planeHits: 0, confetti: 0, planeTurns: 0, fleets: 0, boilers: 0, jets: 0, jetHits: 0, scalds: 0, boilEights: 0, boilRoars: 0, pends: 0, pendHits: 0, pendSmashes: 0, pendTwins: 0, pendSpins: 0, gatVolleys: 0, gatBullets: 0, incends: 0, gatTwins: 0, gatBarrShots: 0, barrages: 0, fists: 0, fistHits: 0, fistWaves: 0, fistCombos: 0, haymakers: 0, leadBooms: 0, pellets: 0, leadMelts: 0, leadBounces: 0, leadRains: 0, spiderBites: 0, spiderHits: 0, venoms: 0, spiderTwins: 0, webs: 0, forkShots: 0, forkHits: 0, overtones: 0, chords: 0, grands: 0, bubbles: 0, bubblePops: 0, bubbleHits: 0, bigBubbles: 0, bubbleChains: 0, foams: 0, crackers: 0, crackForks: 0, crackRains: 0, crackHits: 0, crackPops: 0, tantrums: 0, organRings: 0, organEchoes: 0, organBlasts: 0, organHits: 0, basses: 0, signs: 0, signHits: 0, signBlinks: 0, signTwins: 0, bigSigns: 0, yoyos: 0, yoyoHits: 0, frictions: 0, yoyoBacks: 0, yoyoWorlds: 0, yoyoWorldHits: 0, dominoBooms: 0, dominos: 0, dominoHits: 0, dominoPushes: 0, dominoStacks: 0, bigDominos: 0, wispBurns: 0, wispHits: 0, foxfires: 0, wispTwins: 0, wispParades: 0, rails: 0, railHits: 0, railBurns: 0, railTwins: 0, bigRails: 0, bigRailHits: 0, nets: 0, netHits: 0, netKnots: 0, netTwins: 0, bigNets: 0, bigNetHits: 0, anchorBooms: 0, anchorTwins: 0, bigAnchors: 0, anchorHits: 0, anchorSteps: 0, anchorChains: 0, anchorEnds: 0, jellyStings: 0, jellyHits: 0, jellyShocks: 0, jellyExtra: 0, bigJellies: 0, bigJellyHits: 0, twigShots: 0, twigSplits: 0, twigHits: 0, twigBlooms: 0, twigTriples: 0, bigTwigs: 0, bigTwigHits: 0, pinShots: 0, pinHits: 0, pinBursts: 0, pinLinks: 0, pinBacks: 0, bigPins: 0, bigPinHits: 0, vortexBooms: 0, vortexSteps: 0, vortexHits: 0, vortexCores: 0, vortexTwins: 0, bigVortexes: 0, bigVortexHits: 0, mirrorShots: 0, mirrorHits: 0, mirrorTwins: 0, mirrorBacks: 0, kaleidos: 0, bigMirrors: 0, bigMirrorHits: 0, helixShots: 0, helixHits: 0, helixThreads: 0, helixTriples: 0, bigHelixes: 0, bigHelixHits: 0, pinches: 0, pinchDeep: 0, pinchRips: 0, pinchTwins: 0, bigPinches: 0, bigPinchHits: 0, smokeBooms: 0, smokeSteps: 0, smokeHits: 0, smokePuffs: 0, smokeTwins: 0, bigSmokes: 0, bigSmokeHits: 0, mothDusts: 0, mothHits: 0, mothTrails: 0, mothPairs: 0, bigMoths: 0, bigMothHits: 0, warps: 0, warpHits: 0, warpRifts: 0, warpTwins: 0, bigWarps: 0, bigWarpHits: 0, grinds: 0, grindHits: 0, grindSparks: 0, grindTwins: 0, bigGrinds: 0, bigGrindHits: 0, crossBooms: 0, crossHits: 0, crossEnds: 0, crossDiags: 0, bigCrosses: 0, bigCrossHits: 0, pigeonDrops: 0, pigeonHits: 0, pigeonHomes: 0, pigeonSeals: 0, pigeonPairs: 0, bigPigeons: 0, bigPigeonHits: 0, rodShots: 0, rodPins: 0, rodStrikes: 0, rodHits: 0, rodZaps: 0, rodDowns: 0, bigRods: 0, bigRodHits: 0, windPokes: 0, windPokeHits: 0, windReleases: 0, windHits: 0, windRewinds: 0, windTwins: 0, bigWinds: 0, bigWindHits: 0, grateBooms: 0, grateHits: 0, grateCores: 0, grateTwins: 0, bigGrates: 0, bigGrateHits: 0, scopeShots: 0, scopeHits: 0, scopeLines: 0, scopeLineHits: 0, scopeTwins: 0, bigScopes: 0, bigScopeHits: 0, quakeShots: 0, quakeCores: 0, quakeHits: 0, quakeAfters: 0, quakeDeeps: 0, bigQuakes: 0, bigQuakeHits: 0, stamps: 0, stampHits: 0, stampInks: 0, stampTwins: 0, bigStamps: 0, bigStampHits: 0, tetherBooms: 0, tetherLinks: 0, tetherHits: 0, tetherKnots: 0, tetherTris: 0, bigTethers: 0, bigTetherHits: 0, snailSteps: 0, snailHits: 0, slimeHits: 0, snailBlobs: 0, snailForks: 0, bigSnails: 0, bigSnailHits: 0, camShots: 0, camHits: 0, camKinds: 0, camDevs: 0, camTwins: 0, bigCams: 0, bigCamHits: 0, skips: 0, skipHops: 0, skipHits: 0, skipRipples: 0, skipTwins: 0, bigSkips: 0, bigSkipHits: 0, fuseBooms: 0, fusePops: 0, fuseHits: 0, fuseEnds: 0, fuseForks: 0, bigFuses: 0, bigFuseHits: 0, knightJumps: 0, knightHits: 0, knightCaps: 0, knightForks: 0, bigKnights: 0, bigKnightHits: 0, loomShots: 0, loomHits: 0, loomFrays: 0, loomTwins: 0, bigLooms: 0, bigLoomHits: 0, topThrows: 0, topSpins: 0, topHits: 0, topFlicks: 0, topTwins: 0, bigTops: 0, bigTopHits: 0, springBooms: 0, springPops: 0, springHits: 0, springBacks: 0, springTwins: 0, bigSprings: 0, bigSpringHits: 0, chiselCuts: 0, chiselHits: 0, chiselChips: 0, chiselTwins: 0, bigChisels: 0, bigChiselHits: 0 };   // 点検用の数
 
 /* ---------- 時限砲 ---------- */
 const ticks = {
@@ -4447,6 +4455,176 @@ function topsStep(now){
   }
 }
 
+/* ---------- ぜんまいの玉 ---------- */
+// はじけた所から、巻いたぜんまいがほどけるように渦巻きが外へ広がり、SPRING_GAP ごとに渦の上の点が小さく爆ぜる。
+// 爆ぜる点は springQ (SPRING_MAX のリング) に入れておき、時刻が来たら当てる (springStep)。kind = 0 ぜんまい / 1 反動 / 2 二重ぜんまい / 3 大ぜんまい
+const springQ = { x: new Float32Array(SPRING_MAX), y: new Float32Array(SPRING_MAX), px: new Float32Array(SPRING_MAX), py: new Float32Array(SPRING_MAX),
+  t: new Float64Array(SPRING_MAX).fill(-1e9), lit: new Float64Array(SPRING_MAX).fill(-1e9), r: new Float32Array(SPRING_MAX), dmg: new Int32Array(SPRING_MAX),
+  own: new Uint8Array(SPRING_MAX), eq: new Uint8Array(SPRING_MAX), kind: new Uint8Array(SPRING_MAX), on: new Uint8Array(SPRING_MAX), n: 0, head: 0 };
+function springAdd(c, e, px, py, x, y, r, dmg, at, kind){
+  const Q = springQ, k = Q.head;
+  Q.head = (k + 1) % SPRING_MAX;
+  if (!Q.on[k]) Q.n++;
+  Q.px[k] = px; Q.py[k] = py; Q.x[k] = x; Q.y[k] = y; Q.r[k] = r; Q.dmg[k] = dmg; Q.t[k] = at; Q.lit[k] = -1e9;
+  Q.own[k] = c.id; Q.eq[k] = e.awkI; Q.kind[k] = kind; Q.on[k] = 1;
+}
+// (x, y) を中心に、向き a から回る向き dir (1 / -1) へ、長さ len の渦巻きを敷く (半径は 1 点ごとに grow ずつ広がる)。敷いた点の数を返す
+function springLay(c, e, x, y, a, dir, len, grow, r, dmg, at0, kind){
+  const n = Math.max(2, Math.round(len / SPRING_STEP));
+  let rad = SPRING_R0, px = x, py = y;
+  for (let s = 0; s < n; s++){
+    a += dir * SPRING_STEP / Math.max(SPRING_R0, rad);   // 同じ間かくで回る (内側ほど速く回る)
+    rad += grow;
+    const nx = x + Math.cos(a) * rad, ny = y + Math.sin(a) * rad;
+    springAdd(c, e, px, py, nx, ny, r, dmg, at0 + s * SPRING_GAP * 1000, kind);
+    px = nx; py = ny;
+  }
+  return n;
+}
+function springBoom(c, e, x, y, dmg, now){
+  const len = weaponStat(e, "springLen"), d = Math.max(1, Math.round(dmg * e.springPct / 100)), a = Math.random() * Math.PI * 2;
+  neonArm.springBooms++;
+  const n = springLay(c, e, x, y, a, 1, len, SPRING_GROW, SPRING_HIT, d, now + SPRING_GAP * 1000, 0);
+  const endAt = now + (n + 1) * SPRING_GAP * 1000;
+  const A = awkOf(e, 1);
+  if (A && Math.random() < A.p) springAdd(c, e, x, y, x, y, A.r, awkDmg(d, A.mul), endAt, 1);   // 反動: ほどけきると、中心がはね返って大きく爆ぜる
+  const B = awkOf(e, 2);
+  if (B) springLay(c, e, x, y, a + Math.PI, -1, len * B.k, SPRING_GROW, SPRING_HIT, awkDmg(d, B.mul), now + SPRING_GAP * 1000, 2);   // 二重ぜんまい: 逆巻きにもう 1 本
+  const C = awkOf(e, 3), q = c.awk;
+  if (C && now >= q[NQ.spring]){   // 大ぜんまい: 太い渦巻きが大きく広がる
+    q[NQ.spring] = now + C.cd * 1000;
+    springLay(c, e, x, y, a + Math.PI * 0.5, 1, len * C.k, SPRING_GROW * 2, C.r, awkDmg(d, C.mul), now + SPRING_GAP * 1000, 3);
+    neonArm.bigSprings++; awkCount(e, 3);
+  }
+  if (!c.id) sfxAt("bomb/spore", x, y, 0.12, 1.8);
+}
+function springStep(now){
+  const Q = springQ;
+  if (!Q.n) return;
+  for (let k = 0; k < SPRING_MAX; k++){
+    if (!Q.on[k] || now < Q.t[k]) continue;
+    Q.on[k] = 0; Q.n--; Q.lit[k] = now;
+    const c = SHIPS[Q.own[k]], e = EQUIPS[AWK_KEYS[Q.eq[k]]], kind = Q.kind[k];
+    if (!c || !e || !c.live() || c.docked()) continue;
+    if (kind === 1){
+      awkBlast(c, e, Q.x[k], Q.y[k], Q.r[k], Q.dmg[k], now, AWK_FX.recoil, 300);   // 当たらなくても、はね返った光は出す
+      neonArm.springBacks++; awkCount(e, 1);
+      continue;
+    }
+    hitOwn = c.id;
+    const got = cutCircle(Q.x[k], Q.y[k], Q.r[k], 1, Q.dmg[k], now, awkHitO, Q.px[k], Q.py[k], e) ? 1 : 0;
+    hitOwn = 0;
+    neonArm.springPops++;
+    if (!got) continue;
+    c.work();
+    if (kind === 0) neonArm.springHits++;
+    else if (kind === 2){ neonArm.springTwins++; awkCount(e, 2); }
+    else neonArm.bigSpringHits++;
+  }
+}
+
+/* ---------- 鑿の石工 ---------- */
+// まわりに空気の面がいちばん多い (いちばん出っぱった) むき出しのブロックを選んで、鑿で削る。面が多いほど強く削る
+// セル i の上下左右のうち空気の数 (生きていなければ 0)
+function chiselFaces(i){
+  const gx = i % D, gy = (i / D) | 0;
+  if (gx < 1 || gy < 1 || gx > D - 2 || gy > D - 2 || !blockAlive(gx, gy)) return 0;
+  return (blockAlive(gx - 1, gy) ? 0 : 1) + (blockAlive(gx + 1, gy) ? 0 : 1) + (blockAlive(gx, gy - 1) ? 0 : 1) + (blockAlive(gx, gy + 1) ? 0 : 1);
+}
+// o から range 以内で、空気の面がいちばん多いむき出しのブロック (skip は選ばない)。無ければ -1。面の数は CHISEL_O.f
+const CHISEL_O = { f: 0 };
+function chiselFind(o, range, skip){
+  const g0x = Math.max(1, w2g(o.x - range)), g1x = Math.min(D - 2, w2g(o.x + range)), g0y = Math.max(1, w2g(o.y - range)), g1y = Math.min(D - 2, w2g(o.y + range));
+  const r2 = range * range;
+  let best = -1, bf = 0, bd = 1e18;
+  for (let gy = g0y; gy <= g1y; gy++){
+    const wy = g2w(gy) + BS / 2 - o.y;
+    for (let gx = g0x; gx <= g1x; gx++){
+      const i = gy * D + gx;
+      if (i === skip || LIGHT[i] !== 1) continue;
+      const wx = g2w(gx) + BS / 2 - o.x, d2 = wx * wx + wy * wy;
+      if (d2 > r2) continue;
+      const f = chiselFaces(i);
+      if (!f || f < bf || (f === bf && d2 >= bd)) continue;
+      best = i; bf = f; bd = d2;
+    }
+  }
+  CHISEL_O.f = bf;
+  return best;
+}
+// 面の数 f のブロックへ当てる威力 (面が 1 つ増えるごとに 25% 強く)
+const chiselDmg = (dmg, f) => Math.max(1, Math.round(dmg * (1 + (f - 1) * CHISEL_FACE)));
+function chiselHit(c, e, i, r, dmg, now, fromX, fromY){
+  hitOwn = c.id;
+  const got = cutCircle(g2w(i % D) + BS / 2, g2w((i / D) | 0) + BS / 2, r, 1, dmg, now, awkHitO, fromX, fromY, e);
+  hitOwn = 0;
+  return got;
+}
+function chiselStep(b, c, e, o, live, dt, now){
+  let i = b.aw[2];
+  if (i <= 0) i = -1;   // 0 = 付け替えたばかり
+  let tx = o.x + Math.cos(b.orbit) * BOT_ORBIT_R, ty = o.y + Math.sin(b.orbit) * BOT_ORBIT_R * 0.8;
+  if (i >= 0){ tx = g2w(i % D) + BS / 2; ty = g2w((i / D) | 0) + BS / 2; }
+  else b.orbit = (b.orbit + dt * 0.8) % (Math.PI * 2);
+  const dx = tx - b.x, dy = ty - b.y, l = Math.hypot(dx, dy);
+  if (l > 1){ const k = Math.min(1, e.speed * (i >= 0 ? 3 : 1) * dt / l); b.x += dx * k; b.y += dy * k; }
+  if (Math.abs(dx) > 0.5) b.face = dx < 0 ? -1 : 1;
+  if (!live || c.docked() || now < b.aw[0]) return;
+  const range = weaponStat(e, "range");
+  if (i < 0 || !chiselFaces(i) || LIGHT[i] !== 1){   // 次に削る所を選び直す
+    i = chiselFind(o, range, -1); b.aw[2] = i;
+    b.aw[0] = now + (i < 0 ? 200 : 120);
+    return;
+  }
+  b.aw[0] = now + 1000 / weaponStat(e, "hz");
+  if (l > BS){ return; }   // まだ着いていない
+  const f = chiselFaces(i), dmg = weaponDmg(e), ix = g2w(i % D) + BS / 2, iy = g2w((i / D) | 0) + BS / 2;
+  const got = chiselHit(c, e, i, CHISEL_HIT, chiselDmg(dmg, f), now, b.x, b.y) ? 1 : 0;
+  neonArm.chiselCuts++; neonArm.chiselHits += got;
+  b.zapAt = now;
+  const A = awkOf(e, 1);
+  if (A && Math.random() < A.p){   // 欠け飛び: 削った欠けが、となりの生きているブロックへ飛んではじける
+    const gx = i % D, gy = (i / D) | 0, s = (Math.random() * 4) | 0;
+    for (let m = 0; m < 4; m++){
+      const k = (s + m) & 3, nx = gx + (k === 0 ? 1 : k === 1 ? -1 : 0), ny = gy + (k === 2 ? 1 : k === 3 ? -1 : 0);
+      if (!blockAlive(nx, ny)) continue;
+      if (awkBlast(c, e, g2w(nx) + BS / 2, g2w(ny) + BS / 2, A.r, awkDmg(dmg, A.mul), now, AWK_FX.chip, 240)){ neonArm.chiselChips++; awkCount(e, 1); }
+      break;
+    }
+  }
+  const B = awkOf(e, 2);
+  if (B){   // 二本鑿: 2 番目に出っぱったブロックも同時に削る
+    const m = chiselFind(o, range, i);
+    if (m >= 0){
+      if (chiselHit(c, e, m, CHISEL_HIT * B.k, awkDmg(chiselDmg(dmg, CHISEL_O.f), B.mul), now, ix, iy)){ neonArm.chiselTwins++; awkCount(e, 2); }
+      b.mx[1] = g2w(m % D) + BS / 2; b.my[1] = g2w((m / D) | 0) + BS / 2; b.bigAt = now;
+    }
+  }
+  const C = awkOf(e, 3);
+  if (C && now >= b.aw[1]){   // 大彫刻: まわりの出っぱった (面が 2 つ以上の) ブロックを n 個まで、まとめて削る
+    b.aw[1] = now + C.cd * 1000;
+    const g0x = Math.max(1, w2g(o.x - range)), g1x = Math.min(D - 2, w2g(o.x + range)), g0y = Math.max(1, w2g(o.y - range)), g1y = Math.min(D - 2, w2g(o.y + range));
+    const dd = awkDmg(dmg, C.mul), mx = Math.round(C.n), r2 = range * range;
+    let cnt = 0;
+    hitOwn = c.id;
+    for (let gy = g0y; gy <= g1y && cnt < mx; gy++){
+      for (let gx = g0x; gx <= g1x && cnt < mx; gx++){
+        const j = gy * D + gx;
+        if (LIGHT[j] !== 1) continue;
+        const x = g2w(gx) + BS / 2, y = g2w(gy) + BS / 2;
+        if ((x - o.x) * (x - o.x) + (y - o.y) * (y - o.y) > r2 || chiselFaces(j) < 2) continue;
+        cnt++;
+        if (cutCircle(x, y, C.r, 1, dd, now, awkHitO, b.x, b.y, e)) neonArm.bigChiselHits++;
+        awkFxAdd(AWK_FX.chip, x, y, C.r, now, 240, e);
+      }
+    }
+    hitOwn = 0;
+    neonArm.bigChisels++; awkCount(e, 3);
+    b.aw[3] = now;   // 大彫刻の光
+  }
+  if (!c.id) sfxAt("hammer/hit", ix, iy, 0.1, 2.1);
+}
+
 /* ---------- まとめ ---------- */
 // 飛び道具を撃った (game/gun.js の gunStep から。前にブロックがあるときだけ)
 function neonGunFire(c, e, now){
@@ -4523,7 +4701,7 @@ function neonArmsClear(){
   smokes.live.fill(0); smokes.n = 0;
   warpfx.at.fill(-1e9); grindfx.at.fill(-1e9); crossfx.at.fill(-1e9);
   rods.live.fill(0); rods.n = 0; rodfx.at.fill(-1e9); windfx.at.fill(-1e9); windT.fill(0);
-  gratefx.at.fill(-1e9); quakefx.at.fill(-1e9); stampfx.at.fill(-1e9); tetherfx.at.fill(-1e9); tetherPt.t.fill(-1e9); camfx.at.fill(-1e9); skipfx.at.fill(-1e9); fuseQ.on.fill(0); fuseQ.n = 0; fuseQ.lit.fill(-1e9); loomfx.at.fill(-1e9); loomRow.fill(0); topQ.on.fill(0); topQ.n = 0;
+  gratefx.at.fill(-1e9); quakefx.at.fill(-1e9); stampfx.at.fill(-1e9); tetherfx.at.fill(-1e9); tetherPt.t.fill(-1e9); camfx.at.fill(-1e9); skipfx.at.fill(-1e9); fuseQ.on.fill(0); fuseQ.n = 0; fuseQ.lit.fill(-1e9); loomfx.at.fill(-1e9); loomRow.fill(0); topQ.on.fill(0); topQ.n = 0; springQ.on.fill(0); springQ.n = 0; springQ.lit.fill(-1e9);
 }
 // 毎フレーム (game/loop.js)
 function updateNeonArms(dt, now){
@@ -4558,4 +4736,5 @@ function updateNeonArms(dt, now){
   dominosStep(now);
   fuseStep(now);
   topsStep(now);
+  springStep(now);
 }

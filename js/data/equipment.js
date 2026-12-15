@@ -1373,6 +1373,19 @@ const EQUIPS = {
     cost: { soot: 30, smog: 20, relic: 2 },
     up: rampCost(99, { soot: [2, 8] }),   // 煤だけ
   },
+  /* ぜんまいの玉 (ボム。瓦礫・灰岩・魔石): はじけると、巻いたぜんまいがほどけるように渦巻きが外へ広がり、
+     渦の上の点が少しずつ間をあけて小さく爆ぜる (長さ springLen・威力 × springPct %: game/neon-arms.js の springBoom)。数字の色は歯車ボットと同じ。覚醒で渦巻きが長くなる。強化は瓦礫だけ */
+  bomb_spring: {
+    slot: "bomb", kind: "bomb", popKind: "gear", art: "equip/bomb_spring",
+    name: "ぜんまいの玉",
+    desc: "時計職人が作った、ぜんまいを固く巻いた玉。はじけるとぜんまいがほどけ、渦巻きの形に次々と爆ぜて広がる。",
+    dmg: lvTable(9, 160), hz: 1, radius: 8, throwV: 90, range: 420, count: 1,
+    springLen: 110, springPct: 40,   // 渦巻きの長さ / 1 点の威力 (%)
+    awake: { name: "渦巻きの長さ", key: "springLen", per: 11, pct: true },   // 覚醒 10 で 200%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { rubble: 30, ashstone: 20, magistone: 2 },
+    up: rampCost(99, { rubble: [2, 8] }),   // 瓦礫だけ
+  },
   /* からくり蜘蛛 (ボット。緋木・煤・霧の核): 糸巻きは持ち主のそばを回り、蜘蛛が糸を垂らして、持ち主から silk 以内のむき出しのブロックへ這っていく (速さ crawl)。
      着いたら 1 秒に hz 回かむ (半径 biteR: game/neon-arms.js の spiderStep)。ボットなので耐久は使わない。数字の色はからくり梟と同じ。覚醒で糸が長くなる。強化は真鍮管だけ */
   bot_spider: {
@@ -1522,6 +1535,20 @@ const EQUIPS = {
     neon: 1,   // ネオンの星の装備の印
     cost: { blackiron: 30, ashsoil: 20, mistcrystal: 2 },
     up: rampCost(99, { blackiron: [2, 8] }),   // 黒鉄鉱だけ
+  },
+  /* 鑿の石工 (ボット。灰土・煤煙・黒曜石): 持ち主から range 以内で、まわりに空気の面がいちばん多い (いちばん出っぱった) むき出しのブロックへ行き、
+     1 秒に hz 回、鑿で削る。面が 1 つ増えるごとに CHISEL_FACE だけ強く削る (game/neon-arms.js の chiselStep)。ボットなので耐久は使わない。
+     数字の色は岩盤ハンマーと同じ。覚醒で見わたす広さが広がる。強化は灰土だけ */
+  bot_chisel: {
+    slot: "bot", kind: "bot", popKind: "hammer", art: "equip/bot_chisel",
+    name: "鑿の石工",
+    desc: "霧の街の聖堂を彫った石工の人形。いちばん出っぱった所を見つけては、鑿と槌で平らに削っていく。",
+    dmg: lvTable(8, 130), hz: 2, range: 150, speed: 200,   // 見わたす広さ
+    chiselBot: 1,
+    awake: { name: "見わたす広さ", key: "range", per: 15, pct: true },   // 覚醒 10 で 200%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { ashsoil: 30, smog: 20, obsidian: 2 },
+    up: rampCost(99, { ashsoil: [2, 8] }),   // 灰土だけ
   },
 };
 for (const k in EQUIPS) EQUIPS[k].key = k;
@@ -1862,6 +1889,12 @@ const AWK = {
   top_steel: [{ name: "はじき独楽", desc: "止まる時に弾ける", p: 0.4, r: 9, mul: 1 },                                  // 放つたびに確率 p で、止まるときに半径 r
     { name: "二つ独楽", desc: "もう一方からも独楽を放つ", k: 1, mul: 0.6 },                                            // もう一方の翼から、歩数 × k
     { name: "大独楽", desc: "大きな独楽が広く削る", cd: 5, r: 10, k: 1.5, mul: 1 }],                                   // cd 秒ごとに、半径 r の独楽 (歩数 × k)
+  bomb_spring: [{ name: "反動", desc: "ほどけきると中心が爆ぜる", p: 0.5, r: 12, mul: 1 },                         // 確率 p で、ほどけきったとき中心を半径 r
+    { name: "二重ぜんまい", desc: "逆巻きにもう一本ほどける", k: 1, mul: 0.6 },                                         // 逆向きの渦巻き (長さ × k)
+    { name: "大ぜんまい", desc: "太い渦が大きく広がる", cd: 6, k: 1.3, r: 8, mul: 0.8 }],                              // cd 秒ごとに、太さ r で広がり方 2 倍の渦巻き (長さ × k)
+  bot_chisel: [{ name: "欠け飛び", desc: "欠けがとなりを砕く", p: 0.3, r: 8, mul: 0.8 },                               // 削るたびに確率 p で、となりのブロックを半径 r
+    { name: "二本鑿", desc: "二番目の出っぱりも削る", k: 1, mul: 0.6 },                                                // 2 番目に出っぱったブロックを半径 CHISEL_HIT × k
+    { name: "大彫刻", desc: "出っぱりをまとめて削る", cd: 5, n: 10, r: 6, mul: 0.8 }],                                // cd 秒ごとに、面が 2 つ以上のブロックを n 個まで半径 r
   bot_spider: [{ name: "毒牙", desc: "かんだ所に毒が回る", p: 0.35, r: 10, mul: 0.6 },                                  // かむたびに 確率 p ではじける
     { name: "八つ脚", desc: "となりのブロックもかむ", mul: 0.6 },                                                   // となりのむき出しのブロックも (威力 × mul)
     { name: "蜘蛛の巣", desc: "まわりに巣を張って締める", cd: 5, r: 26, mul: 1.6 }],                                // cd 秒ごとに、蜘蛛のまわり r に巣 (威力 × mul)
@@ -1976,6 +2009,8 @@ const AWK_GROW = {
   bot_knight: [{ p: 0.7, r: 12, mul: 1 }, { k: 1.6, mul: 0.9 }],             // よくはじけて・大きく / もう 1 か所を大きく
   gun_loom: [{ p: 0.8, r: 12, mul: 1.2 }, { k: 1.6, mul: 0.9 }],             // よくほつれて・大きく / 二段目を広く
   top_steel: [{ p: 0.8, r: 13, mul: 1.4 }, { k: 1.8, mul: 0.9 }],            // よく弾けて・大きく / もう一つを長く
+  bomb_spring: [{ p: 0.9, r: 16, mul: 1.2 }, { k: 1.6, mul: 0.9 }],          // よく爆ぜて・大きく / 逆巻きを長く
+  bot_chisel: [{ p: 0.7, r: 12, mul: 1 }, { k: 1.6, mul: 0.9 }],             // よく欠けて・大きく / 二本目を太く
   gun_helix: [{ p: 0.3, r: 11, mul: 0.7 }, { mul: 0.9 }],                  // よく弾けて・大きく / まん中も強く
   pinch_iron: [{ p: 0.6, r: 11, mul: 0.8 }, { mul: 1 }],                   // よくむしり・大きく / もう一方も強く
   gun_rail: [{ p: 0.25, r: 11, mul: 0.6 }, { mul: 0.9 }],                  // よく弾けて・大きく / 二本目も強く

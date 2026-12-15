@@ -63,6 +63,8 @@
      ボット: 鉄の騎士駒 equip/bot_knight
      メイン: 機織りの杼砲 equip/gun_loom (横切る杼 fx/loom_shuttle)
      両翼: 鋼の独楽 equip/top_steel (独楽投げ equip/top_steel_one・回る独楽 fx/steel_top)
+     ボム: ぜんまいの玉 equip/bomb_spring (玉 equip/spring_ball・爆ぜる点 fx/spring_spark)
+     ボット: 鑿の石工 equip/bot_chisel
      ボム: 十字路の信号玉 equip/bomb_cross (玉 equip/cross_ball・はじけた所 fx/cross_burst)
      ボット: 伝書鳩 equip/bot_pigeon (手紙 fx/pigeon_letter)
      ボム: 蒸気釜 equip/bomb_boil (玉 equip/boil_ball・割れ fx/boil_burst・残った釜 fx/boiler。蒸気はキャンバスの線)
@@ -2346,3 +2348,73 @@ awi("gun_loom", 3, `${awiWeave(5, "#ffd84a", 1)}${awiWeave(11, "#ffd84a", -1)}${
 awi("top_steel", 1, `${awiTop(10, 13, 1.4, "#8a929e")}<path d="M17 8L21 5M17 12L22 12M16 16L20 20" stroke="#ffd84a" stroke-width="1.1"/>`);
 awi("top_steel", 2, `${awiTop(7, 12, 1.1, "#8a929e")}${awiTop(17, 12, 1.1, "#5fc9b4")}<path d="M3 19H11M21 19H13" stroke="#8ff0dc" stroke-width="1" stroke-dasharray="1.4 1"/>`);
 awi("top_steel", 3, `${awiTop(12, 11, 2.2, "#ffd84a")}<path d="M3 20Q12 23 21 20" fill="none" stroke="#ffd84a" stroke-width="1.1"/>`);
+
+/* ---------- ぜんまいの玉 (ボム) ----------
+   台の玉 equip/spring_ball (原点 = 玉の中心。真鍮の帯を巻いた灰色の玉の上に、くるくる巻いたぜんまいと巻き鍵)・爆ぜる点 fx/spring_spark。
+   段 1 = ぜんまいが青緑に光る / 段 2 = ぜんまいが 2 本 / 段 3 = 金の玉と光 */
+function neSpringBall(p, t){
+  let s = `<defs>${SV.rad(p + "b", -.9, -1, 3.4, t === 3 ? [[0, "#fff0a0"], [0.5, "#c99a45"], [1, "#4a3008"]] : [[0, "#9aa0a8"], [0.5, "#52565e"], [1, "#16181c"]])}</defs>`;
+  if (t === 3) s += avAura(p + "a", 0, -1, 4.6, 4.8, "#ffd84a", 0.35);
+  s += `<circle r="3" fill="url(#$${p}b)" stroke="#06080c" stroke-width=".3"/>`;
+  s += `<path d="M-3 0H3" stroke="#c99a45" stroke-width=".55" opacity=".8"/><path d="M-2.6 .9Q0 1.6 2.6 .9" fill="none" stroke="#3a2008" stroke-width=".25" opacity=".6"/>`;   // 真鍮の帯
+  const col = t >= 1 ? "#8ff0dc" : "#c99a45", xs = t >= 2 ? [-1.3, 1.3] : [0];
+  xs.forEach(x => {
+    // ぜんまい (渦巻き)
+    s += `<path d="M${nf(x)} -4.6m0 0a.5 .5 0 1 1 .5 .5a1 1 0 1 1 -1 -1a1.5 1.5 0 1 1 1.5 1.5" fill="none" stroke="#1a1008" stroke-width=".55" stroke-linecap="round"/>`;
+    s += `<path d="M${nf(x)} -4.6m0 0a.5 .5 0 1 1 .5 .5a1 1 0 1 1 -1 -1a1.5 1.5 0 1 1 1.5 1.5" fill="none" stroke="${col}" stroke-width=".28" stroke-linecap="round"/>`;
+  });
+  s += `<path d="M0 -3V-2.6" stroke="#3a2008" stroke-width=".5"/><rect x="-.5" y="-3.4" width="1" height=".6" rx=".2" fill="#c99a45" stroke="#3a2008" stroke-width=".15"/>`;   // 巻き鍵の軸
+  s += `<ellipse cx="-1.2" cy="-1.6" rx=".6" ry=".32" fill="#ffffff" opacity=".3"/>`;
+  return s;
+}
+const neSpringIn = (p, x, t) => `<g transform="translate(${x} 0) scale(${BOMB_IN_RACK})">${neSpringBall(p, t)}</g>`;
+defSVG("equip/spring_ball", [-4, -7.2, 8, 11.2], () => neSpringBall("d", 0), { canvas: true, dom: true });
+defAwake("equip/spring_ball", [[-4, -7.2, 8, 11.2], [-4, -7.2, 8, 11.2], [-5, -7.6, 10, 12]], (a, t) => neSpringBall("d", t), { canvas: true, dom: true });
+defSVG("equip/bomb_spring", [-5.6, -5.4, 11.6, 10.8], () => bombRack("r") + neSpringIn("a", -BOMB_RACK_X, 0) + neSpringIn("b", BOMB_RACK_X, 0), { canvas: true, dom: true });
+defAwake("equip/bomb_spring", AV_RACK_VB, (a, t) => avRack("r", t) + neSpringIn("a", -BOMB_RACK_X, t) + neSpringIn("b", BOMB_RACK_X, t), { canvas: true, dom: true });
+// 爆ぜる点: 真鍮の歯車の形の光 (big = 大ぜんまいの金の光)
+defSVG("fx/spring_spark", [-8, -8, 16, 16], (a) => `<defs>${SV.radBox("g", [[0, "#ffffff", 0.95], [0.4, a.big ? "#ffd84a" : "#8ff0dc", 0.6], [1, "#05303c", 0]])}</defs>
+  <circle r="6" fill="url(#$g)"/>${avRing(8, 5.4, (x, y) => `<circle cx="${x}" cy="${y}" r="1" fill="${a.big ? "#fff3b0" : "#e8fff8"}" opacity=".8"/>`)}<circle r="2" fill="#ffffff"/>`, { canvas: true });
+
+/* ---------- 鑿の石工 (ボット) ----------
+   equip/bot_chisel (原点 = 体の中心・右向き。白亜の石でできた小さな石工の人形が、左手に鑿・右手に槌を持つ。目が青緑に光る)。
+   コマ f (0・1) で槌を振り上げる / 振り下ろす。段 1 = 鑿の刃が光る / 段 2 = 真鍮の前掛け / 段 3 = 金の体と光 */
+function neChisel(p, t, f){
+  const g1 = t === 3 ? "#fff0a0" : "#e6e2d6", g2 = t === 3 ? "#a8781c" : "#8a857a";
+  let s = `<defs>${SV.lin(p + "k", -2, -5, 2, 4, [[0, g1], [1, g2]])}</defs>`;
+  if (t === 3) s += avAura(p + "a", 0, -.6, 5.4, 5.6, "#ffd84a", 0.35);
+  s += `<path d="M-1.6 4.2L-1.2 1.4H1.2L1.6 4.2Z" fill="url(#$${p}k)" stroke="#06080c" stroke-width=".25"/>`;   // 脚
+  s += `<path d="M-2 1.6Q-2.4 -1.4 -1.2 -2H1.2Q2.4 -1.4 2 1.6Z" fill="url(#$${p}k)" stroke="#06080c" stroke-width=".3"/>`;   // 胴
+  if (t >= 2) s += `<path d="M-1.4 -.6H1.4L1.2 1.6H-1.2Z" fill="#c99a45" stroke="#3a2008" stroke-width=".2"/>`;   // 前掛け
+  s += `<circle cy="-3.4" r="1.6" fill="url(#$${p}k)" stroke="#06080c" stroke-width=".3"/>`;   // 頭
+  s += `<path d="M-1.7 -3.8Q0 -5.6 1.7 -3.8Z" fill="#5a4a3a" stroke="#06080c" stroke-width=".2"/>`;   // 帽子
+  s += `<circle cx=".7" cy="-3.2" r=".34" fill="#7df9ff"/><circle cx=".7" cy="-3.2" r=".8" fill="#7df9ff" opacity=".25"/>`;   // 目
+  // 鑿 (前へ突き出す)
+  s += `<path d="M1.4 -.6L4.2 -.2" stroke="#5a4a3a" stroke-width=".55" stroke-linecap="round"/><path d="M4 -.5L5.4 -.1L4 .2Z" fill="${t >= 1 ? "#e8fff8" : "#a0a6b0"}" stroke="#06080c" stroke-width=".15"/>`;
+  if (t >= 1) s += `<circle cx="5.2" cy="-.1" r=".9" fill="#7df9ff" opacity=".35"/>`;
+  // 槌 (振り上げ / 振り下ろし)
+  const ha = f ? -70 : -20;
+  s += `<g transform="translate(-1.2 -1) rotate(${ha})"><path d="M0 0H3" stroke="#5a4a3a" stroke-width=".45" stroke-linecap="round"/><rect x="2.6" y="-.8" width="1.4" height="1.6" rx=".25" fill="#52565e" stroke="#06080c" stroke-width=".2"/></g>`;
+  s += `<path d="M-1 -4.4Q-.2 -5 .6 -4.9" fill="none" stroke="#ffffff" stroke-width=".3" opacity=".4"/>`;
+  return s;
+}
+defSVG("equip/bot_chisel", [-5.4, -7.4, 11.4, 12.2], (a) => neChisel("n", 0, a.f | 0), { canvas: true, dom: true });
+defAwake("equip/bot_chisel", [[-5.4, -7.4, 11.4, 12.2], [-5.4, -7.4, 11.4, 12.2], [-6.6, -8, 13.2, 13.4]], (a, t) => neChisel("n", t, a.f | 0), { canvas: true, dom: true });
+
+/* ---------- 覚醒の追加効果の絵 (ぜんまいの玉・鑿の石工) ---------- */
+// 反動 (FXB): はね返る大きな輪
+defSVG("fx/awk_recoil", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.9], [0.4, "#8ff0dc", 0.6], [1, "#05303c", 0]])}</defs>
+  <circle r="12" fill="url(#$c)"/><circle r="8" fill="none" stroke="#e8fff8" stroke-width="1.2"/><circle r="4.6" fill="none" stroke="#ffd84a" stroke-width="1"/><circle r="2" fill="#ffffff"/>`, { canvas: true });
+// 欠け飛び (FXB): 石の欠けが飛び散る
+defSVG("fx/awk_chip", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.85], [0.4, "#e6e2d6", 0.5], [1, "#3a3630", 0]])}</defs>
+  <circle r="12" fill="url(#$c)"/>${avRing(6, 8, (x, y) => `<path d="M${x} ${y}l1.4 -1l.8 1.6l-1.6 .6Z" fill="#f4f0e4" stroke="#5a564c" stroke-width=".3"/>`)}<circle r="2.2" fill="#ffffff"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (ぜんまいの玉・鑿の石工) ---------- */
+const awiSpiral = (x, y, s, c) => `<path transform="translate(${x} ${y}) scale(${s})" d="M0 0a1 1 0 1 1 1 1a2 2 0 1 1 -2 -2a3 3 0 1 1 3 3a4 4 0 1 1 -4 -4" fill="none" stroke="${c}" stroke-width="${nf(1.3 / s)}" stroke-linecap="round"/>`;
+const awiMason = (x, y, s, c) => `<g transform="translate(${x} ${y}) scale(${s})"><circle cy="-4" r="2" fill="${c}" stroke="#06080c" stroke-width=".5"/><path d="M-2.4 3L-1.6 -2H1.6L2.4 3Z" fill="${c}" stroke="#06080c" stroke-width=".5"/><path d="M1.6 -1L5 -.4" stroke="#5a4a3a" stroke-width=".9"/><path d="M4.8 -1L6.6 -.3L4.8 .3Z" fill="#e8fff8"/></g>`;
+awi("bomb_spring", 1, `${awiSpiral(12, 12, 1.4, "#8ff0dc")}<circle cx="12" cy="12" r="4" fill="#e8fff8" opacity=".8"/><circle cx="12" cy="12" r="1.6" fill="#ffffff"/>`);
+awi("bomb_spring", 2, `${awiSpiral(12, 12, 1.4, "#8ff0dc")}<g transform="translate(12 12) scale(-1 -1) translate(-12 -12)">${awiSpiral(12, 12, 1.4, "#ffd84a")}</g>`);
+awi("bomb_spring", 3, `${awiSpiral(12, 12, 2.1, "#ffd84a")}<circle cx="12" cy="12" r="2.4" fill="#ffffff"/>`);
+awi("bot_chisel", 1, `${awiMason(9, 13, 1.3, "#e6e2d6")}<path d="M18 6l2 -1.4l1 2.2l-2.2 .8Z M20 11l1.6 1l-1.2 1.6l-1.4 -1Z" fill="#f4f0e4" stroke="#5a564c" stroke-width=".5"/>`);
+awi("bot_chisel", 2, `${awiMason(8, 13, 1.1, "#e6e2d6")}<path d="M14 9L20 5M14 11L20 16" stroke="#7df9ff" stroke-width="1.6" stroke-linecap="round"/><rect x="19" y="3" width="3" height="3" fill="#e8fff8"/><rect x="19" y="14.5" width="3" height="3" fill="#e8fff8"/>`);
+awi("bot_chisel", 3, `${awiMason(12, 13, 1, "#ffd84a")}${avRing(8, 9.6, (x, y) => `<rect x="${nf(11 + x)}" y="${nf(11 + y)}" width="2" height="2" fill="#ffd84a"/>`)}`);
