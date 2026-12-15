@@ -1283,6 +1283,19 @@ const EQUIPS = {
     cost: { rubble: 30, smog: 30, blackiron: 2 },
     up: rampCost(99, { rubble: [2, 8] }),   // 瓦礫だけ
   },
+  /* 張り綱の玉 (ボム。錆鉄・汚泥・遺物): はじけるたびに、同じ船がひとつ前にはじけさせた所 (少し前まで・長さ tetherL 以内) と綱でつなぎ、
+     綱の上をまとめて削る (威力 × tetherPct %: game/neon-arms.js の tetherBoom)。2 つの爆発のあいだを切り通す。数字の色は土爆弾と同じ。覚醒で綱が長くなる。強化は錆鉄だけ */
+  bomb_tether: {
+    slot: "bomb", kind: "bomb", popKind: "blast", art: "equip/bomb_tether",
+    name: "張り綱の玉",
+    desc: "港の船を舫う綱を鉄の玉に巻きつけたもの。はじけると前にはじけた所と綱でつながり、そのあいだを切り通す。",
+    dmg: lvTable(9, 160), hz: 1, radius: 8, throwV: 90, range: 420, count: 1,
+    tetherL: 120, tetherPct: 50,   // 綱でつなぐ長さ / 綱の威力 (%)
+    awake: { name: "綱の長さ", key: "tetherL", per: 12, pct: true },   // 覚醒 10 で 200%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { rust: 30, sludge: 10, relic: 2 },
+    up: rampCost(99, { rust: [2, 8] }),   // 錆鉄だけ
+  },
   /* からくり蜘蛛 (ボット。緋木・煤・霧の核): 糸巻きは持ち主のそばを回り、蜘蛛が糸を垂らして、持ち主から silk 以内のむき出しのブロックへ這っていく (速さ crawl)。
      着いたら 1 秒に hz 回かむ (半径 biteR: game/neon-arms.js の spiderStep)。ボットなので耐久は使わない。数字の色はからくり梟と同じ。覚醒で糸が長くなる。強化は真鍮管だけ */
   bot_spider: {
@@ -1404,6 +1417,20 @@ const EQUIPS = {
     neon: 1,   // ネオンの星の装備の印
     cost: { fume: 30, ashstone: 20, mistcrystal: 2 },
     up: rampCost(99, { smog: [2, 8] }),   // 煤煙だけ
+  },
+  /* ネオンの蝸牛 (ボット。胞子茸・汚泥・霧晶): 持ち主から range 以内のむき出しのブロックに取り付き、1 秒に hz 回いまの所をかじって
+     となりのむき出しのブロックへ這って移る (表面にそって進む)。通った跡の粘液は、這うたびに威力 × slimePct % で削る (game/neon-arms.js の snailStep)。
+     ボットなので耐久は使わない。数字の色はからくり梟と同じ。覚醒で這う広さが広がる。強化は灰岩だけ */
+  bot_snail: {
+    slot: "bot", kind: "bot", popKind: "owl", art: "equip/bot_snail",
+    name: "ネオンの蝸牛",
+    desc: "霧の沼に棲む蝸牛を真似たからくり。光る殻を背負ってブロックの表面を這い、粘液の跡ごと少しずつ崩す。",
+    dmg: lvTable(8, 130), hz: 3, range: 160, slimePct: 25, speed: 160,   // 這う広さ / 粘液の威力 (%)
+    snailBot: 1,
+    awake: { name: "這う広さ", key: "range", per: 16, pct: true },   // 覚醒 10 で 200%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { spore: 30, sludge: 10, mistcrystal: 2 },
+    up: rampCost(99, { ashstone: [2, 8] }),   // 灰岩だけ
   },
 };
 for (const k in EQUIPS) EQUIPS[k].key = k;
@@ -1720,6 +1747,12 @@ const AWK = {
   stamp_type: [{ name: "朱肉", desc: "判のまんなかがにじむ", p: 0.4, r: 7, mul: 0.8 },                                // 押すたびに確率 p で、判の奥を半径 r
     { name: "刷り重ね", desc: "奥へもう一枚押す", k: 1, mul: 0.6 },                                                    // 奥へ STAMP_D × 2 × k ずらしてもう一枚
     { name: "輪転機", desc: "大きな判を次々押す", cd: 5, k: 1.6, n: 3, mul: 1 }],                                    // cd 秒ごとに、両翼から 横 × k の判を n 枚奥へ順に
+  bomb_tether: [{ name: "もやい結び", desc: "綱の結び目が弾ける", p: 0.5, r: 8, mul: 0.8 },                         // つなぐたびに確率 p で、綱の先を半径 r
+    { name: "三角張り", desc: "ふたつ前ともつなぐ", k: 1, mul: 0.6 },                                                   // ふたつ前の所とも (長さ × k まで)
+    { name: "大張り網", desc: "太い綱で網を張る", cd: 6, k: 1.5, r: 6, mul: 1 }],                                     // cd 秒ごとに、最近の 3 か所とここを全部、半径 r の綱で
+  bot_snail: [{ name: "粘液だまり", desc: "這った所がぬるりと弾ける", p: 0.3, r: 7, mul: 0.8 },                       // かじるたびに確率 p で、いまの所を半径 r
+    { name: "分かれ道", desc: "となりも一緒にかじる", k: 1, mul: 0.6 },                                                // もう一方のとなりを半径 SNAIL_HIT × k
+    { name: "大行列", desc: "一気に先まで這う", cd: 5, n: 6, r: 6, mul: 1 }],                                         // cd 秒ごとに、n 歩ぶん一気に這って半径 r で
   bot_spider: [{ name: "毒牙", desc: "かんだ所に毒が回る", p: 0.35, r: 10, mul: 0.6 },                                  // かむたびに 確率 p ではじける
     { name: "八つ脚", desc: "となりのブロックもかむ", mul: 0.6 },                                                   // となりのむき出しのブロックも (威力 × mul)
     { name: "蜘蛛の巣", desc: "まわりに巣を張って締める", cd: 5, r: 26, mul: 1.6 }],                                // cd 秒ごとに、蜘蛛のまわり r に巣 (威力 × mul)
@@ -1826,6 +1859,8 @@ const AWK_GROW = {
   bot_scope: [{ p: 0.9, mul: 0.8 }, { k: 1.3, mul: 0.9 }],                   // よく撃ち抜いて / 二つ目も大きく
   gun_quake: [{ p: 0.9, r: 12, mul: 1 }, { d: 24, mul: 0.9 }],               // よく弾けて・大きく / もっと深く
   stamp_type: [{ p: 0.8, r: 10, mul: 1 }, { k: 1.4, mul: 0.9 }],             // よくにじんで・大きく / もっと奥へ
+  bomb_tether: [{ p: 0.9, r: 12, mul: 1 }, { k: 1.4, mul: 0.9 }],            // よく弾けて・大きく / もっと遠くとも
+  bot_snail: [{ p: 0.7, r: 11, mul: 1 }, { k: 1.6, mul: 0.9 }],              // よく弾けて・大きく / となりを大きく
   gun_helix: [{ p: 0.3, r: 11, mul: 0.7 }, { mul: 0.9 }],                  // よく弾けて・大きく / まん中も強く
   pinch_iron: [{ p: 0.6, r: 11, mul: 0.8 }, { mul: 1 }],                   // よくむしり・大きく / もう一方も強く
   gun_rail: [{ p: 0.25, r: 11, mul: 0.6 }, { mul: 0.9 }],                  // よく弾けて・大きく / 二本目も強く

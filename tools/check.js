@@ -5163,6 +5163,8 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     if (has("bot_scope") && !(d("scopeShots") > 0 && d("scopeHits") > 0 && d("scopeLines") > 0 && d("scopeLineHits") > 0 && d("scopeTwins") > 0 && d("bigScopes") > 0 && d("bigScopeHits") > 0)) bad.push("測量の望遠鏡");
     if (has("gun_quake") && !(d("quakeShots") > 0 && d("quakeCores") > 0 && d("quakeHits") > 0 && d("quakeAfters") > 0 && d("quakeDeeps") > 0 && d("bigQuakes") > 0 && d("bigQuakeHits") > 0)) bad.push("震源砲");
     if (has("stamp_type") && !(d("stamps") > 0 && d("stampHits") > 0 && d("stampInks") > 0 && d("stampTwins") > 0 && d("bigStamps") > 0 && d("bigStampHits") > 0)) bad.push("活字の判");
+    if (has("bomb_tether") && !(d("tetherBooms") > 0 && d("tetherLinks") > 0 && d("tetherHits") > 0 && d("tetherKnots") > 0 && d("tetherTris") > 0 && d("bigTethers") > 0 && d("bigTetherHits") > 0)) bad.push("張り綱の玉");
+    if (has("bot_snail") && !(d("snailSteps") > 0 && d("snailHits") > 0 && d("slimeHits") > 0 && d("snailBlobs") > 0 && d("snailForks") > 0 && d("bigSnails") > 0 && d("bigSnailHits") > 0)) bad.push("ネオンの蝸牛");
     if (has("bomb_cross") && !(d("crossBooms") > 0 && d("crossHits") > 0 && d("crossEnds") > 0 && d("crossDiags") > 0 && d("bigCrosses") > 0 && d("bigCrossHits") > 0)) bad.push("十字路の信号玉");
     if (has("bot_pigeon") && !(d("pigeonDrops") > 0 && d("pigeonHits") > 0 && d("pigeonHomes") > 0 && d("pigeonSeals") > 0 && d("pigeonPairs") > 0 && d("bigPigeons") > 0 && d("bigPigeonHits") > 0)) bad.push("伝書鳩");
     if (has("gun_warp") && !(d("warps") > 0 && d("warpHits") > 0 && d("warpRifts") > 0 && d("warpTwins") > 0 && d("bigWarps") > 0 && d("bigWarpHits") > 0)) bad.push("転送砲");
@@ -5217,6 +5219,8 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
       + `望遠鏡 ${d("scopeShots")} 発 (${d("scopeHits")}・照準線 ${d("scopeLines")} (${d("scopeLineHits")})・二つ目 ${d("scopeTwins")}・星図 ${d("bigScopes")} (${d("bigScopeHits")})) / `
       + `震源砲 ${d("quakeShots")} 発 (震源 ${d("quakeCores")}・揺れ ${d("quakeHits")}・揺り返し ${d("quakeAfters")}・深い揺れ ${d("quakeDeeps")}・大地震 ${d("bigQuakes")} (${d("bigQuakeHits")})) / `
       + `活字 ${d("stamps")} 回 (${d("stampHits")}・朱肉 ${d("stampInks")}・刷り重ね ${d("stampTwins")}・輪転機 ${d("bigStamps")} (${d("bigStampHits")})) / `
+      + `張り綱 ${d("tetherBooms")} 回 (つなぐ ${d("tetherLinks")}・当たり ${d("tetherHits")}・もやい結び ${d("tetherKnots")}・三角張り ${d("tetherTris")}・大張り網 ${d("bigTethers")} (${d("bigTetherHits")})) / `
+      + `蝸牛 ${d("snailSteps")} 歩 (当たり ${d("snailHits")}・粘液 ${d("slimeHits")}・粘液だまり ${d("snailBlobs")}・分かれ道 ${d("snailForks")}・大行列 ${d("bigSnails")} (${d("bigSnailHits")})) / `
       + `十字路 ${d("crossBooms")} 回 (当たり ${d("crossHits")}・赤信号 ${d("crossEnds")}・斜め ${d("crossDiags")}・大交差点 ${d("bigCrosses")} (${d("bigCrossHits")})) / `
       + `鳩 ${d("pigeonDrops")} 通 (当たり ${d("pigeonHits")}・帰った ${d("pigeonHomes")}・封蝋 ${d("pigeonSeals")}・二羽 ${d("pigeonPairs")}・群れ ${d("bigPigeons")} (${d("bigPigeonHits")})) / `
       + `転送 ${d("warps")} 回 (当たり ${d("warpHits")}・空間の傷 ${d("warpRifts")}・二段 ${d("warpTwins")}・大転移 ${d("bigWarps")} (${d("bigWarpHits")})) / `

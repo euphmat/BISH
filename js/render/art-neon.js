@@ -728,6 +728,46 @@ Object.assign(EQUIP_ART, {
       uaImg(t ? tierArt(this.tl, t, "equip/stamp_type_one", 4.5, { lo: true }, "l") : this.lo, x, y, S);
     },
   },
+  /* 張り綱の玉: 土爆弾と同じ台に、綱を巻いた玉が 2 つ (綱の光は drawNeonTethers) */
+  bomb_tether: {
+    key: "bomb_tether", ballName: "equip/tether_ball", tb: [null, null, null, null],   // 覚醒の段ごとの玉 (赤く光る綱 → 鉤が 2 つ → 金の玉)
+    rack: svgBake("equip/bomb_rack", 4.5),
+    ball: svgBake("equip/tether_ball", 5),
+    burst: svgBake("fx/tether_knot", 3, { big: 0 }),
+    draw(slot, S, now, c){ drawBombRack(this, slot, S, c); },
+  },
+  /* ネオンの蝸牛: 光る殻のからくり蝸牛 (角は 2 コマ) と、通った跡の粘液 (b.str のセル) と分かれ道の光 */
+  bot_snail: {
+    body: [svgBake("equip/bot_snail", 6, { f: 0 }, "f0"), svgBake("equip/bot_snail", 6, { f: 1 }, "f1")],
+    slime: svgBake("fx/snail_slime", 4),
+    tb: [[null, null, null, null], [null, null, null, null]],   // コマごと・覚醒の段ごと (光る渦 → ガラスの窓 → 金の殻)
+    drawBot(now, b){
+      if (!b.active) return;
+      const e = EQUIPS.bot_snail, S = shipPx(), t = awakeTier(e), z = zoom;
+      if (b.str && b.aw[3] > 0){   // 粘液の跡: 古いほど薄い
+        const n = b.aw[3];
+        ctx.globalCompositeOperation = "lighter";
+        for (let m = 0; m < n; m++){
+          const j = b.str[m];
+          ctx.globalAlpha = 0.25 + 0.5 * (m + 1) / n;
+          uaXf(toScreenX(g2w(j % D) + BS / 2), toScreenY(g2w((j / D) | 0) + BS / 2), 0); uaImg(this.slime, 0, 0, z * 1.1); uaEnd();
+        }
+        ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+      }
+      const hot2 = Math.max(0, 1 - (now - (b.bigAt || 0)) / NE_SNAIL_MS);
+      if (hot2 > 0){   // 分かれ道: もう一方のとなりへ光の筋
+        ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 0.8 * hot2;
+        ctx.strokeStyle = "#8ff0dc"; ctx.lineWidth = Math.max(0.6, 1.2 * z);
+        ctx.beginPath(); ctx.moveTo(toScreenX(b.x), toScreenY(b.y)); ctx.lineTo(toScreenX(b.mx[1]), toScreenY(b.my[1])); ctx.stroke();
+        ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+      }
+      const f = ((now / 260) | 0) & 1, pop = Math.max(0, 1 - (now - (b.zapAt || 0)) / NE_SNAIL_MS);
+      uaXf(toScreenX(b.x), toScreenY(b.y), 0);
+      if (b.face < 0) ctx.scale(-1, 1);
+      uaImg(t ? tierArt(this.tb[f], t, "equip/bot_snail", 6, { f }, "f" + f) : this.body[f], 0, 0, S * (1 + 0.12 * pop));
+      uaEnd();
+    },
+  },
   /* 鉄球ボット: 滑車から鎖が下り、鉄球が振れる (鎖と鉄球もここで描く: 位置は pendAt と同じ式) */
   bot_pend: {
     body: svgBake("equip/bot_pend", 6),
@@ -852,7 +892,7 @@ const neArtGet = () => neArt || (neArt = {
   bomb: svgBake("fx/tick_bomb", 4), hand: svgBake("fx/tick_hand", 6), boom: svgBake("fx/tick_boom", 3),
   shard: [0, 1, 2, 3].map(h => svgBake("fx/glass_shard", 7, { h }, "h" + h)),
   puff: svgBake("fx/gas_puff", 3), fire: svgBake("fx/gas_fire", 3), coat: svgBake("fx/rust_coat", 3), head: svgBake("fx/hook_head", 6), link: svgBake("fx/hook_link", 6),
-  shell: svgBake("fx/mortar_shell", 7), mboom: svgBake("fx/mortar_boom", 3), bat: [0, 1].map(f => svgBake("fx/bat", 7, { f }, "f" + f)), toll: svgBake("fx/toll_bell", 6), tring: svgBake("fx/toll_ring", 3), tube: svgBake("fx/neon_tube", 6), umb: [0, 1, 2, 3].map(t => svgBake("fx/umbrella", 6, { t }, "t" + t)), mouse: [0, 1].map(f => svgBake("fx/mouse", 7, { f }, "f" + f)), hglow: svgBake("fx/heat_glow", 3), wedge: svgBake("fx/wedge", 6), plane: [0, 1].map(f => svgBake("fx/paper_plane", 7, { f }, "f" + f)), fist: svgBake("fx/fist", 7), bubble: svgBake("fx/bubble", 6), bpop: svgBake("fx/bubble_pop", 3), cracker: svgBake("fx/cracker", 6), cpop: svgBake("fx/crack_pop", 3), yoyo: [0, 1, 2, 3].map(t => svgBake("fx/yoyo", 6, { t }, "t" + t)), domino: svgBake("fx/domino", 6), twig: svgBake("fx/twig_tip", 6), pin: svgBake("fx/pin", 6), vortex: svgBake("fx/vortex_ring", 4), smoke: svgBake("fx/smoke_ring", 4), gate: svgBake("fx/warp_gate", 5), gateBig: svgBake("fx/warp_gate", 5, { big: 1 }, "b"), grit: svgBake("fx/grind_spark", 5), gritBig: svgBake("fx/grind_spark", 5, { big: 1 }, "b"), cburst: svgBake("fx/cross_burst", 4), rodPin: svgBake("fx/rod_pin", 5), bolt: svgBake("fx/rod_bolt", 4), boltBig: svgBake("fx/rod_bolt", 4, { big: 1 }, "b"), snap: svgBake("fx/wind_snap", 5), snapBig: svgBake("fx/wind_snap", 5, { big: 1 }, "b"), gburst: svgBake("fx/grate_burst", 4), qhit: svgBake("fx/quake_hit", 4), spress: svgBake("fx/stamp_press", 4), helix: svgBake("fx/helix_bead", 6), helixR: svgBake("fx/helix_bead", 6, { c: "#ff5a6a" }, "r"), jaw: svgBake("fx/pinch_jaw", 5), jawBig: svgBake("fx/pinch_jaw", 5, { big: 1 }, "b"), anchor: [0, 1, 2, 3].map(t => svgBake("fx/anchor", 6, { t }, "t" + t)), boiler: svgBake("fx/boiler", 6),
+  shell: svgBake("fx/mortar_shell", 7), mboom: svgBake("fx/mortar_boom", 3), bat: [0, 1].map(f => svgBake("fx/bat", 7, { f }, "f" + f)), toll: svgBake("fx/toll_bell", 6), tring: svgBake("fx/toll_ring", 3), tube: svgBake("fx/neon_tube", 6), umb: [0, 1, 2, 3].map(t => svgBake("fx/umbrella", 6, { t }, "t" + t)), mouse: [0, 1].map(f => svgBake("fx/mouse", 7, { f }, "f" + f)), hglow: svgBake("fx/heat_glow", 3), wedge: svgBake("fx/wedge", 6), plane: [0, 1].map(f => svgBake("fx/paper_plane", 7, { f }, "f" + f)), fist: svgBake("fx/fist", 7), bubble: svgBake("fx/bubble", 6), bpop: svgBake("fx/bubble_pop", 3), cracker: svgBake("fx/cracker", 6), cpop: svgBake("fx/crack_pop", 3), yoyo: [0, 1, 2, 3].map(t => svgBake("fx/yoyo", 6, { t }, "t" + t)), domino: svgBake("fx/domino", 6), twig: svgBake("fx/twig_tip", 6), pin: svgBake("fx/pin", 6), vortex: svgBake("fx/vortex_ring", 4), smoke: svgBake("fx/smoke_ring", 4), gate: svgBake("fx/warp_gate", 5), gateBig: svgBake("fx/warp_gate", 5, { big: 1 }, "b"), grit: svgBake("fx/grind_spark", 5), gritBig: svgBake("fx/grind_spark", 5, { big: 1 }, "b"), cburst: svgBake("fx/cross_burst", 4), rodPin: svgBake("fx/rod_pin", 5), bolt: svgBake("fx/rod_bolt", 4), boltBig: svgBake("fx/rod_bolt", 4, { big: 1 }, "b"), snap: svgBake("fx/wind_snap", 5), snapBig: svgBake("fx/wind_snap", 5, { big: 1 }, "b"), gburst: svgBake("fx/grate_burst", 4), qhit: svgBake("fx/quake_hit", 4), spress: svgBake("fx/stamp_press", 4), tknot: svgBake("fx/tether_knot", 4, { big: 0 }, "s"), tknotB: svgBake("fx/tether_knot", 4, { big: 1 }, "b"), helix: svgBake("fx/helix_bead", 6), helixR: svgBake("fx/helix_bead", 6, { c: "#ff5a6a" }, "r"), jaw: svgBake("fx/pinch_jaw", 5), jawBig: svgBake("fx/pinch_jaw", 5, { big: 1 }, "b"), anchor: [0, 1, 2, 3].map(t => svgBake("fx/anchor", 6, { t }, "t" + t)), boiler: svgBake("fx/boiler", 6),
 });
 // 仕掛けた時限弾・はじけた所・色ガラスのかけら (render/draw.js の drawEquipWorld から)
 function drawNeonArms(now){
@@ -900,6 +940,7 @@ function drawNeonArms(now){
   drawNeonGrates(now);
   drawNeonQuakes(now);
   drawNeonStamps(now);
+  drawNeonTethers(now);
   drawNeonBoilers(now);
   if (!T.n && !H.n && !boomOn) return;
   const A = neArtGet();
@@ -1815,6 +1856,28 @@ function drawNeonStamps(now){
     ctx.globalAlpha = (1 - age) * 0.7;
     uaImg(A.spress, 0, 0, z * (F.big[k] ? 1.1 : 0.6));
     uaEnd();
+  }
+  if (on){ ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
+}
+const NE_TETHER_MS = 380;   // 張り綱の玉の綱の光が消えるまで
+const NE_SNAIL_MS = 240;    // ネオンの蝸牛がかじった光・分かれ道の筋が消えるまで
+// 張り綱の玉: つないだ 2 か所のあいだに張った綱の光と、両端の結び目
+function drawNeonTethers(now){
+  const F = tetherfx, A = neArtGet(), z = zoom;
+  let on = false;
+  for (let k = 0; k < TETHER_FX; k++){
+    const age = (now - F.at[k]) / NE_TETHER_MS;
+    if (age < 0 || age >= 1) continue;
+    if (!on){ on = true; ctx.globalCompositeOperation = "lighter"; }
+    const x1 = toScreenX(F.x1[k]), y1 = toScreenY(F.y1[k]), x2 = toScreenX(F.x2[k]), y2 = toScreenY(F.y2[k]);
+    const sag = (1 - Math.min(1, age * 3)) * 6 * z;   // 張る瞬間だけたるむ
+    ctx.globalAlpha = (1 - age) * 0.85;
+    ctx.strokeStyle = F.big[k] ? "#ffd84a" : "#ff9a6a";
+    ctx.lineWidth = Math.max(0.7, (F.big[k] ? 2.2 : 1.1) * z);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.quadraticCurveTo((x1 + x2) / 2, (y1 + y2) / 2 + sag, x2, y2); ctx.stroke();
+    const kn = F.big[k] ? A.tknotB : A.tknot;
+    uaXf(x1, y1, 0); uaImg(kn, 0, 0, z * 0.6); uaEnd();
+    uaXf(x2, y2, 0); uaImg(kn, 0, 0, z * 0.6); uaEnd();
   }
   if (on){ ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
 }

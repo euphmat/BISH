@@ -55,6 +55,8 @@
      ボット: 測量の望遠鏡 equip/bot_scope (撃ち抜いた所 fx/scope_hit)
      機首: 震源砲 equip/gun_quake (震源の光 fx/quake_hit)
      両翼: 活字の判 equip/stamp_type (判 equip/stamp_type_one・押した跡 fx/stamp_press)
+     ボム: 張り綱の玉 equip/bomb_tether (玉 equip/tether_ball・結び目 fx/tether_knot)
+     ボット: ネオンの蝸牛 equip/bot_snail (粘液 fx/snail_slime)
      ボム: 十字路の信号玉 equip/bomb_cross (玉 equip/cross_ball・はじけた所 fx/cross_burst)
      ボット: 伝書鳩 equip/bot_pigeon (手紙 fx/pigeon_letter)
      ボム: 蒸気釜 equip/bomb_boil (玉 equip/boil_ball・割れ fx/boil_burst・残った釜 fx/boiler。蒸気はキャンバスの線)
@@ -2079,3 +2081,70 @@ awi("gun_quake", 3, `${awiQuakeW(12, "#ffd84a", 3)}${awiQuakeW(12, "#ffffff", 1)
 awi("stamp_type", 1, `${awiType(11, 11, 1.4, "#c99a45")}<circle cx="18" cy="18" r="3.4" fill="#c23a4c"/>`);
 awi("stamp_type", 2, `${awiType(9, 9, 1.1, "#c99a45")}${awiType(15, 15, 1.1, "#e2c27a")}`);
 awi("stamp_type", 3, `${awiType(6, 12, .9, "#ffd84a")}${awiType(12, 12, .9, "#ffd84a")}${awiType(18, 12, .9, "#ffd84a")}<path d="M3 19H21" stroke="#ffd84a" stroke-width="1.6"/>`);
+
+/* ---------- 張り綱の玉 (ボム) ----------
+   台の玉 equip/tether_ball (原点 = 玉の中心。麻の綱を巻いた鉄の玉と、鉤)・綱の端の光 fx/tether_knot。
+   段 1 = 綱が赤く光る / 段 2 = 鉤が 2 つ / 段 3 = 金の玉と光 */
+function neTetherBall(p, t){
+  let s = `<defs>${SV.rad(p + "b", -.9, -1, 3.4, t === 3 ? [[0, "#fff0a0"], [0.5, "#c99a45"], [1, "#4a3008"]] : [[0, "#8a7a64"], [0.5, "#4a3e30"], [1, "#16100a"]])}</defs>`;
+  if (t === 3) s += avAura(p + "a", 0, 0, 4.4, 4.4, "#ffd84a", 0.35);
+  s += `<circle r="3" fill="url(#$${p}b)" stroke="#06080c" stroke-width=".3"/>`;
+  const rope = t >= 1 ? "#ff6a4a" : "#d8c08a";
+  for (const y of [-1.6, -.5, .6, 1.7]) s += `<path d="M${nf(-Math.sqrt(9 - y * y))} ${y}Q0 ${nf(y + .5)} ${nf(Math.sqrt(9 - y * y))} ${y}" fill="none" stroke="#2a1a08" stroke-width=".7"/><path d="M${nf(-Math.sqrt(9 - y * y))} ${y}Q0 ${nf(y + .5)} ${nf(Math.sqrt(9 - y * y))} ${y}" fill="none" stroke="${rope}" stroke-width=".38"/>`;
+  const hooks = t >= 2 ? [-1, 1] : [1];
+  hooks.forEach(k => { s += `<path d="M${nf(k * 1.2)} -2.8V-4Q${nf(k * 1.2)} -4.8 ${nf(k * 2.1)} -4.4" fill="none" stroke="#06080c" stroke-width=".6"/><path d="M${nf(k * 1.2)} -2.8V-4Q${nf(k * 1.2)} -4.8 ${nf(k * 2.1)} -4.4" fill="none" stroke="#c9d6e2" stroke-width=".3"/>`; });
+  s += `<ellipse cx="-1.2" cy="-1.9" rx=".6" ry=".3" fill="#ffffff" opacity=".3"/>`;
+  return s;
+}
+const neTetherIn = (p, x, t) => `<g transform="translate(${x} 0) scale(${BOMB_IN_RACK})">${neTetherBall(p, t)}</g>`;
+defSVG("equip/tether_ball", [-4, -5.4, 8, 9.4], () => neTetherBall("d", 0), { canvas: true, dom: true });
+defAwake("equip/tether_ball", [[-4, -5.4, 8, 9.4], [-4, -5.4, 8, 9.4], [-5, -5.8, 10, 10.8]], (a, t) => neTetherBall("d", t), { canvas: true, dom: true });
+defSVG("equip/bomb_tether", [-5.6, -5.4, 11.6, 10.8], () => bombRack("r") + neTetherIn("a", -BOMB_RACK_X, 0) + neTetherIn("b", BOMB_RACK_X, 0), { canvas: true, dom: true });
+defAwake("equip/bomb_tether", AV_RACK_VB, (a, t) => avRack("r", t) + neTetherIn("a", -BOMB_RACK_X, t) + neTetherIn("b", BOMB_RACK_X, t), { canvas: true, dom: true });
+// 綱の端の光: 結んだ鉤の光
+defSVG("fx/tether_knot", [-10, -10, 20, 20], (a) => `<defs>${SV.radBox("g", [[0, "#ffffff", 0.9], [0.45, a.big ? "#ffd84a" : "#ff9a6a", 0.55], [1, "#5a1a08", 0]])}</defs>
+  <circle r="8" fill="url(#$g)"/><circle r="3.2" fill="none" stroke="${a.big ? "#fff3b0" : "#ffd0b0"}" stroke-width="1.2"/><path d="M-6 0H6M0 -6V6" stroke="#ffffff" stroke-width=".6" opacity=".6"/>`, { canvas: true });
+
+/* ---------- ネオンの蝸牛 (ボット) ----------
+   equip/bot_snail (原点 = 体の中心・右向き。渦巻きの殻が青緑に光るからくり蝸牛)。コマ f (0・1) で角が伸び縮み。
+   段 1 = 殻の渦に光の線 / 段 2 = 殻にガラスの窓 / 段 3 = 金の殻と光 */
+function neSnail(p, t, f){
+  const sh1 = t === 3 ? "#fff0a0" : "#5fc9b4", sh2 = t === 3 ? "#a8781c" : "#1e5a52";
+  let s = `<defs>${SV.rad(p + "s", -.6, -2.6, 4.2, [[0, sh1], [1, sh2]])}${SV.lin(p + "b", 0, -1, 0, 1.6, [[0, "#c9d6e2"], [1, "#4a5468"]])}</defs>`;
+  if (t === 3) s += avAura(p + "a", -.4, -1.4, 6, 5, "#ffd84a", 0.35);
+  s += `<path d="M-4.6 1.6Q-4.8 .6 -3.6 .4H3.2Q4.6 .4 4.8 -.6L5.4 -1Q5.6 .4 4.8 1.2Q4 1.8 2.6 1.8H-3.8Q-4.6 1.8 -4.6 1.6Z" fill="url(#$${p}b)" stroke="#0c1018" stroke-width=".25"/>`;   // 体 (からくりの足)
+  const L = f ? 2.4 : 1.6;
+  s += `<path d="M4.4 -.6L${nf(4.6 + L * .3)} ${nf(-.6 - L)}M3.8 -.4L${nf(3.6 + L * .2)} ${nf(-.4 - L * .9)}" stroke="#2a2e36" stroke-width=".35" stroke-linecap="round"/>`;
+  s += `<circle cx="${nf(4.6 + L * .3)}" cy="${nf(-.6 - L)}" r=".42" fill="#ffb347"/><circle cx="${nf(3.6 + L * .2)}" cy="${nf(-.4 - L * .9)}" r=".36" fill="#ffb347"/>`;
+  s += `<circle cx="-.6" cy="-1.6" r="3.1" fill="url(#$${p}s)" stroke="#06100e" stroke-width=".3"/>`;   // 殻
+  s += `<path d="M-.6 -1.6m1 0a1 1 0 1 1 -1 -1a1.9 1.9 0 1 1 -1.6 2.6a2.7 2.7 0 1 1 4.2 -2.4" fill="none" stroke="${t >= 1 ? "#e8fff8" : "#0e2e2a"}" stroke-width="${t >= 1 ? .4 : .35}"/>`;
+  if (t >= 2) s += `<circle cx="-1.6" cy="-2.6" r=".7" fill="#ffb347" stroke="#3a2008" stroke-width=".2"/>`;
+  s += `<path d="M-2.6 -3.4Q-1.4 -4.4 .2 -4.2" fill="none" stroke="#ffffff" stroke-width=".35" opacity=".45"/>`;
+  return s;
+}
+defSVG("equip/bot_snail", [-6, -6, 12.6, 9], (a) => neSnail("n", 0, a.f | 0), { canvas: true, dom: true });
+defAwake("equip/bot_snail", [[-6, -6, 12.6, 9], [-6, -6, 12.6, 9], [-7, -7, 14.6, 11]], (a, t) => neSnail("n", t, a.f | 0), { canvas: true, dom: true });
+// 粘液の跡: 青緑ににじむ点
+defSVG("fx/snail_slime", [-8, -8, 16, 16], () => `<defs>${SV.radBox("g", [[0, "#e8fff8", 0.8], [0.5, "#5fc9b4", 0.45], [1, "#0e2e2a", 0]])}</defs>
+  <circle r="7" fill="url(#$g)"/><circle cx="-1.6" cy="-1" r="1.2" fill="#ffffff" opacity=".5"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果の絵 (張り綱の玉・ネオンの蝸牛) ---------- */
+// もやい結び (FXB): 綱の結び目がはじける
+defSVG("fx/awk_mooring", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.9], [0.4, "#ff9a6a", 0.6], [1, "#5a1a08", 0]])}</defs>
+  <circle r="12" fill="url(#$c)"/><path d="M-9 -3Q0 6 9 -3M-9 3Q0 -6 9 3" fill="none" stroke="#d8c08a" stroke-width="1.4"/><circle r="2.4" fill="#fff4e0"/>`, { canvas: true });
+// 粘液だまり (FXB): ぬるりとはじける
+defSVG("fx/awk_slimepop", FXB, () => `<defs>${SV.radBox("c", [[0, "#e8fff8", 0.85], [0.45, "#5fc9b4", 0.6], [1, "#0e2e2a", 0]])}</defs>
+  <circle r="12" fill="url(#$c)"/>${avRing(6, 9, (x, y) => `<circle cx="${x}" cy="${y}" r="1.6" fill="#8ff0dc"/>`, 10)}`, { canvas: true });
+// 大行列 (FXB): 渦巻きの光
+defSVG("fx/awk_snailrun", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.9], [0.4, "#5fc9b4", 0.55], [1, "#0e2e2a", 0]])}</defs>
+  <circle r="12" fill="url(#$c)"/><path d="M0 0m2 0a2 2 0 1 1 -2 -2a4 4 0 1 1 -3.4 5.4a6.4 6.4 0 1 1 9.8 -5" fill="none" stroke="#ffd84a" stroke-width="1.2"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (張り綱の玉・ネオンの蝸牛) ---------- */
+const awiRope = (x1, y1, x2, y2, c) => `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="#2a1a08" stroke-width="2.2" stroke-linecap="round"/><path d="M${x1} ${y1}L${x2} ${y2}" stroke="${c}" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="1.6 .8"/>`;
+const awiSnailShell = (x, y, s, c) => `<g transform="translate(${x} ${y}) scale(${s})"><circle r="4" fill="${c}" stroke="#06100e" stroke-width=".5"/><path d="M1.2 0a1.2 1.2 0 1 1 -1.2 -1.2a2.4 2.4 0 1 1 -2 3.2" fill="none" stroke="#0e2e2a" stroke-width=".6"/></g>`;
+awi("bomb_tether", 1, `${awiRope(3, 18, 21, 6, "#d8c08a")}<circle cx="12" cy="12" r="3.6" fill="#ff9a6a"/><circle cx="12" cy="12" r="1.6" fill="#fff4e0"/>`);
+awi("bomb_tether", 2, `${awiRope(4, 19, 20, 19, "#d8c08a")}${awiRope(4, 19, 12, 5, "#d8c08a")}${awiRope(12, 5, 20, 19, "#ff9a6a")}`);
+awi("bomb_tether", 3, `${awiRope(4, 4, 20, 20, "#ffd84a")}${awiRope(20, 4, 4, 20, "#ffd84a")}${awiRope(4, 12, 20, 12, "#ffd84a")}<circle cx="12" cy="12" r="2.4" fill="#ffffff"/>`);
+awi("bot_snail", 1, `${awiSnailShell(9, 10, 1.3, "#5fc9b4")}<circle cx="17" cy="18" r="3.4" fill="#8ff0dc" opacity=".85"/>`);
+awi("bot_snail", 2, `${awiSnailShell(7, 12, 1, "#5fc9b4")}<path d="M12 12L20 6M12 12L20 18" stroke="#8ff0dc" stroke-width="1.6" stroke-linecap="round"/>`);
+awi("bot_snail", 3, `${awiSnailShell(5, 16, .7, "#ffd84a")}${awiSnailShell(12, 12, .7, "#ffd84a")}${awiSnailShell(19, 8, .7, "#ffd84a")}`);
