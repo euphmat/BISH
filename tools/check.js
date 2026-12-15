@@ -2345,7 +2345,8 @@ if (!QUICK){
     };
     p.x = G.BASE_X; p.y = G.BASE_Y; p.angle = -Math.PI / 2; B.step(15);
     const R = {}, N = {};
-    for (const k of ["bot_cloud", "bot_worm", "bot_rex", "bomb_soil", "bomb_mushroom"]){ R[k] = run(k, 300, 6); N[k] = run(k, 0, 2); }
+    // (共鳴は 6 秒のあいだ尽きない量: 一片が割れるたび CRYSTAL_BURST まとめて使う。尽きると入港中でもボットはまわりのブロックへ向かう)
+    for (const k of ["bot_cloud", "bot_worm", "bot_rex", "bomb_soil", "bomb_mushroom"]){ R[k] = run(k, 300 * G.FRAG_PER_MAT, 6); N[k] = run(k, 0, 2); }
     const ok = k => R[k].hit > 0 && R[k].used === R[k].frag * G.FRAG_COST && R[k].broke === 0 && N[k].hit === 0 && N[k].used === 0;
     const why = ks => ks.filter(k => !ok(k)).map(k => ` [${k}: 削った ${R[k].hit}・使った共鳴 ${R[k].used}・出た ${R[k].frag}・壊した ${R[k].broke}・共鳴なしで削った ${N[k].hit} (使った ${N[k].used})]`).join("");
     check(["bot_cloud", "bot_worm", "bot_rex"].every(ok),
@@ -3130,7 +3131,10 @@ if (!QUICK){
         const none = G.golemFunN() === 0 && G.golemFuns.every(f => !f.on);
         S.golem.lv = 9;
         G.dropsClear();
-        stand();
+        // (前の点検で削った所を避けて、たたける物がいちばん多い所に立つ: 削りつくした所ではファンネルが狙う物が無く、1 発も撃たないことがある)
+        { let bestA = 0.5, bestN = -1;
+          for (let a = 0.5; a < 2.5; a += 0.1){ stand(-Math.PI / 2 - a); const n = hitN(); if (n > bestN){ bestN = n; bestA = a; } }
+          stand(-Math.PI / 2 - bestA); }
         const u0 = Gm.funs, br1 = G.broken, s1 = Gm.shocks;
         lands2 = 0; fmax = 0; fsum = 0; fn = 0;   // (重さは、いちばん強い進化 3 を動かしている間だけ計る)
         run(8);
@@ -3939,7 +3943,9 @@ if (!QUICK){
     G.unequipSlot("wing", Sb.equip);
     for (const [k, slot] of [["gun_water", "nose"], ["gun_sand", "wing"], ["ray_ice", "nose"], ["boom_coral", "wing"], ["gun_snow", "wing"], ["drill_copper", "nose"], ["ray_prism", "nose"], ["hammer_bedrock", "wing"], ["drill_steam", "nose"]]){
       S.owned[k] = true; W[k] = 20; G.equipItem(k, slot, Sb.equip);
-      const shotN = () => G.shots.fired + G.frost.hits + G.rang.thrown + G.snowB.thrown + G.volt.fired + G.prism.fired + G.hammer.hits + G.steam.full, m0 = sumMats(), r0 = sub.rescues, w0_ = sub.warps, f0 = shotN();
+      // (蒸気ドリルは「圧が溜まった」で数える: やわらかくした星ではブロックがすぐ砕けて、3 分のうちに満圧まで届かないことがある)
+      G.steam.maxMul = 1;
+      const shotN = () => G.shots.fired + G.frost.hits + G.rang.thrown + G.snowB.thrown + G.volt.fired + G.prism.fired + G.hammer.hits + G.steam.full + (G.steam.maxMul > 1 ? 1 : 0), m0 = sumMats(), r0 = sub.rescues, w0_ = sub.warps, f0 = shotN();
       const st = runSub(60 * 3);
       check(sumMats() > m0 && shotN() > f0 && sub.rescues === r0 && sub.warps === w0_ && st.maxOv < 0.5,
         `${G.EQUIPS[k].name}だけのサブ機も、前のブロックを撃って掘って帰る (3 分で ${sumMats() - m0} 個・${(shotN() - f0).toLocaleString()} 発)`);
