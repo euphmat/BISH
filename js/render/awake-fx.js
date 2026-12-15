@@ -26,6 +26,8 @@ const AWK_FX_ART = [
   ["fx/awk_haze", 16, 0, 0], ["fx/awk_tooth", 3, 0, 0], ["fx/awk_disc", 10, 0, 0], ["fx/awk_toll", 16, 0, 1], ["fx/awk_chime", 4, 0, 0],
   ["fx/awk_blast", 16, 0, 1], ["fx/awk_bullet", 4, 1, 1],
   ["fx/awk_lux", 16, 0, 1],   // 覚醒 1 回ごとの豪華さ (光の粒。下の awkLux)
+  ["fx/awk_cog", 3, 0, 0], ["fx/awk_cogpop", 16, 0, 1], ["fx/awk_tock", 16, 0, 1], ["fx/awk_bell", 16, 0, 1],   // ネオンの星の装備 (svg/equip-neon.js)
+  ["fx/awk_rose", 16, 0, 1], ["fx/awk_rosehit", 16, 0, 1], ["fx/awk_nave", 4, 1, 1],
 ];
 const awkFxBaked = new Array(AWK_FX_ART.length).fill(null);
 /* 覚醒 1 回ごとの豪華さ (ユーザーの指示: 1 回覚醒するごとに少しずつ豪華に): 装備ごとに 0〜1 (段 1 の効果が付いてから最大の覚醒までに伸びた割合。

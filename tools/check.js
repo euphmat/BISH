@@ -247,6 +247,7 @@ function boot(){
     FRAG_KEY, AWAKE_FRAG, upgradeTargets, layerDug, rampCost, costHave, SLOT_KEYS, grabRange, grabSuck, dropCol, dropColSet, dropFlowerCol, dropNearestFor, flowerFly,
     hitstop, hitKill, hitPunch, hitstopStep, hitstopCommit, hitCam, drawHitFx, HITSTOP_SHARE, HITSTOP_TANK, HITSTOP_MAX, setHitOwn: n => { hitOwn = n; }, hitOwnNow: () => hitOwn, hitCamNow: () => [camX, camY],
     frost, FROZEN, FROST_MAX, frostClear, freezeCell, updateFrost, rang, RANG_MAX, snowB, SNOWB_MAX, throwsClear, updateThrows, gunRange, WORM_MAX, COAT, coatLv, coatPct, coatStage, coatUpgrade, coatApply, navMulBuild,
+    neonArm, ticks, shards, updateNeonArms, TICK_MAX, SHARD_MAX,
     shots, guns, updateGun, updateShots, shotsClear, SHOT_MAX, spores, SPORE_MAX, poisonDmg, weaponShots, weaponHitHz, GUN_KEYS, BOMB_KEYS,
     ck, ckVerify, CK, CK_PMAX, CK_MEM, CK_BUDGET_CELLS, ckE, drawPlanet, planetVer: () => planetVer, frameGap, rafMs: () => rafMs, FPS_CAP, whWing, mmBg, drawMinimap, DPR: () => DPR,
     trackFrameRate, setDprCap, dprCap: () => dprCap, dprTop: () => dprTop, applyPowerSave,
@@ -4853,6 +4854,18 @@ if (!QUICK){
     `${G2.PLANET_NAME}の素材 ${ms2.length} 種 (はじまりの星 ${G.STAR_MATS.length} 種): どれも地形に出る・ほかの星の素材は無い・流れるものは「${G2.MATS[G2.LIQ].name}」・テクスチャの色はどれも正しい`
     + (lost.length ? ` (出ない: ${lost.join("・")})` : "") + (alien.length ? ` (ほかの星の素材: ${alien.join("・")})` : ""));
   (few.length ? warn : ok)(`${G2.PLANET_NAME}の素材の量: ` + (few.length ? `少なすぎる ${few.join("・")}` : ms2.map(m => `${m.name} ${(cnt2.get(m.id) || 0).toLocaleString()}`).join("・")));
+  // ネオンの星の装備 (印 neon) の制作と強化 Lv99 までに使う素材は、ネオンの星にある量 (ブロックの数) の 75% 以内 (ユーザーの指示: 星の素材をフルに使う目安と同じ)
+  {
+    const need = new Map(), add = c => { for (const k in c){ if (k === G2.FRAG_KEY) continue; const id = G2.MAT_ID[k]; if (id === undefined) continue; need.set(id, (need.get(id) || 0) + c[k]); } };
+    const ne = Object.values(G2.EQUIPS).filter(e => e.neon);
+    for (const e of ne){ add(e.cost); (e.up || []).forEach(add); }
+    const foreign = ne.filter(e => [e.cost].concat(e.up || []).some(c => Object.keys(c).some(k => k !== G2.FRAG_KEY && (G2.MAT_ID[k] === undefined || G2.MATS[G2.MAT_ID[k]].star !== 1)))).map(e => e.name + "(" + [e.cost].concat(e.up || []).flatMap(c => Object.keys(c)).filter((k, i, A) => A.indexOf(k) === i && k !== G2.FRAG_KEY && (G2.MAT_ID[k] === undefined || G2.MATS[G2.MAT_ID[k]].star !== 1)).join("・") + ")");
+    const pct = [...need].map(([id, n]) => [G2.MATS[id].name, Math.round(n / Math.max(1, cnt2.get(id) || 0) * 100)]).sort((a, b) => b[1] - a[1]);
+    const over = pct.filter(q => q[1] > 75);
+    check(ne.length > 0 && !over.length && !foreign.length,
+      `${G2.PLANET_NAME}の装備 ${ne.length} 種の制作と強化に使う素材は、星にある量の 75% 以内 (多いもの: ${pct.slice(0, 6).map(q => q[0] + " " + q[1] + "%").join("・")})`
+      + (over.length ? ` (多すぎる: ${over.map(q => q[0]).join("・")})` : "") + (foreign.length ? ` (ほかの星の素材を使う: ${foreign.join("・")})` : ""));
+  }
   // ネオンの星の素材の音: 焼ける (割れ・無音・NaN なし)・いまの星の音だけを登録するので、全部の音のメモリも目安に収まる
   {
     const badS = [], mine = new Set();
@@ -4894,7 +4907,7 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
   { let y = -6000; while (G.locationAt(0, y).depth < depthAt) y += 12; p.x = 0; p.y = y; }
   check(G.locationAt(p.x, p.y).depth >= depthAt, `計測地点: 地下 ${Math.floor(G.locationAt(p.x, p.y).depth)}m`);
   // 移動と掘削の処理時間 (全部の武器を付けて、下に押し当てて掘り続ける)
-  for (const k in G.EQUIPS){ if (G.EQUIPS[k].fossil || G.EQUIPS[k].delve) continue; G.state.owned[k] = true; G.equipItem(k); }   // (化石ボットと深い層の装備は別に見る)
+  for (const k in G.EQUIPS){ if (G.EQUIPS[k].fossil || G.EQUIPS[k].delve || G.EQUIPS[k].neon) continue; G.state.owned[k] = true; G.equipItem(k); }   // (化石ボットと深い層の装備は別に見る)
   for (const k of ["drill_starter", "blade_leaf", "bomb_soil"]) G.equipItem(k);   // もとの 4 つの武器で計る (足した武器は下で別に)
   G.state.hp = 1e6;   // 計測中に耐久が尽きないように
   key("s", true);
@@ -5076,6 +5089,34 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
       && burnMax <= G.MAGMA_MAX && dnMax < BUDGET.drawCallsDetail && dworst < 8 && !B.calls.bad.length,
       `深い層の装備 (最大の段: 杭 ${d("piles")} 発・突き抜け ${d("deep")}・炎 ${d("flameCells").toLocaleString()} か所・焼け ${d("burns")} 回 (流れ ${d("drips")})・鋸 ${d("saws").toLocaleString()} 回・砲弾 ${b("shells")} (曲射 ${b("lobs")}・狙撃 ${b("snipes")}・増設 ${b("minis")})・鈴 ${b("rings")} 回 (響いた ${b("cracked")})・発破 ${b("pulses")}・掘り抜き ${b("bored")}・同時に ${mostS}) ${worst.toFixed(3)}ms / フレーム・描画命令 ${dnMax.toLocaleString()} 回・JS ${dworst.toFixed(2)}ms`);
     G.state.wlv = wlvKeep; Object.assign(G.state.equip, eqKeep); for (const k in G.state.owned) if (!(k in ownKeep)) delete G.state.owned[k];
+    p.x = px; p.y = py; p.angle = pa; G.shotsClear(); G.awkClear(); G.bombsClear();
+  }
+  /* ネオンの星の装備 (ユーザーの指示: ネオンの星の武器を増やす) を最大の段で: 時限砲 (機首) とステンドグラス砲 (両翼) を付けて掘る。
+     ときどき向きを変える。描画も (惑星の下の側で計る) */
+  {
+    const px = p.x, py = p.y, pa = p.angle, wlvKeep = Object.assign({}, G.state.wlv), eqKeep = Object.assign({}, G.state.equip), ownKeep = Object.assign({}, G.state.owned);
+    const N0 = Object.assign({}, G.neonArm), set = Object.keys(G.EQUIPS).filter(k => G.EQUIPS[k].neon);
+    let t = 230000, worst = 0, mostT = 0, mostS = 0;
+    { const x = 0; let y = 6000; while (G.locationAt(x, y).depth < depthAt) y -= 12; p.x = x; p.y = y; p.angle = -Math.PI / 2; }
+    for (const q of G.SLOT_KEYS) G.unequipSlot(q);
+    for (const k of set){ G.state.owned[k] = true; G.state.wlv[k] = G.weaponMaxLv(G.EQUIPS[k]); G.equipItem(k); }
+    key("w", true);
+    const t1 = performance.now();
+    for (let i = 0; i < 900; i++, t += 16.7){
+      G.updatePlayer(1 / 60, t); G.updateBase(1 / 60, t); G.updateCargo(1 / 60, t); G.updateDrill(1 / 60, t); G.updateGun(1 / 60, t);
+      G.updateNeonArms(1 / 60, t); G.updateDrops(1 / 60, t); G.state.hp = 1e6;
+      if (i % 150 === 149) p.angle += 2.4;
+      if (i === 600) key("w", false);
+      mostT = Math.max(mostT, G.ticks.n); mostS = Math.max(mostS, G.shards.n);
+    }
+    worst = (performance.now() - t1) / 900;
+    G.draw(t);
+    const c0 = B.calls.n, t2 = performance.now(); G.draw(t + 16); const dms = performance.now() - t2, dn = B.calls.n - c0;
+    const d = k => G.neonArm[k] - N0[k];
+    check(set.length >= 2 && worst < BUDGET.updateMs && d("ticks") > 0 && d("stacks") > 0 && d("booms") > 0 && d("shards") > 0 && d("shardHits") > 0 && d("bells") > 0
+      && mostT <= G.TICK_MAX && mostS <= G.SHARD_MAX && dn < BUDGET.drawCallsDetail && dms < 8 && !B.calls.bad.length,
+      `ネオンの星の装備 ${set.length} 種 (最大の段: 時限弾 ${d("ticks")} 発・重ね ${d("stacks")}・はじけた ${d("booms")}・鐘 ${d("bells")}・かけら ${d("shards").toLocaleString()} 枚 (当たり ${d("shardHits").toLocaleString()})・同時に 弾 ${mostT}/かけら ${mostS}) ${worst.toFixed(3)}ms / フレーム・描画命令 ${dn.toLocaleString()} 回・JS ${dms.toFixed(2)}ms`);
+    G.state.wlv = wlvKeep; for (const q of G.SLOT_KEYS) G.unequipSlot(q); Object.assign(G.state.equip, eqKeep); for (const k in G.state.owned) if (!(k in ownKeep)) delete G.state.owned[k];
     p.x = px; p.y = py; p.angle = pa; G.shotsClear(); G.awkClear(); G.bombsClear();
   }
   /* 宝石 (ジェム) を全部の部位に挿して (3 つ × 5 = 15 個) 掘る: 小ドリル・小さな刃・分銅・弾・雷・かじる・種・毒・苔の灯・体当たり・噴射の火・蔦。描画も
@@ -5542,7 +5583,7 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     const burst = (n, distinct, step) => {
       P.len = 0;
       const t0 = performance.now();
-      for (let k = 0; k < n; k++) G.spawnDmgPop((cy + (k % 29) - 14) * G.D + cx + ((k * 7) % 41) - 20, 1 + (k % distinct) * step, kinds[k % kinds.length], k % 9 === 0, 200000);
+      for (let k = 0; k < n; k++) G.spawnDmgPop((cy + (k % 29) - 14) * G.D + cx + ((k * 7) % 41) - 20, 1 + (k % distinct) * step, kinds[(k % distinct) % kinds.length], k % 9 === 0, 200000);   // (色は数字ごとに決める: 種類の数が増えても、同じ数字と色の組が distinct 通りのまま)
       return performance.now() - t0;
     };
     const measure = () => {
@@ -5662,7 +5703,7 @@ head("8. 音 (焼く・鳴らす・音量バランス)");
   }
   check(soft, soft ? `掘る音を聞く所: 下が土 (x ${p.x})` : "掘る音を聞く所: 下が土の所が見つからない (地形を変えたら探す範囲を広げる)");
   for (let gy = G.w2g(p.y) - 3; gy <= G.w2g(p.y) + 1; gy++) for (let gx = G.w2g(p.x) - 1; gx <= G.w2g(p.x) + 1; gx++) G.destroyCell(gy * G.D + gx);   // 自機が入る小さな穴
-  for (const k in G.EQUIPS){ if (G.EQUIPS[k].fossil || G.EQUIPS[k].delve) continue; G.state.owned[k] = true; G.equipItem(k); }   // (化石ボットと深い層の装備は別に見る)
+  for (const k in G.EQUIPS){ if (G.EQUIPS[k].fossil || G.EQUIPS[k].delve || G.EQUIPS[k].neon) continue; G.state.owned[k] = true; G.equipItem(k); }   // (化石ボットと深い層の装備は別に見る)
   ["bot_cloud", "bot_flower", ""].forEach((k, q) => { G.state.equip[G.BOT_SLOTS[q]] = k; });   // ボットも、もとの 2 体 (3 体とも埋まっていると、付け直しで外れる)
   for (const k of ["drill_starter", "blade_leaf", "bomb_soil"]) G.equipItem(k);   // ドリルのモーターを聞くので、もとの武器に (足した武器の音は「どの音も鳴らせる」で)
   G.state.hp = 1e6;   // 計測中に耐久が尽きないように
@@ -5839,7 +5880,7 @@ function estimateCore(G, maxSubs){
 }
 function estimateRun(G, maxSubs){
   const STEAM_EST = 0.8;   // 蒸気ドリルの圧の平均 (満ちるまでの間・ブロックを砕いて離れる間・帰り道の分を引いて)
-  const NM = G.MATS.length, E = G.EQUIPS, F = G.FACILITIES, FK = G.FRAG_KEY, NL = G.LAYERS.length, wk = Object.keys(E).filter(k => !E[k].fossil);   // (化石ボットは図鑑しだいなので見積もらない)
+  const NM = G.MATS.length, E = G.EQUIPS, F = G.FACILITIES, FK = G.FRAG_KEY, NL = G.LAYERS.length, wk = Object.keys(E).filter(k => !E[k].fossil && !E[k].neon);   // (化石ボットは図鑑しだいなので見積もらない)
   const cnt = [...Array(NL)].map(() => new Float64Array(NM)), hps = [...Array(NL)].map(() => new Float64Array(NM)), tot = new Float64Array(NL), mulS = new Float64Array(NL), depS = new Float64Array(NL);
   for (let i = 0; i < G.NCELL; i++){
     const m = G.GEN[i]; if (!m) continue;
@@ -5995,7 +6036,7 @@ head("10. バランス (星核までの道のり)");
   const supply = {}, need = {};
   for (let i = 0; i < G.NCELL; i++) if (G.GEN[i]){ const k = G.MATS[G.GEN[i]].key; supply[k] = (supply[k] || 0) + 1; }   // (生まれたときの星。いまの ORIG は掘った所に水が流れ込んで変わっている)
   const add = c => { for (const m in c || {}) need[m] = (need[m] || 0) + c[m]; };
-  for (const e of Object.values(G.EQUIPS)){ add(e.cost); (e.up || []).forEach(add); }
+  for (const e of Object.values(G.EQUIPS)){ if (e.neon) continue; add(e.cost); (e.up || []).forEach(add); }
   G.HULL.forEach(h => add(h.cost));
   G.CARGO.forEach(c => add(c.cost));
   G.COAT.forEach(c => add(c.cost));
@@ -6056,7 +6097,7 @@ head("10. バランス (星核までの道のり)");
   }
   // 10-3. 少しずつ強くなるか (見積もりの出撃ごとの記録 est.trace で見る)
   {
-    const tr = est.trace, keys = Object.keys(G.EQUIPS).filter(k => G.EQUIPS[k].dmg && !G.EQUIPS[k].fossil), nm = k => G.EQUIPS[k].name;
+    const tr = est.trace, keys = Object.keys(G.EQUIPS).filter(k => G.EQUIPS[k].dmg && !G.EQUIPS[k].fossil && !G.EQUIPS[k].neon), nm = k => G.EQUIPS[k].name;
     let most = [0, "", 0], me = [0, 0], behind = [0, "", 0];
     for (let i = 0, j = 0; i < tr.length; i++){
       while (tr[i].t - tr[j].t > 1) j++;   // tr[j] 〜 tr[i] = 1 時間

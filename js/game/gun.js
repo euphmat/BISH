@@ -49,7 +49,7 @@ const gunMake = () => ({ hitT: 0, on: false, flash: 0, aimed: false, rayX: 0, ra
 const gunsMake = () => ({ nose: gunMake(), wing: gunMake() });
 const guns = gunsMake();
 
-function shotsClear(){ shots.live.fill(0); shots.n = 0; awkClear(); gemClear(); magmaClear(); delveBotClear(); swordClear(); cxClear(); }   // 覚醒の飛ぶもの・残るもの・少しあとの爆発と、宝石のリングも (game/awake.js・game/gem.js)
+function shotsClear(){ shots.live.fill(0); shots.n = 0; awkClear(); gemClear(); magmaClear(); delveBotClear(); swordClear(); cxClear(); neonArmsClear(); }   // 覚醒の飛ぶもの・残るもの・少しあとの爆発と、宝石のリングも (game/awake.js・game/gem.js)
 
 // 船 c の銃口 m ([前, 横]) のワールドの位置 (out に書く)
 const gunOut = { x: 0, y: 0 };
@@ -109,6 +109,7 @@ function gunStep(c, slot, dt, now, sound){
   if (!fire) return g.aimed;
   for (let v = 0; v < n; v++) gunFire(c, e, now);
   awkGunFire(c, e, now);   // 覚醒の大技 (game/awake.js)
+  if (e.neon) neonGunFire(c, e, now);   // ネオンの星の装備の覚醒 (game/neon-arms.js)
   g.on = true; g.flash = 1;
   const o = gunMuzzle(c, e.muzzles[0]);
   sfxAt(e.shot.snd, o.x, o.y, sound ? 1 : 0.6);
@@ -130,6 +131,7 @@ function shotHit(i, now){
     if (!state.fxLow && Math.random() < 0.35) spawnSparks(S.contactX, S.contactY, S.contactMat, now, a + Math.PI);
     gemNoseHit(c, e, S.dmg[i], now, S.contactX, S.contactY, S.contactI);   // 宝石 (機首の弾が当たった: game/gem.js)
     if (e.burn && !c.docked()) magmaStick(c, e, S.contactI, S.dmg[i], now);   // 溶岩砲: 当たったブロックが焼ける (game/delve.js)
+    if (e.neon) neonShotHit(c, e, S.contactI, S.contactX, S.contactY, a, S.dmg[i], now);   // 時限砲・ステンドグラス砲 (game/neon-arms.js)
   }
   awkShotLand(c, e, x, y, a, S.dmg[i], hit && n > 0, now);   // 覚醒: 水しぶき・水素爆発・砂つぶて (game/awake.js)
   const k = S.splHead; S.splHead = (k + 1) % SPLASH_MAX;

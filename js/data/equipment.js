@@ -95,6 +95,9 @@ const EQUIP_KINDS = {
   bell:   { name: "土鈴ボット", pop: ["#fff0e6", "#e0a070", "#3a1a08"] },
   blast:  { name: "連続発破", pop: ["#fff4f0", "#ff6a5a", "#40080a"] },
   auger:  { name: "ドリル爆弾", pop: ["#f8fff0", "#a8d468", "#1e3008"] },
+  // ネオンの星の装備 (ユーザーの指示: ネオンの星の武器の開発。印は neon: 1)
+  glass:  { name: "ステンドグラス砲", pop: ["#ffffff", "#5fe0d0", "#0a3a36"] },
+  tick:   { name: "時限砲", pop: ["#fff6e0", "#ffb347", "#3e2206"] },
 };
 // (数字の色は 32 種まで: render/dmg-pop.js の POP_STYLES と札の数 POP_SLOTS。蒸気ドリルの数字はドリルの色)
 
@@ -556,6 +559,43 @@ const EQUIPS = {
     cost: { gravel: 50, stone: 20, wood: 10 },
     up: rampCost(99, { gravel: [1, 4], water: [1, 4] }),   // 砂利と水
   },
+
+  /* ---------- ネオンの星の装備 (ユーザーの指示: ネオンの星の武器の開発。印は neon: 1) ----------
+     素材はネオンの星の素材だけ (はじまりの星では集まらない = ネオンの星に着いてから作る)。動きは game/neon-arms.js、絵は svg/equip-neon.js・render/art-neon.js。
+     どれもほかの武器と重ならない持ち味にする。はじまりの星の素材とフラグメントの見積もり (check.js の「10. バランス」) には入れず、
+     ネオンの星の素材の量と比べる (check.js の「6. 遊び」のネオンの星) */
+  /* 時限砲 (メインウェポン。歯車・真鍮管・石畳): 当たったブロックに時限弾を仕掛ける (飛び道具。弾の飛び方はふつうと同じ)。
+     時限弾は fuse 秒で、半径 boomR に 威力 × boom % × 重ねた数 ではじける。同じブロックにもう 1 発当てると、時間はそのままで重なる (stackMax まで)。
+     覚醒で爆発が大きくなる。強化は石畳だけ */
+  gun_tick: {
+    slot: "nose", kind: "tick", art: "equip/gun_tick",
+    name: "時限砲",
+    desc: "歯車仕掛けの時限弾を撃ちこむ。当てた所で時を刻んではじけ、同じ所に重ねるほど大きく爆ぜる。",
+    dmg: lvTable(20, 210), hz: 2, count: 1,
+    fuse: 1.4, boomR: 12, boom: 80, stackMax: 5,   // fuse = はじけるまでの秒 / boomR = 爆発の半径 / boom = 1 発ぶんの爆発の威力 (%) / stackMax = 重なる数の上限
+    shot: { mode: "tick", speed: 400, range: 320, r: 4, spread: 0.08, jit: 0.02, snd: "gun/coral" },
+    muzzles: [[26, 0]],
+    awake: { name: "爆発の大きさ", key: "boomR", per: 1, pct: true },   // 覚醒 10 で 183%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { gear: 40, pipe: 40, cobble: 60 },
+    up: rampCost(99, { rust: [4, 16] }),   // 石畳だけ
+  },
+  /* ステンドグラス砲 (サブウェポン。色ガラス・ガス灯・鋳鉄): 両翼から色ガラスの弾を撃つ (飛び道具)。当たると砕け、
+     かけら shard 枚が当たった所から奥へ扇に飛び散り (開き SHARD_FAN)、奥のブロックに 威力 × shardPct % を 1 回ずつ当てる (game/neon-arms.js)。
+     覚醒でかけらが増える。強化は色ガラスだけ */
+  gun_glass: {
+    slot: "wing", kind: "glass", art: "equip/gun_glass", icon: "equip/gun_glass_one",
+    name: "ステンドグラス砲",
+    desc: "尖塔の窓の色ガラスを弾にして両翼から撃つ。当たると砕け、かけらが壁の奥へ飛び散る。",
+    dmg: lvTable(8, 140), hz: 4, count: 1,
+    shard: 2, shardPct: 55, shardRange: 60,   // かけらの数 / かけらの威力 (%) / かけらの飛ぶ距離
+    shot: { mode: "glass", speed: 520, range: 130, r: 5, spread: 0.05, jit: 0.03, snd: "gun/prism" },
+    muzzles: [[8.5, -11], [8.5, 11]],
+    awake: { name: "かけらの数", key: "shard", per: 1, unit: "枚" },   // 覚醒 10 で 12 枚
+    neon: 1,   // ネオンの星の装備の印
+    cost: { glass: 120, lamp: 40, ironwork: 20 },
+    up: rampCost(99, { ashstone: [4, 16] }),   // 色ガラスだけ
+  },
 };
 for (const k in EQUIPS) EQUIPS[k].key = k;
 
@@ -699,6 +739,13 @@ const AWK = {
   bomb_auger: [{ name: "削りかす", desc: "掘った跡から石が飛ぶ", n: 2, speed: 140, range: 80, r: 3, endR: 8, mul: 0.6 },  // 1 つ掘り抜くたびに、削りかすが空の側へ飛び散る
     { name: "分岐", desc: "途中で左右に分かれる", ang: 0.6, bk: 1 },                                                              // 半分掘り進んだ所で、左右へ分かれたドリルが続きを掘る
     { name: "大掘削", desc: "最後に穴が大きく開く", rk: 2.6, mul: 2 }],                                                    // 行き着いた所のはじけ方が、半径 × rk・威力 × mul
+  // ネオンの星の装備 (game/neon-arms.js)
+  gun_tick: [{ name: "歯車の欠片", desc: "爆ぜると歯車が飛び散る", n: 3, speed: 160, range: 90, r: 3, endR: 10, mul: 0.6 },   // 時限弾がはじけると、歯車の欠片が飛び散って落ちた所ではじける
+    { name: "二度刻み", desc: "遅れてもう一度爆ぜる", sec: 0.5, rk: 0.8, mul: 0.7 },                                  // はじけた所で、少しあとにもう 1 度 (半径 × rk)
+    { name: "大時計の鐘", desc: "仕掛けた所が一斉に鳴る", cd: 3.5, rk: 1.4, mul: 1.5 }],                               // cd 秒ごとに、仕掛けてある時限弾の所が全部いっせいに爆ぜる (時限弾はそのまま)
+  gun_glass: [{ name: "二度割れ", desc: "かけらがもう一度割れる", n: 2, rk: 0.6 },                                       // かけらが当たると、もう 1 度 n 枚に割れる (飛ぶ距離 × rk)
+    { name: "バラ窓", desc: "前にバラ窓が光って削る", cd: 3, r: 24, sec: 1.6, hz: 4, mul: 0.6, ahead: 50 },             // 前にバラ窓の光がしばらく残り、触れたブロックを削る
+    { name: "大聖堂の光", desc: "光の筋が扇に貫いていく", cd: 3.5, n: 7, speed: 520, range: 240, r: 4, pierce: 5, mul: 1.2 }],   // 色ガラスの光の筋が前へ扇に n 本、5 つずつ貫く
   // 化石ボットの進化 (game/fossil-bot.js。威力は fosFx = 進化の追加効果の威力の表 fxDmg × 太古の目覚め。ティラノはかむ力)。ボットなので耐久は使わない
   bot_trilo: [{ name: "共鳴音波", desc: "削った列の奥まで響く", depth: 2, mul: 0.7 },                                   // 削った列から音波が岩の奥へ響き、奥 depth 列のブロックも揺さぶる (装甲を無視)
     { name: "弱点看破", desc: "まわりの装甲が消える", r: 4, max: 28, sec: 20 },                                         // 削った所のまわり r ブロックは、sec 秒のあいだ装甲が消える (どの船のどの武器でも)
@@ -748,6 +795,8 @@ const AWK_GROW = {
   bot_bell: [{ sec: 2.1, hz: 4, rk: 0.95 }, { n: 7, endR: 15 }],           // 余韻が長く・広く / 鈴が増える
   bomb_blast: [{ k: 0.38 }, { k: 0.85 }],                                   // 発破がもっと速く / 続きの発破が増える
   bomb_auger: [{ n: 4, mul: 0.9 }, { bk: 1.7 }],                            // 削りかすが増え・強く (はじける大きさは変えない: 掘っている穴を自分で空けてしまう) / 分かれたドリルが長く掘る
+  gun_tick: [{ n: 6, endR: 13 }, { rk: 1.1, mul: 0.9 }],                   // 欠片が増える / 二度目が大きく・強く
+  gun_glass: [{ n: 4, rk: 1 }, { cd: 2, r: 32, sec: 2.2 }],                // 二度割れのかけらが増え・遠くまで / バラ窓が早く・大きく・長く
   bot_trilo: [{ depth: 4, mul: 0.9 }, { max: 40 }],                         // 音波が奥まで / 装甲の消える所が増える
   bot_ammo: [{ n: 5, endR: 18 }, { cd: 2.3, max: 46 }],                     // 泡が増える / 早く・たくさん飲む
   bot_ptera: [{ cd: 0.8, mul: 1.9 }, { mul: 1.4 }],                         // つかみ取りが早く・強く / 追い風が強く

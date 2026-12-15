@@ -61,7 +61,7 @@ const PANEL_GROUPS = [
 const panelGroupShown = g => g.key !== "sword" || swordOwnedKeys().length > 0;
 const PANEL_SHOWN = () => PANEL_GROUPS.filter(panelGroupShown);
 // タイルに出す短い名前 (数が多いので、絵だけでは見分けにくい。装備を足すときはここにも)
-const PANEL_SHORT = { drill_starter: "ドリル", gun_water: "水鉄砲", ray_ice: "フロスト", drill_copper: "導線", ray_prism: "プリズム", drill_steam: "蒸気", pile_iron: "パイル", gun_magma: "溶岩砲", blade_leaf: "リーフ", gun_sand: "サンド", boom_coral: "コーラル", gun_snow: "雪玉", hammer_bedrock: "ハンマー", flame_coal: "火炎", saw_iron: "チェーン",
+const PANEL_SHORT = { drill_starter: "ドリル", gun_water: "水鉄砲", ray_ice: "フロスト", drill_copper: "導線", ray_prism: "プリズム", drill_steam: "蒸気", pile_iron: "パイル", gun_magma: "溶岩砲", gun_tick: "時限砲", blade_leaf: "リーフ", gun_sand: "サンド", boom_coral: "コーラル", gun_snow: "雪玉", hammer_bedrock: "ハンマー", flame_coal: "火炎", saw_iron: "チェーン", gun_glass: "色ガラス",
   bot_cloud: "クラウド", bot_flower: "フラワー", bot_worm: "ワーム", bot_trilo: "三葉虫", bot_ammo: "アンモ", bot_ptera: "翼竜", bot_rex: "ティラノ", bot_turret: "砲台", bot_bell: "土鈴",
   bomb_soil: "土爆弾", bomb_mushroom: "キノコ", bomb_fruit: "フルーツ", bomb_moss: "苔の灯", bomb_blast: "発破", bomb_auger: "ドリル弾", hull: "船体", cargo: "積載量", coat: "コート", boost: "ブースト", opts: "オプション", subs: "サブ機", dock: "修復", out0: "西", out1: "東", out2: "南", cannon: "星核砲", golem: "ゴーレム", gate0: "西の門", gate1: "東の門" };
 for (const k of SKILL_KEYS) PANEL_SHORT["sk_" + k] = SUB_SKILLS[k].name;
@@ -75,6 +75,7 @@ const PANEL_BRIEF = {
   drill_steam: "削り続けるほど圧が満ちて強くなる",
   pile_iron: "杭を打ちこみ、奥まで突き抜ける", gun_magma: "当てたブロックを焼き、溶岩が流れる",
   flame_coal: "炎で前の面をまとめて焼く", saw_iron: "両翼の鋸で前のブロックを削る",
+  gun_tick: "当てた所で時限弾がはじける。重ねて大きく", gun_glass: "砕けたかけらが壁の奥へ飛び散る",
   bot_turret: "脚を下ろし、近くの壁を撃ちまくる", bot_bell: "鳴るたびに傷んだブロックへ響く",
   bomb_blast: "はじけた所で何度も発破する", bomb_auger: "はじけたあと星の奥へ掘り進む",
   bomb_moss: "苔をまき、耐久が戻る灯をともす",
