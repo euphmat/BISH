@@ -1194,6 +1194,19 @@ const EQUIPS = {
     cost: { soot: 40, brick: 20, magistone: 2 },
     up: rampCost(99, { soot: [1, 4] }),   // 煤だけ
   },
+  /* 十字路の信号玉 (ボム。錆鉄・灰岩・遺物): はじけた所から、上下左右の 4 本の道へ爆風が長さ crossL まで走り、道の上を削る
+     (威力 × crossPct %。丸い爆発より細く長く届く。game/neon-arms.js の crossBoom)。数字の色は土爆弾と同じ。覚醒で道が長くなる。強化は灰岩だけ */
+  bomb_cross: {
+    slot: "bomb", kind: "bomb", popKind: "bomb", art: "equip/bomb_cross",
+    name: "十字路の信号玉",
+    desc: "霧の下町の四つ辻に立つ信号を玉にしたもの。はじけると十字に爆風が走り、まっすぐ長くブロックを崩す。",
+    dmg: lvTable(9, 160), hz: 1, radius: 10, throwV: 90, range: 420, count: 1,
+    crossL: 40, crossPct: 50,   // 道の長さ / 威力 (%)
+    awake: { name: "道の長さ", key: "crossL", per: 4, pct: true },   // 覚醒 10 で 200%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { rust: 40, ashstone: 30, relic: 2 },
+    up: rampCost(99, { ashstone: [2, 8] }),   // 灰岩だけ
+  },
   /* からくり蜘蛛 (ボット。緋木・煤・霧の核): 糸巻きは持ち主のそばを回り、蜘蛛が糸を垂らして、持ち主から silk 以内のむき出しのブロックへ這っていく (速さ crawl)。
      着いたら 1 秒に hz 回かむ (半径 biteR: game/neon-arms.js の spiderStep)。ボットなので耐久は使わない。数字の色はからくり梟と同じ。覚醒で糸が長くなる。強化は真鍮管だけ */
   bot_spider: {
@@ -1287,6 +1300,20 @@ const EQUIPS = {
     neon: 1,   // ネオンの星の装備の印
     cost: { redleaf: 30, glass: 20, mistcrystal: 2 },
     up: rampCost(99, { redleaf: [1, 4] }),   // 緋葉だけ
+  },
+  /* 伝書鳩 (ボット。胞子茸・緋木・遺物): 持ち主のそばで待ち、まわり range のむき出しのブロックのうち遠いものへ手紙を運んで、
+     着いたら半径 letterR を削り、持ち主のもとへ帰ってくる (行って帰るまで次は飛ばない。game/neon-arms.js の pigeonStep)。ボットなので耐久は使わない。
+     数字の色は花火と同じ。覚醒で手紙のはじける広さが広がる。強化は灰土だけ */
+  bot_pigeon: {
+    slot: "bot", kind: "bot", popKind: "fruit", art: "equip/bot_pigeon",
+    name: "伝書鳩",
+    desc: "霧の街の屋根から屋根へ手紙を運ぶ鳩。遠くの壁まで飛んでいき、手紙をはじけさせて削ってから戻ってくる。",
+    dmg: lvTable(8, 130), hz: 1, range: 160, letterR: 10, speed: 300,   // 探す広さ / 手紙のはじける半径
+    pigeon: 1,
+    awake: { name: "手紙の広さ", key: "letterR", per: 1, pct: true },   // 覚醒 10 で 200%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { spore: 30, redwood: 20, relic: 2 },
+    up: rampCost(99, { ashsoil: [2, 8] }),   // 灰土だけ
   },
 };
 for (const k in EQUIPS) EQUIPS[k].key = k;
@@ -1579,6 +1606,12 @@ const AWK = {
   grind_iron: [{ name: "研ぎ火花", desc: "火の粉が前ではじける", p: 0.3, d: 14, r: 8, mul: 0.6 },                       // 削れたら確率 p で、線のまん中から d 前を半径 r
     { name: "両刃研ぎ", desc: "斜め前も削り広げる", k: 0.8, mul: 0.7 },                                                    // 斜め前へも reach × k の線 (威力 × mul)
     { name: "大砥石", desc: "まわり一面を研ぎ払う", cd: 5, n: 8, k: 1.6, r: 6, mul: 1 }],                                 // cd 秒ごとに、まわり n 本の線 (長さ reach × k)
+  bomb_cross: [{ name: "赤信号", desc: "道の先で信号がはじける", p: 0.4, r: 8, mul: 0.8 },                                // 4 本の道の先で、確率 p ずつ半径 r
+    { name: "斜めの横断", desc: "斜めの道にも爆風が走る", k: 0.7, mul: 0.6 },                                             // 斜めの 4 本にも、長さ × k (威力 × mul)
+    { name: "大交差点", desc: "太く長い十字が走る", cd: 5, k: 1.6, r: 7, mul: 1 }],                                       // cd 秒ごとに、長さ × k・半径 r の太い十字
+  bot_pigeon: [{ name: "封蝋の火", desc: "封蝋が燃えて広く焼く", p: 0.35, r: 10, mul: 0.8 },                            // 手紙を落とすたびに確率 p で、半径 r
+    { name: "二羽の鳩", desc: "もう一羽が別へ届ける", k: 0.9, mul: 0.7 },                                                 // 手紙を落とすたびに、別の遠い所を半径 × k (威力 × mul)
+    { name: "鳩の群れ", desc: "群れが手紙を一斉に配る", cd: 5, n: 6, k: 1.3, r: 9, mul: 1 }],                            // cd 秒ごとに、まわり range × k の遠い n か所を半径 r
   bot_spider: [{ name: "毒牙", desc: "かんだ所に毒が回る", p: 0.35, r: 10, mul: 0.6 },                                  // かむたびに 確率 p ではじける
     { name: "八つ脚", desc: "となりのブロックもかむ", mul: 0.6 },                                                   // となりのむき出しのブロックも (威力 × mul)
     { name: "蜘蛛の巣", desc: "まわりに巣を張って締める", cd: 5, r: 26, mul: 1.6 }],                                // cd 秒ごとに、蜘蛛のまわり r に巣 (威力 × mul)
@@ -1677,6 +1710,8 @@ const AWK_GROW = {
   bot_moth: [{ p: 0.8, r: 12, mul: 0.8 }, { k: 1, mul: 0.9 }],              // よく舞って・大きく / もう一匹も同じ広さで
   gun_warp: [{ p: 0.5, r: 12, mul: 0.8 }, { k: 1, mul: 0.9 }],              // よく裂けて・大きく / 二つ目も遠く
   grind_iron: [{ p: 0.5, r: 11, mul: 0.8 }, { k: 1, mul: 0.9 }],            // よく散って・大きく / 斜めも長く
+  bomb_cross: [{ p: 0.7, r: 12, mul: 1 }, { k: 0.9, mul: 0.8 }],            // よくはじけて・大きく / 斜めも長く
+  bot_pigeon: [{ p: 0.7, r: 14, mul: 1 }, { k: 1.1, mul: 0.9 }],            // よく燃えて・大きく / 二羽目も大きく
   gun_helix: [{ p: 0.3, r: 11, mul: 0.7 }, { mul: 0.9 }],                  // よく弾けて・大きく / まん中も強く
   pinch_iron: [{ p: 0.6, r: 11, mul: 0.8 }, { mul: 1 }],                   // よくむしり・大きく / もう一方も強く
   gun_rail: [{ p: 0.25, r: 11, mul: 0.6 }, { mul: 0.9 }],                  // よく弾けて・大きく / 二本目も強く

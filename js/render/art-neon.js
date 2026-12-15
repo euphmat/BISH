@@ -12,6 +12,7 @@ const NE_BOOM_MS = 360;   // 時限弾のはじけが広がって消えるまで
 const NE_SWEEP_MS = 220;  // 大鎌の薙いだ扇が消えるまで
 const NE_TOLL_MS = 380;   // 鐘の響きが広がって消えるまで
 const NE_MIRROR_MS = 220; // 鏡の人形の光の線が消えるまで
+const NE_PIGEON_MS = 320;   // 伝書鳩の手紙がはじけた光が消えるまで
 const NE_MOTH_MS = 260;   // ネオンの蛾の鱗粉の光が消えるまで
 const NE_FIRE_MS = 420;   // ガスが燃えた炎が消えるまで
 
@@ -602,6 +603,35 @@ Object.assign(EQUIP_ART, {
       uaImg(t ? tierArt(this.tl, t, "equip/grind_iron_one", 4.5, { lo: true }, "l") : this.lo, x, y, S);
     },
   },
+  /* 十字路の信号玉: 土爆弾と同じ台に、信号の灯の玉が 2 つ (走る道の光は drawNeonCrosses) */
+  bomb_cross: {
+    key: "bomb_cross", ballName: "equip/cross_ball", tb: [null, null, null, null],   // 覚醒の段ごとの玉 (真鍮の庇 → 灯がもう一列 → 金の玉)
+    rack: svgBake("equip/bomb_rack", 4.5),
+    ball: svgBake("equip/cross_ball", 5),
+    burst: svgBake("fx/cross_burst", 3),
+    draw(slot, S, now, c){ drawBombRack(this, slot, S, c); },
+  },
+  /* 伝書鳩: 羽ばたく鳩 (縦に羽を揺らす) と、手紙がはじけた所の光 (落とした直後だけ。二羽目の所も) */
+  bot_pigeon: {
+    body: svgBake("equip/bot_pigeon", 6),
+    letter: svgBake("fx/pigeon_letter", 4),
+    tb: [null, null, null, null],   // 覚醒の段ごと (真鍮の首輪 → 手紙をくわえる → 金の羽)
+    drawBot(now, b){
+      if (!b.active) return;
+      const e = EQUIPS.bot_pigeon, S = shipPx(), t = awakeTier(e), z = zoom, hot = Math.max(0, 1 - (now - (b.zapAt || 0)) / NE_PIGEON_MS), hot2 = Math.max(0, 1 - (now - (b.bigAt || 0)) / NE_PIGEON_MS);
+      const R = weaponStat(e, "letterR");
+      if (hot > 0 || hot2 > 0){
+        ctx.globalCompositeOperation = "lighter";
+        if (hot > 0){ ctx.globalAlpha = 0.85 * hot; uaXf(toScreenX(b.mx[0]), toScreenY(b.my[0]), 0); uaImg(this.letter, 0, 0, z * R / 10 * (1.4 - 0.4 * hot)); }
+        if (hot2 > 0){ ctx.globalAlpha = 0.7 * hot2; uaXf(toScreenX(b.mx[1]), toScreenY(b.my[1]), 0); uaImg(this.letter, 0, 0, z * R / 10 * (1.4 - 0.4 * hot2)); }
+        uaEnd(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+      }
+      uaXf(toScreenX(b.x), toScreenY(b.y), 0);
+      ctx.scale(b.face < 0 ? -1 : 1, 0.7 + 0.3 * Math.abs(Math.sin(now / 90 + b.k)));
+      uaImg(t ? tierArt(this.tb, t, "equip/bot_pigeon", 6) : this.body, 0, 0, S);
+      uaEnd();
+    },
+  },
   /* 鉄球ボット: 滑車から鎖が下り、鉄球が振れる (鎖と鉄球もここで描く: 位置は pendAt と同じ式) */
   bot_pend: {
     body: svgBake("equip/bot_pend", 6),
@@ -726,7 +756,7 @@ const neArtGet = () => neArt || (neArt = {
   bomb: svgBake("fx/tick_bomb", 4), hand: svgBake("fx/tick_hand", 6), boom: svgBake("fx/tick_boom", 3),
   shard: [0, 1, 2, 3].map(h => svgBake("fx/glass_shard", 7, { h }, "h" + h)),
   puff: svgBake("fx/gas_puff", 3), fire: svgBake("fx/gas_fire", 3), coat: svgBake("fx/rust_coat", 3), head: svgBake("fx/hook_head", 6), link: svgBake("fx/hook_link", 6),
-  shell: svgBake("fx/mortar_shell", 7), mboom: svgBake("fx/mortar_boom", 3), bat: [0, 1].map(f => svgBake("fx/bat", 7, { f }, "f" + f)), toll: svgBake("fx/toll_bell", 6), tring: svgBake("fx/toll_ring", 3), tube: svgBake("fx/neon_tube", 6), umb: [0, 1, 2, 3].map(t => svgBake("fx/umbrella", 6, { t }, "t" + t)), mouse: [0, 1].map(f => svgBake("fx/mouse", 7, { f }, "f" + f)), hglow: svgBake("fx/heat_glow", 3), wedge: svgBake("fx/wedge", 6), plane: [0, 1].map(f => svgBake("fx/paper_plane", 7, { f }, "f" + f)), fist: svgBake("fx/fist", 7), bubble: svgBake("fx/bubble", 6), bpop: svgBake("fx/bubble_pop", 3), cracker: svgBake("fx/cracker", 6), cpop: svgBake("fx/crack_pop", 3), yoyo: [0, 1, 2, 3].map(t => svgBake("fx/yoyo", 6, { t }, "t" + t)), domino: svgBake("fx/domino", 6), twig: svgBake("fx/twig_tip", 6), pin: svgBake("fx/pin", 6), vortex: svgBake("fx/vortex_ring", 4), smoke: svgBake("fx/smoke_ring", 4), gate: svgBake("fx/warp_gate", 5), gateBig: svgBake("fx/warp_gate", 5, { big: 1 }, "b"), grit: svgBake("fx/grind_spark", 5), gritBig: svgBake("fx/grind_spark", 5, { big: 1 }, "b"), helix: svgBake("fx/helix_bead", 6), helixR: svgBake("fx/helix_bead", 6, { c: "#ff5a6a" }, "r"), jaw: svgBake("fx/pinch_jaw", 5), jawBig: svgBake("fx/pinch_jaw", 5, { big: 1 }, "b"), anchor: [0, 1, 2, 3].map(t => svgBake("fx/anchor", 6, { t }, "t" + t)), boiler: svgBake("fx/boiler", 6),
+  shell: svgBake("fx/mortar_shell", 7), mboom: svgBake("fx/mortar_boom", 3), bat: [0, 1].map(f => svgBake("fx/bat", 7, { f }, "f" + f)), toll: svgBake("fx/toll_bell", 6), tring: svgBake("fx/toll_ring", 3), tube: svgBake("fx/neon_tube", 6), umb: [0, 1, 2, 3].map(t => svgBake("fx/umbrella", 6, { t }, "t" + t)), mouse: [0, 1].map(f => svgBake("fx/mouse", 7, { f }, "f" + f)), hglow: svgBake("fx/heat_glow", 3), wedge: svgBake("fx/wedge", 6), plane: [0, 1].map(f => svgBake("fx/paper_plane", 7, { f }, "f" + f)), fist: svgBake("fx/fist", 7), bubble: svgBake("fx/bubble", 6), bpop: svgBake("fx/bubble_pop", 3), cracker: svgBake("fx/cracker", 6), cpop: svgBake("fx/crack_pop", 3), yoyo: [0, 1, 2, 3].map(t => svgBake("fx/yoyo", 6, { t }, "t" + t)), domino: svgBake("fx/domino", 6), twig: svgBake("fx/twig_tip", 6), pin: svgBake("fx/pin", 6), vortex: svgBake("fx/vortex_ring", 4), smoke: svgBake("fx/smoke_ring", 4), gate: svgBake("fx/warp_gate", 5), gateBig: svgBake("fx/warp_gate", 5, { big: 1 }, "b"), grit: svgBake("fx/grind_spark", 5), gritBig: svgBake("fx/grind_spark", 5, { big: 1 }, "b"), cburst: svgBake("fx/cross_burst", 4), helix: svgBake("fx/helix_bead", 6), helixR: svgBake("fx/helix_bead", 6, { c: "#ff5a6a" }, "r"), jaw: svgBake("fx/pinch_jaw", 5), jawBig: svgBake("fx/pinch_jaw", 5, { big: 1 }, "b"), anchor: [0, 1, 2, 3].map(t => svgBake("fx/anchor", 6, { t }, "t" + t)), boiler: svgBake("fx/boiler", 6),
 });
 // 仕掛けた時限弾・はじけた所・色ガラスのかけら (render/draw.js の drawEquipWorld から)
 function drawNeonArms(now){
@@ -768,6 +798,7 @@ function drawNeonArms(now){
   drawNeonSmokes(now);
   drawNeonWarps(now);
   drawNeonGrinds(now);
+  drawNeonCrosses(now);
   drawNeonBoilers(now);
   if (!T.n && !H.n && !boomOn) return;
   const A = neArtGet();
@@ -1555,6 +1586,29 @@ function drawNeonGrinds(now){
     ctx.globalAlpha = 1 - age;
     uaXf(x1, y1, Math.atan2(y1 - y0, x1 - x0)); uaImg(F.big[k] ? A.gritBig : A.grit, 0, 0, z * (0.6 + 0.4 * (1 - age)));
     uaEnd();
+  }
+  if (on){ ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
+}
+const NE_CROSS_MS = 380;   // 十字路の信号玉の道の光が消えるまで
+// 十字路の信号玉: はじけた所から 4 本の道 (斜めのときは斜めの 4 本) へ伸びる光の筋。はじめの 1/3 で伸び、あとは薄れる
+function drawNeonCrosses(now){
+  const F = crossfx, A = neArtGet(), z = zoom;
+  let on = false;
+  for (let k = 0; k < CROSS_FX; k++){
+    const age = (now - F.at[k]) / NE_CROSS_MS;
+    if (age < 0 || age >= 1) continue;
+    if (!on){ on = true; ctx.globalCompositeOperation = "lighter"; }
+    const x = toScreenX(F.x[k]), y = toScreenY(F.y[k]), L = F.L[k] * z * Math.min(1, age * 3), o = F.diag[k] ? 8 : 0;
+    ctx.strokeStyle = F.big[k] ? "#ffd84a" : (F.diag[k] ? "#ff8a3a" : "#ffc83d");
+    for (let w = 0; w < 2; w++){
+      ctx.globalAlpha = (1 - age) * (w ? 0.9 : 0.35);
+      ctx.lineWidth = Math.max(0.6, (F.big[k] ? 2.4 : 1.2) * z * (w ? 0.4 : 1));
+      ctx.beginPath();
+      for (let j = 0; j < 4; j++){ ctx.moveTo(x, y); ctx.lineTo(x + CROSS_DIR[o + j * 2] * L, y + CROSS_DIR[o + j * 2 + 1] * L); }
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1 - age;
+    uaXf(x, y, 0); uaImg(A.cburst, 0, 0, z * (F.big[k] ? 1.4 : 0.8)); uaEnd();
   }
   if (on){ ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
 }

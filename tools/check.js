@@ -5157,6 +5157,8 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     if (has("bot_mirror") && !(d("mirrorShots") > 0 && d("mirrorHits") > 0 && d("mirrorTwins") > 0 && d("mirrorBacks") > 0 && d("kaleidos") > 0 && d("bigMirrors") > 0 && d("bigMirrorHits") > 0)) bad.push("鏡の人形");
     if (has("gun_helix") && !(d("helixShots") > 0 && d("helixHits") > d("helixShots") && d("helixThreads") > 0 && d("helixTriples") > 0 && d("bigHelixes") > 0 && d("bigHelixHits") > 0)) bad.push("二重螺旋砲");
     if (has("pinch_iron") && !(d("pinches") > 0 && d("pinchDeep") > 0 && d("pinchRips") > 0 && d("pinchTwins") > 0 && d("bigPinches") > 0 && d("bigPinchHits") > d("bigPinches"))) bad.push("鉄のやっとこ");
+    if (has("bomb_cross") && !(d("crossBooms") > 0 && d("crossHits") > 0 && d("crossEnds") > 0 && d("crossDiags") > 0 && d("bigCrosses") > 0 && d("bigCrossHits") > 0)) bad.push("十字路の信号玉");
+    if (has("bot_pigeon") && !(d("pigeonDrops") > 0 && d("pigeonHits") > 0 && d("pigeonHomes") > 0 && d("pigeonSeals") > 0 && d("pigeonPairs") > 0 && d("bigPigeons") > 0 && d("bigPigeonHits") > 0)) bad.push("伝書鳩");
     if (has("gun_warp") && !(d("warps") > 0 && d("warpHits") > 0 && d("warpRifts") > 0 && d("warpTwins") > 0 && d("bigWarps") > 0 && d("bigWarpHits") > 0)) bad.push("転送砲");
     if (has("grind_iron") && !(d("grinds") > 0 && d("grindHits") > 0 && d("grindSparks") > 0 && d("grindTwins") > 0 && d("bigGrinds") > 0 && d("bigGrindHits") > d("bigGrinds"))) bad.push("砥石車");
     if (has("bomb_smoke") && !(d("smokeBooms") > 0 && d("smokeSteps") > d("smokeBooms") && d("smokeHits") > 0 && d("smokePuffs") > 0 && d("smokeTwins") > 0 && d("bigSmokes") > 0 && d("bigSmokeHits") > 0)) bad.push("煤の煙玉");
@@ -5203,6 +5205,8 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
       + `鏡 ${d("mirrorShots")} 回 (当たり ${d("mirrorHits")}・映した ${d("mirrorTwins")}・合わせ鏡 ${d("mirrorBacks")}・万華鏡 ${d("kaleidos")}・鏡の間 ${d("bigMirrors")} (${d("bigMirrorHits")})) / `
       + `螺旋 ${d("helixShots")} 回 (当たり ${d("helixHits")}・ねじ山 ${d("helixThreads")}・三重螺旋 ${d("helixTriples")}・大螺旋 ${d("bigHelixes")} (${d("bigHelixHits")})) / `
       + `やっとこ ${d("pinches")} 回 (傷んだ所 ${d("pinchDeep")}・引きちぎり ${d("pinchRips")}・二丁 ${d("pinchTwins")}・閻魔 ${d("bigPinches")} (${d("bigPinchHits")})) / `
+      + `十字路 ${d("crossBooms")} 回 (当たり ${d("crossHits")}・赤信号 ${d("crossEnds")}・斜め ${d("crossDiags")}・大交差点 ${d("bigCrosses")} (${d("bigCrossHits")})) / `
+      + `鳩 ${d("pigeonDrops")} 通 (当たり ${d("pigeonHits")}・帰った ${d("pigeonHomes")}・封蝋 ${d("pigeonSeals")}・二羽 ${d("pigeonPairs")}・群れ ${d("bigPigeons")} (${d("bigPigeonHits")})) / `
       + `転送 ${d("warps")} 回 (当たり ${d("warpHits")}・空間の傷 ${d("warpRifts")}・二段 ${d("warpTwins")}・大転移 ${d("bigWarps")} (${d("bigWarpHits")})) / `
       + `砥石 ${d("grinds")} 回 (当たり ${d("grindHits")}・火花 ${d("grindSparks")}・両刃 ${d("grindTwins")}・大砥石 ${d("bigGrinds")} (${d("bigGrindHits")})) / `
       + `煙の輪 ${d("smokeBooms")} 回 (段 ${d("smokeSteps")}・当たり ${d("smokeHits")}・煤だまり ${d("smokePuffs")}・二重の輪 ${d("smokeTwins")}・大煙幕 ${d("bigSmokes")} (${d("bigSmokeHits")})) / `

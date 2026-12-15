@@ -49,6 +49,8 @@
      ボット: ネオンの蛾 equip/bot_moth (鱗粉 fx/moth_dust)
      機首: 転送砲 equip/gun_warp (門 fx/warp_gate)
      両翼: 砥石車 equip/grind_iron (砥石 equip/grind_iron_one・火花 fx/grind_spark)
+     ボム: 十字路の信号玉 equip/bomb_cross (玉 equip/cross_ball・はじけた所 fx/cross_burst)
+     ボット: 伝書鳩 equip/bot_pigeon (手紙 fx/pigeon_letter)
      ボム: 蒸気釜 equip/bomb_boil (玉 equip/boil_ball・割れ fx/boil_burst・残った釜 fx/boiler。蒸気はキャンバスの線)
      ボット: 鉄球ボット equip/bot_pend (滑車。鉄球 fx/pend_ball・鎖はキャンバスの線)
    色はネオンの星と同じ: 霧の青緑 #5fc9b4 / ガス灯の琥珀 #ffb347 / 緋 #c23a4c / 真鍮 #c99a45 / 錆 #a35a2c。鉄は青みの黒
@@ -1800,3 +1802,71 @@ awi("gun_warp", 3, `<path d="M3 12H21" stroke="#ffd84a" stroke-width=".8" opacit
 awi("grind_iron", 1, `${awiWheel(9, 13, 5, "#c8c0b0")}<path d="M14 9L20 5M15 12L21 11M14 15L19 18" stroke="#ffb347" stroke-width="1.2" stroke-linecap="round"/>`);
 awi("grind_iron", 2, `${awiWheel(8, 15, 4.4, "#c8c0b0")}${awiWheel(15, 8, 4.4, "#c8c0b0")}`);
 awi("grind_iron", 3, `${awiWheel(12, 12, 8, "#ffd84a")}${avRing(6, 8, (x, y) => `<circle cx="${nf(12 + x)}" cy="${nf(12 + y)}" r="1" fill="#fff3b0"/>`, 0)}`);
+
+/* ---------- 十字路の信号玉 (ボム) ----------
+   台の玉 equip/cross_ball (原点 = 玉の中心。黒い鋳鉄の玉に、赤・黄・緑の信号の灯が 3 つ)・はじけた所 fx/cross_burst。
+   段 1 = 真鍮の庇 / 段 2 = 灯がもう一列 / 段 3 = 金の玉と光 */
+function neCrossBall(p, t){
+  let s = `<defs>${SV.rad(p + "b", -.9, -1, 3.4, t === 3 ? [[0, "#fff0a0"], [0.5, "#c99a45"], [1, "#4a3008"]] : [[0, "#6a7488"], [0.5, "#2a3040"], [1, "#0c1018"]])}</defs>`;
+  if (t === 3) s += avAura(p + "a", 0, 0, 4.4, 4.4, "#ffd84a", 0.35);
+  s += `<circle r="3" fill="url(#$${p}b)" stroke="#06080c" stroke-width=".3"/>`;
+  const L = [["#ff3a3a", -1.4], ["#ffc83d", 0], ["#3aff8a", 1.4]];
+  for (const [c, x] of L){
+    s += `<circle cx="${x}" cy="-.4" r=".62" fill="#0c1018"/><circle cx="${x}" cy="-.4" r=".44" fill="${c}"/>`;
+    if (t >= 1) s += `<path d="M${x - .6} -1.15H${x + .6}" stroke="#c99a45" stroke-width=".28" stroke-linecap="round"/>`;
+    if (t >= 2) s += `<circle cx="${x}" cy="1.2" r=".36" fill="${c}" opacity=".8"/>`;
+  }
+  s += `<rect x="-.6" y="-3.6" width="1.2" height=".8" rx=".2" fill="#c99a45" stroke="#5a3a14" stroke-width=".2"/>`;
+  s += `<path d="M0 -3.6Q.6 -4.4 1.4 -4.2" fill="none" stroke="#c9b48a" stroke-width=".3"/><circle cx="1.5" cy="-4.2" r=".35" fill="#ffb347"/>`;
+  s += `<ellipse cx="-1.2" cy="-1.8" rx=".6" ry=".3" fill="#ffffff" opacity=".35"/>`;
+  return s;
+}
+const neCrossIn = (p, x, t) => `<g transform="translate(${x} 0) scale(${BOMB_IN_RACK})">${neCrossBall(p, t)}</g>`;
+defSVG("equip/cross_ball", [-4, -5, 8, 9], () => neCrossBall("d", 0), { canvas: true, dom: true });
+defAwake("equip/cross_ball", [[-4, -5, 8, 9], [-4, -5, 8, 9], [-5, -5.4, 10, 10.4]], (a, t) => neCrossBall("d", t), { canvas: true, dom: true });
+defSVG("equip/bomb_cross", [-5.6, -5.4, 11.6, 10.8], () => bombRack("r") + neCrossIn("a", -BOMB_RACK_X, 0) + neCrossIn("b", BOMB_RACK_X, 0), { canvas: true, dom: true });
+defAwake("equip/bomb_cross", AV_RACK_VB, (a, t) => avRack("r", t) + neCrossIn("a", -BOMB_RACK_X, t) + neCrossIn("b", BOMB_RACK_X, t), { canvas: true, dom: true });
+// はじけた所: 十字に光が伸びる
+defSVG("fx/cross_burst", [-12, -12, 24, 24], () => `<defs>${SV.radBox("g", [[0.1, "#fff4c0", 0.9], [0.45, "#ffc83d", 0.55], [1, "#ff3a3a", 0]])}</defs><circle r="7" fill="url(#$g)"/>
+  <path d="M-11 0H11M0 -11V11" stroke="#fff4c0" stroke-width="1.6" stroke-linecap="round" opacity=".8"/><path d="M-6 0H6M0 -6V6" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>`, { canvas: true });
+
+/* ---------- 伝書鳩 (ボット) ----------
+   equip/bot_pigeon (原点 = 胴の中心・右向き。灰色の鳩の脚に真鍮の手紙筒)。段 1 = 真鍮の首輪 / 段 2 = 赤い封の手紙をくわえる / 段 3 = 金の羽と光 */
+function nePigeon(p, t){
+  const b1 = t === 3 ? "#fff0a0" : "#c8ccd8", b2 = t === 3 ? "#c99a45" : "#6a7286";
+  let s = `<defs>${SV.lin(p + "b", 0, -3, 0, 3, [[0, b1], [1, b2]])}</defs>`;
+  if (t === 3) s += avAura(p + "a", 0, 0, 5.4, 4.4, "#ffd84a", 0.35);
+  s += `<path d="M-4.6 .4L-2.6 -.4L-2.4 1.4Z" fill="${b2}" stroke="#1a1e28" stroke-width=".2"/>`;   // 尾
+  s += `<ellipse cx="-.4" cy=".2" rx="3" ry="1.9" fill="url(#$${p}b)" stroke="#1a1e28" stroke-width=".25"/>`;
+  s += `<path d="M-1.6 -.6Q.2 -4.4 2.4 -3.4Q1.4 -1.6 .6 .2Z" fill="${b1}" stroke="#1a1e28" stroke-width=".22"/>`;   // 翼
+  s += `<path d="M-.6 -1.6Q.6 -3 1.8 -3" fill="none" stroke="${b2}" stroke-width=".2"/>`;
+  s += `<circle cx="2.4" cy="-.6" r="1.3" fill="${b1}" stroke="#1a1e28" stroke-width=".22"/><path d="M2.2 .2Q2.8 .8 2 1.2" fill="none" stroke="#5ad8a8" stroke-width=".5"/>`;   // 頭と首の玉虫色
+  s += `<path d="M3.6 -.7L4.6 -.4L3.6 -.1Z" fill="#e8b46a"/><circle cx="2.8" cy="-.9" r=".28" fill="#ff6a2a"/><circle cx="2.8" cy="-.9" r=".12" fill="#0c0c0c"/>`;
+  if (t >= 1) s += `<path d="M1.4 .1Q2.2 .7 3.2 .2" fill="none" stroke="#c99a45" stroke-width=".35"/>`;
+  s += `<path d="M-.4 2V2.9M.6 2V2.9" stroke="#c84a3a" stroke-width=".3"/><rect x="-.9" y="2.3" width="1.9" height=".7" rx=".3" fill="#c99a45" stroke="#5a3a14" stroke-width=".15"/>`;   // 脚と手紙筒
+  if (t >= 2) s += `<rect x="3.9" y="-.2" width="1.6" height="1.1" fill="#f6ead0" stroke="#6a5a3a" stroke-width=".15"/><circle cx="4.7" cy=".35" r=".3" fill="#c23a4c"/>`;   // くわえた手紙
+  return s;
+}
+defSVG("equip/bot_pigeon", [-5, -5, 11, 9], () => nePigeon("o", 0), { canvas: true, dom: true });
+defAwake("equip/bot_pigeon", [[-5, -5, 11, 9], [-5, -5, 11, 9], [-6, -6, 13, 11]], (a, t) => nePigeon("o", t), { canvas: true, dom: true });
+// 手紙がはじけた所: 封筒と赤い封蝋 (半径 10)
+defSVG("fx/pigeon_letter", [-12, -12, 24, 24], () => `<defs>${SV.radBox("g", [[0, "#fff4e0", 0.8], [0.6, "#ffb347", 0.35], [1, "#c23a4c", 0]])}</defs><circle r="10" fill="url(#$g)"/>
+  <rect x="-4" y="-2.8" width="8" height="5.6" rx=".4" fill="#f6ead0" stroke="#6a5a3a" stroke-width=".4"/><path d="M-4 -2.8L0 .6L4 -2.8" fill="none" stroke="#6a5a3a" stroke-width=".4"/><circle cy=".6" r="1.1" fill="#c23a4c"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果の絵 (十字路の信号玉・伝書鳩) ---------- */
+// 赤信号 (FXB): 赤い灯がはじける
+defSVG("fx/awk_signal", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.9], [0.3, "#ff5a5a", 0.7], [1, "#5a0a10", 0]])}</defs>
+  <circle r="13" fill="url(#$c)"/>${avRing(4, 10, (x, y) => `<circle cx="${x}" cy="${y}" r="1.6" fill="#ffc83d"/>`, 45)}`, { canvas: true });
+// 封蝋の火・鳩の群れ (FXB): 赤い封蝋が燃える
+defSVG("fx/awk_seal", FXB, () => `<defs>${SV.radBox("c", [[0, "#fff0c0", 0.85], [0.4, "#ff6a2a", 0.55], [1, "#5a0a10", 0]])}</defs>
+  <circle r="12" fill="url(#$c)"/><circle r="4" fill="#c23a4c" stroke="#5a0a10" stroke-width=".8"/>${avRing(6, 6.4, (x, y) => `<circle cx="${x}" cy="${y}" r="1.2" fill="#c23a4c"/>`, 30)}`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (十字路の信号玉・伝書鳩) ---------- */
+const awiCross = (L, c, w) => `<path d="M${12 - L} 12H${12 + L}M12 ${12 - L}V${12 + L}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+const awiDove = (x, y, s, c) => `<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="-.4" cy=".2" rx="3" ry="1.8" fill="${c}"/><path d="M-1.6 -.6Q.2 -4.4 2.4 -3.4Q1.4 -1.6 .6 .2Z" fill="${c}" stroke="#2a3040" stroke-width=".3"/><circle cx="2.4" cy="-.6" r="1.2" fill="${c}"/><path d="M3.5 -.7L4.5 -.4L3.5 -.1Z" fill="#e8b46a"/></g>`;
+awi("bomb_cross", 1, `${awiCross(8, "#ffc83d", 1.6)}<circle cx="20" cy="12" r="2.6" fill="#ff3a3a"/><circle cx="12" cy="4" r="2.6" fill="#ff3a3a"/>`);
+awi("bomb_cross", 2, `${awiCross(8, "#ffc83d", 1.4)}<path d="M6 6L18 18M18 6L6 18" stroke="#ff8a3a" stroke-width="1.4" stroke-linecap="round"/>`);
+awi("bomb_cross", 3, `${awiCross(10, "#ffd84a", 3.4)}${awiCross(10, "#ffffff", 1.2)}<circle cx="12" cy="12" r="2.4" fill="#ff3a3a"/>`);
+awi("bot_pigeon", 1, `${awiDove(9, 10, 1.4, "#c8ccd8")}<circle cx="17" cy="18" r="3" fill="#c23a4c"/><path d="M17 15.4Q18.6 16.6 17 18" fill="none" stroke="#ffb347" stroke-width=".8"/>`);
+awi("bot_pigeon", 2, `${awiDove(8, 9, 1.1, "#c8ccd8")}${awiDove(15, 16, 1.1, "#9aa6b8")}`);
+awi("bot_pigeon", 3, `${avRing(5, 7, (x, y) => awiDove(nf(12 + x), nf(12 + y), 0.6, "#ffd84a"), 0)}<rect x="9" y="10" width="6" height="4" rx=".4" fill="#f6ead0"/><circle cx="12" cy="12" r="1" fill="#c23a4c"/>`);
