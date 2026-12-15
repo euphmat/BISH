@@ -139,10 +139,10 @@ tools/      check.js (点検) / gallery.html (アセット図鑑。ブラウザ�
 
 | 種類 | スロット | 枠 | いまある装備 | 効果のファイル |
 |---|---|---|---|---|
-| メインウェポン | `nose` (機首) | main | スターター・ドリル / 水鉄砲 (水 120) / フロストレイ (氷 220) / 導線ドリル (銅鉱石 180) / プリズム砲 (水晶 160) / 蒸気ドリル (5 つの素材) / パイルバンカー / 溶岩砲 / 時限砲・霧笛砲・白亜の臼砲 (ネオンの星) | game/drill.js / game/gun.js / game/frost.js / game/volt.js / game/prism.js / game/steam.js / game/delve.js / game/neon-arms.js |
+| メインウェポン | `nose` (機首) | main | スターター・ドリル / 水鉄砲 (水 120) / フロストレイ (氷 220) / 導線ドリル (銅鉱石 180) / プリズム砲 (水晶 160) / 蒸気ドリル (5 つの素材) / パイルバンカー / 溶岩砲 / 時限砲・霧笛砲・白亜の臼砲・ネオン管砲 (ネオンの星) | game/drill.js / game/gun.js / game/frost.js / game/volt.js / game/prism.js / game/steam.js / game/delve.js / game/neon-arms.js |
 | サブウェポン | `wing` (両翼) | sub | リーフブレード (葉 250) / サンドガン (砂 150) / コーラルブーメラン (珊瑚 300) / スノーボール (雪 260) / 岩盤ハンマー (岩盤 400) / 火炎放射器 / チェーンソー / ステンドグラス砲・鎖の鉤・霧の大鎌 (ネオンの星) | game/blade.js / game/gun.js / game/throw.js / game/hammer.js / game/delve.js / game/neon-arms.js |
 | ボット | `bot` `bot2` `bot3` (随伴 × 3。機体には付かず飛び回る。ユーザーの指示: 最大3体) | bot | クラウドボット (雲 60) / フラワーボット (花 200) / ワームボット (腐葉土 240) / 化石ボット 4 つ (化石) / 砲台ボット / 土鈴ボット / からくり梟・歯車ボット・煤こうもり (ネオンの星) | game/bot.js / game/worm.js / game/fossil-bot.js / game/delve-bot.js / game/neon-arms.js |
-| ボム | `bomb` (機体の後ろ・2つのエンジンの間。ユーザーの指示) | bomb | 土爆弾 (土 50) / マッシュルームボム (キノコ 130) / フルーツボム (果実 270) / 苔の灯 (苔石 200) / 連続発破 / ドリル爆弾 / ガス爆弾・錆の瓶・黒曜の鐘 (ネオンの星) | game/bomb.js / game/moss.js / game/delve-bot.js / game/neon-arms.js |
+| ボム | `bomb` (機体の後ろ・2つのエンジンの間。ユーザーの指示) | bomb | 土爆弾 (土 50) / マッシュルームボム (キノコ 130) / フルーツボム (果実 270) / 苔の灯 (苔石 200) / 連続発破 / ドリル爆弾 / ガス爆弾・錆の瓶・黒曜の鐘・打ち上げ花火 (ネオンの星) | game/bomb.js / game/moss.js / game/delve-bot.js / game/neon-arms.js |
 
 **飛び道具** (game/gun.js。`shot` がある装備): 銃口 `muzzles` ([前, 横] ワールド単位) の前 `shot.range` 以内にブロック (か大水晶) があるときだけ、1 秒に `hz` 回、
 1 つの銃口から `count` 発を扇に撃つ。サンドガンはどの段でもリーフブレードより強く (ユーザーの指示。check.js が見る)、弾がはじけて `shot.r` に触れたブロック全部に当たる。弾は型付き配列のリング (`shots`・`SHOT_MAX`) を飛び、当たったら `cutCircle` で 1 回当てて `c.work()`。船ごとの状態は `c.guns.nose` / `c.guns.wing`。
@@ -709,6 +709,8 @@ EQUIPS の `slot` はスロットの **種類** (nose / wing / bomb / bot)。SLO
     - 煤こうもり `bot_bat` (ボット。`bat: 1`): 籠は持ち主のそばを回り、こうもり (`bats`。ボットごとに `BAT_PER` 席) が `bats` 匹散って、それぞれ近くのむき出しのブロックを 1 秒に hz 回かじる。覚醒: 超音波 / 群れ呼び (増えて速く) / 夜の帳 (こうもりのいる所が全部はじける)
     - 霧の大鎌 `scythe_mist` (両翼。`shot.mode: "scythe"`): 弾を飛ばさず、前の扇 (`reach` × `sweepDeg`) を一度に薙ぐ。同じ一振りで同じブロックは 1 回だけ (`sweepSeen` の印)。薙いだ扇の絵は `sweeps` のリング。覚醒: 霧の刃 / 返し刃 (`reapLater` で逆向きにもう一度) / 大鎌の輪 (まわり全部)
     - 黒曜の鐘 `bomb_toll` (ボム。`tolls`): はじけた所に鐘 (`tolls`。`TOLL_MAX` のリング) が残り、`TOLL_GAP` 秒ごとに `tolls` 回鳴って半径 `tollR` を威力 `tollPct`% で揺さぶる。覚醒: 遠鳴り / 割れ鐘 (鳴り終えると砕けて散る) / 晩鐘 (残った鐘がいっせいに鳴る)
+    - ネオン管砲 `gun_tube` (機首。`shot.mode: "tube"`): 前の最初のブロックに管 (`tubes`。`TUBE_MAX` のリング) を刺す。同じ船の 1 つ前の管が `linkR` 以内ならつながり、`TUBE_GAP` 秒ごとに線のそば (`TUBE_NEAR`) のブロックに 威力 × `linkPct`%。つないだ相手は `id` で見分ける (リングで上書きされたら切れる)。灯る時間 `tubeLife` は 0.1 秒単位。覚醒: 放電 / 枝分かれ (二つ前の管にも) / ネオン街
+    - 打ち上げ花火 `bomb_fire` (ボム。`sparks`): はじけると星が `sparks` 個輪に飛ぶ (覚醒の飛ぶもの `awkShotAdd` を grav 付きで使い、当たると `sparkR` ではじける)。二段咲き・スターマインは `fireLater` のリング。覚醒: 枝垂れ柳 / 二段咲き / スターマイン
     - 数字の色 (`EQUIP_KINDS`) は 32 種で上限なので、臼砲は時限砲の色 (`popKind: "tick"`)、こうもりは鎖の鉤の色 (`popKind: "hook"`) を使う。ネオンの星の装備は、ネオンの星に着くまで装備の画面の「まだ持っていない」に並べない
   - 倉庫の区画・優先採掘の素材・積み荷の画面の「見つけた素材」は `STAR_MATS` だけ。素材の音もいまの星の分だけ登録する (音のメモリの目安 32MB。ネオンの星は壊す音を 2 種類に: `MAT_BRK_VARS`)
 - 次の星を足すときは `STARS` に足し (シード・地方の名前・見た目・素材・流れるもの・`gen`)、`SUB_STAGE_MAX` にも足す。check.js の「6. 遊び」の「星核砲と次の星」が、旅立ちと次の星の起動

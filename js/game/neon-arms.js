@@ -19,7 +19,7 @@ const SHARD_MAX = 192;        // 飛んでいるかけらの数の上限
 const SHARD_FAN = 0.75;       // かけらが飛び散る扇の半分の開き (rad)
 const SHARD_SPEED = 330;      // かけらの速さ
 const SHARD_R = 3;            // かけらの当たりの半径
-const NQ = { bell: 2, horn: 2, rose: 3, nave: 4, swing: 5, blaze: 6, volley: 2, ring: 5 };   // 船の c.awk の番号 (機首 0〜2・両翼 3〜5: game/awake.js の AWK_Q と同じ分け方)
+const NQ = { bell: 2, horn: 2, rose: 3, nave: 4, swing: 5, blaze: 6, volley: 2, ring: 5, city: 2, mine: 6 };   // 船の c.awk の番号 (機首 0〜2・両翼 3〜5: game/awake.js の AWK_Q と同じ分け方)
 const WAVE_MAX = 32;          // 広がっている霧笛の波の数の上限
 const WAVE_STEP = BS * 0.9;   // 波がブロックに当たる輪の間かく (この幅ごとに 1 回)
 const WAVE_PT = BS * 0.8;     // 輪の上で当てる点の間かく
@@ -44,7 +44,11 @@ const SWEEP_FX = 16;          // 大鎌の薙いだ扇の絵の数 (リング)
 const TOLL_MAX = 32;          // 黒曜の鐘の数の上限 (リング)
 const TOLL_GAP = 0.45;        // 鐘が鳴る間かく (秒)
 const TOLL_POP = { kind: "owl" };   // 鐘の数字の色
-const neonArm = { ticks: 0, stacks: 0, booms: 0, shards: 0, shardHits: 0, bells: 0, waves: 0, waveHits: 0, echoes: 0, gas: 0, gasCells: 0, burns: 0, gasHits: 0, owlPecks: 0, owlPerches: 0, owlDeep: 0, flaps: 0, feathers: 0, rusts: 0, rustBites: 0, rustSpread: 0, rustFalls: 0, decays: 0, hooks: 0, hookLatches: 0, hookYanks: 0, hookHops: 0, hookRips: 0, chainHits: 0, swings: 0, gearGrinds: 0, gearSparks: 0, gearBites: 0, bigGears: 0, shells: 0, shellDigs: 0, shellBooms: 0, shraps: 0, reBooms: 0, volleys: 0, bats: 0, batBites: 0, batSonics: 0, batCalls: 0, nightfalls: 0, reaps: 0, reapHits: 0, mistBlades: 0, backReaps: 0, reapRings: 0, bellsLeft: 0, tolls: 0, tollHits: 0, tollEchoes: 0, bellShards: 0, vespers: 0 };   // 点検用の数
+const TUBE_MAX = 64;          // 刺さっているネオン管の数の上限 (リング)
+const TUBE_GAP = 0.3;         // つないだ線が光る間かく (秒)
+const TUBE_NEAR = BS * 1.6;   // つないだ線から、中心がこの距離までのブロックに当たる (掘ったトンネルの壁まで届く)
+const FIRE_LATER = 32;        // 少しあとに咲く花火の数の上限 (リング)
+const neonArm = { ticks: 0, stacks: 0, booms: 0, shards: 0, shardHits: 0, bells: 0, waves: 0, waveHits: 0, echoes: 0, gas: 0, gasCells: 0, burns: 0, gasHits: 0, owlPecks: 0, owlPerches: 0, owlDeep: 0, flaps: 0, feathers: 0, rusts: 0, rustBites: 0, rustSpread: 0, rustFalls: 0, decays: 0, hooks: 0, hookLatches: 0, hookYanks: 0, hookHops: 0, hookRips: 0, chainHits: 0, swings: 0, gearGrinds: 0, gearSparks: 0, gearBites: 0, bigGears: 0, shells: 0, shellDigs: 0, shellBooms: 0, shraps: 0, reBooms: 0, volleys: 0, bats: 0, batBites: 0, batSonics: 0, batCalls: 0, nightfalls: 0, reaps: 0, reapHits: 0, mistBlades: 0, backReaps: 0, reapRings: 0, bellsLeft: 0, tolls: 0, tollHits: 0, tollEchoes: 0, bellShards: 0, vespers: 0, tubes: 0, tubeLinks: 0, tubeZaps: 0, tubeHits: 0, tubeBursts: 0, tubeBranches: 0, neonCities: 0, fireworks: 0, blooms: 0, fireStars: 0, willows: 0, doubleBlooms: 0, starmines: 0 };   // 点検用の数
 
 /* ---------- 時限砲 ---------- */
 const ticks = {
@@ -897,7 +901,7 @@ function tollRing(k, mul, now){
   if (cutCircle(T.x[k], T.y[k], R, 1, d, now, awkHitO, T.x[k], T.y[k], TOLL_POP)){ c.work(); neonArm.tollHits++; }
   hitOwn = 0;
   const A = c.docked() ? null : awkOf(e, 1);
-  if (A){ awkBlast(c, e, T.x[k], T.y[k], R * A.rk, awkDmg(T.dmg[k], A.mul), now, AWK_FX.echo, 420); neonArm.tollEchoes++; awkCount(e, 1); }   // 余韻
+  if (A){ awkBlast(c, e, T.x[k], T.y[k], R * A.rk, awkDmg(T.dmg[k], A.mul), now, AWK_FX.echo, 420); neonArm.tollEchoes++; awkCount(e, 1); }   // 遠鳴り
   if (!c.id) sfxAt("bot/thunder", T.x[k], T.y[k], 0.12, 2.2);
 }
 function tollsStep(now){
@@ -930,6 +934,169 @@ function tollVesper(c, e, now){
   sfxAt("bot/thunder", c.body.x, c.body.y, c.id ? 0.3 : 0.6, 0.8);
 }
 
+/* ---------- ネオン管砲 ---------- */
+// 管は TUBE_MAX のリング。id で「つないだ相手がまだ同じ管か」を見分ける (リングで上書きされたら別の管)
+const tubes = {
+  x: new Float32Array(TUBE_MAX), y: new Float32Array(TUBE_MAX), a: new Float32Array(TUBE_MAX), dmg: new Int32Array(TUBE_MAX), own: new Uint8Array(TUBE_MAX),
+  id: new Uint32Array(TUBE_MAX), prev: new Int16Array(TUBE_MAX), prevId: new Uint32Array(TUBE_MAX), prev2: new Int16Array(TUBE_MAX), prev2Id: new Uint32Array(TUBE_MAX),
+  die: new Float64Array(TUBE_MAX), next: new Float64Array(TUBE_MAX), zap: new Float64Array(TUBE_MAX), live: new Uint8Array(TUBE_MAX), n: 0, head: 0, serial: 0,
+  last: new Int16Array(8).fill(-1), lastId: new Uint32Array(8),   // 船ごとの、いちばん新しい管
+};
+const tubeOk = (k, id) => k >= 0 && tubes.live[k] === 1 && tubes.id[k] === id;
+// (x0, y0) → (x1, y1) の線の上のブロックに 1 回ずつ当てる (同じ線で同じブロックに 2 度当てない)。当てた数を返す
+function tubeLine(c, e, x0, y0, x1, y1, dmg, now){
+  if (!sweepSeen) sweepSeen = new Uint32Array(NCELL);
+  sweepId++;
+  const L = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(L / (BS * 0.5)));
+  let hits = 0;
+  hitOwn = c.id;
+  for (let j = 0; j <= n; j++){
+    const px = x0 + (x1 - x0) * j / n, py = y0 + (y1 - y0) * j / n, cx = w2g(px), cy = w2g(py);
+    for (let gy = cy - 2; gy <= cy + 2; gy++) for (let gx = cx - 2; gx <= cx + 2; gx++){   // 線のそばのブロック (中心が TUBE_NEAR 以内)
+      if (!blockAlive(gx, gy)) continue;
+      const bx = g2w(gx) + BS / 2, by = g2w(gy) + BS / 2, i = gy * D + gx;
+      if (sweepSeen[i] === sweepId || (bx - px) * (bx - px) + (by - py) * (by - py) > TUBE_NEAR * TUBE_NEAR) continue;
+      sweepSeen[i] = sweepId;
+      if (cutCircle(bx, by, BS * 0.3, 1, dmg, now, awkHitO, x0, y0, e)) hits++;
+    }
+  }
+  hitOwn = 0;
+  if (hits){ c.work(); neonArm.tubeHits += hits; }
+  return hits;
+}
+// 撃つ (game/gun.js の gunFire から): 前へまっすぐ調べ、最初のブロックの手前に管を刺す
+function tubeFire(c, e, now){
+  const o = gunMuzzle(c, e.muzzles[0]), a = c.body.angle, ux = Math.cos(a), uy = Math.sin(a), R = e.shot.range;
+  let hx = o.x, hy = o.y, hit = false;
+  for (let d = 0; d <= R; d += 5){
+    const x = o.x + ux * d, y = o.y + uy * d;
+    if (blockAlive(w2g(x), w2g(y)) || crystalTouch(x, y, 0)){ hit = true; break; }
+    hx = x; hy = y;
+  }
+  if (!hit) return;
+  const T = tubes, dmg = weaponDmg(e);
+  hitOwn = c.id;
+  if (cutCircle(hx + ux * 8, hy + uy * 8, e.shot.r + 3, 1, dmg, now, awkHitO, hx, hy, e)) c.work();
+  hitOwn = 0;
+  const k = T.head;
+  T.head = (k + 1) % TUBE_MAX;
+  if (!T.live[k]) T.n++;
+  hx += ux * 8; hy += uy * 8;   // 管はブロックに少し刺さる (つないだ線がブロックの中を通るように)
+  T.x[k] = hx; T.y[k] = hy; T.a[k] = a; T.dmg[k] = dmg; T.own[k] = c.id; T.id[k] = ++T.serial;
+  T.die[k] = now + weaponStat(e, "tubeLife") * 100; T.next[k] = now + TUBE_GAP * 1000; T.zap[k] = -1e9; T.live[k] = 1;
+  T.prev[k] = T.prev2[k] = -1;
+  const p = T.last[c.id];
+  if (tubeOk(p, T.lastId[c.id]) && Math.hypot(T.x[p] - hx, T.y[p] - hy) <= e.linkR){
+    T.prev[k] = p; T.prevId[k] = T.id[p]; neonArm.tubeLinks++;
+    const q = T.prev[p];
+    if (tubeOk(q, T.prevId[p])){ T.prev2[k] = q; T.prev2Id[k] = T.id[q]; }
+  }
+  T.last[c.id] = k; T.lastId[c.id] = T.id[k];
+  neonArm.tubes++;
+}
+// 管 k のつないだ線を光らせる (mul = 威力の倍率)。光った線の数を返す
+function tubeZap(k, c, e, mul, now){
+  const T = tubes, d = Math.max(1, Math.round(T.dmg[k] * e.linkPct / 100 * mul));
+  let n = 0;
+  if (tubeOk(T.prev[k], T.prevId[k])){ const p = T.prev[k]; tubeLine(c, e, T.x[p], T.y[p], T.x[k], T.y[k], d, now); n++; }
+  const B = c.docked() ? null : awkOf(e, 2);
+  if (B && tubeOk(T.prev2[k], T.prev2Id[k])){   // 枝分かれ
+    const q = T.prev2[k];
+    tubeLine(c, e, T.x[q], T.y[q], T.x[k], T.y[k], Math.max(1, Math.round(d * B.mul)), now);
+    neonArm.tubeBranches++; awkCount(e, 2); n++;
+  }
+  if (n){ T.zap[k] = now; neonArm.tubeZaps++; }
+  return n;
+}
+function tubesStep(now){
+  const T = tubes;
+  if (!T.n) return;
+  const e = EQUIPS.gun_tube;
+  for (let k = 0; k < TUBE_MAX; k++){
+    if (!T.live[k]) continue;
+    const c = SHIPS[T.own[k]];
+    if (!c.live()){ T.live[k] = 0; T.n--; continue; }
+    if (now >= T.die[k]){
+      T.live[k] = 0; T.n--;
+      const A = c.docked() ? null : awkOf(e, 1);
+      if (A){ awkBlast(c, e, T.x[k], T.y[k], A.r, awkDmg(T.dmg[k], A.mul), now, AWK_FX.discharge, 360); neonArm.tubeBursts++; awkCount(e, 1); }   // 放電
+      continue;
+    }
+    if (now < T.next[k]) continue;
+    T.next[k] = now + TUBE_GAP * 1000;
+    tubeZap(k, c, e, 1, now);
+  }
+}
+// ネオン街 (撃ったときに: neonGunFire から)
+function tubeCity(c, e, now){
+  const C = awkOf(e, 3), q = c.awk;
+  if (!C || now < q[NQ.city] || c.docked()) return;
+  const T = tubes;
+  let n = 0;
+  for (let k = 0; k < TUBE_MAX; k++) if (T.live[k] && T.own[k] === c.id && tubeZap(k, c, e, C.mul, now)){ awkFxAdd(AWK_FX.neoncity, T.x[k], T.y[k], 14, now, 380, e); n++; }
+  if (!n) return;
+  q[NQ.city] = now + C.cd * 1000;
+  neonArm.neonCities++; awkCount(e, 3);
+  sfxAt("gun/prism", c.body.x, c.body.y, c.id ? 0.35 : 0.7, 0.6);
+}
+
+/* ---------- 打ち上げ花火 ---------- */
+// 少しあとに咲く花火 (二段咲き・スターマイン)
+const fireLater = {
+  x: new Float32Array(FIRE_LATER), y: new Float32Array(FIRE_LATER), dmg: new Int32Array(FIRE_LATER), own: new Uint8Array(FIRE_LATER), n: new Uint8Array(FIRE_LATER),
+  mul: new Float32Array(FIRE_LATER), at: new Float64Array(FIRE_LATER), live: new Uint8Array(FIRE_LATER), cnt: 0, head: 0,
+};
+// (x, y) で咲く: 星を n 個、輪に飛ばす (星の中心へ落ち、当たった所で小さくはじける)
+function fireBloom(c, e, x, y, dmg, n, mul, now){
+  const d = Math.max(1, Math.round(dmg * e.sparkPct / 100 * mul)), a0 = Math.random() * 6.283;
+  for (let j = 0; j < n; j++){
+    const sp = e.sparkSpeed * (0.85 + 0.3 * Math.random());
+    awkShotAdd(c, e, x, y, a0 + j / n * 6.283, sp, e.sparkRange, 3, d, 1, AWK_FX.firestar, true, AWK_END.blast, e.sparkR, d, AWK_FX.fireburst);
+  }
+  neonArm.fireStars += n; neonArm.blooms++;
+  awkFxAdd(AWK_FX.fireburst, x, y, 14, now, 320, e);
+  if (!c.id) sfxAt("bomb/boom", x, y, 0.3, 1.6);
+}
+function fireLaterAdd(c, x, y, dmg, n, mul, at){
+  const L = fireLater, k = L.head;
+  L.head = (k + 1) % FIRE_LATER;
+  if (!L.live[k]) L.cnt++;
+  L.x[k] = x; L.y[k] = y; L.dmg[k] = dmg; L.own[k] = c.id; L.n[k] = n; L.mul[k] = mul; L.at[k] = at; L.live[k] = 1;
+}
+function fireLaterStep(now){
+  const L = fireLater;
+  if (!L.cnt) return;
+  for (let k = 0; k < FIRE_LATER; k++){
+    if (!L.live[k] || now < L.at[k]) continue;
+    L.live[k] = 0; L.cnt--;
+    const c = SHIPS[L.own[k]];
+    if (!c.live() || c.docked()) continue;
+    fireBloom(c, EQUIPS.bomb_fire, L.x[k], L.y[k], L.dmg[k], L.n[k], L.mul[k], now);
+  }
+}
+// ボムがはじけた (game/bomb.js の bombBoom から。入港中は呼ばない)
+function fireBoom(c, e, x, y, dmg, now){
+  const n = Math.round(weaponStat(e, "sparks"));
+  fireBloom(c, e, x, y, dmg, n, 1, now);
+  neonArm.fireworks++;
+  const A = awkOf(e, 1), B = awkOf(e, 2), C = awkOf(e, 3), q = c.awk;
+  if (A){   // 枝垂れ柳: 星の奥へ向けて、火の粉がゆっくり垂れる
+    const m = Math.round(A.n), down = Math.atan2(-y, -x), d = awkDmg(dmg, A.mul);
+    for (let j = 0; j < m; j++) awkShotAdd(c, e, x, y, down + (j - (m - 1) / 2) * 0.35, A.speed, A.range, A.r, d, 1, AWK_FX.cinder, true, AWK_END.none, 0, 0, AWK_FX.cinder);
+    neonArm.willows += m; awkCount(e, 1);
+  }
+  if (B){ fireLaterAdd(c, x, y, dmg, Math.max(1, Math.round(n * B.k)), B.mul, now + B.sec * 1000); neonArm.doubleBlooms++; awkCount(e, 2); }   // 二段咲き
+  if (C && now >= q[NQ.mine]){   // スターマイン
+    q[NQ.mine] = now + C.cd * 1000;
+    const m = Math.round(C.n), a0 = Math.random() * 6.283;
+    for (let j = 0; j < m; j++){
+      const t = a0 + j / m * 6.283;
+      fireLaterAdd(c, x + Math.cos(t) * C.d, y + Math.sin(t) * C.d, dmg, n, C.mul, now + 150 * (j + 1));
+    }
+    neonArm.starmines++; awkCount(e, 3);
+  }
+}
+
 /* ---------- まとめ ---------- */
 // 飛び道具を撃った (game/gun.js の gunStep から。前にブロックがあるときだけ)
 function neonGunFire(c, e, now){
@@ -938,6 +1105,7 @@ function neonGunFire(c, e, now){
   else if (e.key === "gun_glass") glassFire(c, e, now);
   else if (e.key === "gun_mortar") mortarVolley(c, e, now);
   else if (e.key === "scythe_mist") scytheRing(c, e, now);
+  else if (e.key === "gun_tube") tubeCity(c, e, now);
 }
 // 弾が当たった (game/gun.js の shotHit から。当たって耐久が残っているときだけ)
 function neonShotHit(c, e, i, x, y, a, dmg, now){
@@ -957,6 +1125,8 @@ function neonArmsClear(){
   bats.out.fill(0);
   sweeps.at.fill(-1e9); sweeps.last = -1e9; reapLater.at.fill(0); reapLater.n = 0;
   tolls.live.fill(0); tolls.n = 0;
+  tubes.live.fill(0); tubes.n = 0; tubes.last.fill(-1);
+  fireLater.live.fill(0); fireLater.cnt = 0;
 }
 // 毎フレーム (game/loop.js)
 function updateNeonArms(dt, now){
@@ -969,4 +1139,6 @@ function updateNeonArms(dt, now){
   shellsStep(dt, now);
   reapStep(now);
   tollsStep(now);
+  tubesStep(now);
+  fireLaterStep(now);
 }

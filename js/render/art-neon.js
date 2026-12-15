@@ -3,7 +3,7 @@
    render/art-neon.js - ネオンの星の装備をキャンバスに描く (ユーザーの指示: ネオンの星の武器の開発)
 
    きまりは render/art.js と同じ: 絵 (svg/equip-neon.js) は焼いておき、毎フレームは drawImage だけ。毎フレーム配列やオブジェクトを作らない
-     EQUIP_ART.gun_tick / gun_glass / gun_horn (機体に付く部分。弾としぶきは drawShots の GUN_ART) / bomb_gas・bomb_rust (背中の台と玉) / bomb_toll (背中の台と玉。残った鐘は drawNeonTolls) / scythe_mist (両翼の鎌。薙いだ扇は drawNeonSweeps) / bot_owl・bot_gear・bot_bat (飛ぶボット) / gun_mortar (砲弾は drawNeonShells) / hook_chain (両翼の腕。鉤と鎖は drawNeonHooks)
+     EQUIP_ART.gun_tick / gun_glass / gun_horn (機体に付く部分。弾としぶきは drawShots の GUN_ART) / bomb_gas・bomb_rust (背中の台と玉) / gun_tube (機首。刺さった管は drawNeonTubes) / bomb_fire (背中の台と玉) / bomb_toll (背中の台と玉。残った鐘は drawNeonTolls) / scythe_mist (両翼の鎌。薙いだ扇は drawNeonSweeps) / bot_owl・bot_gear・bot_bat (飛ぶボット) / gun_mortar (砲弾は drawNeonShells) / hook_chain (両翼の腕。鉤と鎖は drawNeonHooks)
      drawNeonArms = 仕掛けた時限弾 (針が回り、はじける前に赤く点滅)・はじけた所・色ガラスのかけら・霧笛の波・広がったガスと炎 (game/neon-arms.js)
    drawNeonArms は render/draw.js の drawEquipWorld から 1 回だけ呼ぶ (自機とサブ機の分をまとめて)
    ========================================================= */
@@ -145,6 +145,31 @@ Object.assign(EQUIP_ART, {
       }
     },
   },
+  /* ネオン管砲: 撃つと少し下がり、口が青緑に光る (刺さった管とつないだ線は drawNeonTubes) */
+  gun_tube: {
+    body: svgBake("equip/gun_tube", 4.5),
+    tb: [null, null, null, null],   // 覚醒の段ごと (真鍮の留め金 → 桃色の管 → 金の台)
+    flash: svgBake("fx/tube_flash", 4),
+    shot: svgBake("fx/tube_shot", 7),
+    hit: svgBake("fx/tube_hit", 3),
+    draw(slot, S, now, c){
+      const g = c.guns.nose, kick = g.flash * g.flash * 1.2 * S, t = awakeTier(EQUIPS.gun_tube);
+      uaImg(t ? tierArt(this.tb, t, "equip/gun_tube", 4.5) : this.body, slot.x * S - kick, slot.y * S, S);
+      if (g.flash > 0.05){
+        ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = g.flash;
+        uaImg(this.flash, (slot.x + TUBE_TIP + 0.6) * S - kick, 0, S * (0.6 + 0.5 * g.flash));
+        ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+      }
+    },
+  },
+  /* 打ち上げ花火: 土爆弾と同じ台に、花火玉が 2 つ */
+  bomb_fire: {
+    key: "bomb_fire", ballName: "equip/fire_ball", tb: [null, null, null, null],   // 覚醒の段ごとの玉 (導火線 → 色の帯 → 金の帯)
+    rack: svgBake("equip/bomb_rack", 4.5),
+    ball: svgBake("equip/fire_ball", 5),
+    burst: svgBake("fx/fire_burst", 3),
+    draw(slot, S, now, c){ drawBombRack(this, slot, S, c); },
+  },
   /* 煤こうもり: 籠は揺れながら飛ぶ (こうもりは drawNeonBats) */
   bot_bat: {
     body: svgBake("equip/bot_bat", 6),
@@ -195,7 +220,7 @@ const neArtGet = () => neArt || (neArt = {
   bomb: svgBake("fx/tick_bomb", 4), hand: svgBake("fx/tick_hand", 6), boom: svgBake("fx/tick_boom", 3),
   shard: [0, 1, 2, 3].map(h => svgBake("fx/glass_shard", 7, { h }, "h" + h)),
   puff: svgBake("fx/gas_puff", 3), fire: svgBake("fx/gas_fire", 3), coat: svgBake("fx/rust_coat", 3), head: svgBake("fx/hook_head", 6), link: svgBake("fx/hook_link", 6),
-  shell: svgBake("fx/mortar_shell", 7), mboom: svgBake("fx/mortar_boom", 3), bat: [0, 1].map(f => svgBake("fx/bat", 7, { f }, "f" + f)), toll: svgBake("fx/toll_bell", 6), tring: svgBake("fx/toll_ring", 3),
+  shell: svgBake("fx/mortar_shell", 7), mboom: svgBake("fx/mortar_boom", 3), bat: [0, 1].map(f => svgBake("fx/bat", 7, { f }, "f" + f)), toll: svgBake("fx/toll_bell", 6), tring: svgBake("fx/toll_ring", 3), tube: svgBake("fx/neon_tube", 6),
 });
 // 仕掛けた時限弾・はじけた所・色ガラスのかけら (render/draw.js の drawEquipWorld から)
 function drawNeonArms(now){
@@ -209,6 +234,7 @@ function drawNeonArms(now){
   drawNeonBats(now);
   if (now - sweeps.last < NE_SWEEP_MS) drawNeonSweeps(now);
   if (tolls.n) drawNeonTolls(now);
+  if (tubes.n) drawNeonTubes(now);
   if (!T.n && !H.n && !boomOn) return;
   const A = neArtGet();
   if (T.n){   // 仕掛けた時限弾: 針が回り、はじける前の 0.4 秒は赤く点滅。重ねた数だけ大きく
@@ -409,4 +435,34 @@ function drawNeonTolls(now){
     }
   }
   uaEnd();
+}
+// 刺さったネオン管と、つないだ線 (光った直後は太く明るい)
+function drawNeonTubes(now){
+  const T = tubes, A = neArtGet(), z = zoom, m = 60;
+  ctx.globalCompositeOperation = "lighter"; ctx.lineCap = "round";
+  for (let k = 0; k < TUBE_MAX; k++){
+    if (!T.live[k]) continue;
+    const x = toScreenX(T.x[k]), y = toScreenY(T.y[k]);
+    if (x < -m * 3 || y < -m * 3 || x > CW + m * 3 || y > CH + m * 3) continue;
+    const f = Math.max(0, 1 - (now - T.zap[k]) / 220), pink = T.id[k] & 1;
+    for (let s = 0; s < 2; s++){
+      const p = s ? T.prev2[k] : T.prev[k];
+      if (!tubeOk(p, s ? T.prev2Id[k] : T.prevId[k])) continue;
+      if (s && !awkOf(EQUIPS.gun_tube, 2)) continue;
+      const px = toScreenX(T.x[p]), py = toScreenY(T.y[p]);
+      ctx.strokeStyle = pink ? "#ff5ad8" : "#5af0d4"; ctx.globalAlpha = 0.25 + 0.5 * f; ctx.lineWidth = Math.max(1, (1.6 + 2.4 * f) * z);
+      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x, y); ctx.stroke();
+      if (f > 0){ ctx.strokeStyle = "#ffffff"; ctx.globalAlpha = f; ctx.lineWidth = Math.max(0.6, 0.8 * z); ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x, y); ctx.stroke(); }
+    }
+  }
+  ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1; ctx.lineCap = "butt";
+  for (let k = 0; k < TUBE_MAX; k++){
+    if (!T.live[k]) continue;
+    const x = toScreenX(T.x[k]), y = toScreenY(T.y[k]);
+    if (x < -m || y < -m || x > CW + m || y > CH + m) continue;
+    const left = (T.die[k] - now) / 600;
+    ctx.globalAlpha = left < 1 ? Math.max(0.2, left) : 1;
+    uaXf(x, y, T.a[k]); uaImg(A.tube, 0, 0, z);
+  }
+  uaEnd(); ctx.globalAlpha = 1;
 }

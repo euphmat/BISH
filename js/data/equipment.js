@@ -744,6 +744,35 @@ const EQUIPS = {
     cost: { obsidian: 20, glowbell: 30, brick: 40 },
     up: rampCost(99, { rubble: [2, 8] }),   // 瓦礫だけ
   },
+  /* ネオン管砲 (メインウェポン。色ガラス・真鍮管・魔石): 光る管を撃ち、当たったブロックの手前に刺す (威力そのまま)。
+     同じ船の 1 つ前の管が linkR 以内なら電気でつながり、TUBE_GAP 秒ごとに、つないだ線の上のブロックに 威力 × linkPct % (game/neon-arms.js の tubes)。
+     管は tubeLife / 10 秒で消える。数字の色はステンドグラス砲と同じ。覚醒で灯る時間が伸びる。強化は緋葉だけ */
+  gun_tube: {
+    slot: "nose", kind: "tube", popKind: "glass", art: "equip/gun_tube",
+    name: "ネオン管砲",
+    desc: "街の看板のネオン管を撃ち出す砲。刺さった管どうしが電気でつながり、そのあいだのブロックを焼き続ける。",
+    dmg: lvTable(9, 150), hz: 2, count: 1,
+    tubeLife: 40, linkR: 110, linkPct: 35,   // 管が灯る時間 (0.1 秒) / 管どうしがつながる距離 / つないだ線の 1 回の威力 (%)
+    shot: { mode: "tube", speed: 900, range: 170, r: 3, snd: "gun/prism" },
+    muzzles: [[24, 0]],
+    awake: { name: "灯る時間", key: "tubeLife", per: 4, pct: true },   // 覚醒 10 で 200%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { glass: 60, pipe: 40, magistone: 6 },
+    up: rampCost(99, { redleaf: [2, 8] }),   // 緋葉だけ
+  },
+  /* 打ち上げ花火 (ボム。ガス灯・胞子茸・霧核): はじけると、星 (火の粉) が sparks 個、まわりへ輪に飛び、星の中心へ落ちながら
+     当たったブロックで小さくはじける (半径 sparkR・威力 × sparkPct %。game/neon-arms.js の fireBloom)。数字の色は時限砲と同じ。覚醒で星が増える。強化は煤だけ */
+  bomb_fire: {
+    slot: "bomb", kind: "bomb", popKind: "tick", art: "equip/bomb_fire",
+    name: "打ち上げ花火",
+    desc: "霧の街の祭りの花火玉。はじけると色とりどりの星が輪に飛び散り、降りそそいだ所で小さく爆ぜる。",
+    dmg: lvTable(9, 160), hz: 1, radius: 10, throwV: 90, range: 420, count: 1,
+    sparks: 6, sparkSpeed: 190, sparkRange: 110, sparkR: 10, sparkPct: 40,   // 星の数 / 飛ぶ速さ / 飛ぶ長さ / はじける半径 / 威力 (%)
+    awake: { name: "星の数", key: "sparks", per: 1, unit: "個" },   // 覚醒 10 で 16 個
+    neon: 1,   // ネオンの星の装備の印
+    cost: { lamp: 40, spore: 40, mistcore: 2 },
+    up: rampCost(99, { soot: [2, 8] }),   // 煤だけ
+  },
 };
 for (const k in EQUIPS) EQUIPS[k].key = k;
 
@@ -924,6 +953,12 @@ const AWK = {
   bomb_toll: [{ name: "遠鳴り", desc: "鳴るたびに響きが遠くまで", rk: 1.6, mul: 0.3 },                                // 鳴るたびに、半径 × rk の輪にも (威力 × mul)
     { name: "割れ鐘", desc: "鳴り終えると砕けて散る", n: 4, speed: 180, range: 80, r: 3, mul: 0.6 },                   // 鳴り終えた鐘が砕け、かけらが n 個飛ぶ
     { name: "晩鐘", desc: "残った鐘がいっせいに鳴る", cd: 5, mul: 1.5 }],                                             // cd 秒ごとに、残っている鐘が全部 威力 × mul で鳴る
+  gun_tube: [{ name: "放電", desc: "消える管がはじける", r: 14, mul: 0.6 },                                            // 管が消えるとき、その所が半径 r ではじける
+    { name: "枝分かれ", desc: "二つ前の管にもつながる", mul: 0.6 },                                                    // つなぐたびに、二つ前の管との線も (威力 × mul)
+    { name: "ネオン街", desc: "全部の管がいっせいに光る", cd: 5, mul: 2 }],                                            // cd 秒ごとに、自分の管のつないだ線が全部 威力 × mul で光る
+  bomb_fire: [{ name: "枝垂れ柳", desc: "火の粉が垂れて落ちる", n: 3, speed: 90, range: 140, r: 3, mul: 0.35 },       // はじけた所から、星の奥へ向けて火の粉が n 粒ゆっくり垂れる
+    { name: "二段咲き", desc: "少しあとにもう一度咲く", sec: 0.6, k: 0.6, mul: 0.7 },                                  // sec 秒あとに、同じ所から星が sparks × k 個 (威力 × mul)
+    { name: "スターマイン", desc: "まわりで次々に咲く", cd: 6, n: 3, d: 50, mul: 1 }],                                 // cd 秒ごとに、はじけた所のまわり d に n 発、続けて咲く
   // 化石ボットの進化 (game/fossil-bot.js。威力は fosFx = 進化の追加効果の威力の表 fxDmg × 太古の目覚め。ティラノはかむ力)。ボットなので耐久は使わない
   bot_trilo: [{ name: "共鳴音波", desc: "削った列の奥まで響く", depth: 2, mul: 0.7 },                                   // 削った列から音波が岩の奥へ響き、奥 depth 列のブロックも揺さぶる (装甲を無視)
     { name: "弱点看破", desc: "まわりの装甲が消える", r: 4, max: 28, sec: 20 },                                         // 削った所のまわり r ブロックは、sec 秒のあいだ装甲が消える (どの船のどの武器でも)
@@ -984,7 +1019,9 @@ const AWK_GROW = {
   gun_mortar: [{ n: 7, mul: 0.55 }, { rk: 1.1, mul: 0.9 }],                // 破片が増え・強く / 二度目が大きく・強く
   bot_bat: [{ r: 12, mul: 0.6 }, { n: 5, sp: 1.6 }],                        // 超音波が広く・強く / もっと集まり・速く
   scythe_mist: [{ range: 170, mul: 0.85 }, { sec: 0.15, mul: 0.8 }],       // 霧の刃が遠くまで・強く / 返し刃が早く・強く
-  bomb_toll: [{ rk: 2.2, mul: 0.45 }, { n: 7, mul: 0.8 }],                 // 余韻が遠くまで・強く / かけらが増え・強く
+  bomb_toll: [{ rk: 2.2, mul: 0.45 }, { n: 7, mul: 0.8 }],                 // 遠鳴りが遠くまで・強く / かけらが増え・強く
+  gun_tube: [{ r: 20, mul: 0.9 }, { mul: 0.9 }],                           // 放電が大きく・強く / 枝分かれが強く
+  bomb_fire: [{ n: 6, mul: 0.5 }, { k: 1, mul: 1 }],                        // 火の粉が増え・強く / 二段目が満開に・強く
   bot_trilo: [{ depth: 4, mul: 0.9 }, { max: 40 }],                         // 音波が奥まで / 装甲の消える所が増える
   bot_ammo: [{ n: 5, endR: 18 }, { cd: 2.3, max: 46 }],                     // 泡が増える / 早く・たくさん飲む
   bot_ptera: [{ cd: 0.8, mul: 1.9 }, { mul: 1.4 }],                         // つかみ取りが早く・強く / 追い風が強く

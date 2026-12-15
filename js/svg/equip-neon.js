@@ -13,6 +13,8 @@
      ボット: 煤こうもり equip/bot_bat (籠。こうもり fx/bat)
      両翼: 霧の大鎌 equip/scythe_mist (1 本 equip/scythe_mist_one。薙いだ扇はキャンバスの弧)
      ボム: 黒曜の鐘 equip/bomb_toll (玉 equip/toll_ball・割れ fx/toll_burst・残った鐘 fx/toll_bell・響き fx/toll_ring)
+     機首: ネオン管砲 equip/gun_tube (刺さった管 fx/neon_tube。つないだ線はキャンバスの線)
+     ボム: 打ち上げ花火 equip/bomb_fire (玉 equip/fire_ball・割れ fx/fire_burst。星は覚醒の飛ぶものと同じ仕組み)
    色はネオンの星と同じ: 霧の青緑 #5fc9b4 / ガス灯の琥珀 #ffb347 / 緋 #c23a4c / 真鍮 #c99a45 / 錆 #a35a2c。鉄は青みの黒
    どの絵も 1 つの関数 (段 t = 0〜3) から作り、覚醒の段の絵 (_a1〜_a3) は defAwake で同じ関数から作る。
    覚醒の追加効果の絵 fx/awk_cog … (render/awake-fx.js の AWK_FX_ART) とバッジのアイコン awk/<装備>_<段> (24x24) もここ。
@@ -581,3 +583,77 @@ awi("scythe_mist", 3, `<circle cx="12" cy="12" r="9" fill="none" stroke="#8ff0dc
 awi("bomb_toll", 1, `${awiBell(8, 13, 1.8)}${[4, 7, 10].map((r, k) => `<path d="M${nf(13 + r * 0.3)} ${nf(12 - r * 0.6)}A${r} ${r} 0 0 1 ${nf(13 + r * 0.3)} ${nf(12 + r * 0.6)}" stroke="#b49ad0" stroke-width="1.1" fill="none" opacity="${nf(1 - k * 0.25)}"/>`).join("")}`);
 awi("bomb_toll", 2, `${awiBell(12, 11, 1.6)}<path d="M10 7L12 11L11 15" stroke="#e8d8ff" stroke-width=".8" fill="none"/>${[[4, 19], [20, 19], [6, 4], [19, 5]].map(([x, y]) => `<path d="M${x - 1.4} ${y}L${x} ${y - 1}L${x + 1.4} ${y}L${x} ${y + 1}Z" fill="#2e2438" stroke="#b49ad0" stroke-width=".5"/>`).join("")}`);
 awi("bomb_toll", 3, `${awiBell(6, 9, 1.2)}${awiBell(18, 9, 1.2)}${awiBell(12, 16, 1.4)}<circle cx="12" cy="12" r="10.4" fill="none" stroke="#ffd84a" stroke-width="1" stroke-dasharray="2 1.4"/>`);
+
+/* ---------- ネオン管砲 (機首) ----------
+   鋳鉄の台に、色ガラスの管を束ねた砲身 (原点 = 付け根、+x が前)。段 1 = 真鍮の留め金 / 段 2 = 2 色目の管 / 段 3 = 金の台と光る口。
+   刺さった管 fx/neon_tube (原点 = 刺さった所、+x がブロックの向き) */
+const TUBE_TIP = 16;
+function neTubeGun(p, t){
+  let s = `<defs>${DP_HB()}${SV.lin(p + "i", 0, -3.6, 0, 3.6, t === 3 ? NE_GOLD : NE_IRON)}${SV.lin(p + "b", 0, -4, 0, 4, NE_BRASS)}
+    ${SV.lin(p + "g", 0, -1, 0, 1, [[0, "#d8fff6"], [0.4, "#5af0d4"], [1, "#0e7a6a"]])}${SV.lin(p + "k", 0, -1, 0, 1, [[0, "#ffe0fa"], [0.4, "#ff5ad8"], [1, "#7a0e64"]])}
+    ${SV.radBox(p + "o", [[0, "#ffffff"], [0.45, "#aaffef", 0.8], [1, "#3fbfae", 0]])}</defs>
+    ${dpHub()}`;
+  s += `<path d="M1.6 -3H6L7 -2V2L6 3H1.6Z" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".35"/>`;
+  const tube = (y, g) => `<rect x="6.4" y="${y - 0.9}" width="${TUBE_TIP - 6.4}" height="1.8" rx=".9" fill="url(#$${p}${g})" stroke="#0c2a26" stroke-width=".25"/><path d="M7.4 ${y - 0.45}H${TUBE_TIP - 0.8}" stroke="#ffffff" stroke-width=".3" opacity=".75" stroke-linecap="round"/>`;
+  s += tube(-1.9, "g") + tube(1.9, t >= 2 ? "k" : "g") + tube(0, "g");
+  if (t >= 1) s += `${[9, 13].map(x => `<rect x="${x}" y="-3.2" width=".9" height="6.4" rx=".3" fill="url(#$${p}b)" stroke="#3a2408" stroke-width=".2"/>`).join("")}`;
+  s += `<rect x="${TUBE_TIP - 0.4}" y="-3.2" width="1.2" height="6.4" rx=".4" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".3"/>`;
+  if (t === 3) s += `<ellipse cx="${TUBE_TIP + 0.4}" cy="0" rx="1.4" ry="3.4" fill="url(#$${p}o)"/>`;
+  return s;
+}
+defSVG("equip/gun_tube", [-1, -4, 19, 8], () => neTubeGun("n", 0), { canvas: true, dom: true });
+defAwake("equip/gun_tube", [[-1, -4, 19, 8], [-1, -4, 19, 8], [-1, -4.6, 19.6, 9.2]], (a, t) => neTubeGun("n", t), { canvas: true, dom: true });
+defSVG("fx/tube_flash", [-6, -6, 12, 12], `<defs>${SV.rad("f", 0, 0, 6, [[0, "#ffffff"], [0.35, "#aaffef", 0.8], [1, "#3fbfae", 0]])}</defs><ellipse rx="4" ry="5" fill="url(#$f)"/>`, { canvas: true });
+// 刺さった管 (原点 = 刺さった所。+x がブロックの向き)
+defSVG("fx/neon_tube", [-1.6, -3, 9.2, 6], () => `<defs>${SV.lin("g", 0, -1, 0, 1, [[0, "#e8fffa"], [0.4, "#5af0d4"], [1, "#0e7a6a"]])}${SV.radBox("o", [[0, "#aaffef", 0.6], [1, "#3fbfae", 0]])}</defs>
+  <ellipse cx="3" cy="0" rx="4.4" ry="2.6" fill="url(#$o)"/><rect x="-.6" y="-.9" width="6.4" height="1.8" rx=".9" fill="url(#$g)" stroke="#0c2a26" stroke-width=".25"/>
+  <rect x="5.2" y="-1.3" width="1.8" height="2.6" rx=".4" fill="#2e3540" stroke="#c99a45" stroke-width=".25"/><path d="M.2 -.45H4.8" stroke="#ffffff" stroke-width=".3" opacity=".8" stroke-linecap="round"/>`, { canvas: true });
+// (弾としぶきの決まりの絵。管は刺さるまで見えないくらい速い)
+defSVG("fx/tube_shot", [-4, -2, 8, 4], `<rect x="-3" y="-.8" width="6" height="1.6" rx=".8" fill="#5af0d4"/>`, { canvas: true });
+defSVG("fx/tube_hit", [-12, -12, 24, 24], () => `<defs>${SV.radBox("g", [[0.3, "#d8fff6", 0], [0.75, "#5af0d4", 0.45], [1, "#0e7a6a", 0]])}</defs><circle r="9" fill="url(#$g)"/>`, { canvas: true });
+
+/* ---------- 打ち上げ花火 (ボム) ----------
+   玉 = 紙を貼った丸い花火玉 (原点 = 中心)。段 1 = 導火線 / 段 2 = 色の帯 / 段 3 = 金の帯と光 */
+function neFireBall(p, t){
+  let s = `<defs>${SV.rad(p + "p", -1, -1, 4, [[0, "#fff2d8"], [0.45, "#e8c49a"], [1, "#8a5a32"]])}${SV.lin(p + "b", -1, 0, 1, 0, t === 3 ? NE_GOLD : [[0, "#ff5ad8"], [1, "#a01a84"]])}</defs>`;
+  if (t === 3) s += avAura(p + "a", 0, 0, 4.6, 4.6, "#ffd84a", 0.35);
+  s += `<circle r="3" fill="url(#$${p}p)" stroke="#4a2a12" stroke-width=".3"/><path d="M-2.4 -1.2C-.6 -2 .8 -2 2.4 -1.2" stroke="#c2845a" stroke-width=".3" fill="none" opacity=".7"/>`;
+  if (t >= 2) s += `<path d="M-3 0H3" stroke="url(#$${p}b)" stroke-width=".9"/>`;
+  s += t >= 1 ? `<path d="M0 -3C.4 -3.8 1.4 -4 1.6 -4.8" stroke="#4a2a12" stroke-width=".4" fill="none"/><circle cx="1.6" cy="-4.9" r=".55" fill="#ffd84a"/>` : `<rect x="-.4" y="-3.6" width=".8" height=".8" fill="#4a2a12"/>`;
+  s += `<circle cx="-1" cy="-1" r=".7" fill="#ffffff" opacity=".7"/>`;
+  return s;
+}
+const neFireIn = (p, x, t) => `<g transform="translate(${x} 0) scale(${BOMB_IN_RACK})">${neFireBall(p, t)}</g>`;
+defSVG("equip/fire_ball", [-3.6, -5.6, 7.2, 9.2], () => neFireBall("x", 0), { canvas: true, dom: true });
+defAwake("equip/fire_ball", [[-3.6, -5.6, 7.2, 9.2], [-3.6, -5.6, 7.2, 9.2], [-5, -5.6, 10, 10.6]], (a, t) => neFireBall("x", t), { canvas: true, dom: true });
+defSVG("equip/bomb_fire", [-5.6, -5.4, 11.6, 10.8], () => bombRack("r") + neFireIn("a", -BOMB_RACK_X, 0) + neFireIn("b", BOMB_RACK_X, 0), { canvas: true, dom: true });
+defAwake("equip/bomb_fire", AV_RACK_VB, (a, t) => avRack("r", t) + neFireIn("a", -BOMB_RACK_X, t) + neFireIn("b", BOMB_RACK_X, t), { canvas: true, dom: true });
+// はじけた所 (FXB): 色とりどりの花
+defSVG("fx/fire_burst", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.95], [0.35, "#ffe2a0", 0.7], [1, "#ff5ad8", 0]])}</defs>
+  ${avRing(12, 11, (x, y, k, a) => `<circle cx="${nf(x)}" cy="${nf(y)}" r="1.3" fill="${["#ff5ad8", "#5af0d4", "#ffd84a"][k % 3]}"/>`, 0)}<circle r="8" fill="url(#$c)"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果の絵 (ネオン管砲・打ち上げ花火) ---------- */
+// 花火の星 (弾。右向き): 光る粒と尾
+defSVG("fx/awk_firestar", [-4, -2, 6.4, 4], () => `<defs>${SV.lin("t", -4, 0, 1, 0, [[0, "#ff5ad8", 0], [1, "#ffd84a", 0.9]])}</defs>
+  <path d="M-4 0L.8 -.9V.9Z" fill="url(#$t)"/><circle cx="1" cy="0" r="1.3" fill="#fff6d0"/><circle cx="1" cy="0" r=".6" fill="#ffffff"/>`, { canvas: true });
+// 星がはじけた (FXB): 小さな花
+defSVG("fx/awk_fireburst", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.95], [0.4, "#ffd84a", 0.7], [1, "#ff5ad8", 0]])}</defs>
+  ${avRing(8, 12, (x, y, k, a) => `<path transform="translate(${nf(x)} ${nf(y)}) rotate(${nf(a)})" d="M-3 0L0 -.7L3 0L0 .7Z" fill="#ffe8a0" opacity=".9"/>`, 0)}<circle r="8" fill="url(#$c)"/>`, { canvas: true });
+// 枝垂れ柳の火の粉 (弾。右向き)
+defSVG("fx/awk_cinder", [-3.4, -1.4, 5, 2.8], () => `<defs>${SV.lin("t", -3.4, 0, 1, 0, [[0, "#ff8a2a", 0], [1, "#ffd84a", 0.9]])}</defs><path d="M-3.4 0L.6 -.6V.6Z" fill="url(#$t)"/><circle cx=".8" cy="0" r=".7" fill="#fff2c0"/>`, { canvas: true });
+// 放電 (FXB): 青緑の稲妻の輪
+defSVG("fx/awk_discharge", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.9], [0.4, "#aaffef", 0.6], [1, "#3fbfae", 0]])}</defs>
+  <circle r="11" fill="url(#$c)"/>${avRing(6, 12, (x, y, k, a) => `<path transform="translate(${nf(x)} ${nf(y)}) rotate(${nf(a)})" d="M-3 -1L0 1L1 -1L3 1" stroke="#e8fffa" stroke-width=".7" fill="none"/>`, 0)}`, { canvas: true });
+// ネオン街 (FXB): 桃と青緑の光
+defSVG("fx/awk_neoncity", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.9], [0.4, "#ff9aea", 0.6], [1, "#ff5ad8", 0]])}</defs>
+  <circle r="12" fill="url(#$c)"/><circle r="14" fill="none" stroke="#5af0d4" stroke-width="1" opacity=".7"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (ネオン管砲・打ち上げ花火) ---------- */
+const awiTube = (x, y, a, col) => `<g transform="translate(${x} ${y}) rotate(${a})"><rect x="-5" y="-1.4" width="10" height="2.8" rx="1.4" fill="${col}" stroke="#0c2a26" stroke-width=".5"/><path d="M-4 -.6H4" stroke="#ffffff" stroke-width=".5" opacity=".8"/></g>`;
+const awiSpark = (x, y, r, col) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${col}"/>`;
+awi("gun_tube", 1, `${awiTube(9, 15, -30, "#5af0d4")}<path d="M15 6L13 10L16 10L14 15" stroke="#ffd84a" stroke-width="1.2" fill="none"/><circle cx="16" cy="9" r="5" fill="none" stroke="#aaffef" stroke-width=".8" opacity=".7"/>`);
+awi("gun_tube", 2, `${awiTube(5, 18, 90, "#5af0d4")}${awiTube(12, 6, 90, "#5af0d4")}${awiTube(19, 18, 90, "#ff5ad8")}<path d="M5 18L12 6L19 18" stroke="#aaffef" stroke-width="1" fill="none" stroke-dasharray="1.6 1"/>`);
+awi("gun_tube", 3, `${awiTube(6, 7, 0, "#5af0d4")}${awiTube(18, 7, 0, "#ff5ad8")}${awiTube(6, 17, 0, "#ff5ad8")}${awiTube(18, 17, 0, "#5af0d4")}<path d="M3 12H21" stroke="#ffd84a" stroke-width="1.2"/>`);
+awi("bomb_fire", 1, `${awiSpark(12, 6, 2.2, "#ffd84a")}${[-5, -2, 1, 4].map(d => `<path d="M12 7C${12 + d} 10 ${12 + d * 1.6} 15 ${12 + d * 1.8} 21" stroke="#ff8a2a" stroke-width=".9" fill="none" opacity=".85"/>`).join("")}`);
+awi("bomb_fire", 2, `${avRing(8, 6, (x, y, k) => awiSpark(nf(8 + x), nf(9 + y), 1.2, "#ff5ad8"), 0)}${avRing(8, 4, (x, y, k) => awiSpark(nf(16 + x), nf(15 + y), 1, "#5af0d4"), 0)}`);
+awi("bomb_fire", 3, `${[[6, 8, "#ff5ad8"], [17, 6, "#5af0d4"], [12, 16, "#ffd84a"]].map(([cx, cy, col]) => avRing(6, 4, (x, y) => awiSpark(nf(cx + x), nf(cy + y), 1, col), 0) + awiSpark(cx, cy, 1.4, "#ffffff")).join("")}`);
