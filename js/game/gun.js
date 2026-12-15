@@ -111,6 +111,8 @@ function gunFire(c, e, now){
   if (mode === "pinch") return pinchFire(c, e, now);   // 鉄のやっとこ (game/neon-arms.js)
   if (mode === "warp") return warpFire(c, e, now);     // 転送砲 (game/neon-arms.js)
   if (mode === "grind") return grindFire(c, e, now);   // 砥石車 (game/neon-arms.js)
+  if (mode === "rod") return rodFire(c, e, now);       // 避雷針砲 (game/neon-arms.js)
+  if (mode === "wind") return windFire(c, e, now);     // ゼンマイ羽根 (game/neon-arms.js)
   const n = weaponStat(e, "count"), fan = e.shot.spread, jit = e.shot.jit, a0 = c.body.angle;
   for (let k = 0; k < e.muzzles.length; k++){
     const o = gunMuzzle(c, e.muzzles[k]), x = o.x, y = o.y;

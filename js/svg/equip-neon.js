@@ -49,6 +49,8 @@
      ボット: ネオンの蛾 equip/bot_moth (鱗粉 fx/moth_dust)
      機首: 転送砲 equip/gun_warp (門 fx/warp_gate)
      両翼: 砥石車 equip/grind_iron (砥石 equip/grind_iron_one・火花 fx/grind_spark)
+     機首: 避雷針砲 equip/gun_rod (刺さった針 fx/rod_pin・雷 fx/rod_bolt)
+     両翼: ゼンマイ羽根 equip/wind_spring (ゼンマイ equip/wind_spring_one・ほどけた光 fx/wind_snap)
      ボム: 十字路の信号玉 equip/bomb_cross (玉 equip/cross_ball・はじけた所 fx/cross_burst)
      ボット: 伝書鳩 equip/bot_pigeon (手紙 fx/pigeon_letter)
      ボム: 蒸気釜 equip/bomb_boil (玉 equip/boil_ball・割れ fx/boil_burst・残った釜 fx/boiler。蒸気はキャンバスの線)
@@ -1870,3 +1872,73 @@ awi("bomb_cross", 3, `${awiCross(10, "#ffd84a", 3.4)}${awiCross(10, "#ffffff", 1
 awi("bot_pigeon", 1, `${awiDove(9, 10, 1.4, "#c8ccd8")}<circle cx="17" cy="18" r="3" fill="#c23a4c"/><path d="M17 15.4Q18.6 16.6 17 18" fill="none" stroke="#ffb347" stroke-width=".8"/>`);
 awi("bot_pigeon", 2, `${awiDove(8, 9, 1.1, "#c8ccd8")}${awiDove(15, 16, 1.1, "#9aa6b8")}`);
 awi("bot_pigeon", 3, `${avRing(5, 7, (x, y) => awiDove(nf(12 + x), nf(12 + y), 0.6, "#ffd84a"), 0)}<rect x="9" y="10" width="6" height="4" rx=".4" fill="#f6ead0"/><circle cx="12" cy="12" r="1" fill="#c23a4c"/>`);
+/* ---------- 避雷針砲 (機首) ----------
+   equip/gun_rod (原点 = スロット、+x が前)。鋳鉄の胴に銅の巻き線、先に銅の避雷針 (とがった穂先と玉)。刺さった避雷針と雷は fx/rod_pin・fx/rod_bolt。
+   段 1 = 巻き線が光る / 段 2 = 穂先が 3 本に / 段 3 = 金の胴と光 */
+const ROD_TIP = 15;
+function neRodGun(p, t){
+  let s = `<defs>${DP_HB()}${SV.lin(p + "k", 0, -2.2, 0, 2.2, t === 3 ? NE_GOLD : [[0, "#8a96a8"], [0.5, "#3a4250"], [1, "#12161e"]])}${SV.lin(p + "c", 0, -1, 0, 1, [[0, "#ffd0a0"], [0.5, "#c8743a"], [1, "#5a2a10"]])}</defs>
+    ${dpHub()}`;
+  s += `<rect x="1.6" y="-1.9" width="8.4" height="3.8" rx="1.1" fill="url(#$${p}k)" stroke="#0c1018" stroke-width=".3"/>`;
+  for (let j = 0; j < 4; j++) s += `<path d="M${nf(3.4 + j * 1.6)} -2.1V2.1" stroke="${t >= 1 ? "#ffb070" : "#c8743a"}" stroke-width=".7" stroke-linecap="round"/>`;
+  s += `<rect x="9.6" y="-.5" width="${nf(ROD_TIP - 10.6)}" height="1" rx=".4" fill="url(#$${p}c)" stroke="#2a1408" stroke-width=".15"/>`;
+  const tips = t >= 2 ? [-1.6, 0, 1.6] : [0];
+  tips.forEach(dy => { s += `<path d="M${nf(ROD_TIP - 2)} ${nf(dy - 0.5)}L${nf(ROD_TIP + 0.8)} ${nf(dy)}L${nf(ROD_TIP - 2)} ${nf(dy + 0.5)}Z" fill="url(#$${p}c)" stroke="#2a1408" stroke-width=".15"/>`; });
+  s += `<circle cx="${nf(ROD_TIP - 3)}" cy="0" r="1.1" fill="${t === 3 ? "#ffd84a" : "#7df9ff"}" stroke="#0c1018" stroke-width=".2"/>`;
+  if (t >= 1) s += `<path d="M${nf(ROD_TIP - 3)} -1.6L${nf(ROD_TIP - 2.4)} -2.8L${nf(ROD_TIP - 3.4)} -3.4M${nf(ROD_TIP - 3)} 1.6L${nf(ROD_TIP - 2.4)} 2.8L${nf(ROD_TIP - 3.4)} 3.4" stroke="#bff8ff" stroke-width=".3" fill="none" opacity=".85"/>`;
+  if (t === 3) s += avAura(p + "a", ROD_TIP - 3, 0, 5, 4.6, "#ffd84a", 0.35);
+  return s;
+}
+defSVG("equip/gun_rod", [-1, -5, 18, 10], () => neRodGun("r", 0), { canvas: true, dom: true });
+defAwake("equip/gun_rod", [[-1, -5, 18, 10], [-1, -5, 18, 10], [-1, -5.6, 19, 11.2]], (a, t) => neRodGun("r", t), { canvas: true, dom: true });
+// 刺さった避雷針 (+x が外側 = 地表の側): 銅の針と、先で光る玉
+defSVG("fx/rod_pin", [-4, -4, 12, 8], (a) => `<defs>${SV.radBox("g", [[0, "#ffffff", 0.95], [0.4, a.big ? "#ffd84a" : "#7df9ff", 0.6], [1, "#05303c", 0]])}</defs>
+  <path d="M-2 0H6" stroke="#c8743a" stroke-width="1" stroke-linecap="round"/><path d="M-2 -1.2L-3.6 0L-2 1.2" fill="#8a4a20"/>
+  <circle cx="6" cy="0" r="2.6" fill="url(#$g)"/><circle cx="6" cy="0" r=".9" fill="#ffffff"/>`, { canvas: true });
+// 雷の落ちた所の光
+defSVG("fx/rod_bolt", [-8, -8, 16, 16], (a) => `<defs>${SV.radBox("g", [[0, "#ffffff", 0.95], [0.4, a.big ? "#ffd84a" : "#7df9ff", 0.6], [1, "#05303c", 0]])}</defs>
+  <circle r="6" fill="url(#$g)"/>${avRing(6, 6.6, (x, y) => `<path d="M0 0L${nf(x * 0.6)} ${nf(y * 0.6)}L${nf(x)} ${nf(y)}" stroke="${a.big ? "#fff3b0" : "#dffcff"}" stroke-width=".6" fill="none" opacity=".9"/>`, 15)}`, { canvas: true });
+
+/* ---------- ゼンマイ羽根 (両翼) ----------
+   翼のゼンマイ equip/wind_spring_one (原点 = 付け根、+x が前、-y が外側)。真鍮の箱に巻いたばねと、外側へ立つ巻き鍵。前に突き出た打ち板。
+   ほどけた所の光は fx/wind_snap。段 1 = 鍵が光る / 段 2 = ばねが 2 つに / 段 3 = 金の箱と光 */
+function neSpringOne(p, t, lo){
+  let s = `<defs>${dvG(p + "mt", -1.6, 1.6, DV_MOUNT, lo)}${neG(p + "b", -2.2, 2.2, t === 3 ? [[0, "#fff6c8"], [0.5, "#ffd84a"], [1, "#8a5a08"]] : [[0, "#f0d08a"], [0.5, "#c99a45"], [1, "#5a3a10"]], lo)}${neG(p + "i", -1, 1, [[0, "#9aa6b8"], [0.5, "#4a5262"], [1, "#161a22"]], lo)}</defs>`;
+  s += `<rect x="2" y="-2.2" width="6" height="4.4" rx="1" fill="url(#$${p}b)" stroke="#2a1a08" stroke-width=".3"/>`;
+  const coils = t >= 2 ? [3.6, 6.4] : [5];
+  coils.forEach(cx => { s += `<path d="M${nf(cx)} 0m-1.4 0a1.4 1.4 0 1 0 2.8 0a1 1 0 1 0 -2 0a.6 .6 0 1 0 1.2 0" stroke="#2a1a08" stroke-width=".35" fill="none"/>`; });
+  s += `<rect x="7.6" y="-.7" width="4.6" height="1.4" rx=".5" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".25"/>`;
+  s += `<rect x="12" y="-2" width="1.2" height="4" rx=".4" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".25"/>`;
+  s += `<path d="M5 -2.2V-4.4" stroke="#5a3a10" stroke-width=".6"/><path d="M3.2 -5.6Q5 -4 6.8 -5.6Q6.8 -3.6 5 -4.4Q3.2 -3.6 3.2 -5.6Z" fill="${t >= 1 ? "#ffd84a" : "#c99a45"}" stroke="#2a1a08" stroke-width=".25"/>`;
+  if (t === 3) s += avAura(p + "a", 6, -1, 5, 4.4, "#ffd84a", 0.35);
+  s += `<rect x="-1.5" y="-1.5" width="3.8" height="3" rx=".8" fill="url(#$${p}mt)" stroke="#c9d6e2" stroke-width=".35"/><circle cx=".2" cy="0" r=".45" fill="#e8eef4"/>`;
+  return s;
+}
+const SPRING_VB = [-2, -7, 16, 10];
+defSVG("equip/wind_spring_one", SPRING_VB, (a) => neSpringOne("s", 0, !!a.lo), { canvas: true, dom: true });
+defAwake("equip/wind_spring_one", [SPRING_VB, SPRING_VB, [-2, -7.6, 16.6, 11.2]], (a, t) => neSpringOne("s", t, !!a.lo), { canvas: true, dom: true });
+const neSpringPair = t => `<g transform="translate(0 ${-GUN_SAND_ROOT_Y})">${neSpringOne("u", t, false)}</g><g transform="translate(0 ${GUN_SAND_ROOT_Y}) scale(1 -1)">${neSpringOne("l", t, true)}</g>`;
+defSVG("equip/wind_spring", [-2, -26, 16, 52], () => neSpringPair(0), { dom: true });
+defAwake("equip/wind_spring", [[-2, -26, 16, 52], [-2, -26, 16, 52], [-2, -27, 17, 54]], (a, t) => neSpringPair(t), { dom: true });
+// ほどけた所の光: 真鍮色の輪と、外へ伸びるばねの線
+defSVG("fx/wind_snap", [-10, -10, 20, 20], (a) => `<defs>${SV.radBox("g", [[0, "#ffffff", 0.85], [0.45, a.big ? "#ffd84a" : "#f0c060", 0.5], [1, "#5a3a10", 0]])}</defs>
+  <circle r="8" fill="url(#$g)"/><circle r="6.4" fill="none" stroke="${a.big ? "#fff3b0" : "#ffe0a0"}" stroke-width=".8"/>
+  <path d="M0 0m-3 0a3 3 0 1 0 6 0a2 2 0 1 0 -4 0a1 1 0 1 0 2 0" stroke="#ffffff" stroke-width=".6" fill="none" opacity=".85"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果の絵 (避雷針砲・ゼンマイ羽根) ---------- */
+// 誘雷 (FXB): 水色の光と、まわりへ走る稲妻
+defSVG("fx/awk_rodzap", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.85], [0.45, "#7df9ff", 0.55], [1, "#05303c", 0]])}</defs>
+  <circle r="9" fill="url(#$c)"/>${avRing(5, 8.4, (x, y) => `<path d="M0 0L${nf(x * 0.5 + y * 0.15)} ${nf(y * 0.5 - x * 0.15)}L${nf(x)} ${nf(y)}" stroke="#ffffff" stroke-width=".8" fill="none" opacity=".9"/>`, 10)}`, { canvas: true });
+// 巻き戻し (FXB): 真鍮色のうず巻き
+defSVG("fx/awk_coil", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.85], [0.45, "#f0c060", 0.55], [1, "#5a3a10", 0]])}</defs>
+  <circle r="9" fill="url(#$c)"/><path d="M0 0m-6 0a6 6 0 1 0 12 0a4.5 4.5 0 1 0 -9 0a3 3 0 1 0 6 0a1.5 1.5 0 1 0 -3 0" stroke="#fff3b0" stroke-width=".9" fill="none" opacity=".9"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (避雷針砲・ゼンマイ羽根) ---------- */
+const awiRodBolt = (x, y, s, c) => `<path d="M${nf(x + 1 * s)} ${nf(y - 6 * s)}L${nf(x - 2 * s)} ${nf(y)}H${nf(x + 1 * s)}L${nf(x - 1 * s)} ${nf(y + 6 * s)}" stroke="${c}" stroke-width="1.5" fill="none" stroke-linejoin="round"/>`;
+const awiSpringCoil = (x, y, r, c) => `<path d="M${x} ${y}m-${r} 0a${r} ${r} 0 1 0 ${2 * r} 0a${nf(r * 0.7)} ${nf(r * 0.7)} 0 1 0 -${nf(r * 1.4)} 0a${nf(r * 0.35)} ${nf(r * 0.35)} 0 1 0 ${nf(r * 0.7)} 0" stroke="${c}" stroke-width="1.5" fill="none"/>`;
+awi("gun_rod", 1, `<path d="M12 22V10" stroke="#c8743a" stroke-width="1.6"/><circle cx="12" cy="9" r="2" fill="#7df9ff"/>${awiRodBolt(6, 10, 0.7, "#bff8ff")}${awiRodBolt(18, 10, 0.7, "#bff8ff")}`);
+awi("gun_rod", 2, `<path d="M12 4V14" stroke="#c8743a" stroke-width="1.6"/><circle cx="12" cy="4" r="1.6" fill="#7df9ff"/>${awiRodBolt(12, 18, 0.8, "#7df9ff")}<path d="M3 14H21" stroke="#8a6a4a" stroke-width="1"/>`);
+awi("gun_rod", 3, `${awiRodBolt(6, 12, 1, "#ffd84a")}${awiRodBolt(12, 12, 1, "#ffd84a")}${awiRodBolt(18, 12, 1, "#ffd84a")}`);
+awi("wind_spring", 1, `${awiSpringCoil(9, 12, 5, "#c99a45")}<path d="M15 12H21M18 9L21 12L18 15" stroke="#ffd84a" stroke-width="1.3" fill="none"/>`);
+awi("wind_spring", 2, `${awiSpringCoil(8, 9, 4, "#c99a45")}${awiSpringCoil(16, 15, 4, "#c99a45")}`);
+awi("wind_spring", 3, `${awiSpringCoil(12, 12, 8, "#ffd84a")}<path d="M12 4V1M9 2H15" stroke="#ffd84a" stroke-width="1.3"/>`);

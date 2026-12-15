@@ -5100,7 +5100,7 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     for (let r = 0; ; r++){ const s = Object.values(bySlot).map(l => l[r]).filter(Boolean); if (!s.length) break; sets.push(s); }
     let t = 230000, worst = 0, mostT = 0, mostS = 0, mostW = 0, mostG = 0, mostR = 0, mostSh = 0, mostTl = 0, mostTb = 0, mostMc = 0, mostHt = 0, mostWd = 0, mostPl = 0, mostBo = 0, mostBu = 0, mostCk = 0, mostOg = 0, mostDm = 0, dnMax = 0, dworst = 0;
     for (let r = 0; r < sets.length; r++){
-      { const x = [300, -300, 560, -560, 130, -130, 430, -1000, 1100, 1400, -1700, 2200, -2200][r % 13]; let y = 6000; while (G.locationAt(x, y).depth < depthAt) y -= 12; p.x = x; p.y = y; p.angle = -Math.PI / 2; }
+      { const x = [300, -300, 560, -560, 130, -130, 430, -1000, 1100, 1400, -1700, 2200, -2200, 1800][r % 14]; let y = 6000; while (G.locationAt(x, y).depth < depthAt) y -= 12; p.x = x; p.y = y; p.angle = -Math.PI / 2; }
       for (const q of G.SLOT_KEYS) G.unequipSlot(q);
       for (const k of sets[r]){ G.state.owned[k] = true; G.state.wlv[k] = G.weaponMaxLv(G.EQUIPS[k]); G.equipItem(k); }
       key("w", true);
@@ -5157,6 +5157,8 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     if (has("bot_mirror") && !(d("mirrorShots") > 0 && d("mirrorHits") > 0 && d("mirrorTwins") > 0 && d("mirrorBacks") > 0 && d("kaleidos") > 0 && d("bigMirrors") > 0 && d("bigMirrorHits") > 0)) bad.push("鏡の人形");
     if (has("gun_helix") && !(d("helixShots") > 0 && d("helixHits") > d("helixShots") && d("helixThreads") > 0 && d("helixTriples") > 0 && d("bigHelixes") > 0 && d("bigHelixHits") > 0)) bad.push("二重螺旋砲");
     if (has("pinch_iron") && !(d("pinches") > 0 && d("pinchDeep") > 0 && d("pinchRips") > 0 && d("pinchTwins") > 0 && d("bigPinches") > 0 && d("bigPinchHits") > d("bigPinches"))) bad.push("鉄のやっとこ");
+    if (has("gun_rod") && !(d("rodShots") > 0 && d("rodPins") > 0 && d("rodStrikes") > 0 && d("rodHits") > 0 && d("rodZaps") > 0 && d("rodDowns") > 0 && d("bigRods") > 0 && d("bigRodHits") > 0)) bad.push("避雷針砲");
+    if (has("wind_spring") && !(d("windPokes") > 0 && d("windPokeHits") > 0 && d("windReleases") > 0 && d("windHits") > 0 && d("windRewinds") > 0 && d("windTwins") > 0 && d("bigWinds") > 0 && d("bigWindHits") > 0)) bad.push("ゼンマイ羽根");
     if (has("bomb_cross") && !(d("crossBooms") > 0 && d("crossHits") > 0 && d("crossEnds") > 0 && d("crossDiags") > 0 && d("bigCrosses") > 0 && d("bigCrossHits") > 0)) bad.push("十字路の信号玉");
     if (has("bot_pigeon") && !(d("pigeonDrops") > 0 && d("pigeonHits") > 0 && d("pigeonHomes") > 0 && d("pigeonSeals") > 0 && d("pigeonPairs") > 0 && d("bigPigeons") > 0 && d("bigPigeonHits") > 0)) bad.push("伝書鳩");
     if (has("gun_warp") && !(d("warps") > 0 && d("warpHits") > 0 && d("warpRifts") > 0 && d("warpTwins") > 0 && d("bigWarps") > 0 && d("bigWarpHits") > 0)) bad.push("転送砲");
@@ -5205,6 +5207,8 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
       + `鏡 ${d("mirrorShots")} 回 (当たり ${d("mirrorHits")}・映した ${d("mirrorTwins")}・合わせ鏡 ${d("mirrorBacks")}・万華鏡 ${d("kaleidos")}・鏡の間 ${d("bigMirrors")} (${d("bigMirrorHits")})) / `
       + `螺旋 ${d("helixShots")} 回 (当たり ${d("helixHits")}・ねじ山 ${d("helixThreads")}・三重螺旋 ${d("helixTriples")}・大螺旋 ${d("bigHelixes")} (${d("bigHelixHits")})) / `
       + `やっとこ ${d("pinches")} 回 (傷んだ所 ${d("pinchDeep")}・引きちぎり ${d("pinchRips")}・二丁 ${d("pinchTwins")}・閻魔 ${d("bigPinches")} (${d("bigPinchHits")})) / `
+      + `避雷針 ${d("rodShots")} 発 (刺さった ${d("rodPins")}・雷 ${d("rodStrikes")} (${d("rodHits")})・誘雷 ${d("rodZaps")}・地を這う ${d("rodDowns")}・嵐 ${d("bigRods")} (${d("bigRodHits")})) / `
+      + `ゼンマイ ${d("windReleases")} 回 (突く ${d("windPokes")} (${d("windPokeHits")})・当たり ${d("windHits")}・巻き戻し ${d("windRewinds")}・二重 ${d("windTwins")}・大ゼンマイ ${d("bigWinds")} (${d("bigWindHits")})) / `
       + `十字路 ${d("crossBooms")} 回 (当たり ${d("crossHits")}・赤信号 ${d("crossEnds")}・斜め ${d("crossDiags")}・大交差点 ${d("bigCrosses")} (${d("bigCrossHits")})) / `
       + `鳩 ${d("pigeonDrops")} 通 (当たり ${d("pigeonHits")}・帰った ${d("pigeonHomes")}・封蝋 ${d("pigeonSeals")}・二羽 ${d("pigeonPairs")}・群れ ${d("bigPigeons")} (${d("bigPigeonHits")})) / `
       + `転送 ${d("warps")} 回 (当たり ${d("warpHits")}・空間の傷 ${d("warpRifts")}・二段 ${d("warpTwins")}・大転移 ${d("bigWarps")} (${d("bigWarpHits")})) / `
@@ -5225,6 +5229,7 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
       + `${worst.toFixed(3)}ms / フレーム・描画命令 ${dnMax.toLocaleString()} 回・JS ${dworst.toFixed(2)}ms` + (bad.length ? ` (動かない: ${bad.join("・")})` : ""));
     G.state.wlv = wlvKeep; for (const q of G.SLOT_KEYS) G.unequipSlot(q); Object.assign(G.state.equip, eqKeep); for (const k in G.state.owned) if (!(k in ownKeep)) delete G.state.owned[k];
     p.x = px; p.y = py; p.angle = pa; G.shotsClear(); G.awkClear(); G.bombsClear();
+    G.dropsClear();   // (ここで散らばった素材は、このあとの描画の点検に混ざらないように。組が増えるほど増えて、引いたズームの描画命令が目安を超える)
   }
   /* 宝石 (ジェム) を全部の部位に挿して (3 つ × 5 = 15 個) 掘る: 小ドリル・小さな刃・分銅・弾・雷・かじる・種・毒・苔の灯・体当たり・噴射の火・蔦。描画も
      (惑星の下の側で計る: 地表の上の側で計る落とし物の点検の地形を変えない) */

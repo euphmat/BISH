@@ -1103,6 +1103,38 @@ const EQUIPS = {
     cost: { gear: 20, rubble: 30, blackiron: 2 },
     up: rampCost(99, { soot: [1, 4] }),   // 煤だけ
   },
+  /* 避雷針砲 (メインウェポン。錆鉄・灰岩・霧晶): 前の shot.range 以内で最初に当たるブロックへ避雷針を撃ち込み (半径 ROD_HIT を削る)、
+     避雷針は ROD_SEC 秒残って ROD_GAP 秒ごとに雷を呼ぶ。雷は避雷針から地表の側へ長さ rodL の線を削る (威力 × rodPct %。game/neon-arms.js の rodFire)。
+     数字の色は導線ドリルと同じ。覚醒で雷の線が伸びる。強化は霧だけ */
+  gun_rod: {
+    slot: "nose", kind: "rod", popKind: "copper", art: "equip/gun_rod",
+    name: "避雷針砲",
+    desc: "時計塔の避雷針を外して筒に詰めたもの。撃ち込んだ針に霧の雷が何度も落ち、地表まで崩す。",
+    dmg: lvTable(9, 150), hz: 2, count: 1,
+    rodL: 40, rodPct: 60,   // 雷の線の長さ / 雷の威力 (%)
+    shot: { mode: "rod", speed: 900, range: 120, r: 3, snd: "gun/prism" },
+    muzzles: [[14, 0]],
+    awake: { name: "雷の長さ", key: "rodL", per: 4, pct: true },   // 覚醒 10 で 200%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { rust: 30, ashstone: 20, mistcrystal: 2 },
+    up: rampCost(99, { fume: [2, 8] }),   // 霧だけ
+  },
+  /* ゼンマイ羽根 (サブウェポン。灰土・胞子茸・黒鉄鉱): 両翼のゼンマイが windSec 秒で巻ききり (撃っていない間は WIND_IDLE 倍の速さ)、
+     巻いている間は翼の前 reach を小さく突く (威力 × WIND_POKE %)。巻ききって撃つと、両翼の前 reach を半径 windR で強く打つ (威力 × windMul %。game/neon-arms.js の windFire)。
+     数字の色は鎖の鉤と同じ。覚醒で打つ広さが広がる。強化は錆鉄だけ */
+  wind_spring: {
+    slot: "wing", kind: "wind", popKind: "hook", art: "equip/wind_spring", icon: "equip/wind_spring_one",
+    name: "ゼンマイ羽根",
+    desc: "からくり時計のゼンマイを翼に積んだもの。じわじわ巻いて、ためた力を一気にほどいて打ちつける。",
+    dmg: lvTable(9, 140), hz: 2, count: 1,
+    reach: 24, windR: 10, windSec: 1.5, windMul: 300,   // 前へ届く長さ / ほどいて打つ半径 / 巻ききる秒 / ほどいて打つ威力 (%)
+    shot: { mode: "wind", speed: 900, range: 80, r: 2, spread: 0, jit: 0, snd: "blade/swing" },
+    muzzles: [[10, -12], [10, 12]],
+    awake: { name: "打つ広さ", key: "windR", per: 1, pct: true },   // 覚醒 10 で 200%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { ashsoil: 30, spore: 20, blackiron: 2 },
+    up: rampCost(99, { rust: [2, 8] }),   // 錆鉄だけ
+  },
   /* 鉛玉の壺 (ボム。石畳・黒鉄鉱・遺物): はじけると、星の外側へ扇 (±fan rad) に pellets 粒の鉛玉を速さ lift で打ち上げる。
      鉛玉は重さで星へ落ちて当たる (覚醒の飛ぶもの awkShotAdd の grav。威力 × leadPct %: game/neon-arms.js の leadBoom)。数字の色は錆の瓶と同じ。覚醒で粒が増える。強化は煉瓦だけ */
   bomb_lead: {
@@ -1612,6 +1644,12 @@ const AWK = {
   bot_pigeon: [{ name: "封蝋の火", desc: "封蝋が燃えて広く焼く", p: 0.35, r: 10, mul: 0.8 },                            // 手紙を落とすたびに確率 p で、半径 r
     { name: "二羽の鳩", desc: "もう一羽が別へ届ける", k: 0.9, mul: 0.7 },                                                 // 手紙を落とすたびに、別の遠い所を半径 × k (威力 × mul)
     { name: "鳩の群れ", desc: "群れが手紙を一斉に配る", cd: 5, n: 6, k: 1.3, r: 9, mul: 1 }],                            // cd 秒ごとに、まわり range × k の遠い n か所を半径 r
+  gun_rod: [{ name: "誘雷", desc: "雷が針のまわりで弾ける", p: 0.4, r: 8, mul: 0.8 },                                     // 雷が落ちるたびに確率 p で、避雷針のまわり半径 r
+    { name: "地を這う雷", desc: "雷が地中へも走る", k: 0.6, mul: 0.6 },                                                    // 中心の側へも rodL × k の線 (威力 × mul)
+    { name: "雷鳴の嵐", desc: "全部の針に雷が落ちる", cd: 5, k: 1.6, r: 7, mul: 1 }],                                    // cd 秒ごとに、刺さっている避雷針の全部へ rodL × k の太い雷
+  wind_spring: [{ name: "巻き戻し", desc: "勢いがさらに前へ跳ぶ", p: 0.6, d: 14, r: 8, mul: 0.7 },                        // ほどいたとき確率 p で、さらに d 前を半径 r
+    { name: "二重ゼンマイ", desc: "二つ目のばねも弾ける", k: 0.6, mul: 0.7 },                                              // ほどいたとき、reach × (1 + k) 前も打つ (威力 × mul)
+    { name: "大ゼンマイ", desc: "大きなばねが一気に戻る", cd: 5, k: 1.8, r: 12, mul: 1.2 }],                              // cd 秒ごとに、reach から reach × k までの 3 か所を半径 r
   bot_spider: [{ name: "毒牙", desc: "かんだ所に毒が回る", p: 0.35, r: 10, mul: 0.6 },                                  // かむたびに 確率 p ではじける
     { name: "八つ脚", desc: "となりのブロックもかむ", mul: 0.6 },                                                   // となりのむき出しのブロックも (威力 × mul)
     { name: "蜘蛛の巣", desc: "まわりに巣を張って締める", cd: 5, r: 26, mul: 1.6 }],                                // cd 秒ごとに、蜘蛛のまわり r に巣 (威力 × mul)
@@ -1712,6 +1750,8 @@ const AWK_GROW = {
   grind_iron: [{ p: 0.5, r: 11, mul: 0.8 }, { k: 1, mul: 0.9 }],            // よく散って・大きく / 斜めも長く
   bomb_cross: [{ p: 0.7, r: 12, mul: 1 }, { k: 0.9, mul: 0.8 }],            // よくはじけて・大きく / 斜めも長く
   bot_pigeon: [{ p: 0.7, r: 14, mul: 1 }, { k: 1.1, mul: 0.9 }],            // よく燃えて・大きく / 二羽目も大きく
+  gun_rod: [{ p: 0.7, r: 12, mul: 1 }, { k: 0.9, mul: 0.8 }],               // よく弾けて・大きく / 地中へも長く
+  wind_spring: [{ p: 0.95, d: 20, r: 12, mul: 0.9 }, { k: 0.9, mul: 0.9 }],  // よく跳んで・遠く大きく / 二つ目も遠く
   gun_helix: [{ p: 0.3, r: 11, mul: 0.7 }, { mul: 0.9 }],                  // よく弾けて・大きく / まん中も強く
   pinch_iron: [{ p: 0.6, r: 11, mul: 0.8 }, { mul: 1 }],                   // よくむしり・大きく / もう一方も強く
   gun_rail: [{ p: 0.25, r: 11, mul: 0.6 }, { mul: 0.9 }],                  // よく弾けて・大きく / 二本目も強く
