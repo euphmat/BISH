@@ -3,7 +3,7 @@
    render/art-neon.js - ネオンの星の装備をキャンバスに描く (ユーザーの指示: ネオンの星の武器の開発)
 
    きまりは render/art.js と同じ: 絵 (svg/equip-neon.js) は焼いておき、毎フレームは drawImage だけ。毎フレーム配列やオブジェクトを作らない
-     EQUIP_ART.gun_tick / gun_glass / gun_horn (機体に付く部分。弾としぶきは drawShots の GUN_ART) / bomb_gas・bomb_rust (背中の台と玉) / bot_owl (飛ぶボット)
+     EQUIP_ART.gun_tick / gun_glass / gun_horn (機体に付く部分。弾としぶきは drawShots の GUN_ART) / bomb_gas・bomb_rust (背中の台と玉) / bot_owl・bot_gear (飛ぶボット) / hook_chain (両翼の腕。鉤と鎖は drawNeonHooks)
      drawNeonArms = 仕掛けた時限弾 (針が回り、はじける前に赤く点滅)・はじけた所・色ガラスのかけら・霧笛の波・広がったガスと炎 (game/neon-arms.js)
    drawNeonArms は render/draw.js の drawEquipWorld から 1 回だけ呼ぶ (自機とサブ機の分をまとめて)
    ========================================================= */
@@ -93,6 +93,39 @@ Object.assign(EQUIP_ART, {
       }
     },
   },
+  /* 鎖の鉤: 両翼の腕。鉤を撃ち出している間は、腕の先の鉤を描かない (鉤と鎖は drawNeonHooks) */
+  hook_chain: {
+    up: svgBake("equip/hook_chain_one", 4.5, { lo: false }, "u"), lo: svgBake("equip/hook_chain_one", 4.5, { lo: true }, "l"),
+    upE: svgBake("equip/hook_chain_one", 4.5, { lo: false, head: 0 }, "ue"), loE: svgBake("equip/hook_chain_one", 4.5, { lo: true, head: 0 }, "le"),
+    tu: [null, null, null, null], tl: [null, null, null, null], tue: [null, null, null, null], tle: [null, null, null, null],   // 覚醒の段ごと (二重の鎖 → 真鍮の巻き上げ機 → 金の鉤)
+    shot: svgBake("fx/hook_shot", 7),
+    hit: svgBake("fx/hook_hit", 3),
+    draw(slot, S, now, c){
+      const x = slot.x * S, y = GUN_SAND_ROOT_Y * S, t = awakeTier(EQUIPS.hook_chain), h = c.id * 2, outU = hooks.st[h] !== 0, outL = hooks.st[h + 1] !== 0;
+      const up = outU ? (t ? tierArt(this.tue, t, "equip/hook_chain_one", 4.5, { lo: false, head: 0 }, "ue") : this.upE) : (t ? tierArt(this.tu, t, "equip/hook_chain_one", 4.5, { lo: false }, "u") : this.up);
+      const lo = outL ? (t ? tierArt(this.tle, t, "equip/hook_chain_one", 4.5, { lo: true, head: 0 }, "le") : this.loE) : (t ? tierArt(this.tl, t, "equip/hook_chain_one", 4.5, { lo: true }, "l") : this.lo);
+      uaImg(up, x, -y, S);
+      uaImg(lo, x, y, S);
+    },
+  },
+  /* 歯車ボット: 回りながら飛び、ブロックに押し当てている間は速く回って火花が散る (b.turT が回った角度) */
+  bot_gear: {
+    body: svgBake("equip/bot_gear", 6), grind: svgBake("fx/gear_grind", 5),
+    tb: [null, null, null, null],   // 覚醒の段ごと (尖った歯 → 小歯車 → 金の歯車)
+    drawBot(now, b){
+      if (!b.active) return;
+      const S = shipPx(), t = awakeTier(EQUIPS.bot_gear), x = toScreenX(b.x), y = toScreenY(b.y), R = weaponStat(EQUIPS.bot_gear, "gearR") / 14;
+      uaXf(x, y, b.turT * b.face);
+      uaImg(t ? tierArt(this.tb, t, "equip/bot_gear", 6) : this.body, 0, 0, S * R);
+      uaEnd();
+      const age = (now - b.zapAt) / 140;
+      if (b.tur && age >= 0 && age < 1){
+        ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 1 - age;
+        uaXf(x + Math.cos(b.aimA) * 6.5 * S * R, y + Math.sin(b.aimA) * 6.5 * S * R, now / 60); uaImg(this.grind, 0, 0, S * (0.7 + 0.5 * age)); uaEnd();
+        ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+      }
+    },
+  },
   /* 錆の瓶: 土爆弾と同じ台に、錆の瓶が 2 つ */
   bomb_rust: {
     key: "bomb_rust", ballName: "equip/rust_ball", tb: [null, null, null, null],   // 覚醒の段ごとの玉 (真鍮の栓 → 酸のしずく → 金の帯)
@@ -110,7 +143,7 @@ let neArt = null;
 const neArtGet = () => neArt || (neArt = {
   bomb: svgBake("fx/tick_bomb", 4), hand: svgBake("fx/tick_hand", 6), boom: svgBake("fx/tick_boom", 3),
   shard: [0, 1, 2, 3].map(h => svgBake("fx/glass_shard", 7, { h }, "h" + h)),
-  puff: svgBake("fx/gas_puff", 3), fire: svgBake("fx/gas_fire", 3), coat: svgBake("fx/rust_coat", 3),
+  puff: svgBake("fx/gas_puff", 3), fire: svgBake("fx/gas_fire", 3), coat: svgBake("fx/rust_coat", 3), head: svgBake("fx/hook_head", 6), link: svgBake("fx/hook_link", 6),
 });
 // 仕掛けた時限弾・はじけた所・色ガラスのかけら (render/draw.js の drawEquipWorld から)
 function drawNeonArms(now){
@@ -119,6 +152,7 @@ function drawNeonArms(now){
   if (waves.n) drawNeonWaves(now);
   if (gas.n || now - gas.lastFx < NE_FIRE_MS) drawNeonGas(now);
   if (rust.n) drawNeonRust(now);
+  if (hooks.n) drawNeonHooks(now);
   if (!T.n && !H.n && !boomOn) return;
   const A = neArtGet();
   if (T.n){   // 仕掛けた時限弾: 針が回り、はじける前の 0.4 秒は赤く点滅。重ねた数だけ大きく
@@ -225,5 +259,23 @@ function drawNeonRust(now){
     uaImg(A.coat, 0, 0, z * BS / 24 * (0.6 + 0.4 * grow));
   }
   ctx.globalAlpha = 1;
+  uaEnd();
+}
+// 撃ち出した鉤と、付け根からの鎖 (輪を並べる。刺さっている間はひっぱるたびに少しゆれる)
+function drawNeonHooks(now){
+  const H = hooks, A = neArtGet(), z = zoom, sz = z * 0.9;
+  for (let h = 0; h < HOOK_N; h++){
+    if (!H.st[h]) continue;
+    const o = hookRoot(h), x0 = toScreenX(o.x), y0 = toScreenY(o.y), x1 = toScreenX(H.x[h]), y1 = toScreenY(H.y[h]);
+    const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy), a = Math.atan2(dy, dx), n = Math.min(60, Math.floor(l / (2 * sz)));
+    const shake = H.st[h] === 2 ? Math.max(0, 1 - (now - H.yankAt[h]) / 160) * 1.5 * z : 0;
+    for (let k = 1; k < n; k++){
+      const f = k / n, w = Math.sin(f * Math.PI) * shake * Math.sin(k * 1.7);
+      uaXf(x0 + dx * f - Math.sin(a) * w, y0 + dy * f + Math.cos(a) * w, a + (k & 1) * 0.5);
+      uaImg(A.link, 0, 0, sz);
+    }
+    uaXf(x1, y1, H.st[h] === 3 ? a + Math.PI : a);
+    uaImg(A.head, 0, 0, z);
+  }
   uaEnd();
 }

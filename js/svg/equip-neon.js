@@ -7,6 +7,8 @@
      ボム: ガス爆弾 equip/bomb_gas (玉 equip/gas_ball・割れ fx/gas_burst・広がったガス fx/gas_puff・燃えた所 fx/gas_fire)
      ボット: からくり梟 equip/bot_owl (つついた火花 fx/owl_peck)
      ボム: 錆の瓶 equip/bomb_rust (玉 equip/rust_ball・割れ fx/rust_burst・錆びたブロック fx/rust_coat)
+     両翼: 鎖の鉤 equip/hook_chain (1 本 equip/hook_chain_one・撃ち出した鉤 fx/hook_head・鎖の輪 fx/hook_link)
+     ボット: 歯車ボット equip/bot_gear (削っている所 fx/gear_grind)
    色はネオンの星と同じ: 霧の青緑 #5fc9b4 / ガス灯の琥珀 #ffb347 / 緋 #c23a4c / 真鍮 #c99a45 / 錆 #a35a2c。鉄は青みの黒
    どの絵も 1 つの関数 (段 t = 0〜3) から作り、覚醒の段の絵 (_a1〜_a3) は defAwake で同じ関数から作る。
    覚醒の追加効果の絵 fx/awk_cog … (render/awake-fx.js の AWK_FX_ART) とバッジのアイコン awk/<装備>_<段> (24x24) もここ。
@@ -339,3 +341,87 @@ awi("bomb_rust", 2, `${[[7, 6], [12, 9], [17, 6]].map(([x, y]) => `<path transfo
   ${awiBlock(4, 15, "#b8521e")}${awiBlock(13, 15, "#b8521e")}`);
 awi("bomb_rust", 3, `${awiBlock(3, 3, "#b8521e")}${awiBlock(14, 3, "#b8521e")}${awiBlock(3, 14, "#b8521e")}${awiBlock(14, 14, "#b8521e")}
   <path d="M6 6L9 10L7 12M17 5L15 9M7 17L10 20M18 17L16 20" stroke="#2a0e02" stroke-width=".9" fill="none"/><circle cx="12" cy="12" r="2.6" fill="#f08a3a" stroke="#5a1a04" stroke-width=".6"/>`);
+
+/* ---------- 鎖の鉤 (両翼) ----------
+   1 本の座標はステンドグラス砲と同じ (原点 = 付け根、+x が前、-y が外側)。鉄の腕の先に巻き上げ機と鉤。
+   段 1 = 鎖が二重 / 段 2 = 真鍮の歯車の巻き上げ機 / 段 3 = 金の鉤と光る鎖。head = 0 で鉤を描かない (撃ち出している間) */
+function neHookArm(p, t, lo, head){
+  const L = (a, b) => lo ? b : a;
+  let s = `<defs>${neG(p + "i", -1.4, 1.4, NE_IRON, lo)}${neG(p + "b", -2, 2, t >= 2 ? (t === 3 ? NE_GOLD : NE_BRASS) : NE_IRON, lo)}${dvG(p + "mt", -1.6, 1.6, DV_MOUNT, lo)}
+    ${SV.lin(p + "h", 0, -2, 0, 2, t === 3 ? NE_GOLD : NE_IRON)}</defs>`;
+  s += `<path d="M1.6 -.9H10.6L11.6 -.4V.4L10.6 .9H1.6Z" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".3" stroke-linejoin="round"/>
+    <path d="M2.2 ${L(-0.5, 0.5)}H10.4" stroke="#ffffff" stroke-width=".3" opacity=".45" stroke-linecap="round"/>
+    <circle cx="6" cy="${L(-2.2, -2.2)}" r="${t >= 2 ? 2.2 : 1.7}" fill="url(#$${p}b)" stroke="#2a1a08" stroke-width=".3" ${t >= 2 ? `stroke-dasharray=".6 .35"` : ""}/>
+    <circle cx="6" cy="-2.2" r=".55" fill="#1a1e28"/>`;
+  // 巻いた鎖
+  const ring = (x, y) => `<ellipse cx="${nf(x)}" cy="${nf(y)}" rx=".7" ry=".45" fill="none" stroke="${t === 3 ? "#ffe07a" : "#9aa6b8"}" stroke-width=".35"/>`;
+  for (let k = 0; k < 4; k++) s += ring(7.2 + k * 1.1, -0.2 + (k % 2) * 0.1);
+  if (t >= 1) for (let k = 0; k < 3; k++) s += ring(7.8 + k * 1.1, 0.5);
+  if (t === 3) s += avAura(p + "a", 12.6, 0, 2.6, 2.6, "#ffd84a", 0.35);
+  if (head) s += `<g transform="translate(12.4 0)"><path d="M0 -.4H1.6C3 -.4 3.4 -1.8 3.4 -2.4L2.6 -1.8C2.6 -1.2 2.2 -.9 1.6 -.9M1.6 .4C3 .4 3.4 1.8 3.4 2.4L2.6 1.8C2.6 1.2 2.2 .9 1.6 .9H0Z"
+      fill="url(#$${p}h)" stroke="#0c1018" stroke-width=".25" stroke-linejoin="round"/><rect x="-.4" y="-.9" width="2.2" height="1.8" rx=".4" fill="url(#$${p}h)" stroke="#0c1018" stroke-width=".25"/></g>`;
+  s += `<rect x="-1.5" y="-1.5" width="3.8" height="3" rx=".8" fill="url(#$${p}mt)" stroke="#c9d6e2" stroke-width=".35"/><circle cx=".2" cy="0" r=".45" fill="#e8eef4"/>`;
+  return s;
+}
+const HOOK_VB = [[-2, -4.8, 18, 7.6], [-2, -4.8, 18, 7.6], [-2, -4.8, 18, 7.6], [-2, -4.8, 18, 7.6]];
+defSVG("equip/hook_chain_one", HOOK_VB[0], (a) => neHookArm("k", 0, !!a.lo, a.head !== 0), { canvas: true, dom: true });
+defAwake("equip/hook_chain_one", HOOK_VB.slice(1), (a, t) => neHookArm("k", t, !!a.lo, a.head !== 0), { canvas: true, dom: true });
+const neHookPair = t => `<g transform="translate(0 ${-GUN_SAND_ROOT_Y})">${neHookArm("u", t, false, true)}</g><g transform="translate(0 ${GUN_SAND_ROOT_Y}) scale(1 -1)">${neHookArm("l", t, true, true)}</g>`;
+defSVG("equip/hook_chain", [-2, -21, 18, 42], () => neHookPair(0), { dom: true });
+defAwake("equip/hook_chain", [[-2, -21, 18, 42], [-2, -21, 18, 42], [-2, -21, 18, 42]], (a, t) => neHookPair(t), { dom: true });
+// 撃ち出した鉤 (+x が進む向き・原点 = 鎖の付く所)
+defSVG("fx/hook_head", [-1, -3, 5, 6], () => `<defs>${SV.lin("h", 0, -2, 0, 2, NE_IRON)}</defs>
+  <path d="M0 -.4H1.6C3 -.4 3.4 -1.8 3.4 -2.4L2.6 -1.8C2.6 -1.2 2.2 -.9 1.6 -.9M1.6 .4C3 .4 3.4 1.8 3.4 2.4L2.6 1.8C2.6 1.2 2.2 .9 1.6 .9H0Z" fill="url(#$h)" stroke="#0c1018" stroke-width=".25" stroke-linejoin="round"/>
+  <rect x="-.4" y="-.9" width="2.2" height="1.8" rx=".4" fill="url(#$h)" stroke="#0c1018" stroke-width=".25"/><path d="M.2 -.5H1.4" stroke="#e8eef4" stroke-width=".25"/>`, { canvas: true });
+// 鎖の輪 1 つ (+x が鎖の向き)
+defSVG("fx/hook_link", [-1.2, -.8, 2.4, 1.6], `<ellipse rx=".95" ry=".55" fill="none" stroke="#9aa6b8" stroke-width=".35"/><path d="M-.6 -.35H.5" stroke="#e8eef4" stroke-width=".18"/>`, { canvas: true });
+// (弾としぶきの決まりの絵。鉤は弾を飛ばさないので使わない)
+defSVG("fx/hook_shot", [-3, -3, 6, 6], `<circle r="1.6" fill="#9aa6b8" opacity=".6"/>`, { canvas: true });
+defSVG("fx/hook_hit", [-12, -12, 24, 24], () => `<defs>${SV.radBox("g", [[0.3, "#e8eef4", 0], [0.75, "#8a98b0", 0.45], [1, "#141a24", 0]])}</defs><circle r="9" fill="url(#$g)"/>`, { canvas: true });
+
+/* ---------- 歯車ボット (ボット) ----------
+   原点 = 歯車の軸。真鍮の大歯車に鉄の小歯車。描くときに回す。段 1 = 歯が尖る / 段 2 = 小歯車が 2 つ / 段 3 = 金の歯車と光の輪 */
+function neGearBot(p, t){
+  let s = `<defs>${SV.rad(p + "b", -1.4, -1.4, 7, t === 3 ? NE_GOLD : NE_BRASS)}${SV.lin(p + "i", 0, -3, 0, 3, NE_IRON)}</defs>`;
+  if (t === 3) s += avAura(p + "a", 0, 0, 8.4, 8.4, SHIP_CYAN, 0.3);
+  const teeth = t >= 1 ? 12 : 10, R0 = 5.2, R1 = t >= 1 ? 6.8 : 6.4;
+  let d = "";
+  for (let k = 0; k < teeth; k++){
+    const a0 = k / teeth * Math.PI * 2, a1 = a0 + Math.PI / teeth * 0.45, a2 = a0 + Math.PI / teeth, a3 = a0 + Math.PI / teeth * 1.55;
+    d += `${k ? "L" : "M"}${nf(Math.cos(a0) * R0)} ${nf(Math.sin(a0) * R0)}L${nf(Math.cos(a1) * R1)} ${nf(Math.sin(a1) * R1)}L${nf(Math.cos(t >= 1 ? a2 : a3) * R1)} ${nf(Math.sin(t >= 1 ? a2 : a3) * R1)}L${nf(Math.cos(a3) * R0)} ${nf(Math.sin(a3) * R0)}`;
+  }
+  s += `<path d="${d}Z" fill="url(#$${p}b)" stroke="#3a2408" stroke-width=".4" stroke-linejoin="round"/>
+    <circle r="3.6" fill="none" stroke="#7a5a2a" stroke-width=".5"/>
+    ${[0, 1, 2, 3, 4].map(k => { const a = k / 5 * Math.PI * 2; return `<circle cx="${nf(Math.cos(a) * 2.6)}" cy="${nf(Math.sin(a) * 2.6)}" r=".75" fill="#3a2408" opacity=".75"/>`; }).join("")}
+    <circle r="1.4" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".3"/><circle r=".45" fill="#ffb347"/>`;
+  const small = (x, y) => `<g transform="translate(${x} ${y})">${avRing(6, 1.8, (xx, yy, k, a) => `<rect transform="translate(${nf(xx)} ${nf(yy)}) rotate(${nf(a)})" x="-.5" y="-.4" width="1" height=".8" fill="url(#$${p}i)"/>`, 0)}<circle r="1.6" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".25"/><circle r=".4" fill="#9aa6b8"/></g>`;
+  if (t >= 2) s += small(-5.6, -5.2) + small(5.6, -5.2);
+  return s;
+}
+defSVG("equip/bot_gear", [-7.2, -7.2, 14.4, 14.4], () => neGearBot("g", 0), { canvas: true, dom: true });
+defAwake("equip/bot_gear", [[-7.6, -7.6, 15.2, 15.2], [-7.8, -8, 15.6, 15.8], [-9, -9, 18, 18]], (a, t) => neGearBot("g", t), { canvas: true, dom: true });
+// 削っている所の火花
+defSVG("fx/gear_grind", [-6, -6, 12, 12], () => `<defs>${SV.rad("f", 0, 0, 6, [[0, "#ffffff"], [0.35, "#ffe07a", 0.8], [1, "#c25a10", 0]])}</defs>
+  <circle r="3.4" fill="url(#$f)"/>${avRing(6, 4, (x, y, k, a) => `<path transform="translate(${nf(x)} ${nf(y)}) rotate(${nf(a)})" d="M0 0H2" stroke="#fff4cf" stroke-width=".5" stroke-linecap="round"/>`, 15)}`, { canvas: true });
+
+/* ---------- 覚醒の追加効果の絵 (鎖の鉤・歯車ボット) ---------- */
+// 引き裂き: 鉄色の裂け目がはじける
+defSVG("fx/awk_rip", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.9], [0.4, "#c8d4e8", 0.7], [1, "#141a24", 0]])}</defs>
+  <circle r="11" fill="url(#$c)"/>${avRing(6, 9, (x, y, k, a) => `<path transform="translate(${nf(x)} ${nf(y)}) rotate(${nf(a)})" d="M-3 0L0 -1.4L3 0L0 1.4Z" fill="#8a98b0" opacity=".85"/>`, 0)}`, { canvas: true });
+// 大振り: 鎖が描く大きな弧
+defSVG("fx/awk_hookswing", FXB, () => `<defs>${SV.radBox("g", [[0.6, "#e8eef4", 0], [0.85, "#9aa6b8", 0.5], [0.95, "#ffffff", 0.85], [1, "#ffffff", 0]])}</defs>
+  <circle r="16" fill="url(#$g)"/><path d="M-12 -6A13 13 0 0 1 12 -6" stroke="#e8eef4" stroke-width="1.4" fill="none" stroke-dasharray="1.6 1" stroke-linecap="round"/>`, { canvas: true });
+// 火花 (弾。右向き)
+defSVG("fx/awk_cogspark", [-3, -1.2, 5.4, 2.4], `<path d="M-2.6 0L1.6 -.6L2.4 0L1.6 .6Z" fill="#ffe07a"/><circle cx="1.6" cy="0" r=".5" fill="#ffffff"/>`, { canvas: true });
+// 大歯車 (弾): 転がる真鍮の歯車
+defSVG("fx/awk_biggear", FXB, () => neGearBot("z", 1), { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (鎖の鉤・歯車ボット) ---------- */
+const awiHook = (x, y, s) => `<path transform="translate(${x} ${y}) scale(${s})" d="M0 -.4H1.6C3 -.4 3.4 -1.8 3.4 -2.4L2.6 -1.8C2.6 -1.2 2.2 -.9 1.6 -.9M1.6 .4C3 .4 3.4 1.8 3.4 2.4L2.6 1.8C2.6 1.2 2.2 .9 1.6 .9H0Z" fill="#9aa6b8" stroke="#141a24" stroke-width=".3"/>`;
+const awiChain = (x0, y0, x1, y1, n) => Array.from({ length: n }, (_, k) => `<ellipse cx="${nf(x0 + (x1 - x0) * k / (n - 1))}" cy="${nf(y0 + (y1 - y0) * k / (n - 1))}" rx="1.4" ry=".9" fill="none" stroke="#9aa6b8" stroke-width=".8"/>`).join("");
+awi("hook_chain", 1, `${awiChain(3, 12, 11, 12, 5)}${awiHook(11, 12, 2)}<path d="M18 6L21 3M19 12H23M18 18L21 21" stroke="#ffe07a" stroke-width="1.2" stroke-linecap="round"/>`);
+awi("hook_chain", 2, `${awiChain(3, 20, 18, 5, 8)}${awiBlock(8, 9, "#6a5a50")}<path d="M9 9L14 14" stroke="#ffe07a" stroke-width="1.1" stroke-linecap="round"/>`);
+awi("hook_chain", 3, `<path d="M5 18A9 9 0 1 1 19 18" stroke="#e8eef4" stroke-width="1.4" fill="none" stroke-dasharray="2 1.2" stroke-linecap="round"/>${awiChain(12, 12, 18, 6, 4)}${awiHook(18, 6, 1.8)}<circle cx="12" cy="12" r="1.6" fill="#4a5468"/>`);
+awi("bot_gear", 1, `<g transform="translate(9 13) scale(1.1)">${neGearBot("i", 0).replace(/<defs>.*?<\/defs>/s, "").replace(/url\(#\$i[bi]\)/g, "#c99a45")}</g><path d="M16 8L21 4M17 13H22M16 17L20 20" stroke="#ffe07a" stroke-width="1.2" stroke-linecap="round"/>`);
+awi("bot_gear", 2, `<g transform="translate(12 12) scale(1.3)">${neGearBot("i", 0).replace(/<defs>.*?<\/defs>/s, "").replace(/url\(#\$i[bi]\)/g, "#c99a45")}</g><path d="M12 2V7M10 5L12 7L14 5" stroke="#ff6a4a" stroke-width="1.4" fill="none" stroke-linecap="round"/>`);
+awi("bot_gear", 3, `<g transform="translate(12 12) scale(1.55)">${neGearBot("i", 1).replace(/<defs>.*?<\/defs>/s, "").replace(/url\(#\$i[bi]\)/g, "#ffd84a")}</g>`);

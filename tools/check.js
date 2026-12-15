@@ -247,7 +247,7 @@ function boot(){
     FRAG_KEY, AWAKE_FRAG, upgradeTargets, layerDug, rampCost, costHave, SLOT_KEYS, grabRange, grabSuck, dropCol, dropColSet, dropFlowerCol, dropNearestFor, flowerFly,
     hitstop, hitKill, hitPunch, hitstopStep, hitstopCommit, hitCam, drawHitFx, HITSTOP_SHARE, HITSTOP_TANK, HITSTOP_MAX, setHitOwn: n => { hitOwn = n; }, hitOwnNow: () => hitOwn, hitCamNow: () => [camX, camY],
     frost, FROZEN, FROST_MAX, frostClear, freezeCell, updateFrost, rang, RANG_MAX, snowB, SNOWB_MAX, throwsClear, updateThrows, gunRange, WORM_MAX, COAT, coatLv, coatPct, coatStage, coatUpgrade, coatApply, navMulBuild,
-    neonArm, ticks, shards, waves, gas, rust, updateNeonArms, TICK_MAX, SHARD_MAX, WAVE_MAX, GAS_MAX, RUST_MAX,
+    neonArm, ticks, shards, waves, gas, rust, hooks, updateNeonArms, TICK_MAX, SHARD_MAX, WAVE_MAX, GAS_MAX, RUST_MAX,
     shots, guns, updateGun, updateShots, shotsClear, SHOT_MAX, spores, SPORE_MAX, poisonDmg, weaponShots, weaponHitHz, GUN_KEYS, BOMB_KEYS,
     ck, ckVerify, CK, CK_PMAX, CK_MEM, CK_BUDGET_CELLS, ckE, drawPlanet, planetVer: () => planetVer, frameGap, rafMs: () => rafMs, FPS_CAP, whWing, mmBg, drawMinimap, DPR: () => DPR,
     trackFrameRate, setDprCap, dprCap: () => dprCap, dprTop: () => dprTop, applyPowerSave,
@@ -5125,10 +5125,14 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     if (has("bomb_gas") && !(d("gas") > 0 && d("gasCells") > d("gas") && d("burns") > 0 && d("gasHits") > 0)) bad.push("ガス爆弾");
     if (has("bot_owl") && !(d("owlPerches") > 0 && d("owlPecks") > 0 && d("owlDeep") > 0 && d("flaps") > 0 && d("feathers") > 0)) bad.push("からくり梟");
     if (has("bomb_rust") && !(d("rusts") > 0 && d("rustBites") > 0 && d("rustSpread") > 0 && d("rustFalls") > 0 && d("decays") > 0)) bad.push("錆の瓶");
+    if (has("hook_chain") && !(d("hooks") > 0 && d("hookLatches") > 0 && d("hookYanks") > 0 && d("hookHops") > 0 && d("hookRips") > 0 && d("chainHits") > 0 && d("swings") > 0)) bad.push("鎖の鉤");
+    if (has("bot_gear") && !(d("gearGrinds") > 0 && d("gearSparks") > 0 && d("gearBites") > 0 && d("bigGears") > 0)) bad.push("歯車ボット");
     check(!bad.length && worst < BUDGET.updateMs && mostT <= G.TICK_MAX && mostS <= G.SHARD_MAX && mostW <= G.WAVE_MAX && mostG <= G.GAS_MAX && mostR <= G.RUST_MAX && dnMax < BUDGET.drawCallsDetail && dworst < 8 && !B.calls.bad.length,
       `ネオンの星の装備 ${all.length} 種 (最大の段・${sets.length} 組: 時限弾 ${d("ticks")} 発・重ね ${d("stacks")}・はじけた ${d("booms")}・鐘 ${d("bells")} / かけら ${d("shards").toLocaleString()} 枚 (当たり ${d("shardHits").toLocaleString()}) / `
       + `霧笛の波 ${d("waves")} (反響 ${d("echoes")}・当たり ${d("waveHits").toLocaleString()}) / ガス ${d("gas")} 回 ${d("gasCells")} マス (燃えて当たった ${d("gasHits")}) / `
       + `梟 ${d("owlPecks")} 回つつく (奥 ${d("owlDeep")}・羽ばたき ${d("flaps")}・羽根 ${d("feathers")}) / 錆 ${d("rusts")} マス (かじる ${d("rustBites")}・うつる ${d("rustSpread")}・錆び落ち ${d("rustFalls")}・朽ちる日 ${d("decays")}) / `
+      + `鉤 ${d("hooks")} 本 (刺さる ${d("hookLatches")}・ひっぱる ${d("hookYanks")}・掛け直す ${d("hookHops")}・引き裂き ${d("hookRips")}・鎖打ち ${d("chainHits")}・振り回し ${d("swings")}) / `
+      + `歯車 ${d("gearGrinds")} 回削る (火花 ${d("gearSparks")}・食い込み ${d("gearBites")}・大歯車 ${d("bigGears")}) / `
       + `同時に 弾 ${mostT}・かけら ${mostS}・波 ${mostW}・ガス ${mostG}・錆 ${mostR}) `
       + `${worst.toFixed(3)}ms / フレーム・描画命令 ${dnMax.toLocaleString()} 回・JS ${dworst.toFixed(2)}ms` + (bad.length ? ` (動かない: ${bad.join("・")})` : ""));
     G.state.wlv = wlvKeep; for (const q of G.SLOT_KEYS) G.unequipSlot(q); Object.assign(G.state.equip, eqKeep); for (const k in G.state.owned) if (!(k in ownKeep)) delete G.state.owned[k];

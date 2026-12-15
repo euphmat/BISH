@@ -88,6 +88,7 @@ function gunFire(c, e, now){
   if (mode === "snow") return snowFire(c, e);
   if (mode === "flame") return flameFire(c, e, now);   // 火炎放射器 (弾は飛ばない: game/delve.js)
   if (mode === "horn") return hornFire(c, e, now);     // 霧笛砲 (音の波: game/neon-arms.js)
+  if (mode === "hook") return hookFire(c, e, now);     // 鎖の鉤 (game/neon-arms.js)
   const n = weaponStat(e, "count"), fan = e.shot.spread, jit = e.shot.jit, a0 = c.body.angle;
   for (let k = 0; k < e.muzzles.length; k++){
     const o = gunMuzzle(c, e.muzzles[k]), x = o.x, y = o.y;

@@ -102,6 +102,8 @@ const EQUIP_KINDS = {
   gas:    { name: "ガス爆弾", pop: ["#f8ffd8", "#b8e04a", "#2a3a06"] },
   owl:    { name: "からくり梟", pop: ["#fff8e8", "#e8c070", "#3a2408"] },
   rust:   { name: "錆の瓶", pop: ["#fff0e0", "#d8743a", "#3a1404"] },
+  hook:   { name: "鎖の鉤", pop: ["#eef2f8", "#8a98b0", "#141a24"] },
+  gear:   { name: "歯車ボット", pop: ["#fff4d8", "#d8a440", "#2a1a04"] },
 };
 // (数字の色は 32 種まで: render/dmg-pop.js の POP_STYLES と札の数 POP_SLOTS。蒸気ドリルの数字はドリルの色)
 
@@ -657,6 +659,35 @@ const EQUIPS = {
     cost: { rust: 80, sludge: 40, blackiron: 20 },
     up: rampCost(99, { ashstone: [2, 8] }),   // 灰岩だけ
   },
+  /* 鎖の鉤 (サブウェポン。鋳鉄・黒鉄鉱・石畳): 両翼から鉤を撃ち、ブロックに刺さると鎖でつながったまま 1 秒に hz 回ひっぱって引き裂く (game/neon-arms.js)。
+     刺さったブロックが壊れると、となりのむき出しのブロックへ hop 回まで掛け直す。届かなくなる・掛け直す所が無いと巻き戻る。
+     覚醒で掛け直す回数が増える。強化は瓦礫だけ */
+  hook_chain: {
+    slot: "wing", kind: "hook", art: "equip/hook_chain", icon: "equip/hook_chain_one",
+    name: "鎖の鉤",
+    desc: "港の起重機の鉤を両翼に付けた。撃った鉤はブロックに食い込み、鎖でひっぱって引き裂く。壊れたら、となりへ掛け直す。",
+    dmg: lvTable(10, 180), hz: 3, count: 1,
+    hop: 2,   // 掛け直す回数
+    shot: { mode: "hook", speed: 460, range: 150, r: 4, spread: 0, jit: 0, snd: "blade/swing" },
+    muzzles: [[8.5, -11], [8.5, 11]],
+    awake: { name: "掛け直す回数", key: "hop", per: 1, unit: "回" },   // 覚醒 10 で 12 回
+    neon: 1,   // ネオンの星の装備の印
+    cost: { ironwork: 50, blackiron: 30, cobble: 40 },
+    up: rampCost(99, { rubble: [2, 8] }),   // 瓦礫だけ
+  },
+  /* 歯車ボット (ボット。歯車・真鍮管・スラグ): 狙ったブロックの面に押し当てた歯車を回し、1 秒に hz 回、半径 gearR に触れたブロックをまとめて削る (game/neon-arms.js)。
+     ボットなので耐久は使わない。覚醒で歯が大きくなる。強化は錆鉄だけ */
+  bot_gear: {
+    slot: "bot", kind: "bot", popKind: "gear", art: "equip/bot_gear",
+    name: "歯車ボット",
+    desc: "時計塔から外れた大歯車。ブロックの面に押し当てて回り、まわりのブロックをまとめて削り取る。",
+    dmg: lvTable(8, 140), hz: 4, range: 140, gearR: 14, speed: 300,
+    gear: 1,
+    awake: { name: "歯の大きさ", key: "gearR", per: 5, pct: true },   // 覚醒 10 で 150%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { gear: 40, pipe: 40, slag: 30 },
+    up: rampCost(99, { rust: [2, 8] }),   // 錆鉄だけ
+  },
 };
 for (const k in EQUIPS) EQUIPS[k].key = k;
 
@@ -818,7 +849,13 @@ const AWK = {
     { name: "真夜中の鐘", desc: "羽根が扇に飛んでいく", cd: 5, n: 8, speed: 380, range: 200, r: 3, pierce: 3, mul: 1 }],   // cd 秒ごとに、鋼の羽根を前へ扇に n 本 (3 つずつ貫く)
   bomb_rust: [{ name: "錆び落ち", desc: "錆びて崩れた所がはじける", r: 10, mul: 0.6 },                                 // 錆びたブロックが壊れると、その所が半径 r ではじける
     { name: "酸の雨", desc: "はじけた所に酸が降る", n: 3, speed: 140, range: 90, r: 3, endR: 8, mul: 0.5 },          // はじけた所から、星の奥へ酸のしずくが n 滴
-    { name: "朽ちる日", desc: "錆がいっせいに崩れる", cd: 6, mul: 1.2 }],                                    // cd 秒ごとに、錆びているブロック全部に 威力 × mul
+    { name: "朽ちる日", desc: "錆がいっせいに崩れる", cd: 6, mul: 1.2 }],
+  hook_chain: [{ name: "引き裂き", desc: "裂けた所がはじける", r: 10, mul: 0.5 },                                       // 刺さったブロックを壊すと、その所が半径 r ではじける
+    { name: "鎖打ち", desc: "張った鎖も削る", n: 2, mul: 0.3 },                                                        // ひっぱるたびに、張った鎖の上 n か所のブロックも
+    { name: "振り回し", desc: "鉤を振り回して砕く", cd: 4, r: 30, mul: 1.2 }],                                          // cd 秒ごとに、刺さった鉤を振り回し 半径 r を砕く
+  bot_gear: [{ name: "火花散らし", desc: "火花が飛んで削る", n: 2, speed: 260, range: 60, r: 2, mul: 0.3 },              // 削るたびに、火花が n 粒まわりへ飛ぶ
+    { name: "食い込み", desc: "同じ所ほど深く食い込む", k: 0.15, max: 2 },                                             // 同じブロックを削り続けると、1 回ごとに 威力が k ずつ増える (max 倍まで)
+    { name: "大歯車", desc: "大きな歯車が転がる", cd: 5, speed: 200, range: 220, r: 14, pierce: 12, mul: 1 }],         // cd 秒ごとに、大きな歯車を前へ転がす                                    // cd 秒ごとに、錆びているブロック全部に 威力 × mul
   // 化石ボットの進化 (game/fossil-bot.js。威力は fosFx = 進化の追加効果の威力の表 fxDmg × 太古の目覚め。ティラノはかむ力)。ボットなので耐久は使わない
   bot_trilo: [{ name: "共鳴音波", desc: "削った列の奥まで響く", depth: 2, mul: 0.7 },                                   // 削った列から音波が岩の奥へ響き、奥 depth 列のブロックも揺さぶる (装甲を無視)
     { name: "弱点看破", desc: "まわりの装甲が消える", r: 4, max: 28, sec: 20 },                                         // 削った所のまわり r ブロックは、sec 秒のあいだ装甲が消える (どの船のどの武器でも)
@@ -874,6 +911,8 @@ const AWK_GROW = {
   bomb_gas: [{ n: 5, sec: 2.2, mul: 0.45 }, { n: 3, r: 22, mul: 1.4 }],     // 残り火が増え・長く / 誘爆が増え・大きく
   bot_owl: [{ depth: 3, mul: 0.8 }, { cd: 1.6, r: 26 }],                   // 奥まで深く・強く / 羽ばたきが早く・広く
   bomb_rust: [{ r: 14, mul: 0.9 }, { n: 6, endR: 11 }],                     // 錆び落ちが大きく・強く / 酸のしずくが増え・大きく
+  hook_chain: [{ r: 14, mul: 0.8 }, { n: 4, mul: 0.45 }],                   // 引き裂きが大きく・強く / 鎖打ちが増え・強く
+  bot_gear: [{ n: 4, mul: 0.45 }, { k: 0.25, max: 3 }],                     // 火花が増え・強く / 早く・深く食い込む
   bot_trilo: [{ depth: 4, mul: 0.9 }, { max: 40 }],                         // 音波が奥まで / 装甲の消える所が増える
   bot_ammo: [{ n: 5, endR: 18 }, { cd: 2.3, max: 46 }],                     // 泡が増える / 早く・たくさん飲む
   bot_ptera: [{ cd: 0.8, mul: 1.9 }, { mul: 1.4 }],                         // つかみ取りが早く・強く / 追い風が強く
