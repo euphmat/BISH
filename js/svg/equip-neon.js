@@ -27,6 +27,8 @@
      両翼: ばね仕掛けの拳 equip/fist_spring (箱 equip/fist_spring_one・伸びた拳 fx/fist。ばねはキャンバスの線)
      ボム: 鉛玉の壺 equip/bomb_lead (玉 equip/lead_ball・割れ fx/lead_burst・鉛玉は覚醒の飛ぶもの fx/awk_lead)
      ボット: からくり蜘蛛 equip/bot_spider (糸巻き。蜘蛛 fx/spider。糸はキャンバスの線)
+     機首: 音叉砲 equip/gun_fork (共鳴の輪はキャンバスの線)
+     両翼: シャボン玉 equip/bubble_soap (吹き口 equip/bubble_soap_one・漂う泡 fx/bubble・はじけた輪 fx/bubble_pop)
      ボム: 蒸気釜 equip/bomb_boil (玉 equip/boil_ball・割れ fx/boil_burst・残った釜 fx/boiler。蒸気はキャンバスの線)
      ボット: 鉄球ボット equip/bot_pend (滑車。鉄球 fx/pend_ball・鎖はキャンバスの線)
    色はネオンの星と同じ: 霧の青緑 #5fc9b4 / ガス灯の琥珀 #ffb347 / 緋 #c23a4c / 真鍮 #c99a45 / 錆 #a35a2c。鉄は青みの黒
@@ -1114,3 +1116,60 @@ awi("bomb_lead", 3, `<ellipse cx="12" cy="5" rx="9" ry="3.4" fill="#4a5468"/>${[
 awi("bot_spider", 1, `${awiSpider(9, 10, 1)}<circle cx="17" cy="17" r="4.4" fill="#8ee05a" opacity=".8"/><circle cx="17" cy="17" r="2" fill="#f0ffd0"/>`);
 awi("bot_spider", 2, `${awiSpider(8, 8, 0.8)}${awiSpider(15, 16, 0.8)}`);
 awi("bot_spider", 3, `${avRing(8, 10, (x, y) => `<path d="M12 12L${nf(12 + x)} ${nf(12 + y)}" stroke="#f4efe2" stroke-width=".7"/>`, 0)}<polygon points="${avRing(8, 6, (x, y) => `${nf(12 + x)},${nf(12 + y)} `, 0)}" fill="none" stroke="#f4efe2" stroke-width=".6"/>${awiSpider(12, 12, 0.7)}`);
+
+/* ---------- 音叉砲 (機首) ----------
+   equip/gun_fork (原点 = スロット、+x が前)。二股の音叉。段 1 = 真鍮の柄 / 段 2 = 2 本目の小さな音叉 / 段 3 = 金の音叉と光 */
+const FORK_TIP = 16;
+function neForkGun(p, t){
+  let s = `<defs>${DP_HB()}${SV.lin(p + "i", 0, -3.6, 0, 3.6, t === 3 ? NE_GOLD : [[0, "#e8eef4"], [0.5, "#aab4c4"], [1, "#5a6478"]])}${SV.lin(p + "b", 0, -2, 0, 2, NE_BRASS)}${SV.lin(p + "k", 0, -2, 0, 2, NE_IRON)}</defs>
+    ${dpHub()}`;
+  s += `<rect x="1.6" y="-1.6" width="5" height="3.2" rx=".6" fill="url(#$${p}${t >= 1 ? "b" : "k"})" stroke="#0c1018" stroke-width=".3"/>`;
+  s += `<path d="M6.4 -.6H8.4V.6H6.4Z" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".25"/>`;
+  s += `<path d="M8.4 -2.8Q8 0 8.4 2.8H9.6V1.6H${FORK_TIP}V.7H9.6V-.7H${FORK_TIP}V-1.6H9.6V-2.8Z" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".3"/>`;
+  if (t >= 2) s += `<path d="M3 -3.2H5.6M5.6 -3.8V-2.6M5.6 -3.8H7.6M5.6 -2.6H7.6" stroke="#c99a45" stroke-width=".45" fill="none"/><path d="M3 3.2H5.6M5.6 3.8V2.6M5.6 3.8H7.6M5.6 2.6H7.6" stroke="#c99a45" stroke-width=".45" fill="none"/>`;
+  if (t === 3) s += avAura(p + "a", FORK_TIP - 3, 0, 4.4, 4, "#fff2c0", 0.35);
+  return s;
+}
+defSVG("equip/gun_fork", [-1, -4.8, 18.4, 9.6], () => neForkGun("f", 0), { canvas: true, dom: true });
+defAwake("equip/gun_fork", [[-1, -4.8, 18.4, 9.6], [-1, -4.8, 18.4, 9.6], [-1, -5.6, 20, 11.2]], (a, t) => neForkGun("f", t), { canvas: true, dom: true });
+defSVG("fx/fork_flash", [-12, -12, 24, 24], () => `<defs>${SV.radBox("g", [[0.3, "#ffffff", 0], [0.65, "#fff2c0", 0.5], [1, "#c99a45", 0]])}</defs><circle r="9" fill="url(#$g)"/>`, { canvas: true });
+
+/* ---------- シャボン玉 (両翼) ----------
+   翼の吹き口 equip/bubble_soap_one (原点 = 付け根、+x が前、-y が外側)。段 1 = 真鍮の輪 / 段 2 = 2 つ目の泡 / 段 3 = 金の吹き口と光 */
+function neBubbleOne(p, t, lo){
+  let s = `<defs>${dvG(p + "mt", -1.6, 1.6, DV_MOUNT, lo)}${neG(p + "i", -1, 1, t === 3 ? NE_GOLD : NE_IRON, lo)}${neG(p + "b", -1.4, 1.4, NE_BRASS, lo)}
+    ${SV.rad(p + "w", 10.4, -.6, 2.4, [[0, "#ffffff", 0.1], [0.7, "#bff0ff", 0.25], [0.9, "#ff9ae0", 0.6], [1, "#ffffff", 0.8]])}</defs>`;
+  s += `<rect x="1.6" y="-.7" width="5.6" height="1.4" rx=".5" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".3"/>`;
+  s += `<circle cx="7.8" cy="0" r="1.3" fill="none" stroke="${t >= 1 ? `url(#$${p}b)` : "#8a96a8"}" stroke-width=".5"/>`;
+  s += `<circle cx="10.6" cy="0" r="2" fill="url(#$${p}w)" stroke="#ffffff" stroke-width=".15" stroke-opacity=".7"/>`;
+  if (t >= 2) s += `<circle cx="12.4" cy="-1.8" r="1.1" fill="url(#$${p}w)" stroke="#ffffff" stroke-width=".12" stroke-opacity=".7"/>`;
+  if (t === 3) s += avAura(p + "a", 9, 0, 3.6, 3, "#ffd84a", 0.35);
+  s += `<rect x="-1.5" y="-1.5" width="3.8" height="3" rx=".8" fill="url(#$${p}mt)" stroke="#c9d6e2" stroke-width=".35"/><circle cx=".2" cy="0" r=".45" fill="#e8eef4"/>`;
+  return s;
+}
+const BUBBLE_VB = [-2, -3.4, 16.4, 6.8];
+defSVG("equip/bubble_soap_one", BUBBLE_VB, (a) => neBubbleOne("s", 0, !!a.lo), { canvas: true, dom: true });
+defAwake("equip/bubble_soap_one", [BUBBLE_VB, BUBBLE_VB, [-2, -3.8, 16.4, 7.6]], (a, t) => neBubbleOne("s", t, !!a.lo), { canvas: true, dom: true });
+const neBubblePair = t => `<g transform="translate(0 ${-GUN_SAND_ROOT_Y})">${neBubbleOne("u", t, false)}</g><g transform="translate(0 ${GUN_SAND_ROOT_Y}) scale(1 -1)">${neBubbleOne("l", t, true)}</g>`;
+defSVG("equip/bubble_soap", [-2, -21, 16.4, 42], () => neBubblePair(0), { dom: true });
+defAwake("equip/bubble_soap", [[-2, -21, 16.4, 42], [-2, -21, 16.4, 42], [-2, -21, 16.4, 42]], (a, t) => neBubblePair(t), { dom: true });
+// 漂う泡 (半径 1 = 1 ワールド単位で描くので、大きさは描くときに掛ける) と、はじけた輪
+defSVG("fx/bubble", [-6, -6, 12, 12], () => `<defs>${SV.rad("w", -1.2, -1.6, 6, [[0, "#ffffff", 0.05], [0.7, "#bff0ff", 0.18], [0.88, "#ff9ae0", 0.45], [1, "#ffffff", 0.75]])}</defs>
+  <circle r="5" fill="url(#$w)" stroke="#ffffff" stroke-width=".25" stroke-opacity=".7"/><ellipse cx="-1.8" cy="-2" rx="1.2" ry=".7" fill="#ffffff" opacity=".85" transform="rotate(-35 -1.8 -2)"/>`, { canvas: true });
+defSVG("fx/bubble_pop", [-12, -12, 24, 24], () => `${avRing(10, 9, (x, y, k, a) => `<path transform="translate(${nf(x)} ${nf(y)}) rotate(${nf(a)})" d="M-1.4 0H1.4" stroke="${k & 1 ? "#bff0ff" : "#ff9ae0"}" stroke-width=".7"/>`, 0)}
+  <circle r="7" fill="none" stroke="#ffffff" stroke-width=".4" stroke-opacity=".6"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果の絵 (音叉砲) ---------- */
+// 倍音 (FXB): 金色の音の輪
+defSVG("fx/awk_overtone", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.9], [0.4, "#fff2c0", 0.5], [1, "#c99a45", 0]])}</defs>
+  <circle r="9" fill="url(#$c)"/><circle r="6" fill="none" stroke="#ffffff" stroke-width=".5"/><circle r="9.5" fill="none" stroke="#fff2c0" stroke-width=".4"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (音叉砲・シャボン玉) ---------- */
+const awiFork = (x, y, s) => `<path transform="translate(${x} ${y}) scale(${s})" d="M-6 -.8H-2V-3H5V-1.8H-.8V-.6H5V.6H-.8V1.8H5V3H-2V.8H-6Z" fill="#c9d6e2" stroke="#3a4258" stroke-width=".5"/>`;
+const awiBub = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#bff0ff" fill-opacity=".35" stroke="#ff9ae0" stroke-width=".8"/><circle cx="${x - r * 0.35}" cy="${y - r * 0.4}" r="${r * 0.22}" fill="#ffffff"/>`;
+awi("gun_fork", 1, `${awiFork(9, 12, 1)}<circle cx="18" cy="12" r="3.6" fill="#fff2c0"/><circle cx="18" cy="12" r="5.6" fill="none" stroke="#fff2c0" stroke-width=".8"/>`);
+awi("gun_fork", 2, `${awiFork(8, 8, 0.8)}${awiFork(14, 16, 0.8)}`);
+awi("gun_fork", 3, `${[4, 7, 10].map(r => `<circle cx="12" cy="12" r="${r}" fill="none" stroke="#fff2c0" stroke-width=".8" opacity="${1 - r / 14}"/>`).join("")}${awiFork(12, 12, 0.6)}`);
+awi("bubble_soap", 1, `${awiBub(12, 12, 8)}`);
+awi("bubble_soap", 2, `${awiBub(7, 9, 3.6)}${awiBub(15, 8, 3.2)}${awiBub(12, 17, 4)}<path d="M10 11L13 10M14 12L13 14" stroke="#ffffff" stroke-width=".7"/>`);
+awi("bubble_soap", 3, `${avRing(7, 7.5, (x, y) => awiBub(nf(12 + x), nf(12 + y), 2.4), 0)}`);

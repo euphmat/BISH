@@ -247,7 +247,7 @@ function boot(){
     FRAG_KEY, AWAKE_FRAG, upgradeTargets, layerDug, rampCost, costHave, SLOT_KEYS, grabRange, grabSuck, dropCol, dropColSet, dropFlowerCol, dropNearestFor, flowerFly,
     hitstop, hitKill, hitPunch, hitstopStep, hitstopCommit, hitCam, drawHitFx, HITSTOP_SHARE, HITSTOP_TANK, HITSTOP_MAX, setHitOwn: n => { hitOwn = n; }, hitOwnNow: () => hitOwn, hitCamNow: () => [camX, camY],
     frost, FROZEN, FROST_MAX, frostClear, freezeCell, updateFrost, rang, RANG_MAX, snowB, SNOWB_MAX, throwsClear, updateThrows, gunRange, WORM_MAX, COAT, coatLv, coatPct, coatStage, coatUpgrade, coatApply, navMulBuild,
-    neonArm, ticks, shards, waves, gas, rust, hooks, shells, bats, sweeps, tolls, tubes, fireLater, mice, heats, wires, wedges, lamps, arcs, planes, boilers, jets, updateNeonArms, TICK_MAX, SHARD_MAX, WAVE_MAX, GAS_MAX, RUST_MAX, SHELL_MAX, TOLL_MAX, TUBE_MAX, MOUSE_MAX, HEAT_MAX, WEDGE_MAX, PLANE_MAX, BOIL_MAX,
+    neonArm, ticks, shards, waves, gas, rust, hooks, shells, bats, sweeps, tolls, tubes, fireLater, mice, heats, wires, wedges, lamps, arcs, planes, boilers, bubbles, jets, updateNeonArms, TICK_MAX, SHARD_MAX, WAVE_MAX, GAS_MAX, RUST_MAX, SHELL_MAX, TOLL_MAX, TUBE_MAX, MOUSE_MAX, HEAT_MAX, WEDGE_MAX, PLANE_MAX, BOIL_MAX, BUBBLE_MAX,
     shots, guns, updateGun, updateShots, shotsClear, SHOT_MAX, spores, SPORE_MAX, poisonDmg, weaponShots, weaponHitHz, GUN_KEYS, BOMB_KEYS,
     ck, ckVerify, CK, CK_PMAX, CK_MEM, CK_BUDGET_CELLS, ckE, drawPlanet, planetVer: () => planetVer, frameGap, rafMs: () => rafMs, FPS_CAP, whWing, mmBg, drawMinimap, DPR: () => DPR,
     trackFrameRate, setDprCap, dprCap: () => dprCap, dprTop: () => dprTop, applyPowerSave,
@@ -5098,9 +5098,9 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     const N0 = Object.assign({}, G.neonArm), all = Object.keys(G.EQUIPS).filter(k => G.EQUIPS[k].neon), bySlot = {}, sets = [];
     for (const k of all) (bySlot[G.EQUIPS[k].slot] = bySlot[G.EQUIPS[k].slot] || []).push(k);
     for (let r = 0; ; r++){ const s = Object.values(bySlot).map(l => l[r]).filter(Boolean); if (!s.length) break; sets.push(s); }
-    let t = 230000, worst = 0, mostT = 0, mostS = 0, mostW = 0, mostG = 0, mostR = 0, mostSh = 0, mostTl = 0, mostTb = 0, mostMc = 0, mostHt = 0, mostWd = 0, mostPl = 0, mostBo = 0, dnMax = 0, dworst = 0;
+    let t = 230000, worst = 0, mostT = 0, mostS = 0, mostW = 0, mostG = 0, mostR = 0, mostSh = 0, mostTl = 0, mostTb = 0, mostMc = 0, mostHt = 0, mostWd = 0, mostPl = 0, mostBo = 0, mostBu = 0, dnMax = 0, dworst = 0;
     for (let r = 0; r < sets.length; r++){
-      { const x = [300, -300, 560, -560, 130, -130, 430, -430][r % 8]; let y = 6000; while (G.locationAt(x, y).depth < depthAt) y -= 12; p.x = x; p.y = y; p.angle = -Math.PI / 2; }
+      { const x = [300, -300, 560, -560, 130, -130, 430, -1000, 1000, 1400][r % 10]; let y = 6000; while (G.locationAt(x, y).depth < depthAt) y -= 12; p.x = x; p.y = y; p.angle = -Math.PI / 2; }
       for (const q of G.SLOT_KEYS) G.unequipSlot(q);
       for (const k of sets[r]){ G.state.owned[k] = true; G.state.wlv[k] = G.weaponMaxLv(G.EQUIPS[k]); G.equipItem(k); }
       key("w", true);
@@ -5110,7 +5110,7 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
         G.updateNeonArms(1 / 60, t); G.updateDrops(1 / 60, t); G.state.hp = 1e6;
         if (i % 150 === 149) p.angle += 2.4;
         if (i === 600) key("w", false);
-        mostT = Math.max(mostT, G.ticks.n); mostS = Math.max(mostS, G.shards.n); mostW = Math.max(mostW, G.waves.n); mostG = Math.max(mostG, G.gas.n); mostR = Math.max(mostR, G.rust.n); mostSh = Math.max(mostSh, G.shells.n); mostTl = Math.max(mostTl, G.tolls.n); mostTb = Math.max(mostTb, G.tubes.n); mostMc = Math.max(mostMc, G.mice.n); mostHt = Math.max(mostHt, G.heats.n); mostWd = Math.max(mostWd, G.wedges.n); mostPl = Math.max(mostPl, G.planes.n); mostBo = Math.max(mostBo, G.boilers.n);
+        mostT = Math.max(mostT, G.ticks.n); mostS = Math.max(mostS, G.shards.n); mostW = Math.max(mostW, G.waves.n); mostG = Math.max(mostG, G.gas.n); mostR = Math.max(mostR, G.rust.n); mostSh = Math.max(mostSh, G.shells.n); mostTl = Math.max(mostTl, G.tolls.n); mostTb = Math.max(mostTb, G.tubes.n); mostMc = Math.max(mostMc, G.mice.n); mostHt = Math.max(mostHt, G.heats.n); mostWd = Math.max(mostWd, G.wedges.n); mostPl = Math.max(mostPl, G.planes.n); mostBo = Math.max(mostBo, G.boilers.n); mostBu = Math.max(mostBu, G.bubbles.n);
       }
       key("w", false);
       worst = Math.max(worst, (performance.now() - t1) / 900);
@@ -5145,9 +5145,11 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     if (has("fist_spring") && !(d("fists") > 0 && d("fistHits") > 0 && d("fistWaves") > 0 && d("fistCombos") > 0 && d("haymakers") > 0)) bad.push("ばね仕掛けの拳");
     if (has("bomb_lead") && !(d("leadBooms") > 0 && d("pellets") > d("leadBooms") && d("leadMelts") > 0 && d("leadBounces") > 0 && d("leadRains") > 0)) bad.push("鉛玉の壺");
     if (has("bot_spider") && !(d("spiderBites") > 0 && d("spiderHits") > 0 && d("venoms") > 0 && d("spiderTwins") > 0 && d("webs") > 0)) bad.push("からくり蜘蛛");
+    if (has("gun_fork") && !(d("forkShots") > 0 && d("forkHits") > d("forkShots") && d("overtones") > 0 && d("chords") > 0 && d("grands") > 0)) bad.push("音叉砲");
+    if (has("bubble_soap") && !(d("bubbles") > 0 && d("bubblePops") > 0 && d("bubbleHits") > 0 && d("bigBubbles") > 0 && d("bubbleChains") > 0 && d("foams") > 0)) bad.push("シャボン玉");
     if (has("bomb_boil") && !(d("boilers") > 0 && d("jets") > d("boilers") && d("jetHits") > d("boilers") && d("scalds") > 0 && d("boilEights") > 0 && d("boilRoars") > 0)) bad.push("蒸気釜");
     if (has("bot_pend") && !(d("pends") > 0 && d("pendHits") > 0 && d("pendSmashes") > 0 && d("pendTwins") > 0 && d("pendSpins") > 0)) bad.push("鉄球ボット");
-    check(!bad.length && worst < BUDGET.updateMs && mostT <= G.TICK_MAX && mostS <= G.SHARD_MAX && mostW <= G.WAVE_MAX && mostG <= G.GAS_MAX && mostR <= G.RUST_MAX && mostSh <= G.SHELL_MAX && mostTl <= G.TOLL_MAX && mostTb <= G.TUBE_MAX && mostMc <= G.MOUSE_MAX && mostHt <= G.HEAT_MAX && mostWd <= G.WEDGE_MAX && mostPl <= G.PLANE_MAX && mostBo <= G.BOIL_MAX && dnMax < BUDGET.drawCallsDetail && dworst < 8 && !B.calls.bad.length,
+    check(!bad.length && worst < BUDGET.updateMs && mostT <= G.TICK_MAX && mostS <= G.SHARD_MAX && mostW <= G.WAVE_MAX && mostG <= G.GAS_MAX && mostR <= G.RUST_MAX && mostSh <= G.SHELL_MAX && mostTl <= G.TOLL_MAX && mostTb <= G.TUBE_MAX && mostMc <= G.MOUSE_MAX && mostHt <= G.HEAT_MAX && mostWd <= G.WEDGE_MAX && mostPl <= G.PLANE_MAX && mostBo <= G.BOIL_MAX && mostBu <= G.BUBBLE_MAX && dnMax < BUDGET.drawCallsDetail && dworst < 8 && !B.calls.bad.length,
       `ネオンの星の装備 ${all.length} 種 (最大の段・${sets.length} 組: 時限弾 ${d("ticks")} 発・重ね ${d("stacks")}・はじけた ${d("booms")}・鐘 ${d("bells")} / かけら ${d("shards").toLocaleString()} 枚 (当たり ${d("shardHits").toLocaleString()}) / `
       + `霧笛の波 ${d("waves")} (反響 ${d("echoes")}・当たり ${d("waveHits").toLocaleString()}) / ガス ${d("gas")} 回 ${d("gasCells")} マス (燃えて当たった ${d("gasHits")}) / `
       + `梟 ${d("owlPecks")} 回つつく (奥 ${d("owlDeep")}・羽ばたき ${d("flaps")}・羽根 ${d("feathers")}) / 錆 ${d("rusts")} マス (かじる ${d("rustBites")}・うつる ${d("rustSpread")}・錆び落ち ${d("rustFalls")}・朽ちる日 ${d("decays")}) / `
@@ -5171,6 +5173,8 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
       + `拳 ${d("fists")} 回 (当たり ${d("fistHits")}・拳圧 ${d("fistWaves")}・連打 ${d("fistCombos")}・大振りかぶり ${d("haymakers")}) / `
       + `鉛玉 ${d("leadBooms")} 回 ${d("pellets")} 粒 (溶けた鉛 ${d("leadMelts")}・跳ね玉 ${d("leadBounces")}・豪雨 ${d("leadRains")}) / `
       + `蜘蛛 ${d("spiderBites")} 回かむ (当たり ${d("spiderHits")}・毒牙 ${d("venoms")}・八つ脚 ${d("spiderTwins")}・巣 ${d("webs")}) / `
+      + `音叉 ${d("forkShots")} 回 (共鳴 ${d("forkHits")}・倍音 ${d("overtones")}・和音 ${d("chords")}・大共鳴 ${d("grands")}) / `
+      + `泡 ${d("bubbles")} 個 (はじけた ${d("bubblePops")}・当たり ${d("bubbleHits")}・大玉 ${d("bigBubbles")}・泡つなぎ ${d("bubbleChains")}・泡の嵐 ${d("foams")}) / `
       + `蒸気釜 ${d("boilers")} 個 (蒸気 ${d("jets")}・当たり ${d("jetHits")}・熱湯 ${d("scalds")}・八方 ${d("boilEights")}・釜鳴り ${d("boilRoars")}) / `
       + `鉄球 ${d("pends")} 回 (当たり ${d("pendHits")}・打ち砕き ${d("pendSmashes")}・二連球 ${d("pendTwins")}・大回転 ${d("pendSpins")}) / `
       + `同時に 弾 ${mostT}・かけら ${mostS}・波 ${mostW}・ガス ${mostG}・錆 ${mostR}・砲弾 ${mostSh}・鐘 ${mostTl}・管 ${mostTb}・鼠 ${mostMc}・熱 ${mostHt}・楔 ${mostWd}・紙飛行機 ${mostPl}・釜 ${mostBo}) `

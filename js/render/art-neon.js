@@ -3,7 +3,7 @@
    render/art-neon.js - ネオンの星の装備をキャンバスに描く (ユーザーの指示: ネオンの星の武器の開発)
 
    きまりは render/art.js と同じ: 絵 (svg/equip-neon.js) は焼いておき、毎フレームは drawImage だけ。毎フレーム配列やオブジェクトを作らない
-     EQUIP_ART.gun_tick / gun_glass / gun_horn (機体に付く部分。弾としぶきは drawShots の GUN_ART) / bomb_gas・bomb_rust (背中の台と玉) / gun_heat (機首。光線と熱いブロックは drawNeonHeat) / wire_saw (両翼の糸巻き。糸は drawNeonWires) / bomb_wedge (背中の台と楔。打ち込まれている楔は drawNeonWedges) / bot_lamp (飛ぶ灯。光は drawNeonLamps) / gun_arc (機首。電気は drawNeonArcs) / plane_paper (両翼の発射台。紙飛行機は drawNeonPlanes) / gun_gatling (機首。弾は覚醒の飛ぶもの) / fist_spring (両翼の箱。伸びた拳は drawNeonFists) / bomb_boil (背中の台と釜。残った釜と蒸気は drawNeonBoilers) / bot_pend (滑車と鎖と鉄球) / bomb_lead (背中の台と壺。鉛玉は覚醒の飛ぶもの) / bot_spider (糸巻きと糸と蜘蛛) / umb_mist (両翼の留め具。回る傘は drawNeonUmbs) / bot_mouse (巣箱。鼠は drawNeonMice) / gun_tube (機首。刺さった管は drawNeonTubes) / bomb_fire (背中の台と玉) / bomb_toll (背中の台と玉。残った鐘は drawNeonTolls) / scythe_mist (両翼の鎌。薙いだ扇は drawNeonSweeps) / bot_owl・bot_gear・bot_bat (飛ぶボット) / gun_mortar (砲弾は drawNeonShells) / hook_chain (両翼の腕。鉤と鎖は drawNeonHooks)
+     EQUIP_ART.gun_tick / gun_glass / gun_horn (機体に付く部分。弾としぶきは drawShots の GUN_ART) / bomb_gas・bomb_rust (背中の台と玉) / gun_heat (機首。光線と熱いブロックは drawNeonHeat) / wire_saw (両翼の糸巻き。糸は drawNeonWires) / bomb_wedge (背中の台と楔。打ち込まれている楔は drawNeonWedges) / bot_lamp (飛ぶ灯。光は drawNeonLamps) / gun_arc (機首。電気は drawNeonArcs) / plane_paper (両翼の発射台。紙飛行機は drawNeonPlanes) / gun_gatling (機首。弾は覚醒の飛ぶもの) / fist_spring (両翼の箱。伸びた拳は drawNeonFists) / bomb_boil (背中の台と釜。残った釜と蒸気は drawNeonBoilers) / bot_pend (滑車と鎖と鉄球) / bomb_lead (背中の台と壺。鉛玉は覚醒の飛ぶもの) / bot_spider (糸巻きと糸と蜘蛛) / gun_fork (機首。共鳴の輪は drawNeonForks) / bubble_soap (両翼の吹き口。泡は drawNeonBubbles) / umb_mist (両翼の留め具。回る傘は drawNeonUmbs) / bot_mouse (巣箱。鼠は drawNeonMice) / gun_tube (機首。刺さった管は drawNeonTubes) / bomb_fire (背中の台と玉) / bomb_toll (背中の台と玉。残った鐘は drawNeonTolls) / scythe_mist (両翼の鎌。薙いだ扇は drawNeonSweeps) / bot_owl・bot_gear・bot_bat (飛ぶボット) / gun_mortar (砲弾は drawNeonShells) / hook_chain (両翼の腕。鉤と鎖は drawNeonHooks)
      drawNeonArms = 仕掛けた時限弾 (針が回り、はじける前に赤く点滅)・はじけた所・色ガラスのかけら・霧笛の波・広がったガスと炎 (game/neon-arms.js)
    drawNeonArms は render/draw.js の drawEquipWorld から 1 回だけ呼ぶ (自機とサブ機の分をまとめて)
    ========================================================= */
@@ -236,6 +236,35 @@ Object.assign(EQUIP_ART, {
       uaImg(t ? tierArt(this.tl, t, "equip/fist_spring_one", 4.5, { lo: true }, "l") : this.lo, x, y, S);
     },
   },
+  /* 音叉砲: 撃つと音叉の先が光る (共鳴の輪は drawNeonForks) */
+  gun_fork: {
+    body: svgBake("equip/gun_fork", 4.5),
+    tb: [null, null, null, null],   // 覚醒の段ごと (真鍮の柄 → 2 本目の音叉 → 金の音叉)
+    flash: svgBake("fx/fork_flash", 2),
+    shot: svgBake("fx/fork_flash", 7),
+    hit: svgBake("fx/fork_flash", 3),
+    draw(slot, S, now, c){
+      const g = c.guns.nose, t = awakeTier(EQUIPS.gun_fork);
+      uaImg(t ? tierArt(this.tb, t, "equip/gun_fork", 4.5) : this.body, slot.x * S, slot.y * S, S);
+      if (g.flash > 0.05){
+        ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = g.flash * 0.7;
+        uaImg(this.flash, (slot.x + FORK_TIP - 2) * S, 0, S * (0.25 + 0.2 * g.flash));
+        ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+      }
+    },
+  },
+  /* シャボン玉: 両翼の吹き口 (漂う泡は drawNeonBubbles) */
+  bubble_soap: {
+    up: svgBake("equip/bubble_soap_one", 4.5, { lo: false }, "u"), lo: svgBake("equip/bubble_soap_one", 4.5, { lo: true }, "l"),
+    tu: [null, null, null, null], tl: [null, null, null, null],   // 覚醒の段ごと (真鍮の輪 → 2 つ目の泡 → 金の吹き口)
+    shot: svgBake("fx/bubble", 7),
+    hit: svgBake("fx/bubble_pop", 3),
+    draw(slot, S, now, c){
+      const x = slot.x * S, y = GUN_SAND_ROOT_Y * S, t = awakeTier(EQUIPS.bubble_soap);
+      uaImg(t ? tierArt(this.tu, t, "equip/bubble_soap_one", 4.5, { lo: false }, "u") : this.up, x, -y, S);
+      uaImg(t ? tierArt(this.tl, t, "equip/bubble_soap_one", 4.5, { lo: true }, "l") : this.lo, x, y, S);
+    },
+  },
   /* 紙飛行機: 両翼の発射台 (飛んでいる紙飛行機は drawNeonPlanes) */
   plane_paper: {
     up: svgBake("equip/plane_paper_one", 4.5, { lo: false }, "u"), lo: svgBake("equip/plane_paper_one", 4.5, { lo: true }, "l"),
@@ -409,7 +438,7 @@ const neArtGet = () => neArt || (neArt = {
   bomb: svgBake("fx/tick_bomb", 4), hand: svgBake("fx/tick_hand", 6), boom: svgBake("fx/tick_boom", 3),
   shard: [0, 1, 2, 3].map(h => svgBake("fx/glass_shard", 7, { h }, "h" + h)),
   puff: svgBake("fx/gas_puff", 3), fire: svgBake("fx/gas_fire", 3), coat: svgBake("fx/rust_coat", 3), head: svgBake("fx/hook_head", 6), link: svgBake("fx/hook_link", 6),
-  shell: svgBake("fx/mortar_shell", 7), mboom: svgBake("fx/mortar_boom", 3), bat: [0, 1].map(f => svgBake("fx/bat", 7, { f }, "f" + f)), toll: svgBake("fx/toll_bell", 6), tring: svgBake("fx/toll_ring", 3), tube: svgBake("fx/neon_tube", 6), umb: [0, 1, 2, 3].map(t => svgBake("fx/umbrella", 6, { t }, "t" + t)), mouse: [0, 1].map(f => svgBake("fx/mouse", 7, { f }, "f" + f)), hglow: svgBake("fx/heat_glow", 3), wedge: svgBake("fx/wedge", 6), plane: [0, 1].map(f => svgBake("fx/paper_plane", 7, { f }, "f" + f)), fist: svgBake("fx/fist", 7), boiler: svgBake("fx/boiler", 6),
+  shell: svgBake("fx/mortar_shell", 7), mboom: svgBake("fx/mortar_boom", 3), bat: [0, 1].map(f => svgBake("fx/bat", 7, { f }, "f" + f)), toll: svgBake("fx/toll_bell", 6), tring: svgBake("fx/toll_ring", 3), tube: svgBake("fx/neon_tube", 6), umb: [0, 1, 2, 3].map(t => svgBake("fx/umbrella", 6, { t }, "t" + t)), mouse: [0, 1].map(f => svgBake("fx/mouse", 7, { f }, "f" + f)), hglow: svgBake("fx/heat_glow", 3), wedge: svgBake("fx/wedge", 6), plane: [0, 1].map(f => svgBake("fx/paper_plane", 7, { f }, "f" + f)), fist: svgBake("fx/fist", 7), bubble: svgBake("fx/bubble", 6), bpop: svgBake("fx/bubble_pop", 3), boiler: svgBake("fx/boiler", 6),
 });
 // 仕掛けた時限弾・はじけた所・色ガラスのかけら (render/draw.js の drawEquipWorld から)
 function drawNeonArms(now){
@@ -433,6 +462,8 @@ function drawNeonArms(now){
   drawNeonArcs(now);
   if (planes.n) drawNeonPlanes(now);
   drawNeonFists(now);
+  drawNeonForks(now);
+  drawNeonBubbles(now);
   drawNeonBoilers(now);
   if (!T.n && !H.n && !boomOn) return;
   const A = neArtGet();
@@ -856,4 +887,42 @@ function drawNeonFists(now){
 function spiderOf(b){
   for (let s = 0; s < SHIPS.length; s++) if (SHIPS[s].bots[b.k] === b) return spiders.on[s * 3 + b.k] ? s * 3 + b.k : -1;
   return -1;
+}
+const NE_FORK_MS = 320;   // 音叉砲の共鳴の輪が広がって消えるまで
+const NE_BPOP_MS = 220;   // シャボン玉がはじけた輪が消えるまで
+// 音叉砲: 共鳴の輪 (広がりながら薄くなる金色の 2 重の輪)
+function drawNeonForks(now){
+  const F = forks, z = zoom;
+  let on = false;
+  for (let k = 0; k < FORK_FX; k++){
+    const age = (now - F.at[k]) / NE_FORK_MS;
+    if (age < 0 || age >= 1) continue;
+    if (!on){ on = true; ctx.globalCompositeOperation = "lighter"; ctx.strokeStyle = "#fff2c0"; }
+    const x = toScreenX(F.x[k]), y = toScreenY(F.y[k]), r = F.r[k] * z * (0.25 + 0.75 * age);
+    ctx.globalAlpha = (1 - age) * 0.8; ctx.lineWidth = Math.max(0.8, 1.4 * z * (1 - age));
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, r * 0.6, 0, 6.2832); ctx.stroke();
+  }
+  if (on){ ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
+}
+// シャボン玉: 漂う泡 (ふわふわ伸び縮み) と、はじけた輪
+function drawNeonBubbles(now){
+  const P = bubbles, A = neArtGet(), z = zoom, e = EQUIPS.bubble_soap, R = weaponStat(e, "popR") / 5, m = 40;
+  let drew = false;
+  for (let k = 0; k < BUBBLE_MAX; k++){
+    if (P.live[k]){
+      const x = toScreenX(P.x[k]), y = toScreenY(P.y[k]);
+      if (x < -m || y < -m || x > CW + m || y > CH + m) continue;
+      const w = 1 + Math.sin(P.ph[k] * 1.7) * 0.06;
+      uaXf(x, y, 0, w, 2 - w); uaImg(A.bubble, 0, 0, z * R * 0.7 * P.sz[k]); drew = true;
+      continue;
+    }
+    const age = (now - P.popAt[k]) / NE_BPOP_MS;
+    if (age < 0 || age >= 1) continue;
+    uaXf(toScreenX(P.px[k]), toScreenY(P.py[k]), k);
+    ctx.globalAlpha = 1 - age;
+    uaImg(A.bpop, 0, 0, z * P.pr[k] / 9 * (0.6 + 0.6 * age));
+    ctx.globalAlpha = 1; drew = true;
+  }
+  if (drew) uaEnd();
 }

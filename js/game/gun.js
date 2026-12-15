@@ -99,6 +99,8 @@ function gunFire(c, e, now){
   if (mode === "plane") return planeFire(c, e, now);   // 紙飛行機 (game/neon-arms.js)
   if (mode === "gatling") return gatFire(c, e, now);  // 回転砲 (game/neon-arms.js)
   if (mode === "fist") return fistFire(c, e, now);    // ばね仕掛けの拳 (game/neon-arms.js)
+  if (mode === "fork") return forkFire(c, e, now);    // 音叉砲 (game/neon-arms.js)
+  if (mode === "bubble") return bubbleFire(c, e, now); // シャボン玉 (game/neon-arms.js)
   const n = weaponStat(e, "count"), fan = e.shot.spread, jit = e.shot.jit, a0 = c.body.angle;
   for (let k = 0; k < e.muzzles.length; k++){
     const o = gunMuzzle(c, e.muzzles[k]), x = o.x, y = o.y;

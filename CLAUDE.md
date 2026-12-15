@@ -139,8 +139,8 @@ tools/      check.js (点検) / gallery.html (アセット図鑑。ブラウザ�
 
 | 種類 | スロット | 枠 | いまある装備 | 効果のファイル |
 |---|---|---|---|---|
-| メインウェポン | `nose` (機首) | main | スターター・ドリル / 水鉄砲 (水 120) / フロストレイ (氷 220) / 導線ドリル (銅鉱石 180) / プリズム砲 (水晶 160) / 蒸気ドリル (5 つの素材) / パイルバンカー / 溶岩砲 / 時限砲・霧笛砲・白亜の臼砲・ネオン管砲・灼熱灯・電弧砲・回転砲 (ネオンの星) | game/drill.js / game/gun.js / game/frost.js / game/volt.js / game/prism.js / game/steam.js / game/delve.js / game/neon-arms.js |
-| サブウェポン | `wing` (両翼) | sub | リーフブレード (葉 250) / サンドガン (砂 150) / コーラルブーメラン (珊瑚 300) / スノーボール (雪 260) / 岩盤ハンマー (岩盤 400) / 火炎放射器 / チェーンソー / ステンドグラス砲・鎖の鉤・霧の大鎌・霧傘・鋼糸の鋸・紙飛行機・ばね仕掛けの拳 (ネオンの星) | game/blade.js / game/gun.js / game/throw.js / game/hammer.js / game/delve.js / game/neon-arms.js |
+| メインウェポン | `nose` (機首) | main | スターター・ドリル / 水鉄砲 (水 120) / フロストレイ (氷 220) / 導線ドリル (銅鉱石 180) / プリズム砲 (水晶 160) / 蒸気ドリル (5 つの素材) / パイルバンカー / 溶岩砲 / 時限砲・霧笛砲・白亜の臼砲・ネオン管砲・灼熱灯・電弧砲・回転砲・音叉砲 (ネオンの星) | game/drill.js / game/gun.js / game/frost.js / game/volt.js / game/prism.js / game/steam.js / game/delve.js / game/neon-arms.js |
+| サブウェポン | `wing` (両翼) | sub | リーフブレード (葉 250) / サンドガン (砂 150) / コーラルブーメラン (珊瑚 300) / スノーボール (雪 260) / 岩盤ハンマー (岩盤 400) / 火炎放射器 / チェーンソー / ステンドグラス砲・鎖の鉤・霧の大鎌・霧傘・鋼糸の鋸・紙飛行機・ばね仕掛けの拳・シャボン玉 (ネオンの星) | game/blade.js / game/gun.js / game/throw.js / game/hammer.js / game/delve.js / game/neon-arms.js |
 | ボット | `bot` `bot2` `bot3` (随伴 × 3。機体には付かず飛び回る。ユーザーの指示: 最大3体) | bot | クラウドボット (雲 60) / フラワーボット (花 200) / ワームボット (腐葉土 240) / 化石ボット 4 つ (化石) / 砲台ボット / 土鈴ボット / からくり梟・歯車ボット・煤こうもり・ぜんまい鼠・探照灯ボット・鉄球ボット・からくり蜘蛛 (ネオンの星) | game/bot.js / game/worm.js / game/fossil-bot.js / game/delve-bot.js / game/neon-arms.js |
 | ボム | `bomb` (機体の後ろ・2つのエンジンの間。ユーザーの指示) | bomb | 土爆弾 (土 50) / マッシュルームボム (キノコ 130) / フルーツボム (果実 270) / 苔の灯 (苔石 200) / 連続発破 / ドリル爆弾 / ガス爆弾・錆の瓶・黒曜の鐘・打ち上げ花火・鉄の楔・蒸気釜・鉛玉の壺 (ネオンの星) | game/bomb.js / game/moss.js / game/delve-bot.js / game/neon-arms.js |
 
@@ -725,7 +725,9 @@ EQUIPS の `slot` はスロットの **種類** (nose / wing / bomb / bot)。SLO
     - ばね仕掛けの拳 `fist_spring` (両翼。`shot.mode: "fist"`): 両翼から交互に (`fistSide`) 拳を突き出し、前 `reach` までの最初のブロックを半径 `fistR` で殴る。伸びた拳の絵は `punches` のリング (`FIST_FX`)。覚醒: 拳圧 (殴った先ではじける) / 連打 (反対の拳も続けて) / 大振りかぶり (`NQ.haymaker`。両翼の大きな拳)
     - 鉛玉の壺 `bomb_lead` (ボム。`pellets`): はじけると星の外側へ扇 (±`fan`) に `pellets` 粒の鉛玉を速さ `lift` で打ち上げる。鉛玉は覚醒の飛ぶもの (`awkShotAdd` の `grav`) で、重さで星へ落ちて当たる (飛べる長さ `LEAD_RANGE`)。覚醒: 溶けた鉛 / 跳ね玉 (当たれる数が増える) / 鉛の豪雨 (`NQ.leadrain`。上からまっすぐ降る)
     - からくり蜘蛛 `bot_spider` (ボット。`spider: 1`): 糸巻きは持ち主のそばを回り、蜘蛛 (`spiders`。番号 = 船の番号 × 3 + ボットの受け口) が持ち主から `silk` 以内のむき出しのブロックへ速さ `crawl` で這って、着いたら 1 秒に hz 回、半径 `biteR` をかむ。描くときは `spiderOf(b)` で蜘蛛を探す。覚醒: 毒牙 / 八つ脚 (となりのブロックも) / 蜘蛛の巣 (`b.aw[2]`)
-    - 数字の色 (`EQUIP_KINDS`) は 32 種で上限なので、臼砲と回転砲は時限砲の色 (`popKind: "tick"`)、こうもりと鋼糸の鋸とばね仕掛けの拳は鎖の鉤の色 (`popKind: "hook"`)、灼熱灯はガス爆弾の色 (`popKind: "gas"`)、鉄の楔はドリル爆弾の色 (`popKind: "auger"`)、探照灯ボットと電弧砲はネオン管砲の色 (`popKind: "glass"`)、紙飛行機は霧笛砲の色 (`popKind: "horn"`)、蒸気釜は連続発破の色 (`popKind: "blast"`)、鉛玉の壺は錆の瓶の色 (`popKind: "rust"`)、からくり蜘蛛はからくり梟の色 (`popKind: "owl"`)、鉄球ボットは土鈴ボットの色 (`popKind: "bell"`) を使う。ネオンの星の装備は、ネオンの星に着くまで装備の画面の「まだ持っていない」に並べない
+    - 音叉砲 `gun_fork` (機首。`shot.mode: "fork"`): 前の最初のブロックを鳴らし、まわり `reso` の中の同じ素材 (`ORIG`) のブロックを 威力 × `resoPct`% で揺らす (`forkReso`。輪の絵は `forks` のリング)。覚醒: 倍音 / 和音 (いちばん近いちがう素材も) / 大共鳴 (`NQ.grand`。最後に鳴らした所 `forkLast` から広さ × k)
+    - シャボン玉 `bubble_soap` (両翼。`shot.mode: "bubble"`): 両翼から泡 (`bubbles`。`BUBBLE_MAX` のリング) を吹く。泡はゆらゆら前へ漂い (`life` 秒)、ブロックに触れると半径 `popR` ではじける。覚醒: 大玉 / 泡つなぎ (近くの泡も次のフレームにはじける) / 泡の嵐 (`NQ.foam`)
+    - 数字の色 (`EQUIP_KINDS`) は 32 種で上限なので、臼砲と回転砲は時限砲の色 (`popKind: "tick"`)、こうもりと鋼糸の鋸とばね仕掛けの拳は鎖の鉤の色 (`popKind: "hook"`)、灼熱灯はガス爆弾の色 (`popKind: "gas"`)、鉄の楔はドリル爆弾の色 (`popKind: "auger"`)、探照灯ボットと電弧砲はネオン管砲の色 (`popKind: "glass"`)、紙飛行機は霧笛砲の色 (`popKind: "horn"`)、音叉砲は黒曜の鐘の色 (`popKind: "bell"`)、シャボン玉はガス爆弾の色 (`popKind: "gas"`)、蒸気釜は連続発破の色 (`popKind: "blast"`)、鉛玉の壺は錆の瓶の色 (`popKind: "rust"`)、からくり蜘蛛はからくり梟の色 (`popKind: "owl"`)、鉄球ボットは土鈴ボットの色 (`popKind: "bell"`) を使う。ネオンの星の装備は、ネオンの星に着くまで装備の画面の「まだ持っていない」に並べない
   - 倉庫の区画・優先採掘の素材・積み荷の画面の「見つけた素材」は `STAR_MATS` だけ。素材の音もいまの星の分だけ登録する (音のメモリの目安 32MB。ネオンの星は壊す音を 2 種類に: `MAT_BRK_VARS`)
 - 次の星を足すときは `STARS` に足し (シード・地方の名前・見た目・素材・流れるもの・`gen`)、`SUB_STAGE_MAX` にも足す。check.js の「6. 遊び」の「星核砲と次の星」が、旅立ちと次の星の起動
   (ブロック数・洞窟の霧・基地のすきま・素材がどれも出る・ほかの星の素材は出ない・テクスチャ・素材の音・惑星のセーブの名前) を見る

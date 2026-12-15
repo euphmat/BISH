@@ -923,6 +923,36 @@ const EQUIPS = {
     cost: { rust: 40, slate: 40, obsidian: 4 },
     up: rampCost(99, { spore: [1, 4] }),   // 胞子茸だけ
   },
+  /* 音叉砲 (メインウェポン。ガラス・鉄骨・魔石): 前の最初のブロックを鳴らす。まわり reso の中の同じ素材のブロックが共鳴して、威力 × resoPct % で揺れる
+     (game/neon-arms.js の forkFire)。数字の色は黒曜の鐘と同じ。覚醒で共鳴の届く広さが広がる。強化は緋葉だけ */
+  gun_fork: {
+    slot: "nose", kind: "fork", popKind: "bell", art: "equip/gun_fork",
+    name: "音叉砲",
+    desc: "時計塔の調律に使っていた大きな音叉。鳴らしたブロックと同じ素材だけが、まわりでいっせいに震えて崩れる。",
+    dmg: lvTable(9, 150), hz: 2, count: 1,
+    reso: 56, resoPct: 45,   // 共鳴の届く広さ / 共鳴の威力 (%)
+    shot: { mode: "fork", speed: 900, range: 120, r: 3, snd: "gun/prism" },
+    muzzles: [[24, 0]],
+    awake: { name: "共鳴の広さ", key: "reso", per: 14, pct: true },   // 覚醒 10 で 240%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { glass: 40, girder: 40, magistone: 4 },
+    up: rampCost(99, { redleaf: [1, 4] }),   // 緋葉だけ
+  },
+  /* シャボン玉 (サブウェポン。胞子茸・ガス灯・霧晶): 1 秒に hz 回、両翼から泡を 1 つずつ吹く。泡はゆらゆら前へ漂い (速さ speed・life 秒)、
+     ブロックに触れると半径 popR ではじける (game/neon-arms.js の bubbles)。数字の色はガス爆弾と同じ。覚醒で泡が大きくなる。強化はスレートだけ */
+  bubble_soap: {
+    slot: "wing", kind: "bubble", popKind: "gas", art: "equip/bubble_soap", icon: "equip/bubble_soap_one",
+    name: "シャボン玉",
+    desc: "霧の街の石けん工場の泡吹き。ゆらゆら漂う泡がブロックに触れると、思ったより強くはじける。",
+    dmg: lvTable(9, 150), hz: 2, count: 1,
+    speed: 80, life: 2.6, popR: 12,   // 漂う速さ / 泡が消えるまでの秒 / はじける半径
+    shot: { mode: "bubble", speed: 600, range: 140, r: 4, spread: 0, jit: 0, snd: "blade/slice" },
+    muzzles: [[4, -12], [4, 12]],
+    awake: { name: "泡の大きさ", key: "popR", per: 14, pct: true },   // 覚醒 10 で 240%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { spore: 40, lamp: 20, mistcrystal: 4 },
+    up: rampCost(99, { slate: [1, 4] }),   // スレートだけ
+  },
   /* 鉛玉の壺 (ボム。石畳・黒鉄鉱・遺物): はじけると、星の外側へ扇 (±fan rad) に pellets 粒の鉛玉を速さ lift で打ち上げる。
      鉛玉は重さで星へ落ちて当たる (覚醒の飛ぶもの awkShotAdd の grav。威力 × leadPct %: game/neon-arms.js の leadBoom)。数字の色は錆の瓶と同じ。覚醒で粒が増える。強化は煉瓦だけ */
   bomb_lead: {
@@ -1201,6 +1231,12 @@ const AWK = {
   bomb_lead: [{ name: "溶けた鉛", desc: "落ちた玉が熱く弾ける", p: 0.35, r: 9, mul: 0.6 },                              // 鉛玉が 確率 p で、落ちるとはじける玉になる
     { name: "跳ね玉", desc: "玉がもう一度跳ねて砕く", k: 1 },                                                       // 鉛玉が k 個多くのブロックに当たる
     { name: "鉛の豪雨", desc: "空から鉛玉が降りそそぐ", cd: 5, n: 10, w: 90, mul: 1.2 }],                              // cd 秒ごとに、はじけた所の上から n 粒 (幅 w) がまっすぐ降る
+  gun_fork: [{ name: "倍音", desc: "震えた所が弾ける", p: 0.15, r: 8, mul: 0.5 },                                        // 共鳴したブロックが 確率 p ではじける
+    { name: "和音", desc: "ちがう素材も鳴る", mul: 0.8 },                                                  // いちばん近いちがう素材も共鳴させる (威力 × mul)
+    { name: "大共鳴", desc: "遠くまで同じ素材が崩れる", cd: 6, k: 2.5, mul: 1.2 }],                                    // cd 秒ごとに、共鳴の広さ × k (威力 × mul)
+  bubble_soap: [{ name: "大玉", desc: "大きな泡がときどき出る", p: 0.25, k: 1.8, mul: 1.6 },                             // 確率 p で、k 倍の大きさ・威力 × mul の泡
+    { name: "泡つなぎ", desc: "はじけると近くの泡も", reach: 40 },                                                  // はじけると、reach 以内の同じ船の泡も次にはじける
+    { name: "泡の嵐", desc: "まわり全部へ泡を吹く", cd: 5, n: 10, mul: 1 }],                                          // cd 秒ごとに、まわり全部へ n 個
   bot_spider: [{ name: "毒牙", desc: "かんだ所に毒が回る", p: 0.35, r: 10, mul: 0.6 },                                  // かむたびに 確率 p ではじける
     { name: "八つ脚", desc: "となりのブロックもかむ", mul: 0.6 },                                                   // となりのむき出しのブロックも (威力 × mul)
     { name: "蜘蛛の巣", desc: "まわりに巣を張って締める", cd: 5, r: 26, mul: 1.6 }],                                // cd 秒ごとに、蜘蛛のまわり r に巣 (威力 × mul)
@@ -1280,6 +1316,8 @@ const AWK_GROW = {
   gun_gatling: [{ p: 0.5, r: 11, mul: 0.6 }, { mul: 0.9 }],               // よく燃えて・大きく / 二本目が強く
   fist_spring: [{ d: 20, r: 12, mul: 0.65 }, { p: 0.7, mul: 0.9 }],        // 遠くまで・大きく / よく続いて・強く
   bomb_lead: [{ p: 0.55, r: 12, mul: 0.7 }, { k: 2 }],                     // よく溶けて・大きく / 何度も跳ねる
+  gun_fork: [{ p: 0.3, r: 10, mul: 0.6 }, { mul: 1 }],                      // よく弾けて・大きく / ちがう素材も強く
+  bubble_soap: [{ p: 0.45, k: 2.2, mul: 1.8 }, { reach: 64 }],            // よく出て・大きく / 遠くの泡も
   bot_spider: [{ p: 0.6, r: 13, mul: 0.7 }, { mul: 0.9 }],                 // よく毒が回って・大きく / となりも強く
   bot_trilo: [{ depth: 4, mul: 0.9 }, { max: 40 }],                         // 音波が奥まで / 装甲の消える所が増える
   bot_ammo: [{ n: 5, endR: 18 }, { cd: 2.3, max: 46 }],                     // 泡が増える / 早く・たくさん飲む
