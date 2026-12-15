@@ -5100,7 +5100,7 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     for (let r = 0; ; r++){ const s = Object.values(bySlot).map(l => l[r]).filter(Boolean); if (!s.length) break; sets.push(s); }
     let t = 230000, worst = 0, mostT = 0, mostS = 0, mostW = 0, mostG = 0, mostR = 0, mostSh = 0, mostTl = 0, mostTb = 0, mostMc = 0, mostHt = 0, mostWd = 0, mostPl = 0, mostBo = 0, dnMax = 0, dworst = 0;
     for (let r = 0; r < sets.length; r++){
-      { const x = [300, -300, 560, -560, 130, -130][r % 6]; let y = 6000; while (G.locationAt(x, y).depth < depthAt) y -= 12; p.x = x; p.y = y; p.angle = -Math.PI / 2; }
+      { const x = [300, -300, 560, -560, 130, -130, 430, -430][r % 8]; let y = 6000; while (G.locationAt(x, y).depth < depthAt) y -= 12; p.x = x; p.y = y; p.angle = -Math.PI / 2; }
       for (const q of G.SLOT_KEYS) G.unequipSlot(q);
       for (const k of sets[r]){ G.state.owned[k] = true; G.state.wlv[k] = G.weaponMaxLv(G.EQUIPS[k]); G.equipItem(k); }
       key("w", true);
@@ -5141,6 +5141,8 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     if (has("bot_lamp") && !(d("lamps") > 0 && d("lampHits") > d("lamps") && d("lampTwins") > 0 && d("lampScorches") > 0 && d("lampFloods") > 0)) bad.push("探照灯ボット");
     if (has("gun_arc") && !(d("arcShots") > 0 && d("arcJumps") > d("arcShots") && d("arcHits") > d("arcShots") && d("arcCharges") > 0 && d("arcForks") > 0 && d("arcClouds") > 0)) bad.push("電弧砲");
     if (has("plane_paper") && !(d("planes") > 0 && d("planeHits") > 0 && d("confetti") > 0 && d("planeTurns") > 0 && d("fleets") > 0)) bad.push("紙飛行機");
+    if (has("gun_gatling") && !(d("gatVolleys") > 0 && d("gatBullets") > d("gatVolleys") && d("incends") > 0 && d("gatTwins") > 0 && d("barrages") > 0 && d("gatBarrShots") > 0)) bad.push("回転砲");
+    if (has("fist_spring") && !(d("fists") > 0 && d("fistHits") > 0 && d("fistWaves") > 0 && d("fistCombos") > 0 && d("haymakers") > 0)) bad.push("ばね仕掛けの拳");
     if (has("bomb_boil") && !(d("boilers") > 0 && d("jets") > d("boilers") && d("jetHits") > d("boilers") && d("scalds") > 0 && d("boilEights") > 0 && d("boilRoars") > 0)) bad.push("蒸気釜");
     if (has("bot_pend") && !(d("pends") > 0 && d("pendHits") > 0 && d("pendSmashes") > 0 && d("pendTwins") > 0 && d("pendSpins") > 0)) bad.push("鉄球ボット");
     check(!bad.length && worst < BUDGET.updateMs && mostT <= G.TICK_MAX && mostS <= G.SHARD_MAX && mostW <= G.WAVE_MAX && mostG <= G.GAS_MAX && mostR <= G.RUST_MAX && mostSh <= G.SHELL_MAX && mostTl <= G.TOLL_MAX && mostTb <= G.TUBE_MAX && mostMc <= G.MOUSE_MAX && mostHt <= G.HEAT_MAX && mostWd <= G.WEDGE_MAX && mostPl <= G.PLANE_MAX && mostBo <= G.BOIL_MAX && dnMax < BUDGET.drawCallsDetail && dworst < 8 && !B.calls.bad.length,
@@ -5163,6 +5165,8 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
       + `探照灯 ${d("lamps")} 回 (当たり ${d("lampHits")}・二筋 ${d("lampTwins")}・焼き付け ${d("lampScorches")}・全灯 ${d("lampFloods")}) / `
       + `電弧 ${d("arcShots")} 回 (当たり ${d("arcHits")}・飛び移り ${d("arcJumps")}・帯電 ${d("arcCharges")}・二股 ${d("arcForks")}・雷雲 ${d("arcClouds")}) / `
       + `紙飛行機 ${d("planes")} 機 (当たり ${d("planeHits")}・紙吹雪 ${d("confetti")}・折り返し ${d("planeTurns")}・編隊 ${d("fleets")}) / `
+      + `回転砲 ${d("gatVolleys")} 回 (弾 ${d("gatBullets")}・焼夷弾 ${d("incends")}・二連装 ${d("gatTwins")}・弾幕 ${d("barrages")}) / `
+      + `拳 ${d("fists")} 回 (当たり ${d("fistHits")}・拳圧 ${d("fistWaves")}・連打 ${d("fistCombos")}・大振りかぶり ${d("haymakers")}) / `
       + `蒸気釜 ${d("boilers")} 個 (蒸気 ${d("jets")}・当たり ${d("jetHits")}・熱湯 ${d("scalds")}・八方 ${d("boilEights")}・釜鳴り ${d("boilRoars")}) / `
       + `鉄球 ${d("pends")} 回 (当たり ${d("pendHits")}・打ち砕き ${d("pendSmashes")}・二連球 ${d("pendTwins")}・大回転 ${d("pendSpins")}) / `
       + `同時に 弾 ${mostT}・かけら ${mostS}・波 ${mostW}・ガス ${mostG}・錆 ${mostR}・砲弾 ${mostSh}・鐘 ${mostTl}・管 ${mostTb}・鼠 ${mostMc}・熱 ${mostHt}・楔 ${mostWd}・紙飛行機 ${mostPl}・釜 ${mostBo}) `

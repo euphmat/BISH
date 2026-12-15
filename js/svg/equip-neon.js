@@ -23,6 +23,8 @@
      ボット: 探照灯ボット equip/bot_lamp (光はキャンバスの線)
      機首: 電弧砲 equip/gun_arc (電気の道すじはキャンバスの線)
      両翼: 紙飛行機 equip/plane_paper (発射台 equip/plane_paper_one・飛んでいる紙飛行機 fx/paper_plane)
+     機首: 回転砲 equip/gun_gatling (弾は覚醒の飛ぶもの fx/awk_gatshot)
+     両翼: ばね仕掛けの拳 equip/fist_spring (箱 equip/fist_spring_one・伸びた拳 fx/fist。ばねはキャンバスの線)
      ボム: 蒸気釜 equip/bomb_boil (玉 equip/boil_ball・割れ fx/boil_burst・残った釜 fx/boiler。蒸気はキャンバスの線)
      ボット: 鉄球ボット equip/bot_pend (滑車。鉄球 fx/pend_ball・鎖はキャンバスの線)
    色はネオンの星と同じ: 霧の青緑 #5fc9b4 / ガス灯の琥珀 #ffb347 / 緋 #c23a4c / 真鍮 #c99a45 / 錆 #a35a2c。鉄は青みの黒
@@ -987,3 +989,66 @@ awi("bomb_boil", 3, `${avRing(8, 11, (x, y) => awiSteam(12, 12, nf(12 + x), nf(1
 awi("bot_pend", 1, `<path d="M12 2V12" stroke="#9aa6b8" stroke-width="1"/>${awiBall(12, 15, 5)}${avRing(6, 9, (x, y) => `<circle cx="${nf(12 + x)}" cy="${nf(15 + y * 0.6)}" r=".9" fill="#c9d6e2"/>`, 0)}`);
 awi("bot_pend", 2, `<path d="M12 2L6 14M12 2L19 18" stroke="#9aa6b8" stroke-width="1"/>${awiBall(6, 15, 3.4)}${awiBall(19, 19, 3.4)}`);
 awi("bot_pend", 3, `<circle cx="12" cy="12" r="9" fill="none" stroke="#c9d6e2" stroke-width="1" stroke-dasharray="2 1.4"/><path d="M12 12L19 6" stroke="#9aa6b8" stroke-width="1"/>${awiBall(19, 6, 3.4)}<circle cx="12" cy="12" r="2" fill="#ffd84a"/>`);
+
+/* ---------- 回転砲 (機首) ----------
+   equip/gun_gatling (原点 = スロット、+x が前)。6 本の砲身を束ねた筒。段 1 = 真鍮の帯 / 段 2 = 2 本目の束 / 段 3 = 金の筒と光 */
+const GAT_TIP = 17;
+function neGatGun(p, t){
+  let s = `<defs>${DP_HB()}${SV.lin(p + "i", 0, -3.6, 0, 3.6, t === 3 ? NE_GOLD : NE_IRON)}${SV.lin(p + "b", 0, -4, 0, 4, NE_BRASS)}${SV.lin(p + "r", 0, -1, 0, 1, NE_IRON)}</defs>
+    ${dpHub()}`;
+  s += `<rect x="1.6" y="-3" width="6" height="6" rx="1.2" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".35"/>`;
+  const barrel = (y, w) => `<rect x="6" y="${nf(y - w / 2)}" width="${GAT_TIP - 6}" height="${nf(w)}" rx=".3" fill="url(#$${p}r)" stroke="#0c1018" stroke-width=".25"/>`;
+  s += barrel(-1.7, 1) + barrel(0, 1.1) + barrel(1.7, 1);
+  if (t >= 2) s += barrel(-3.2, 0.8) + barrel(3.2, 0.8);
+  s += `<rect x="${GAT_TIP - 3.2}" y="${t >= 2 ? -3.8 : -2.4}" width="1.2" height="${t >= 2 ? 7.6 : 4.8}" rx=".3" fill="${t >= 1 ? `url(#$${p}b)` : "#4a5468"}" stroke="#0c1018" stroke-width=".25"/>`;
+  s += `<rect x="9" y="${t >= 2 ? -3.8 : -2.4}" width="1" height="${t >= 2 ? 7.6 : 4.8}" rx=".3" fill="${t >= 1 ? `url(#$${p}b)` : "#4a5468"}" stroke="#0c1018" stroke-width=".25"/>`;
+  if (t === 3) s += avAura(p + "a", GAT_TIP - 1, 0, 4, 4, "#ffd84a", 0.35);
+  s += `<circle cx="4.6" cy="0" r="1.4" fill="${t >= 1 ? `url(#$${p}b)` : "#8a96a8"}" stroke="#0c1018" stroke-width=".25"/>`;
+  return s;
+}
+defSVG("equip/gun_gatling", [-1, -4.8, 20, 9.6], () => neGatGun("g", 0), { canvas: true, dom: true });
+defAwake("equip/gun_gatling", [[-1, -4.8, 20, 9.6], [-1, -4.8, 20, 9.6], [-1, -5.6, 22, 11.2]], (a, t) => neGatGun("g", t), { canvas: true, dom: true });
+defSVG("fx/gat_flash", [-12, -12, 24, 24], () => `<defs>${SV.radBox("g", [[0.15, "#ffffff", 0.9], [0.55, "#ffd27a", 0.5], [1, "#ff8a2a", 0]])}</defs><circle r="9" fill="url(#$g)"/>`, { canvas: true });
+
+/* ---------- ばね仕掛けの拳 (両翼) ----------
+   翼の箱 equip/fist_spring_one (原点 = 付け根、+x が前、-y が外側)。段 1 = 真鍮の留め金 / 段 2 = 2 つ目のばね / 段 3 = 金の箱と光 */
+function neFistOne(p, t, lo){
+  let s = `<defs>${dvG(p + "mt", -1.6, 1.6, DV_MOUNT, lo)}${neG(p + "i", -1.6, 1.6, t === 3 ? NE_GOLD : NE_IRON, lo)}${neG(p + "b", -1.4, 1.4, NE_BRASS, lo)}</defs>`;
+  s += `<rect x="1.6" y="-1.6" width="6" height="3.2" rx=".6" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".3"/>`;
+  s += `<path d="M7.6 0${[0, 1, 2].map(k => `L${nf(8.2 + k * 0.9)} ${k & 1 ? 0.8 : -0.8}`).join("")}L10.8 0" stroke="#c9d6e2" stroke-width=".4" fill="none"/>`;
+  if (t >= 2) s += `<path d="M7.6 1${[0, 1, 2].map(k => `L${nf(8.2 + k * 0.9)} ${k & 1 ? 1.6 : 0.6}`).join("")}" stroke="#c99a45" stroke-width=".3" fill="none"/>`;
+  s += `<rect x="10.6" y="-1.5" width="2.8" height="3" rx="1" fill="#c23a4c" stroke="#3a0810" stroke-width=".3"/><path d="M11.4 -1.4V1.4M12.4 -1.4V1.4" stroke="#7a1a26" stroke-width=".25"/>`;
+  if (t >= 1) s += `<rect x="2.4" y="-1.9" width="1.2" height="3.8" rx=".3" fill="url(#$${p}b)" stroke="#3a2408" stroke-width=".2"/>`;
+  if (t === 3) s += avAura(p + "a", 12, 0, 3.6, 3, "#ffd84a", 0.35);
+  s += `<rect x="-1.5" y="-1.5" width="3.8" height="3" rx=".8" fill="url(#$${p}mt)" stroke="#c9d6e2" stroke-width=".35"/><circle cx=".2" cy="0" r=".45" fill="#e8eef4"/>`;
+  return s;
+}
+const FIST_VB = [-2, -3, 16.4, 6];
+defSVG("equip/fist_spring_one", FIST_VB, (a) => neFistOne("s", 0, !!a.lo), { canvas: true, dom: true });
+defAwake("equip/fist_spring_one", [FIST_VB, FIST_VB, [-2, -3.6, 16.4, 7.2]], (a, t) => neFistOne("s", t, !!a.lo), { canvas: true, dom: true });
+const neFistPair = t => `<g transform="translate(0 ${-GUN_SAND_ROOT_Y})">${neFistOne("u", t, false)}</g><g transform="translate(0 ${GUN_SAND_ROOT_Y}) scale(1 -1)">${neFistOne("l", t, true)}</g>`;
+defSVG("equip/fist_spring", [-2, -21, 16.4, 42], () => neFistPair(0), { dom: true });
+defAwake("equip/fist_spring", [[-2, -21, 16.4, 42], [-2, -21, 16.4, 42], [-2, -21, 16.4, 42]], (a, t) => neFistPair(t), { dom: true });
+// 伸びた拳 (右向き。原点 = 拳の中心)。ばねはキャンバスの線
+defSVG("fx/fist", [-4, -4, 8, 8], `<rect x="-3" y="-3" width="6" height="6" rx="2.2" fill="#c23a4c" stroke="#3a0810" stroke-width=".5"/><path d="M-.6 -2.8V2.8M1.4 -2.6V2.6" stroke="#7a1a26" stroke-width=".4"/><path d="M-2.4 -2.6Q-1 -3.8 .6 -2.8" stroke="#ff8a96" stroke-width=".4" fill="none"/>`, { canvas: true });
+defSVG("fx/fist_hit", [-12, -12, 24, 24], () => `<defs>${SV.radBox("g", [[0.2, "#ffffff", 0.7], [0.6, "#ffd27a", 0.4], [1, "#c23a4c", 0]])}</defs><circle r="9" fill="url(#$g)"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果の絵 (回転砲・ばね仕掛けの拳) ---------- */
+// 弾 (3 の大きさ。右向き): 真鍮の弾と光の尾
+defSVG("fx/awk_gatshot", [-3, -3, 6, 6], `<path d="M-2.8 0L.4 -.6H1.6Q2.6 0 1.6 .6H.4Z" fill="#ffd27a"/><circle cx="1.6" cy="0" r=".55" fill="#ffffff"/>`, { canvas: true });
+// 焼夷弾 (FXB): 橙の炎の玉
+defSVG("fx/awk_incend", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.95], [0.35, "#ffd27a", 0.75], [0.7, "#ff6a1a", 0.4], [1, "#c23a4c", 0]])}</defs>
+  <circle r="10" fill="url(#$c)"/>${avRing(6, 8, (x, y, k, a) => `<circle cx="${nf(x)}" cy="${nf(y)}" r="1.2" fill="#ffb347"/>`, 0)}`, { canvas: true });
+// 拳圧 (FXB): 白い衝撃の輪
+defSVG("fx/awk_fistwave", FXB, () => `<defs>${SV.radBox("c", [[0.45, "#ffffff", 0], [0.75, "#ffe8d0", 0.6], [1, "#c23a4c", 0]])}</defs><circle r="10" fill="url(#$c)"/>
+  ${avRing(8, 10.5, (x, y, k, a) => `<path transform="translate(${nf(x)} ${nf(y)}) rotate(${nf(a)})" d="M-1.4 0H1.4" stroke="#ffffff" stroke-width=".7"/>`, 0)}`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (回転砲・ばね仕掛けの拳) ---------- */
+const awiBul = (x, y, a, col) => `<path transform="translate(${x} ${y}) rotate(${a})" d="M-3 -1H1.6Q3.2 0 1.6 1H-3Z" fill="${col}" stroke="#5a3a10" stroke-width=".4"/>`;
+const awiFist = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-3.4" y="-3.4" width="6.8" height="6.8" rx="2.4" fill="#c23a4c" stroke="#3a0810" stroke-width=".6"/><path d="M-.6 -3V3M1.6 -2.8V2.8" stroke="#7a1a26" stroke-width=".5"/></g>`;
+awi("gun_gatling", 1, `${awiBul(7, 12, 0, "#ffd27a")}<circle cx="16" cy="12" r="4.4" fill="#ff6a1a"/><circle cx="16" cy="12" r="2.2" fill="#ffd84a"/>`);
+awi("gun_gatling", 2, `${awiBul(9, 8, 0, "#ffd27a")}${awiBul(9, 16, 0, "#ffd27a")}${awiBul(17, 8, 0, "#ffd27a")}${awiBul(17, 16, 0, "#ffd27a")}`);
+awi("gun_gatling", 3, `${[[5, 5], [12, 4], [19, 6], [6, 12], [14, 12], [20, 13], [5, 19], [13, 20], [19, 19]].map(([x, y]) => awiBul(x, y, -15, "#ffd84a")).join("")}`);
+awi("fist_spring", 1, `${awiFist(8, 12, 1)}${[0, 1, 2].map(k => `<path d="M${14 + k * 3} ${7 - k}Q${17 + k * 3} 12 ${14 + k * 3} ${17 + k}" stroke="#ffffff" stroke-width="1" fill="none" opacity="${1 - k * 0.25}"/>`).join("")}`);
+awi("fist_spring", 2, `<path d="M2 7L6 9L4 11L8 13" stroke="#c9d6e2" stroke-width=".9" fill="none"/><path d="M2 13L6 15L4 17L8 19" stroke="#c9d6e2" stroke-width=".9" fill="none"/>${awiFist(13, 9, 0.8)}${awiFist(17, 16, 0.8)}`);
+awi("fist_spring", 3, `<circle cx="12" cy="12" r="10" fill="#ffd27a" opacity=".3"/>${awiFist(12, 12, 1.6)}`);

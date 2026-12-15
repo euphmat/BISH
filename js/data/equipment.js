@@ -891,6 +891,38 @@ const EQUIPS = {
     cost: { redleaf: 40, ashsoil: 40, mistcrystal: 4 },
     up: rampCost(99, { ash: [1, 4] }),   // 灰だけ
   },
+  /* 回転砲 (メインウェポン。真鍮管・鉄骨・遺物): 撃ち続けるほど砲身が回り、1 度に出る弾が増える (spinUp 回撃つごとに 1 発。最大 1 + spinMax 発)。
+     GAT_REST 秒撃たないと回転が止まる。弾は覚醒の飛ぶもの (awkShotAdd) と同じ仕組み (game/neon-arms.js の gatFire)。
+     数字の色は時限砲と同じ。覚醒で弾が届く距離が伸びる。強化は煤煙だけ */
+  gun_gatling: {
+    slot: "nose", kind: "gatling", popKind: "tick", art: "equip/gun_gatling",
+    name: "回転砲",
+    desc: "工場の見張り塔に据えてあった回転式の機関砲。撃ち続けるほど砲身が速く回り、弾が雨のように出る。",
+    dmg: lvTable(9, 150), hz: 3, count: 1,
+    spinUp: 5, spinMax: 2, range: 140,   // 1 発増えるまでに撃つ回数 / 増える弾の最大 / 弾が届く距離
+    shot: { mode: "gatling", speed: 700, range: 140, r: 3, snd: "gun/sand" },
+    muzzles: [[24, -1.4], [24, 1.4]],
+    awake: { name: "届く距離", key: "range", per: 14, pct: true },   // 覚醒 10 で 240%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { pipe: 40, girder: 40, relic: 4 },
+    up: rampCost(99, { smog: [1, 4] }),   // 煤煙だけ
+  },
+  /* ばね仕掛けの拳 (サブウェポン。錆鉄・スレート・黒曜石): 1 秒に hz 回、両翼から交互に、ばねで拳を前へ突き出す。
+     前 reach までの最初のブロックを半径 fistR で殴る (game/neon-arms.js の fistFire。伸びた拳の絵は punches のリング)。
+     数字の色は鎖の鉤と同じ。覚醒で拳が届く距離が伸びる。強化は胞子茸だけ */
+  fist_spring: {
+    slot: "wing", kind: "fist", popKind: "hook", art: "equip/fist_spring", icon: "equip/fist_spring_one",
+    name: "ばね仕掛けの拳",
+    desc: "からくり人形の腕を外して、ばねを強くした。両翼から交互に拳が飛び出し、前のブロックを殴りつける。",
+    dmg: lvTable(14, 230), hz: 2, count: 1,
+    reach: 64, fistR: 11,   // 拳が届く距離 / 殴る半径
+    shot: { mode: "fist", speed: 600, range: 64, r: 4, spread: 0, jit: 0, snd: "bomb/boom" },
+    muzzles: [[4, -12], [4, 12]],
+    awake: { name: "拳の届く距離", key: "reach", per: 14, pct: true },   // 覚醒 10 で 240%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { rust: 40, slate: 40, obsidian: 4 },
+    up: rampCost(99, { spore: [1, 4] }),   // 胞子茸だけ
+  },
   /* 蒸気釜 (ボム。石畳・煤・遺物): はじけた所に釜が残り、BOIL_GAP 秒ごとに まわり 4 方向へ長さ jetLen の蒸気を噴く (puffs 回)。
      蒸気の線のそば (BOIL_NEAR) のブロックに 威力 × jetPct % (game/neon-arms.js の boilers)。数字の色は連続発破と同じ。覚醒で噴く回数が増える。強化は灰岩だけ */
   bomb_boil: {
@@ -1134,6 +1166,12 @@ const AWK = {
   bot_pend: [{ name: "打ち砕き", desc: "当たった所が砕け散る", p: 0.4, r: 10, mul: 0.6 },                                 // 当たるたびに 確率 p ではじける
     { name: "二連球", desc: "長い鎖にもう一つの鉄球", mul: 0.7 },                                                    // 鎖 × 1.5 の鉄球がもう 1 つ (逆に振れる)
     { name: "大回転", desc: "鉄球がぐるりと回る", cd: 6, sec: 1.5, mul: 1.3 }],                                       // cd 秒ごとに、sec 秒だけ鉄球がまわり全部を回る (威力 × mul)
+  gun_gatling: [{ name: "焼夷弾", desc: "弾が当たると燃えて弾ける", p: 0.3, r: 8, mul: 0.5 },                          // 弾が 確率 p で、当たるとはじける弾になる
+    { name: "二連装", desc: "二本目の砲身も回る", mul: 0.7 },                                                     // もう 1 本の砲身からも同じ数 (威力 × mul)
+    { name: "弾幕", desc: "しばらく撃ちまくる", cd: 6, sec: 2 }],                                                  // cd 秒ごとに sec 秒、砲身が回りきって 1 発多い
+  fist_spring: [{ name: "拳圧", desc: "殴った先まで衝撃が届く", d: 14, r: 9, mul: 0.5 },                               // 殴った所の d 先ではじける
+    { name: "連打", desc: "もう片方の拳も出る", p: 0.4, mul: 0.8 },                                                // 確率 p で、反対の翼の拳も続けて
+    { name: "大振りかぶり", desc: "両の拳で大きく殴る", cd: 5, r: 22, mul: 2 }],                                     // cd 秒ごとに、両翼の大きな拳 (半径 r・威力 × mul)
   // 化石ボットの進化 (game/fossil-bot.js。威力は fosFx = 進化の追加効果の威力の表 fxDmg × 太古の目覚め。ティラノはかむ力)。ボットなので耐久は使わない
   bot_trilo: [{ name: "共鳴音波", desc: "削った列の奥まで響く", depth: 2, mul: 0.7 },                                   // 削った列から音波が岩の奥へ響き、奥 depth 列のブロックも揺さぶる (装甲を無視)
     { name: "弱点看破", desc: "まわりの装甲が消える", r: 4, max: 28, sec: 20 },                                         // 削った所のまわり r ブロックは、sec 秒のあいだ装甲が消える (どの船のどの武器でも)
@@ -1207,6 +1245,8 @@ const AWK_GROW = {
   plane_paper: [{ p: 0.7, r: 11, mul: 0.6 }, { k: 2, mul: 0.9 }],          // よく弾けて・大きく / 何度も折り返す
   bomb_boil: [{ p: 0.6, r: 12, mul: 0.6 }, { n: 12 }],                     // よく弾けて・大きく / 12 方向に
   bot_pend: [{ p: 0.6, r: 13, mul: 0.7 }, { mul: 0.9 }],                   // よく砕けて・大きく / 2 つ目が強く
+  gun_gatling: [{ p: 0.5, r: 11, mul: 0.6 }, { mul: 0.9 }],               // よく燃えて・大きく / 二本目が強く
+  fist_spring: [{ d: 20, r: 12, mul: 0.65 }, { p: 0.7, mul: 0.9 }],        // 遠くまで・大きく / よく続いて・強く
   bot_trilo: [{ depth: 4, mul: 0.9 }, { max: 40 }],                         // 音波が奥まで / 装甲の消える所が増える
   bot_ammo: [{ n: 5, endR: 18 }, { cd: 2.3, max: 46 }],                     // 泡が増える / 早く・たくさん飲む
   bot_ptera: [{ cd: 0.8, mul: 1.9 }, { mul: 1.4 }],                         // つかみ取りが早く・強く / 追い風が強く

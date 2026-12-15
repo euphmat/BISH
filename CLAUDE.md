@@ -139,8 +139,8 @@ tools/      check.js (点検) / gallery.html (アセット図鑑。ブラウザ�
 
 | 種類 | スロット | 枠 | いまある装備 | 効果のファイル |
 |---|---|---|---|---|
-| メインウェポン | `nose` (機首) | main | スターター・ドリル / 水鉄砲 (水 120) / フロストレイ (氷 220) / 導線ドリル (銅鉱石 180) / プリズム砲 (水晶 160) / 蒸気ドリル (5 つの素材) / パイルバンカー / 溶岩砲 / 時限砲・霧笛砲・白亜の臼砲・ネオン管砲・灼熱灯・電弧砲 (ネオンの星) | game/drill.js / game/gun.js / game/frost.js / game/volt.js / game/prism.js / game/steam.js / game/delve.js / game/neon-arms.js |
-| サブウェポン | `wing` (両翼) | sub | リーフブレード (葉 250) / サンドガン (砂 150) / コーラルブーメラン (珊瑚 300) / スノーボール (雪 260) / 岩盤ハンマー (岩盤 400) / 火炎放射器 / チェーンソー / ステンドグラス砲・鎖の鉤・霧の大鎌・霧傘・鋼糸の鋸・紙飛行機 (ネオンの星) | game/blade.js / game/gun.js / game/throw.js / game/hammer.js / game/delve.js / game/neon-arms.js |
+| メインウェポン | `nose` (機首) | main | スターター・ドリル / 水鉄砲 (水 120) / フロストレイ (氷 220) / 導線ドリル (銅鉱石 180) / プリズム砲 (水晶 160) / 蒸気ドリル (5 つの素材) / パイルバンカー / 溶岩砲 / 時限砲・霧笛砲・白亜の臼砲・ネオン管砲・灼熱灯・電弧砲・回転砲 (ネオンの星) | game/drill.js / game/gun.js / game/frost.js / game/volt.js / game/prism.js / game/steam.js / game/delve.js / game/neon-arms.js |
+| サブウェポン | `wing` (両翼) | sub | リーフブレード (葉 250) / サンドガン (砂 150) / コーラルブーメラン (珊瑚 300) / スノーボール (雪 260) / 岩盤ハンマー (岩盤 400) / 火炎放射器 / チェーンソー / ステンドグラス砲・鎖の鉤・霧の大鎌・霧傘・鋼糸の鋸・紙飛行機・ばね仕掛けの拳 (ネオンの星) | game/blade.js / game/gun.js / game/throw.js / game/hammer.js / game/delve.js / game/neon-arms.js |
 | ボット | `bot` `bot2` `bot3` (随伴 × 3。機体には付かず飛び回る。ユーザーの指示: 最大3体) | bot | クラウドボット (雲 60) / フラワーボット (花 200) / ワームボット (腐葉土 240) / 化石ボット 4 つ (化石) / 砲台ボット / 土鈴ボット / からくり梟・歯車ボット・煤こうもり・ぜんまい鼠・探照灯ボット・鉄球ボット (ネオンの星) | game/bot.js / game/worm.js / game/fossil-bot.js / game/delve-bot.js / game/neon-arms.js |
 | ボム | `bomb` (機体の後ろ・2つのエンジンの間。ユーザーの指示) | bomb | 土爆弾 (土 50) / マッシュルームボム (キノコ 130) / フルーツボム (果実 270) / 苔の灯 (苔石 200) / 連続発破 / ドリル爆弾 / ガス爆弾・錆の瓶・黒曜の鐘・打ち上げ花火・鉄の楔・蒸気釜 (ネオンの星) | game/bomb.js / game/moss.js / game/delve-bot.js / game/neon-arms.js |
 
@@ -721,7 +721,9 @@ EQUIPS の `slot` はスロットの **種類** (nose / wing / bomb / bot)。SLO
     - 紙飛行機 `plane_paper` (両翼。`shot.mode: "plane"`): 両翼から 1 機ずつ (`planes`。`PLANE_MAX` のリング)。まわり `seek` のむき出しのブロックを目当てに 1 秒に `turn` rad まで向きを変え、当たると切る。`life` 飛ぶと落ちる。覚醒: 紙吹雪 / 折り返し (向きを返して次へ) / 編隊 (`NQ.fleet`)
     - 蒸気釜 `bomb_boil` (ボム。`puffs`): はじけた所に釜 (`boilers`。`BOIL_MAX` のリング) が残り、`BOIL_GAP` 秒ごとに 4 方向へ長さ `jetLen` の蒸気 (当たりは `neonLine`、絵は `jets` のリング) を `puffs` 回噴く。覚醒: 熱湯 / 八方 (向きが増える) / 釜鳴り (`NQ.steam`)
     - 鉄球ボット `bot_pend` (ボット。`pend: 1`): 滑車から長さ `rope` の鎖で星の中心のほうに鉄球を吊り、振れ幅 `amp` で振る。1 秒に hz 回、鉄球の所で半径 `ballR` (位置は `pendAt` の式。描くのも同じ式)。振りの位相は `b.aw[1]`。覚醒: 打ち砕き / 二連球 (鎖 × 1.5 の 2 つ目) / 大回転 (`b.aw[2]` の残り時間で回る)
-    - 数字の色 (`EQUIP_KINDS`) は 32 種で上限なので、臼砲は時限砲の色 (`popKind: "tick"`)、こうもりと鋼糸の鋸は鎖の鉤の色 (`popKind: "hook"`)、灼熱灯はガス爆弾の色 (`popKind: "gas"`)、鉄の楔はドリル爆弾の色 (`popKind: "auger"`)、探照灯ボットと電弧砲はネオン管砲の色 (`popKind: "glass"`)、紙飛行機は霧笛砲の色 (`popKind: "horn"`)、蒸気釜は連続発破の色 (`popKind: "blast"`)、鉄球ボットは土鈴ボットの色 (`popKind: "bell"`) を使う。ネオンの星の装備は、ネオンの星に着くまで装備の画面の「まだ持っていない」に並べない
+    - 回転砲 `gun_gatling` (機首。`shot.mode: "gatling"`): 撃ち続けるほど砲身が回り (`gatSpin`。`spinUp` 回で 1 発増え、最大 1 + `spinMax` 発)、`GAT_REST` 秒撃たないと止まる。弾は覚醒の飛ぶもの (`awkShotAdd`。届く距離は `range` で、覚醒で伸びる)。覚醒: 焼夷弾 (当たるとはじける弾) / 二連装 (2 本目の砲身) / 弾幕 (`NQ.barrage`。`gatBarr` の間は回りきって 1 発多い)
+    - ばね仕掛けの拳 `fist_spring` (両翼。`shot.mode: "fist"`): 両翼から交互に (`fistSide`) 拳を突き出し、前 `reach` までの最初のブロックを半径 `fistR` で殴る。伸びた拳の絵は `punches` のリング (`FIST_FX`)。覚醒: 拳圧 (殴った先ではじける) / 連打 (反対の拳も続けて) / 大振りかぶり (`NQ.haymaker`。両翼の大きな拳)
+    - 数字の色 (`EQUIP_KINDS`) は 32 種で上限なので、臼砲と回転砲は時限砲の色 (`popKind: "tick"`)、こうもりと鋼糸の鋸とばね仕掛けの拳は鎖の鉤の色 (`popKind: "hook"`)、灼熱灯はガス爆弾の色 (`popKind: "gas"`)、鉄の楔はドリル爆弾の色 (`popKind: "auger"`)、探照灯ボットと電弧砲はネオン管砲の色 (`popKind: "glass"`)、紙飛行機は霧笛砲の色 (`popKind: "horn"`)、蒸気釜は連続発破の色 (`popKind: "blast"`)、鉄球ボットは土鈴ボットの色 (`popKind: "bell"`) を使う。ネオンの星の装備は、ネオンの星に着くまで装備の画面の「まだ持っていない」に並べない
   - 倉庫の区画・優先採掘の素材・積み荷の画面の「見つけた素材」は `STAR_MATS` だけ。素材の音もいまの星の分だけ登録する (音のメモリの目安 32MB。ネオンの星は壊す音を 2 種類に: `MAT_BRK_VARS`)
 - 次の星を足すときは `STARS` に足し (シード・地方の名前・見た目・素材・流れるもの・`gen`)、`SUB_STAGE_MAX` にも足す。check.js の「6. 遊び」の「星核砲と次の星」が、旅立ちと次の星の起動
   (ブロック数・洞窟の霧・基地のすきま・素材がどれも出る・ほかの星の素材は出ない・テクスチャ・素材の音・惑星のセーブの名前) を見る

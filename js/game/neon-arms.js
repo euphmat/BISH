@@ -19,7 +19,7 @@ const SHARD_MAX = 192;        // 飛んでいるかけらの数の上限
 const SHARD_FAN = 0.75;       // かけらが飛び散る扇の半分の開き (rad)
 const SHARD_SPEED = 330;      // かけらの速さ
 const SHARD_R = 3;            // かけらの当たりの半径
-const NQ = { bell: 2, horn: 2, rose: 3, nave: 4, swing: 5, blaze: 6, volley: 2, ring: 5, city: 2, mine: 6, storm: 5, glow: 2, cut: 5, quake: 7, cloud: 2, fleet: 5, steam: 7 };   // 船の c.awk の番号 (機首 0〜2・両翼 3〜5: game/awake.js の AWK_Q と同じ分け方)
+const NQ = { bell: 2, horn: 2, rose: 3, nave: 4, swing: 5, blaze: 6, volley: 2, ring: 5, city: 2, mine: 6, storm: 5, glow: 2, cut: 5, quake: 7, cloud: 2, fleet: 5, steam: 7, barrage: 2, haymaker: 5 };   // 船の c.awk の番号 (機首 0〜2・両翼 3〜5: game/awake.js の AWK_Q と同じ分け方)
 const WAVE_MAX = 32;          // 広がっている霧笛の波の数の上限
 const WAVE_STEP = BS * 0.9;   // 波がブロックに当たる輪の間かく (この幅ごとに 1 回)
 const WAVE_PT = BS * 0.8;     // 輪の上で当てる点の間かく
@@ -70,9 +70,12 @@ const PLANE_POP = { kind: "horn" };  // 紙飛行機の数字の色
 const BOIL_MAX = 24;          // 残った蒸気釜の数の上限 (リング)
 const BOIL_GAP = 0.5;         // 釜が蒸気を噴く間かく (秒)
 const BOIL_NEAR = BS * 0.6;   // 蒸気の線から、中心がこの距離までのブロックに当たる
+const GAT_REST = 0.6;         // 回転砲: この秒数撃たないと砲身が止まる
+const FIST_FX = 16;           // 伸びた拳の絵の数 (リング)
+const FIST_MS = 160;          // 拳が伸びて戻るまで (ms。絵だけ)
 const JET_FX = 64;            // 蒸気の絵の数 (リング)
 const PEND_POP = { kind: "bell" };   // 鉄球の数字の色
-const neonArm = { ticks: 0, stacks: 0, booms: 0, shards: 0, shardHits: 0, bells: 0, waves: 0, waveHits: 0, echoes: 0, gas: 0, gasCells: 0, burns: 0, gasHits: 0, owlPecks: 0, owlPerches: 0, owlDeep: 0, flaps: 0, feathers: 0, rusts: 0, rustBites: 0, rustSpread: 0, rustFalls: 0, decays: 0, hooks: 0, hookLatches: 0, hookYanks: 0, hookHops: 0, hookRips: 0, chainHits: 0, swings: 0, gearGrinds: 0, gearSparks: 0, gearBites: 0, bigGears: 0, shells: 0, shellDigs: 0, shellBooms: 0, shraps: 0, reBooms: 0, volleys: 0, bats: 0, batBites: 0, batSonics: 0, batCalls: 0, nightfalls: 0, reaps: 0, reapHits: 0, mistBlades: 0, backReaps: 0, reapRings: 0, bellsLeft: 0, tolls: 0, tollHits: 0, tollEchoes: 0, bellShards: 0, vespers: 0, tubes: 0, tubeLinks: 0, tubeZaps: 0, tubeHits: 0, tubeBursts: 0, tubeBranches: 0, neonCities: 0, fireworks: 0, blooms: 0, fireStars: 0, willows: 0, doubleBlooms: 0, starmines: 0, umbSpins: 0, umbHits: 0, umbDrops: 0, umbExtra: 0, umbStorms: 0, mice: 0, mouseDigs: 0, mouseGnaws: 0, mouseKids: 0, mouseMarches: 0, heatShots: 0, heatHits: 0, erupts: 0, heatSpread: 0, melts: 0, glows: 0, wires: 0, wireHits: 0, wireDoubles: 0, wireSparks: 0, wireSweeps: 0, wedges: 0, wedgeBooms: 0, wedgeHits: 0, wedgeCracks: 0, wedgeTwins: 0, quakes: 0, lamps: 0, lampHits: 0, lampTwins: 0, lampScorches: 0, lampFloods: 0, arcShots: 0, arcHits: 0, arcJumps: 0, arcCharges: 0, arcForks: 0, arcClouds: 0, planes: 0, planeHits: 0, confetti: 0, planeTurns: 0, fleets: 0, boilers: 0, jets: 0, jetHits: 0, scalds: 0, boilEights: 0, boilRoars: 0, pends: 0, pendHits: 0, pendSmashes: 0, pendTwins: 0, pendSpins: 0 };   // 点検用の数
+const neonArm = { ticks: 0, stacks: 0, booms: 0, shards: 0, shardHits: 0, bells: 0, waves: 0, waveHits: 0, echoes: 0, gas: 0, gasCells: 0, burns: 0, gasHits: 0, owlPecks: 0, owlPerches: 0, owlDeep: 0, flaps: 0, feathers: 0, rusts: 0, rustBites: 0, rustSpread: 0, rustFalls: 0, decays: 0, hooks: 0, hookLatches: 0, hookYanks: 0, hookHops: 0, hookRips: 0, chainHits: 0, swings: 0, gearGrinds: 0, gearSparks: 0, gearBites: 0, bigGears: 0, shells: 0, shellDigs: 0, shellBooms: 0, shraps: 0, reBooms: 0, volleys: 0, bats: 0, batBites: 0, batSonics: 0, batCalls: 0, nightfalls: 0, reaps: 0, reapHits: 0, mistBlades: 0, backReaps: 0, reapRings: 0, bellsLeft: 0, tolls: 0, tollHits: 0, tollEchoes: 0, bellShards: 0, vespers: 0, tubes: 0, tubeLinks: 0, tubeZaps: 0, tubeHits: 0, tubeBursts: 0, tubeBranches: 0, neonCities: 0, fireworks: 0, blooms: 0, fireStars: 0, willows: 0, doubleBlooms: 0, starmines: 0, umbSpins: 0, umbHits: 0, umbDrops: 0, umbExtra: 0, umbStorms: 0, mice: 0, mouseDigs: 0, mouseGnaws: 0, mouseKids: 0, mouseMarches: 0, heatShots: 0, heatHits: 0, erupts: 0, heatSpread: 0, melts: 0, glows: 0, wires: 0, wireHits: 0, wireDoubles: 0, wireSparks: 0, wireSweeps: 0, wedges: 0, wedgeBooms: 0, wedgeHits: 0, wedgeCracks: 0, wedgeTwins: 0, quakes: 0, lamps: 0, lampHits: 0, lampTwins: 0, lampScorches: 0, lampFloods: 0, arcShots: 0, arcHits: 0, arcJumps: 0, arcCharges: 0, arcForks: 0, arcClouds: 0, planes: 0, planeHits: 0, confetti: 0, planeTurns: 0, fleets: 0, boilers: 0, jets: 0, jetHits: 0, scalds: 0, boilEights: 0, boilRoars: 0, pends: 0, pendHits: 0, pendSmashes: 0, pendTwins: 0, pendSpins: 0, gatVolleys: 0, gatBullets: 0, incends: 0, gatTwins: 0, gatBarrShots: 0, barrages: 0, fists: 0, fistHits: 0, fistWaves: 0, fistCombos: 0, haymakers: 0 };   // 点検用の数
 
 /* ---------- 時限砲 ---------- */
 const ticks = {
@@ -1681,6 +1684,85 @@ function pendStep(b, c, e, o, live, dt, now){
   neonArm.pends++;
 }
 
+/* ---------- 回転砲 ---------- */
+// 撃ち続けるほど砲身が回って、1 度に出る弾が増える (spinUp 回で 1 発。spinMax 発まで)。GAT_REST 秒 撃たないと止まる。
+// 弾は覚醒の飛ぶもの (awkShotAdd) と同じ仕組み (焼夷弾は当たるとはじける弾)
+const gatSpin = new Float32Array(SHIP_ID_MAX), gatLast = new Float64Array(SHIP_ID_MAX), gatBarr = new Float64Array(SHIP_ID_MAX);
+function gatVolley(c, e, o, a, n, dmg, A, now){
+  const R = weaponStat(e, "range"), sp = e.shot.speed;
+  for (let j = 0; j < n; j++){
+    const t = a + (j - (n - 1) / 2) * 0.07 + (Math.random() - 0.5) * 0.05, burn = A && Math.random() < A.p;
+    awkShotAdd(c, e, o.x, o.y, t, sp * (0.92 + Math.random() * 0.16), R, e.shot.r, dmg, 1, AWK_FX.gatshot, false, burn ? AWK_END.blast : AWK_END.none, burn ? A.r : 0, burn ? awkDmg(dmg, A.mul) : 0, AWK_FX.incend);
+    if (burn){ neonArm.incends++; awkCount(e, 1); }
+  }
+  neonArm.gatBullets += n;
+}
+// 撃つ (game/gun.js の gunFire から)
+function gatFire(c, e, now){
+  const id = c.id, a = c.body.angle, dmg = weaponDmg(e), A = c.docked() ? null : awkOf(e, 1), B = c.docked() ? null : awkOf(e, 2);
+  if (now - gatLast[id] > GAT_REST * 1000) gatSpin[id] = 0;
+  gatLast[id] = now;
+  const barr = now < gatBarr[id];
+  gatSpin[id] = barr ? e.spinMax : Math.min(e.spinMax, gatSpin[id] + 1 / e.spinUp);
+  const n = 1 + Math.floor(gatSpin[id]) + (barr ? 1 : 0);
+  gatVolley(c, e, gunMuzzle(c, e.muzzles[0]), a, n, dmg, A, now);
+  neonArm.gatVolleys++;
+  if (B){ gatVolley(c, e, gunMuzzle(c, e.muzzles[1]), a, n, awkDmg(dmg, B.mul), A, now); neonArm.gatTwins++; awkCount(e, 2); }   // 二連装
+  if (barr) neonArm.gatBarrShots++;
+}
+// 弾幕 (撃ったときに: neonGunFire から): sec 秒のあいだ、砲身が回りきって 1 発多い
+function gatBarrage(c, e, now){
+  const C = awkOf(e, 3), q = c.awk;
+  if (!C || now < q[NQ.barrage] || c.docked()) return;
+  q[NQ.barrage] = now + C.cd * 1000;
+  gatBarr[c.id] = now + C.sec * 1000;
+  neonArm.barrages++; awkCount(e, 3);
+  sfxAt("gun/sand", c.body.x, c.body.y, c.id ? 0.3 : 0.6, 0.7);
+}
+
+/* ---------- ばね仕掛けの拳 ---------- */
+// 両翼から交互に、ばねで拳を突き出す。前の reach までの最初のブロックを殴る (半径 fistR)。拳の絵は punches のリング (FIST_FX)
+const punches = { x: new Float32Array(FIST_FX), y: new Float32Array(FIST_FX), a: new Float32Array(FIST_FX), len: new Float32Array(FIST_FX), sz: new Float32Array(FIST_FX), at: new Float64Array(FIST_FX).fill(-1e9), head: 0 };
+const fistSide = new Uint8Array(SHIP_ID_MAX);
+// 翼 s から殴る (当たったら true)
+function fistPunch(c, e, s, dmg, r, sz, now){
+  const o = gunMuzzle(c, e.muzzles[s]), a = c.body.angle, ux = Math.cos(a), uy = Math.sin(a), R = weaponStat(e, "reach");
+  let len = R, hit = false;
+  for (let d = 0; d <= R; d += 4){
+    const x = o.x + ux * d, y = o.y + uy * d;
+    if (blockAlive(w2g(x), w2g(y)) || crystalTouch(x, y, 0)){ len = d; hit = true; break; }
+  }
+  const F = punches, k = F.head; F.head = (k + 1) % FIST_FX;
+  F.x[k] = o.x; F.y[k] = o.y; F.a[k] = a; F.len[k] = len; F.sz[k] = sz; F.at[k] = now;
+  if (!hit) return false;
+  const x = o.x + ux * (len + 4), y = o.y + uy * (len + 4);
+  hitOwn = c.id;
+  if (cutCircle(x, y, r, 1, dmg, now, awkHitO, o.x, o.y, e)){ c.work(); neonArm.fistHits++; }
+  hitOwn = 0;
+  const A = c.docked() ? null : awkOf(e, 1);
+  if (A){ awkBlast(c, e, x + ux * A.d, y + uy * A.d, A.r, awkDmg(dmg, A.mul), now, AWK_FX.fistwave, 260); neonArm.fistWaves++; awkCount(e, 1); }   // 拳圧: 殴った先へ
+  if (!c.id) sfxAt("bomb/boom", x, y, 0.2, 2);
+  return true;
+}
+// 撃つ (game/gun.js の gunFire から)
+function fistFire(c, e, now){
+  const s = fistSide[c.id]; fistSide[c.id] = s ^ 1;
+  const dmg = weaponDmg(e);
+  fistPunch(c, e, s, dmg, e.fistR, 1, now);
+  neonArm.fists++;
+  const B = c.docked() ? null : awkOf(e, 2);
+  if (B && Math.random() < B.p){ fistPunch(c, e, s ^ 1, awkDmg(dmg, B.mul), e.fistR, 0.9, now); neonArm.fistCombos++; awkCount(e, 2); }   // 連打: もう片方も
+}
+// 大振りかぶり (撃ったときに: neonGunFire から): 両翼の拳を大きくして同時に
+function fistHaymaker(c, e, now){
+  const C = awkOf(e, 3), q = c.awk;
+  if (!C || now < q[NQ.haymaker] || c.docked()) return;
+  q[NQ.haymaker] = now + C.cd * 1000;
+  const dmg = awkDmg(weaponDmg(e), C.mul);
+  fistPunch(c, e, 0, dmg, C.r, 1.8, now); fistPunch(c, e, 1, dmg, C.r, 1.8, now);
+  neonArm.haymakers++; awkCount(e, 3);
+}
+
 /* ---------- まとめ ---------- */
 // 飛び道具を撃った (game/gun.js の gunStep から。前にブロックがあるときだけ)
 function neonGunFire(c, e, now){
@@ -1695,6 +1777,8 @@ function neonGunFire(c, e, now){
   else if (e.key === "wire_saw") wireSweep(c, e, now);
   else if (e.key === "gun_arc") arcCloud(c, e, now);
   else if (e.key === "plane_paper") planeFleet(c, e, now);
+  else if (e.key === "gun_gatling") gatBarrage(c, e, now);
+  else if (e.key === "fist_spring") fistHaymaker(c, e, now);
 }
 // 弾が当たった (game/gun.js の shotHit から。当たって耐久が残っているときだけ)
 function neonShotHit(c, e, i, x, y, a, dmg, now){
@@ -1724,6 +1808,7 @@ function neonArmsClear(){
   arcs.at.fill(-1e9);
   planes.live.fill(0); planes.n = 0;
   boilers.live.fill(0); boilers.n = 0; jets.at.fill(-1e9);
+  gatSpin.fill(0); gatBarr.fill(0); punches.at.fill(-1e9);
 }
 // 毎フレーム (game/loop.js)
 function updateNeonArms(dt, now){

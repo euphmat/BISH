@@ -97,6 +97,8 @@ function gunFire(c, e, now){
   if (mode === "wire") return wireFire(c, e, now);     // 鋼糸の鋸 (game/neon-arms.js)
   if (mode === "arc") return arcFire(c, e, now);       // 電弧砲 (game/neon-arms.js)
   if (mode === "plane") return planeFire(c, e, now);   // 紙飛行機 (game/neon-arms.js)
+  if (mode === "gatling") return gatFire(c, e, now);  // 回転砲 (game/neon-arms.js)
+  if (mode === "fist") return fistFire(c, e, now);    // ばね仕掛けの拳 (game/neon-arms.js)
   const n = weaponStat(e, "count"), fan = e.shot.spread, jit = e.shot.jit, a0 = c.body.angle;
   for (let k = 0; k < e.muzzles.length; k++){
     const o = gunMuzzle(c, e.muzzles[k]), x = o.x, y = o.y;
