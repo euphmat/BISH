@@ -9,6 +9,8 @@
      ボム: 錆の瓶 equip/bomb_rust (玉 equip/rust_ball・割れ fx/rust_burst・錆びたブロック fx/rust_coat)
      両翼: 鎖の鉤 equip/hook_chain (1 本 equip/hook_chain_one・撃ち出した鉤 fx/hook_head・鎖の輪 fx/hook_link)
      ボット: 歯車ボット equip/bot_gear (削っている所 fx/gear_grind)
+     機首: 白亜の臼砲 equip/gun_mortar (砲弾 fx/mortar_shell・はじけ fx/mortar_boom・口の光 fx/mortar_flash)
+     ボット: 煤こうもり equip/bot_bat (籠。こうもり fx/bat)
    色はネオンの星と同じ: 霧の青緑 #5fc9b4 / ガス灯の琥珀 #ffb347 / 緋 #c23a4c / 真鍮 #c99a45 / 錆 #a35a2c。鉄は青みの黒
    どの絵も 1 つの関数 (段 t = 0〜3) から作り、覚醒の段の絵 (_a1〜_a3) は defAwake で同じ関数から作る。
    覚醒の追加効果の絵 fx/awk_cog … (render/awake-fx.js の AWK_FX_ART) とバッジのアイコン awk/<装備>_<段> (24x24) もここ。
@@ -425,3 +427,79 @@ awi("hook_chain", 3, `<path d="M5 18A9 9 0 1 1 19 18" stroke="#e8eef4" stroke-wi
 awi("bot_gear", 1, `<g transform="translate(9 13) scale(1.1)">${neGearBot("i", 0).replace(/<defs>.*?<\/defs>/s, "").replace(/url\(#\$i[bi]\)/g, "#c99a45")}</g><path d="M16 8L21 4M17 13H22M16 17L20 20" stroke="#ffe07a" stroke-width="1.2" stroke-linecap="round"/>`);
 awi("bot_gear", 2, `<g transform="translate(12 12) scale(1.3)">${neGearBot("i", 0).replace(/<defs>.*?<\/defs>/s, "").replace(/url\(#\$i[bi]\)/g, "#c99a45")}</g><path d="M12 2V7M10 5L12 7L14 5" stroke="#ff6a4a" stroke-width="1.4" fill="none" stroke-linecap="round"/>`);
 awi("bot_gear", 3, `<g transform="translate(12 12) scale(1.55)">${neGearBot("i", 1).replace(/<defs>.*?<\/defs>/s, "").replace(/url\(#\$i[bi]\)/g, "#ffd84a")}</g>`);
+
+/* ---------- 白亜の臼砲 (機首) ----------
+   原点 = 機首のスロット。白い石の太く短い砲身 (口は x = MORTAR_TIP) を鉄の台に載せる。段 1 = 真鍮の帯 / 段 2 = 照準の輪 / 段 3 = 金の帯と光る砲口 */
+const MORTAR_TIP = 15.6;   // 砲口 (data/equipment.js の muzzles と合わせる: 15.6 + 6.4 ≒ 22)
+function neMortar(p, t){
+  let s = `<defs>${DP_HB()}${SV.lin(p + "c", 0, -4.2, 0, 4.2, [[0, "#fffaf0"], [0.35, "#e8e0cc"], [0.75, "#b4aa94"], [1, "#5a5240"]])}${SV.lin(p + "b", 0, -4.6, 0, 4.6, t === 3 ? NE_GOLD : NE_BRASS)}
+    ${SV.lin(p + "i", 0, -3, 0, 3, NE_IRON)}${SV.rad(p + "m", MORTAR_TIP - 0.6, 0, 3.6, [[0, "#000000"], [0.7, "#1a1612"], [1, "#4a4232"]])}${SV.radBox(p + "g", [[0, "#ffffff"], [0.45, "#ffe2a0", 0.8], [1, "#ffb347", 0]])}</defs>
+    ${dpHub()}`;
+  s += `<path d="M1.6 -2.6H6.4L7.4 -1.4V1.4L6.4 2.6H1.6Z" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".35"/>
+    <path d="M6 -3.6C6 -4.2 6.4 -4.4 7 -4.4H${MORTAR_TIP - 0.6}C${MORTAR_TIP} -4.4 ${MORTAR_TIP + 0.2} -4 ${MORTAR_TIP + 0.2} -3.6V3.6C${MORTAR_TIP + 0.2} 4 ${MORTAR_TIP} 4.4 ${MORTAR_TIP - 0.6} 4.4H7C6.4 4.4 6 4.2 6 3.6Z" fill="url(#$${p}c)" stroke="#4a4232" stroke-width=".35"/>
+    <path d="M7 -3.4H${MORTAR_TIP - 1}" stroke="#ffffff" stroke-width=".4" opacity=".7" stroke-linecap="round"/>
+    <path d="M9.4 -4.2V4.2M12.2 -4.2V4.2" stroke="#9a907a" stroke-width=".3" opacity=".7"/>`;
+  if (t >= 1) s += `${[8.2, 13.6].map(x => `<rect x="${x}" y="-4.7" width=".9" height="9.4" rx=".3" fill="url(#$${p}b)" stroke="#3a2408" stroke-width=".2"/>`).join("")}`;
+  if (t >= 2) s += `<circle cx="10.9" cy="-5.6" r="1.1" fill="none" stroke="url(#$${p}b)" stroke-width=".45"/><path d="M10.9 -4.5V-4.3" stroke="url(#$${p}b)" stroke-width=".5"/>`;
+  s += `<ellipse cx="${MORTAR_TIP + 0.2}" cy="0" rx=".9" ry="3.6" fill="url(#$${p}m)" stroke="#4a4232" stroke-width=".3"/>`;
+  if (t === 3) s += `<ellipse cx="${MORTAR_TIP + 0.2}" cy="0" rx=".5" ry="2.4" fill="url(#$${p}g)"/>`;
+  return s;
+}
+defSVG("equip/gun_mortar", [-1, -5.2, 18.4, 10.4], () => neMortar("m", 0), { canvas: true, dom: true });
+defAwake("equip/gun_mortar", [[-1, -5.2, 18.4, 10.4], [-1, -7, 18.4, 12.2], [-1, -7, 18.4, 12.2]], (a, t) => neMortar("m", t), { canvas: true, dom: true });
+defSVG("fx/mortar_flash", [-6, -6, 12, 12], `<defs>${SV.rad("f", 0, 0, 6, [[0, "#ffffff"], [0.35, "#ffe2a0", 0.8], [1, "#ff8a2a", 0]])}</defs><ellipse rx="4.4" ry="5.6" fill="url(#$f)"/>`, { canvas: true });
+// 砲弾 (+x が進む向き): 白い石の丸い弾に、真鍮の帯
+defSVG("fx/mortar_shell", [-3.4, -2.8, 6.8, 5.6], () => `<defs>${SV.rad("s", -0.8, -0.8, 3.2, [[0, "#ffffff"], [0.5, "#e8e0cc"], [1, "#6a604a"]])}</defs>
+  <circle r="2.4" fill="url(#$s)" stroke="#3a3428" stroke-width=".3"/><path d="M-.5 -2.35V2.35" stroke="#c99a45" stroke-width=".6"/><circle cx="-.8" cy="-.9" r=".6" fill="#ffffff" opacity=".8"/>`, { canvas: true });
+// はじけた所 (FXB): 白い土煙と橙の火
+defSVG("fx/mortar_boom", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff"], [0.3, "#ffe2a0", 0.9], [0.65, "#ff8a2a", 0.5], [1, "#5a1a04", 0]])}${SV.radBox("d", [[0, "#f4efe4", 0.8], [1, "#b4aa94", 0]])}</defs>
+  ${avRing(8, 10, (x, y, k) => `<circle cx="${nf(x)}" cy="${nf(y)}" r="${nf(4.6 + (k % 3))}" fill="url(#$d)"/>`, 12)}<circle r="10" fill="url(#$c)"/>`, { canvas: true });
+// (弾としぶきの決まりの絵。砲弾は drawNeonShells が描く)
+defSVG("fx/mortar_hit", [-12, -12, 24, 24], () => `<defs>${SV.radBox("g", [[0.3, "#f4efe4", 0], [0.75, "#e8e0cc", 0.45], [1, "#5a5240", 0]])}</defs><circle r="9" fill="url(#$g)"/>`, { canvas: true });
+
+/* ---------- 煤こうもり (ボット) ----------
+   籠 = 煤けた鉄の鳥籠のランタン (原点 = 籠の中心)。段 1 = 真鍮の飾り / 段 2 = 紫の灯 / 段 3 = 金の籠と光の輪。
+   こうもり fx/bat (原点 = 胴。翼の段 f = 0 上げ・1 下げ) */
+function neBatCage(p, t){
+  let s = `<defs>${SV.lin(p + "i", 0, -6, 0, 6, t === 3 ? NE_GOLD : NE_IRON)}${SV.lin(p + "b", 0, -6, 0, 6, NE_BRASS)}
+    ${SV.rad(p + "l", 0, 0.6, 3.4, t >= 2 ? [[0, "#ffffff"], [0.4, "#f080e0"], [1, "#e040c8", 0]] : [[0, "#ffffff"], [0.4, "#ffb347"], [1, "#ff8a2a", 0]])}</defs>`;
+  if (t === 3) s += avAura(p + "a", 0, 0, 8, 8, SHIP_CYAN, 0.3);
+  s += `<circle cx="0" cy=".6" r="3.4" fill="url(#$${p}l)" opacity=".85"/>
+    <path d="M-3.6 -2.4C-3.6 -5.6 3.6 -5.6 3.6 -2.4V4.4H-3.6Z" fill="none" stroke="url(#$${p}i)" stroke-width=".55"/>
+    <path d="M-1.8 -4.4V4.4M0 -4.9V4.4M1.8 -4.4V4.4" stroke="url(#$${p}i)" stroke-width=".35"/>
+    <rect x="-4.4" y="4.2" width="8.8" height="1.4" rx=".4" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".25"/>
+    <path d="M0 -5V-6.2" stroke="url(#$${p}i)" stroke-width=".5"/><circle cx="0" cy="-6.8" r=".8" fill="none" stroke="url(#$${p}i)" stroke-width=".45"/>`;
+  if (t >= 1) s += `<path d="M-3.6 -.8H3.6M-3.6 2H3.6" stroke="url(#$${p}b)" stroke-width=".4"/>`;
+  s += `<path d="M-1.4 1.6L-.6 1L0 1.4L.6 1L1.4 1.6L.6 1.4L0 2L-.6 1.4Z" fill="#141018"/>`;   // 籠の中で眠るこうもり
+  return s;
+}
+defSVG("equip/bot_bat", [-5, -8, 10, 14], () => neBatCage("c", 0), { canvas: true, dom: true });
+defAwake("equip/bot_bat", [[-5, -8, 10, 14], [-5, -8, 10, 14], [-8.4, -8.4, 16.8, 16.8]], (a, t) => neBatCage("c", t), { canvas: true, dom: true });
+function neBat(f){
+  const w = f ? 2.2 : -2.6;
+  return `<path d="M0 -.6C-1.6 ${nf(w - 0.6)} -3.4 ${nf(w)} -4.4 ${nf(w + 0.6)}C-3.6 ${nf(w * 0.4 + 0.4)} -2.6 .4 -1.2 .6Z
+    M0 -.6C1.6 ${nf(w - 0.6)} 3.4 ${nf(w)} 4.4 ${nf(w + 0.6)}C3.6 ${nf(w * 0.4 + 0.4)} 2.6 .4 1.2 .6Z" fill="#241c2c" stroke="#0a060c" stroke-width=".25"/>
+    <ellipse cx="0" cy=".1" rx="1.1" ry="1.4" fill="#2e2436" stroke="#0a060c" stroke-width=".25"/>
+    <path d="M-.7 -1L-.9 -1.9L-.2 -1.2M.7 -1L.9 -1.9L.2 -1.2" fill="#2e2436"/><circle cx="-.4" cy="-.2" r=".25" fill="#ff5ad8"/><circle cx=".4" cy="-.2" r=".25" fill="#ff5ad8"/>`;
+}
+defSVG("fx/bat", [-4.8, -3.6, 9.6, 6.4], (a) => neBat(a.f | 0), { canvas: true });
+
+/* ---------- 覚醒の追加効果の絵 (白亜の臼砲・煤こうもり) ---------- */
+// 散弾 (弾。右向き): 白い石のかけら
+defSVG("fx/awk_shrap", [-2.4, -1.6, 4.8, 3.2], `<path d="M-2 -.6L1.4 -1.2L2.2 .4L-1 1.2Z" fill="#e8e0cc" stroke="#4a4232" stroke-width=".25"/>`, { canvas: true });
+// 時間差: 遅れてはじける橙の輪
+defSVG("fx/awk_reboom", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.9], [0.35, "#ffe2a0", 0.8], [0.7, "#ff8a2a", 0.45], [1, "#5a1a04", 0]])}</defs>
+  <circle r="15" fill="url(#$c)"/><circle r="11" fill="none" stroke="#fff4cf" stroke-width=".8" opacity=".7"/>`, { canvas: true });
+// 夜の帳: 紫の闇がはじける
+defSVG("fx/awk_nightfall", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffd0f4", 0.9], [0.35, "#e040c8", 0.6], [0.75, "#2e1438", 0.5], [1, "#0a060c", 0]])}</defs>
+  <circle r="14" fill="url(#$c)"/>${avRing(5, 9, (x, y, k, a) => `<g transform="translate(${nf(x)} ${nf(y)}) rotate(${nf(a + 90)}) scale(.9)">${neBat(k & 1)}</g>`, 0)}`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (白亜の臼砲・煤こうもり) ---------- */
+const awiShell = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><circle r="2.4" fill="#e8e0cc" stroke="#3a3428" stroke-width=".35"/><path d="M-.5 -2.35V2.35" stroke="#c99a45" stroke-width=".6"/></g>`;
+awi("gun_mortar", 1, `${awiBoom(12, 14, 5)}${[[4, 6], [20, 6], [3, 18], [21, 18]].map(([x, y]) => `<path d="M${x - 1.4} ${y - 1}L${x + 1.4} ${y - 1.4}L${x + 1.6} ${y + 0.8}L${x - 1} ${y + 1.2}Z" fill="#e8e0cc" stroke="#4a4232" stroke-width=".5"/>`).join("")}`);
+awi("gun_mortar", 2, `${awiBoom(9, 15, 4)}<circle cx="16" cy="9" r="5.4" fill="none" stroke="#ffb347" stroke-width="1.3" stroke-dasharray="2 1.3"/><path d="M16 5V9L18.6 10.4" stroke="#fff4cf" stroke-width="1.1" fill="none" stroke-linecap="round"/>`);
+awi("gun_mortar", 3, `${[4, 9, 14, 19].map((x, k) => `<path d="M${x} ${3 + k % 2 * 2}C${x + 1} ${7 + k % 2 * 2} ${x + 1.4} 12 ${x + 1.4} 15" stroke="#e8e0cc" stroke-width=".9" fill="none" stroke-dasharray="1.2 1" opacity=".75"/>${awiShell(x + 1.4, 17, 0.9)}`).join("")}
+  <path d="M2 21.4H22" stroke="#5a4a40" stroke-width="1.6" stroke-linecap="round"/>`);
+awi("bot_bat", 1, `<g transform="translate(9 12) scale(1.6)">${neBat(0)}</g>${[5, 8, 11].map((r, k) => `<path d="M${nf(14 + r * 0.2)} ${nf(12 - r * 0.6)}A${r} ${r} 0 0 1 ${nf(14 + r * 0.2)} ${nf(12 + r * 0.6)}" stroke="#7df9ff" stroke-width="1.1" fill="none" opacity="${nf(1 - k * 0.25)}"/>`).join("")}`);
+awi("bot_bat", 2, `${[[6, 7, 0], [17, 6, 1], [11, 13, 1], [5, 18, 0], [18, 17, 0]].map(([x, y, f]) => `<g transform="translate(${x} ${y}) scale(1.1)">${neBat(f)}</g>`).join("")}`);
+awi("bot_bat", 3, `<circle cx="12" cy="12" r="10" fill="#2e1438" stroke="#e040c8" stroke-width="1"/><circle cx="12" cy="12" r="6" fill="#0a060c" opacity=".6"/>${[0, 120, 240].map(a => `<g transform="rotate(${a} 12 12) translate(12 5) scale(1.1)">${neBat(1)}</g>`).join("")}`);

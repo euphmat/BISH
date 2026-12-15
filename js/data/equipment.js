@@ -688,6 +688,34 @@ const EQUIPS = {
     cost: { gear: 40, pipe: 40, slag: 30 },
     up: rampCost(99, { rust: [2, 8] }),   // 錆鉄だけ
   },
+  /* 白亜の臼砲 (メインウェポン。白亜・スレート・遺物): 砲弾は山なりに飛び (星の中心へ落ちる)、ブロックに入ると dig マス掘り込んでから
+     半径 boomR ではじける (game/neon-arms.js の shells)。数字の色は時限砲と同じ。覚醒で掘り込む数が増える。強化は灰だけ */
+  gun_mortar: {
+    slot: "nose", kind: "mortar", popKind: "tick", art: "equip/gun_mortar",
+    name: "白亜の臼砲",
+    desc: "水道橋の白い石を削った臼砲。砲弾は山なりに落ちて地面に食い込み、奥で大きくはじける。",
+    dmg: lvTable(18, 260), hz: 1, count: 1,
+    dig: 2, boomR: 18,   // 掘り込む数 / はじける半径
+    shot: { mode: "mortar", speed: 300, range: 240, r: 4, spread: 0.05, jit: 0.03, snd: "bomb/throw" },
+    muzzles: [[22, 0]],
+    awake: { name: "掘り込む数", key: "dig", per: 1, unit: "マス" },   // 覚醒 10 で 12 マス
+    neon: 1,   // ネオンの星の装備の印
+    cost: { chalk: 80, slate: 60, relic: 6 },
+    up: rampCost(99, { ash: [2, 8] }),   // 灰だけ
+  },
+  /* 煤こうもり (ボット。煤・煤煙・魔石): 籠は持ち主のそばを飛び、こうもりが bats 匹 散って、それぞれ近くのむき出しのブロックを
+     1 秒に hz 回かじる (game/neon-arms.js の bats)。数字の色は鎖の鉤と同じ。ボットなので耐久は使わない。覚醒でこうもりが増える。強化は緋木だけ */
+  bot_bat: {
+    slot: "bot", kind: "bot", popKind: "hook", art: "equip/bot_bat",
+    name: "煤こうもり",
+    desc: "煤の籠に住むこうもりの群れ。籠から散って、まわりのブロックを少しずつかじり取る。",
+    dmg: lvTable(8, 130), hz: 2, range: 140, bats: 3, speed: 260,
+    bat: 1,
+    awake: { name: "群れの数", key: "bats", per: 1, unit: "匹" },   // 覚醒 10 で 13 匹
+    neon: 1,   // ネオンの星の装備の印
+    cost: { soot: 80, smog: 60, magistone: 8 },
+    up: rampCost(99, { redwood: [2, 8] }),   // 緋木だけ
+  },
 };
 for (const k in EQUIPS) EQUIPS[k].key = k;
 
@@ -855,7 +883,13 @@ const AWK = {
     { name: "振り回し", desc: "鉤を振り回して砕く", cd: 4, r: 30, mul: 1.2 }],                                          // cd 秒ごとに、刺さった鉤を振り回し 半径 r を砕く
   bot_gear: [{ name: "火花散らし", desc: "火花が飛んで削る", n: 2, speed: 260, range: 60, r: 2, mul: 0.3 },              // 削るたびに、火花が n 粒まわりへ飛ぶ
     { name: "食い込み", desc: "同じ所ほど深く食い込む", k: 0.15, max: 2 },                                             // 同じブロックを削り続けると、1 回ごとに 威力が k ずつ増える (max 倍まで)
-    { name: "大歯車", desc: "大きな歯車が転がる", cd: 5, speed: 200, range: 220, r: 14, pierce: 12, mul: 1 }],         // cd 秒ごとに、大きな歯車を前へ転がす                                    // cd 秒ごとに、錆びているブロック全部に 威力 × mul
+    { name: "大歯車", desc: "大きな歯車が転がる", cd: 5, speed: 200, range: 220, r: 14, pierce: 12, mul: 1 }],         // cd 秒ごとに、大きな歯車を前へ転がす
+  gun_mortar: [{ name: "散弾", desc: "爆発で破片が飛び散る", n: 4, speed: 200, range: 70, r: 3, mul: 0.4 },               // 砲弾がはじけると、破片が n 個まわりへ
+    { name: "時間差", desc: "少しあとにもう一度爆ぜる", sec: 0.5, rk: 0.8, mul: 0.7 },                                 // はじけた所が sec 秒あとに もう一度 (半径 × rk)
+    { name: "一斉砲撃", desc: "砲弾が雨のように降る", cd: 5, n: 5, mul: 0.8 }],                                       // cd 秒ごとに、砲弾を n 発まとめて扇に撃つ
+  bot_bat: [{ name: "超音波", desc: "かじった所のまわりも響く", r: 8, mul: 0.4 },                                     // かじるたびに、まわり半径 r にも
+    { name: "群れ呼び", desc: "こうもりがもっと集まる", n: 2, sp: 1.2 },                                              // こうもりが n 匹増え、飛ぶ速さが sp 倍
+    { name: "夜の帳", desc: "群れがいっせいにはじける", cd: 6, r: 14, mul: 1.2 }],                                    // cd 秒ごとに、こうもりのいる所が全部 半径 r ではじける                                    // cd 秒ごとに、錆びているブロック全部に 威力 × mul
   // 化石ボットの進化 (game/fossil-bot.js。威力は fosFx = 進化の追加効果の威力の表 fxDmg × 太古の目覚め。ティラノはかむ力)。ボットなので耐久は使わない
   bot_trilo: [{ name: "共鳴音波", desc: "削った列の奥まで響く", depth: 2, mul: 0.7 },                                   // 削った列から音波が岩の奥へ響き、奥 depth 列のブロックも揺さぶる (装甲を無視)
     { name: "弱点看破", desc: "まわりの装甲が消える", r: 4, max: 28, sec: 20 },                                         // 削った所のまわり r ブロックは、sec 秒のあいだ装甲が消える (どの船のどの武器でも)
@@ -913,6 +947,8 @@ const AWK_GROW = {
   bomb_rust: [{ r: 14, mul: 0.9 }, { n: 6, endR: 11 }],                     // 錆び落ちが大きく・強く / 酸のしずくが増え・大きく
   hook_chain: [{ r: 14, mul: 0.8 }, { n: 4, mul: 0.45 }],                   // 引き裂きが大きく・強く / 鎖打ちが増え・強く
   bot_gear: [{ n: 4, mul: 0.45 }, { k: 0.25, max: 3 }],                     // 火花が増え・強く / 早く・深く食い込む
+  gun_mortar: [{ n: 7, mul: 0.55 }, { rk: 1.1, mul: 0.9 }],                // 破片が増え・強く / 二度目が大きく・強く
+  bot_bat: [{ r: 12, mul: 0.6 }, { n: 5, sp: 1.6 }],                        // 超音波が広く・強く / もっと集まり・速く
   bot_trilo: [{ depth: 4, mul: 0.9 }, { max: 40 }],                         // 音波が奥まで / 装甲の消える所が増える
   bot_ammo: [{ n: 5, endR: 18 }, { cd: 2.3, max: 46 }],                     // 泡が増える / 早く・たくさん飲む
   bot_ptera: [{ cd: 0.8, mul: 1.9 }, { mul: 1.4 }],                         // つかみ取りが早く・強く / 追い風が強く

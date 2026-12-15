@@ -299,7 +299,7 @@ function eqmRenderStore(){
   const list = owned.filter(k => chip === "all" || EQUIPS[k].slot === chip);
   const rank = k => (fs && EQUIPS[k].slot === slotType(fs) ? 0 : 1);
   list.sort((a, b) => rank(a) - rank(b) || eqmDelta(b, eqmSlotFor(b)) - eqmDelta(a, eqmSlotFor(a)));
-  const locked = Object.keys(EQUIPS).filter(k => !state.owned[k] && EQUIPS[k].cost && (chip === "all" || EQUIPS[k].slot === chip));
+  const locked = Object.keys(EQUIPS).filter(k => !state.owned[k] && EQUIPS[k].cost && (!EQUIPS[k].neon || STAGE >= 1) && (chip === "all" || EQUIPS[k].slot === chip));   // (ネオンの星の装備は、ネオンの星に着いてから並べる: 素材がそこにしか無い)
   const tiles = list.map(k => {
     const e = EQUIPS[k], who = eqmWhoHas(k), fit = !!fs && e.slot === slotType(fs), dl = eqmDelta(k, eqmSlotFor(k));
     const lifted = d && d.kind === "eq" && d.key === k;
