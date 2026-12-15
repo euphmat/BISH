@@ -773,6 +773,35 @@ const EQUIPS = {
     cost: { lamp: 40, spore: 40, mistcore: 2 },
     up: rampCost(99, { soot: [2, 8] }),   // 煤だけ
   },
+  /* 霧傘 (サブウェポン。煤煙・色ガラス・霧晶): 両翼から開いた傘が 2 本、船のまわり orbitR を spin (rad/秒) で回る。
+     1 秒に hz 回、それぞれの傘のいる所で半径 umbR を削る (game/neon-arms.js の umbFire)。数字の色は霧笛砲と同じ。覚醒で傘が大きくなる。強化は汚泥だけ */
+  umb_mist: {
+    slot: "wing", kind: "umbrella", popKind: "horn", art: "equip/umb_mist", icon: "equip/umb_mist_one",
+    name: "霧傘",
+    desc: "霧の街の紳士の傘を鋼の骨で張り直した。開いた傘が船のまわりを回り、触れたブロックを削り取る。",
+    dmg: lvTable(9, 150), hz: 4, count: 1,
+    orbitR: 30, spin: 3, umbR: 10,   // 回る半径 / 回る速さ (rad/秒) / 傘の当たりの半径
+    shot: { mode: "umbrella", speed: 600, range: 44, r: 4, spread: 0, jit: 0, snd: "blade/slice" },
+    muzzles: [[2, -10], [2, 10]],
+    awake: { name: "傘の大きさ", key: "umbR", per: 1, pct: true },   // 覚醒 10 で 200%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { smog: 40, glass: 40, mistcrystal: 6 },
+    up: rampCost(99, { sludge: [1, 4] }),   // 汚泥だけ
+  },
+  /* ぜんまい鼠 (ボット。煉瓦・真鍮管・遺物): 巣箱は持ち主のそばを回り、1 秒に hz 匹、まわり range のむき出しのブロックへ鼠を放つ。
+     鼠はブロックに入るとまっすぐ burrow マス掘り進み、マスごとに威力そのまま (game/neon-arms.js の mice)。ボットなので耐久は使わない。
+     数字の色は錆の瓶と同じ。覚醒で掘り進むマスが増える。強化はスレートだけ */
+  bot_mouse: {
+    slot: "bot", kind: "bot", popKind: "rust", art: "equip/bot_mouse",
+    name: "ぜんまい鼠",
+    desc: "ねじを巻いた真鍮の鼠の巣箱。鼠が次々に飛び出し、ブロックにもぐってまっすぐ掘り進む。",
+    dmg: lvTable(8, 130), hz: 1, range: 130, burrow: 3, speed: 220,
+    mouse: 1,
+    awake: { name: "掘り進む長さ", key: "burrow", per: 1, unit: "マス" },   // 覚醒 10 で 13 マス
+    neon: 1,   // ネオンの星の装備の印
+    cost: { brick: 60, pipe: 40, relic: 4 },
+    up: rampCost(99, { slate: [2, 8] }),   // スレートだけ
+  },
 };
 for (const k in EQUIPS) EQUIPS[k].key = k;
 
@@ -959,6 +988,12 @@ const AWK = {
   bomb_fire: [{ name: "枝垂れ柳", desc: "火の粉が垂れて落ちる", n: 3, speed: 90, range: 140, r: 3, mul: 0.35 },       // はじけた所から、星の奥へ向けて火の粉が n 粒ゆっくり垂れる
     { name: "二段咲き", desc: "少しあとにもう一度咲く", sec: 0.6, k: 0.6, mul: 0.7 },                                  // sec 秒あとに、同じ所から星が sparks × k 個 (威力 × mul)
     { name: "スターマイン", desc: "まわりで次々に咲く", cd: 6, n: 3, d: 50, mul: 1 }],                                 // cd 秒ごとに、はじけた所のまわり d に n 発、続けて咲く
+  umb_mist: [{ name: "雨粒", desc: "傘から雨粒が飛び散る", speed: 220, range: 70, r: 2, pierce: 2, mul: 0.3 },     // 削るたびに、傘の回る向きへ雨粒が飛ぶ
+    { name: "風車", desc: "傘が四本になる", mul: 0.6 },                                                               // 傘が 4 本 (増えた 2 本は威力 × mul)
+    { name: "霧の嵐", desc: "まわりを嵐が吹き荒れる", cd: 5, rk: 1.6, mul: 1.5 }],                                      // cd 秒ごとに、まわり 回る半径 × rk を
+  bot_mouse: [{ name: "かじり跡", desc: "掘った跡のまわりも崩れる", r: 10, mul: 0.35 },                                  // 掘ったマスのいくつかで、まわり半径 r も
+    { name: "子だくさん", desc: "一度に何匹も飛び出す", n: 1, mul: 0.7 },                                              // 放つたびに、ほかのブロックへ n 匹多く (威力 × mul)
+    { name: "大行進", desc: "鼠がいっせいに散っていく", cd: 6, n: 8, mul: 1 }],                                       // cd 秒ごとに、巣箱からまわり全部へ n 匹
   // 化石ボットの進化 (game/fossil-bot.js。威力は fosFx = 進化の追加効果の威力の表 fxDmg × 太古の目覚め。ティラノはかむ力)。ボットなので耐久は使わない
   bot_trilo: [{ name: "共鳴音波", desc: "削った列の奥まで響く", depth: 2, mul: 0.7 },                                   // 削った列から音波が岩の奥へ響き、奥 depth 列のブロックも揺さぶる (装甲を無視)
     { name: "弱点看破", desc: "まわりの装甲が消える", r: 4, max: 28, sec: 20 },                                         // 削った所のまわり r ブロックは、sec 秒のあいだ装甲が消える (どの船のどの武器でも)
@@ -1022,6 +1057,8 @@ const AWK_GROW = {
   bomb_toll: [{ rk: 2.2, mul: 0.45 }, { n: 7, mul: 0.8 }],                 // 遠鳴りが遠くまで・強く / かけらが増え・強く
   gun_tube: [{ r: 20, mul: 0.9 }, { mul: 0.9 }],                           // 放電が大きく・強く / 枝分かれが強く
   bomb_fire: [{ n: 6, mul: 0.5 }, { k: 1, mul: 1 }],                        // 火の粉が増え・強く / 二段目が満開に・強く
+  umb_mist: [{ pierce: 4, mul: 0.5 }, { mul: 0.9 }],                       // 雨粒が深く・強く / 増えた傘が強く
+  bot_mouse: [{ r: 14, mul: 0.55 }, { n: 3, mul: 0.9 }],                   // かじり跡が大きく・強く / もっと何匹も・強く
   bot_trilo: [{ depth: 4, mul: 0.9 }, { max: 40 }],                         // 音波が奥まで / 装甲の消える所が増える
   bot_ammo: [{ n: 5, endR: 18 }, { cd: 2.3, max: 46 }],                     // 泡が増える / 早く・たくさん飲む
   bot_ptera: [{ cd: 0.8, mul: 1.9 }, { mul: 1.4 }],                         // つかみ取りが早く・強く / 追い風が強く

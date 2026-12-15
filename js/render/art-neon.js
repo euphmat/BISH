@@ -3,7 +3,7 @@
    render/art-neon.js - ネオンの星の装備をキャンバスに描く (ユーザーの指示: ネオンの星の武器の開発)
 
    きまりは render/art.js と同じ: 絵 (svg/equip-neon.js) は焼いておき、毎フレームは drawImage だけ。毎フレーム配列やオブジェクトを作らない
-     EQUIP_ART.gun_tick / gun_glass / gun_horn (機体に付く部分。弾としぶきは drawShots の GUN_ART) / bomb_gas・bomb_rust (背中の台と玉) / gun_tube (機首。刺さった管は drawNeonTubes) / bomb_fire (背中の台と玉) / bomb_toll (背中の台と玉。残った鐘は drawNeonTolls) / scythe_mist (両翼の鎌。薙いだ扇は drawNeonSweeps) / bot_owl・bot_gear・bot_bat (飛ぶボット) / gun_mortar (砲弾は drawNeonShells) / hook_chain (両翼の腕。鉤と鎖は drawNeonHooks)
+     EQUIP_ART.gun_tick / gun_glass / gun_horn (機体に付く部分。弾としぶきは drawShots の GUN_ART) / bomb_gas・bomb_rust (背中の台と玉) / umb_mist (両翼の留め具。回る傘は drawNeonUmbs) / bot_mouse (巣箱。鼠は drawNeonMice) / gun_tube (機首。刺さった管は drawNeonTubes) / bomb_fire (背中の台と玉) / bomb_toll (背中の台と玉。残った鐘は drawNeonTolls) / scythe_mist (両翼の鎌。薙いだ扇は drawNeonSweeps) / bot_owl・bot_gear・bot_bat (飛ぶボット) / gun_mortar (砲弾は drawNeonShells) / hook_chain (両翼の腕。鉤と鎖は drawNeonHooks)
      drawNeonArms = 仕掛けた時限弾 (針が回り、はじける前に赤く点滅)・はじけた所・色ガラスのかけら・霧笛の波・広がったガスと炎 (game/neon-arms.js)
    drawNeonArms は render/draw.js の drawEquipWorld から 1 回だけ呼ぶ (自機とサブ機の分をまとめて)
    ========================================================= */
@@ -170,6 +170,30 @@ Object.assign(EQUIP_ART, {
     burst: svgBake("fx/fire_burst", 3),
     draw(slot, S, now, c){ drawBombRack(this, slot, S, c); },
   },
+  /* 霧傘: 両翼の付け根の留め具だけ (回る傘は drawNeonUmbs) */
+  umb_mist: {
+    up: svgBake("equip/umb_mist_one", 4.5, { lo: false }, "u"), lo: svgBake("equip/umb_mist_one", 4.5, { lo: true }, "l"),
+    tu: [null, null, null, null], tl: [null, null, null, null],   // 覚醒の段ごと (霧の灯 → 同じ → 金の柄)
+    shot: svgBake("fx/umb_shot", 7),
+    hit: svgBake("fx/umb_hit", 3),
+    draw(slot, S, now, c){
+      const x = slot.x * S, y = GUN_SAND_ROOT_Y * S, t = awakeTier(EQUIPS.umb_mist);
+      uaImg(t ? tierArt(this.tu, t, "equip/umb_mist_one", 4.5, { lo: false }, "u") : this.up, x, -y, S);
+      uaImg(t ? tierArt(this.tl, t, "equip/umb_mist_one", 4.5, { lo: true }, "l") : this.lo, x, y, S);
+    },
+  },
+  /* ぜんまい鼠: 巣箱は小さく跳ねながら飛ぶ (鼠は drawNeonMice) */
+  bot_mouse: {
+    body: svgBake("equip/bot_mouse", 6),
+    tb: [null, null, null, null],   // 覚醒の段ごと (真鍮の窓 → 2 本目のねじ → 金の箱)
+    drawBot(now, b){
+      if (!b.active) return;
+      const S = shipPx(), t = awakeTier(EQUIPS.bot_mouse), hop = Math.max(0, 1 - (now - b.zapAt) / 160);
+      uaXf(toScreenX(b.x), toScreenY(b.y), Math.sin(now / 260 + b.k) * 0.08, 1 + hop * 0.12, 1 - hop * 0.1);
+      uaImg(t ? tierArt(this.tb, t, "equip/bot_mouse", 6) : this.body, 0, 0, S);
+      uaEnd();
+    },
+  },
   /* 煤こうもり: 籠は揺れながら飛ぶ (こうもりは drawNeonBats) */
   bot_bat: {
     body: svgBake("equip/bot_bat", 6),
@@ -220,7 +244,7 @@ const neArtGet = () => neArt || (neArt = {
   bomb: svgBake("fx/tick_bomb", 4), hand: svgBake("fx/tick_hand", 6), boom: svgBake("fx/tick_boom", 3),
   shard: [0, 1, 2, 3].map(h => svgBake("fx/glass_shard", 7, { h }, "h" + h)),
   puff: svgBake("fx/gas_puff", 3), fire: svgBake("fx/gas_fire", 3), coat: svgBake("fx/rust_coat", 3), head: svgBake("fx/hook_head", 6), link: svgBake("fx/hook_link", 6),
-  shell: svgBake("fx/mortar_shell", 7), mboom: svgBake("fx/mortar_boom", 3), bat: [0, 1].map(f => svgBake("fx/bat", 7, { f }, "f" + f)), toll: svgBake("fx/toll_bell", 6), tring: svgBake("fx/toll_ring", 3), tube: svgBake("fx/neon_tube", 6),
+  shell: svgBake("fx/mortar_shell", 7), mboom: svgBake("fx/mortar_boom", 3), bat: [0, 1].map(f => svgBake("fx/bat", 7, { f }, "f" + f)), toll: svgBake("fx/toll_bell", 6), tring: svgBake("fx/toll_ring", 3), tube: svgBake("fx/neon_tube", 6), umb: [0, 1, 2, 3].map(t => svgBake("fx/umbrella", 6, { t }, "t" + t)), mouse: [0, 1].map(f => svgBake("fx/mouse", 7, { f }, "f" + f)),
 });
 // 仕掛けた時限弾・はじけた所・色ガラスのかけら (render/draw.js の drawEquipWorld から)
 function drawNeonArms(now){
@@ -235,6 +259,8 @@ function drawNeonArms(now){
   if (now - sweeps.last < NE_SWEEP_MS) drawNeonSweeps(now);
   if (tolls.n) drawNeonTolls(now);
   if (tubes.n) drawNeonTubes(now);
+  drawNeonUmbs(now);
+  if (mice.n) drawNeonMice(now);
   if (!T.n && !H.n && !boomOn) return;
   const A = neArtGet();
   if (T.n){   // 仕掛けた時限弾: 針が回り、はじける前の 0.4 秒は赤く点滅。重ねた数だけ大きく
@@ -465,4 +491,36 @@ function drawNeonTubes(now){
     uaXf(x, y, T.a[k]); uaImg(A.tube, 0, 0, z);
   }
   uaEnd(); ctx.globalAlpha = 1;
+}
+// 船のまわりを回る霧傘 (霧傘を付けている船ごとに 2 本。風車で 4 本)
+function drawNeonUmbs(now){
+  const e = EQUIPS.umb_mist, A = neArtGet(), z = zoom, t = awakeTier(e);
+  let drew = false;
+  for (let i = 0; i < SHIPS.length; i++){
+    const c = SHIPS[i];
+    if (!c.live() || c.docked() || equipOf(c.eq(), "wing") !== e) continue;
+    const n = awkOf(e, 2) ? 4 : 2, k = weaponStat(e, "umbR") / 8 * z;
+    for (let s = 0; s < n; s++){
+      const a = umbAt(c, e, s, n, now);
+      uaXf(toScreenX(umbOut.x), toScreenY(umbOut.y), a * 2.2);
+      uaImg(A.umb[t], 0, 0, k * (s >= 2 ? 0.8 : 1));
+      drew = true;
+    }
+  }
+  if (drew) uaEnd();
+}
+// 走っている・掘っている ぜんまい鼠 (掘っている間は小さく震える)
+function drawNeonMice(now){
+  const M = mice, A = neArtGet(), z = zoom, m = 20;
+  let drew = false;
+  for (let k = 0; k < MOUSE_MAX; k++){
+    if (!M.live[k]) continue;
+    const x = toScreenX(M.x[k]), y = toScreenY(M.y[k]);
+    if (x < -m || y < -m || x > CW + m || y > CH + m) continue;
+    const f = ((now / 60 + M.ph[k] * 3) | 0) & 1, sh = M.st[k] ? Math.sin(now / 25 + M.ph[k]) * 0.15 : 0;
+    uaXf(x, y, Math.atan2(M.uy[k], M.ux[k]) + sh);
+    uaImg(A.mouse[f], 0, 0, z * 0.8);
+    drew = true;
+  }
+  if (drew) uaEnd();
 }

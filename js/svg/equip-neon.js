@@ -15,6 +15,8 @@
      ボム: 黒曜の鐘 equip/bomb_toll (玉 equip/toll_ball・割れ fx/toll_burst・残った鐘 fx/toll_bell・響き fx/toll_ring)
      機首: ネオン管砲 equip/gun_tube (刺さった管 fx/neon_tube。つないだ線はキャンバスの線)
      ボム: 打ち上げ花火 equip/bomb_fire (玉 equip/fire_ball・割れ fx/fire_burst。星は覚醒の飛ぶものと同じ仕組み)
+     両翼: 霧傘 equip/umb_mist (付け根 equip/umb_mist_one。回る傘 fx/umbrella)
+     ボット: ぜんまい鼠 equip/bot_mouse (巣箱。鼠 fx/mouse)
    色はネオンの星と同じ: 霧の青緑 #5fc9b4 / ガス灯の琥珀 #ffb347 / 緋 #c23a4c / 真鍮 #c99a45 / 錆 #a35a2c。鉄は青みの黒
    どの絵も 1 つの関数 (段 t = 0〜3) から作り、覚醒の段の絵 (_a1〜_a3) は defAwake で同じ関数から作る。
    覚醒の追加効果の絵 fx/awk_cog … (render/awake-fx.js の AWK_FX_ART) とバッジのアイコン awk/<装備>_<段> (24x24) もここ。
@@ -657,3 +659,82 @@ awi("gun_tube", 3, `${awiTube(6, 7, 0, "#5af0d4")}${awiTube(18, 7, 0, "#ff5ad8")
 awi("bomb_fire", 1, `${awiSpark(12, 6, 2.2, "#ffd84a")}${[-5, -2, 1, 4].map(d => `<path d="M12 7C${12 + d} 10 ${12 + d * 1.6} 15 ${12 + d * 1.8} 21" stroke="#ff8a2a" stroke-width=".9" fill="none" opacity=".85"/>`).join("")}`);
 awi("bomb_fire", 2, `${avRing(8, 6, (x, y, k) => awiSpark(nf(8 + x), nf(9 + y), 1.2, "#ff5ad8"), 0)}${avRing(8, 4, (x, y, k) => awiSpark(nf(16 + x), nf(15 + y), 1, "#5af0d4"), 0)}`);
 awi("bomb_fire", 3, `${[[6, 8, "#ff5ad8"], [17, 6, "#5af0d4"], [12, 16, "#ffd84a"]].map(([cx, cy, col]) => avRing(6, 4, (x, y) => awiSpark(nf(cx + x), nf(cy + y), 1, col), 0) + awiSpark(cx, cy, 1.4, "#ffffff")).join("")}`);
+
+/* ---------- 霧傘 (両翼) ----------
+   翼の付け根の留め具 equip/umb_mist_one (原点 = 付け根、+x が前、-y が外側)。回る傘 fx/umbrella (原点 = 傘の中心。上から見た開いた傘)。
+   段 1 = 霧の縁取り / 段 2 = 真鍮の骨 / 段 3 = 金の石突きと光 */
+function neUmbOne(p, t, lo){
+  let s = `<defs>${dvG(p + "mt", -1.6, 1.6, DV_MOUNT, lo)}${neG(p + "b", -1.4, 1.4, t === 3 ? NE_GOLD : NE_BRASS, lo)}</defs>`;
+  s += `<path d="M1.6 -.5H9.4" stroke="url(#$${p}b)" stroke-width="1" stroke-linecap="round"/><path d="M9.4 -.5C11.4 -.5 11.4 2.4 9.6 2.4" stroke="url(#$${p}b)" stroke-width=".9" fill="none" stroke-linecap="round"/>`;
+  if (t >= 1) s += `<circle cx="9.6" cy="-.5" r="1" fill="#8ff0dc" opacity=".6"/>`;
+  s += `<rect x="-1.5" y="-1.5" width="3.8" height="3" rx=".8" fill="url(#$${p}mt)" stroke="#c9d6e2" stroke-width=".35"/><circle cx=".2" cy="0" r=".45" fill="#e8eef4"/>`;
+  return s;
+}
+const UMB_VB = [-2, -2, 13.6, 5];
+defSVG("equip/umb_mist_one", UMB_VB, (a) => neUmbOne("s", 0, !!a.lo), { canvas: true, dom: true });
+defAwake("equip/umb_mist_one", [UMB_VB, UMB_VB, UMB_VB], (a, t) => neUmbOne("s", t, !!a.lo), { canvas: true, dom: true });
+const neUmbPair = t => `<g transform="translate(0 ${-GUN_SAND_ROOT_Y})">${neUmbOne("u", t, false)}</g><g transform="translate(0 ${GUN_SAND_ROOT_Y}) scale(1 -1)">${neUmbOne("l", t, true)}</g>${neUmbTop("p", t, 15, 0, 0.7)}`;
+// 開いた傘を上から (8 枚の布と骨)
+function neUmbTop(p, t, cx, cy, k){
+  let s = `<defs>${SV.rad(p + "c", -1, -1, 9, [[0, "#5a6a8a"], [0.6, "#2e3a58"], [1, "#141a2c"]])}</defs><g transform="translate(${cx} ${cy}) scale(${k})">`;
+  if (t === 3) s += avAura(p + "a", 0, 0, 10, 10, "#ffd84a", 0.3);
+  let d = "";
+  for (let j = 0; j < 8; j++){ const a0 = j * Math.PI / 4, a1 = a0 + Math.PI / 4, am = a0 + Math.PI / 8; d += `M0 0L${nf(Math.cos(a0) * 7)} ${nf(Math.sin(a0) * 7)}Q${nf(Math.cos(am) * 6)} ${nf(Math.sin(am) * 6)} ${nf(Math.cos(a1) * 7)} ${nf(Math.sin(a1) * 7)}Z`; }
+  s += `<path d="${d}" fill="url(#$${p}c)" stroke="${t >= 1 ? "#8ff0dc" : "#0a0e18"}" stroke-width=".35" stroke-linejoin="round"/>`;
+  s += `<path d="${avRing(8, 7, (x, y) => `M0 0L${nf(x)} ${nf(y)}`, 0)}" stroke="${t >= 2 ? "#c99a45" : "#6a7488"}" stroke-width=".35"/>`;
+  s += `<circle r="1.1" fill="${t === 3 ? "#ffd84a" : "#c99a45"}" stroke="#3a2408" stroke-width=".25"/><path d="M-3 -4.6C-1.4 -5.6 1.4 -5.6 3 -4.6" stroke="#ffffff" stroke-width=".35" fill="none" opacity=".5"/></g>`;
+  return s;
+}
+defSVG("equip/umb_mist", [-2, -21, 26, 42], () => neUmbPair(0), { dom: true });
+defAwake("equip/umb_mist", [[-2, -21, 26, 42], [-2, -21, 26, 42], [-2, -21, 26, 42]], (a, t) => neUmbPair(t), { dom: true });
+defSVG("fx/umbrella", [-8, -8, 16, 16], (a) => neUmbTop("t", a.t | 0, 0, 0, 1), { canvas: true });
+// (弾としぶきの決まりの絵。傘は弾を飛ばさない)
+defSVG("fx/umb_shot", [-3, -3, 6, 6], `<circle r="1.6" fill="#8ff0dc" opacity=".6"/>`, { canvas: true });
+defSVG("fx/umb_hit", [-12, -12, 24, 24], () => `<defs>${SV.radBox("g", [[0.3, "#d4f4ee", 0], [0.75, "#8ff0dc", 0.45], [1, "#2e3a58", 0]])}</defs><circle r="9" fill="url(#$g)"/>`, { canvas: true });
+
+/* ---------- ぜんまい鼠 (ボット) ----------
+   巣箱 = 真鍮のねじを背負った煉瓦の小箱 (原点 = 中心)。段 1 = 真鍮の窓 / 段 2 = 2 本目のねじ / 段 3 = 金の箱と光。
+   鼠 fx/mouse (原点 = 胴、+x が進む向き。足の段 f = 0・1) */
+function neMouseBox(p, t){
+  let s = `<defs>${SV.lin(p + "r", 0, -5, 0, 5, t === 3 ? NE_GOLD : [[0, "#d07a62"], [0.5, "#a04a38"], [1, "#5a2418"]])}${SV.lin(p + "b", -1, 0, 1, 0, NE_BRASS)}</defs>`;
+  if (t === 3) s += avAura(p + "a", 0, 0, 8, 8, "#ffd84a", 0.3);
+  s += `<rect x="-5" y="-3.6" width="10" height="7.6" rx="1" fill="url(#$${p}r)" stroke="#2a0e08" stroke-width=".35"/>
+    <path d="M-5 -1H5M-5 1.6H5M-2 -3.6V-1M2 -1V1.6M-2.6 1.6V4" stroke="#2a0e08" stroke-width=".25" opacity=".6"/>
+    <path d="M-1.6 4V2.2C-1.6 1 1.6 1 1.6 2.2V4Z" fill="#140806"/>`;
+  s += `<path d="M0 -3.6V-5.4" stroke="url(#$${p}b)" stroke-width=".7"/><path d="M-2 -6.6C-2 -5 0 -5.4 0 -5.4C0 -5.4 2 -5 2 -6.6C2 -7.6 0 -7 0 -5.6C0 -7 -2 -7.6 -2 -6.6Z" fill="url(#$${p}b)" stroke="#3a2408" stroke-width=".25"/>`;
+  if (t >= 1) s += `<circle cx="-2.6" cy="-1.8" r=".8" fill="#ffd84a" opacity=".85"/><circle cx="2.6" cy="-1.8" r=".8" fill="#ffd84a" opacity=".85"/>`;
+  if (t >= 2) s += `<g transform="translate(4.2 -1) rotate(90) scale(.7)"><path d="M0 0V-1.8" stroke="url(#$${p}b)" stroke-width=".7"/><path d="M-2 -3C-2 -1.4 0 -1.8 0 -1.8C0 -1.8 2 -1.4 2 -3C2 -4 0 -3.4 0 -2C0 -3.4 -2 -4 -2 -3Z" fill="url(#$${p}b)"/></g>`;
+  return s;
+}
+defSVG("equip/bot_mouse", [-6, -8, 12, 13], () => neMouseBox("m", 0), { canvas: true, dom: true });
+defAwake("equip/bot_mouse", [[-6, -8, 12, 13], [-6, -8, 12, 13], [-8.6, -8.6, 17.2, 17.2]], (a, t) => neMouseBox("m", t), { canvas: true, dom: true });
+function neMouse(f){
+  const L = f ? "M-1.6 1.2L-2.4 2.2M1 1.2L1.8 2.2" : "M-1.6 1.2L-.8 2.2M1 1.2L.2 2.2";
+  return `<defs>${SV.lin("b", 0, -1.6, 0, 1.6, NE_BRASS)}</defs>
+    <path d="M-3 0C-4.4 0 -4.6 -1.6 -5.6 -1" stroke="#c99a45" stroke-width=".35" fill="none"/>
+    <path d="${L}" stroke="#5a3a10" stroke-width=".45" stroke-linecap="round"/>
+    <path d="M-3 .6C-3 -1.4 -1 -1.8 .6 -1.6C2 -1.4 3 -.6 3.4 .2C2.6 .9 1 1.2 -.4 1.2C-2 1.2 -3 1.2 -3 .6Z" fill="url(#$b)" stroke="#3a2408" stroke-width=".3"/>
+    <circle cx=".6" cy="-1.8" r=".8" fill="#e8c27a" stroke="#3a2408" stroke-width=".25"/><circle cx="2.4" cy="-.3" r=".3" fill="#140806"/><circle cx="3.4" cy=".2" r=".25" fill="#ff8aa0"/>
+    <path d="M-1 -1.6V-2.6M-1.6 -2.6H-.4" stroke="#c99a45" stroke-width=".3"/>`;
+}
+defSVG("fx/mouse", [-6, -3, 9.8, 5.6], (a) => neMouse(a.f | 0), { canvas: true });
+
+/* ---------- 覚醒の追加効果の絵 (霧傘・ぜんまい鼠) ---------- */
+// 雨粒 (弾。右向き)
+defSVG("fx/awk_raindrop", [-3, -1.4, 5, 2.8], `<path d="M-3 0C-1 -1.2 1.4 -1.2 2 0C1.4 1.2 -1 1.2 -3 0Z" fill="#aaffef" opacity=".9"/><circle cx=".6" cy="-.3" r=".35" fill="#ffffff"/>`, { canvas: true });
+// 霧の嵐 (FXB): 霧の渦と傘の骨
+defSVG("fx/awk_umbstorm", FXB, () => `<defs>${SV.radBox("g", [[0.35, "#d4f4ee", 0], [0.8, "#8ff0dc", 0.45], [1, "#ffffff", 0]])}</defs>
+  <circle r="16" fill="url(#$g)"/><path d="${avSpiral(2, 14, 1.6, 0)}" stroke="#ffffff" stroke-width=".8" fill="none" opacity=".75"/>`, { canvas: true });
+// かじり跡 (FXB): 煉瓦色の土ぼこり
+defSVG("fx/awk_gnaw", FXB, () => `<defs>${SV.radBox("d", [[0, "#e8c27a", 0.8], [1, "#a04a38", 0]])}</defs>
+  ${avRing(7, 9, (x, y, k) => `<circle cx="${nf(x)}" cy="${nf(y)}" r="${nf(3 + (k % 3))}" fill="url(#$d)"/>`, 10)}<circle r="6" fill="url(#$d)"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (霧傘・ぜんまい鼠) ---------- */
+const awiUmb = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-7 0C-7 -5 7 -5 7 0C5 -1 3 -1 2.4 0C1.4 -1 -1.4 -1 -2.4 0C-3 -1 -5 -1 -7 0Z" fill="#2e3a58" stroke="#8ff0dc" stroke-width=".6"/><path d="M0 0V6C0 7.4 -1.6 7.4 -1.6 6" stroke="#c99a45" stroke-width=".8" fill="none"/></g>`;
+const awiMouse = (x, y, s, a) => `<g transform="translate(${x} ${y}) rotate(${a}) scale(${s})"><path d="M-3 .6C-3 -1.4 -1 -1.8 .6 -1.6C2 -1.4 3 -.6 3.4 .2C2.6 .9 1 1.2 -.4 1.2C-2 1.2 -3 1.2 -3 .6Z" fill="#c99a45" stroke="#3a2408" stroke-width=".4"/><circle cx=".6" cy="-1.8" r=".8" fill="#e8c27a"/></g>`;
+awi("umb_mist", 1, `${awiUmb(12, 9, 1.3)}${[[5, 18], [10, 20], [15, 19], [20, 17]].map(([x, y]) => `<path d="M${x} ${y - 2}C${x - 1} ${y} ${x + 1} ${y} ${x} ${y - 2}Z" fill="#aaffef" stroke="#aaffef" stroke-width=".8"/>`).join("")}`);
+awi("umb_mist", 2, `<circle cx="12" cy="12" r="7" fill="none" stroke="#8ff0dc" stroke-width=".8" stroke-dasharray="1.4 1"/>${[[12, 4], [20, 12], [12, 20], [4, 12]].map(([x, y]) => awiUmb(x, y + 1, 0.55)).join("")}`);
+awi("umb_mist", 3, `<g transform="translate(12 12)"><path d="${avSpiral(1, 10, 1.8, 0)}" stroke="#8ff0dc" stroke-width="1.2" fill="none"/></g>${awiUmb(12, 11, 0.6)}`);
+awi("bot_mouse", 1, `${awiMouse(8, 9, 1.6, 30)}<path d="M12 13L19 20" stroke="#a04a38" stroke-width="3" stroke-linecap="round" opacity=".6"/>${avRing(5, 3, (x, y) => `<circle cx="${nf(19 + x)}" cy="${nf(20 + y)}" r="1" fill="#e8c27a"/>`, 0)}`);
+awi("bot_mouse", 2, `${awiMouse(7, 8, 1.3, 0)}${awiMouse(16, 10, 1.1, 20)}${awiMouse(10, 17, 1.2, -10)}`);
+awi("bot_mouse", 3, `${[0, 60, 120, 180, 240, 300].map(a => awiMouse(nf(12 + Math.cos(a * Math.PI / 180) * 7), nf(12 + Math.sin(a * Math.PI / 180) * 7), 0.9, a)).join("")}<rect x="9.6" y="9.6" width="4.8" height="4.8" rx=".6" fill="#a04a38" stroke="#2a0e08" stroke-width=".4"/>`);
