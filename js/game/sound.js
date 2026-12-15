@@ -15,9 +15,9 @@
    ========================================================= */
 
 // 素材ごとの音の名前 (毎回文字列をつなげないように先に作る) と硬さ (0〜1。モーターが負ける量)
-const SND_HIT = MATS.map(m => m ? "hit/" + m.key : "");
-const SND_BRK = MATS.map(m => m ? "brk/" + m.key : "");
-const SND_GRIND = MATS.map(m => m ? "grind/" + m.key : "");
+const SND_HIT = MATS.map(m => m ? "hit/" + matSnd(m.key) : "");
+const SND_BRK = MATS.map(m => m ? "brk/" + matSnd(m.key) : "");
+const SND_GRIND = MATS.map(m => m ? "grind/" + matSnd(m.key) : "");
 const SND_HARD = new Float32Array(MATS.map(m => m ? clamp((m.hp - 15) / 300, 0, 1) : 0));
 const SND_ATTACH = { nose: "eq/nose", wing: "eq/wing", bot: "eq/bot", bomb: "eq/bomb" };   // 装備を付けた音 (スロットの種類ごと。slotType で引く)
 const SND_HOVER_RATE = { nose: 1, wing: dspSemi(2), bot: dspSemi(5), bomb: dspSemi(7) };   // 受け口の上の音程 (D4 / E4 / G4 / A4。種類ごと)

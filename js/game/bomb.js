@@ -184,7 +184,8 @@ function bombBoom(i, now){
   if (e.seeds) sfxAt("bomb/fruit", x, y, vol);
   else sfxAt(poi ? "bomb/spore" : e.spread ? "bomb/moss" : "bomb/boom", x, y, vol);
   if (e.seeds) bombSeeds(x, y, bomb.own[i], bomb.typ[i], bomb.dmg[i], weaponStat(e, "seeds"), 1, bomb.tier[i]);
-  if (!bomb.seed[i]) gemBombBoom(c, e, x, y, bomb.dmg[i], bomb.rad[i], now);   // 宝石 (胞子晶・蜜果晶・苔生晶: game/gem.js)
+  if (!bomb.seed[i]) gemBombBoom(c, e, x, y, bomb.dmg[i], bomb.rad[i], now);
+  if (!bomb.seed[i]) cxBombBoom(c, e, x, y, bomb.dmg[i], bomb.rad[i], now);    // 専用強化 (大分裂・誘爆 …: game/corner.js)   // 宝石 (胞子晶・蜜果晶・苔生晶: game/gem.js)
 }
 
 // 船 c が投げる: 耐久切れ (救難の間も) ではまかない。入港中は、宇宙基地で大水晶を削れるときだけ大水晶へ投げる

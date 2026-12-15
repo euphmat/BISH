@@ -125,6 +125,7 @@ function updateOneBot(b, c, dt, now){
   if (b.ek !== e.key){ b.ek = e.key; b.target = -1; b.drop = -1; b.seekT = 0; b.hitT = 0; b.fos = 0; b.fosN = 0; b.tur = 0; b.aw.fill(0); b.gm.fill(0); }   // 付け替えた: 前のボットの狙い・間かく (三葉虫の削る間かくなど) を持ち越さない
   if (b.worm && !e.worm) b.worm = false;   // (ほかのボットに付け替えた)
   if (!b.active){ b.active = true; botPlace(b, o); }
+  cxBotStep(b, c, e, live, dt, now);    // 専用強化 (四隅の星のショップで買う: game/corner.js)
   gemBotStep(b, c, e, live, dt, now);   // 宝石 (浮雲晶・腐葉晶・太古晶。どのボットでも。耐久は使わない: game/gem.js)
   let dp = Math.hypot(b.x - o.x, b.y - o.y);
   if (e.fossil){ fossilBotStep(b, c, e, o, live, dp, dt, now); return; }   // 化石ボット (game/fossil-bot.js)

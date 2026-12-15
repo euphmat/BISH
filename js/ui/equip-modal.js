@@ -79,6 +79,7 @@ function setEquipModal(open, who, focus){
   if (open && cargoOpen) setCargoModal(false);   // 積み荷の画面とは同時に開かない
   if (open && newsOpen) setNews(false);          // アップデート情報とも
   if (open && museumOpen) setMuseum(false);      // 化石の図鑑とも
+  if (open && cxShopOn) setCxShop(false);       // 四隅の星のショップも (ui/corner-shop.js)
   if (open && matsOpen) setMatsModal(false);     // 素材の画面とも
   if (open && travelOpen) setTravel(false);      // 旅立ちの画面とも
   if (open && skillOpen) setSkillModal(false);   // 優先採掘の設定とも

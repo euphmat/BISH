@@ -5,7 +5,7 @@
 
 let started = false;
 // タイトル画面・設定・装備モーダル・積み荷の画面・アップデート情報・旅立ちの画面を開いている間はゲームを止める
-const isPaused = () => !started || settingsOpen || equipOpen || cargoOpen || newsOpen || museumOpen || matsOpen || skillOpen || travelOpen;
+const isPaused = () => !started || settingsOpen || equipOpen || cargoOpen || newsOpen || museumOpen || matsOpen || skillOpen || travelOpen || cxShopOn;
 
 // オーバーレイが出ている間はスマホの操作系を隠す (css/mobile.css の body.ui-open)
 function syncUiOpen(){ document.body.classList.toggle("ui-open", isPaused()); }
@@ -66,6 +66,7 @@ function frame(now){
       updateCannon(g, now);  // 星核砲 (game/cannon.js)
       updateWater(g);        // 水の流れ (惑星の中心へ)
       updateGem(g, now);     // 宝石 (ジェム) の効果 (機首・両翼・機体の分と、飛んでいるもの: game/gem.js)
+      updateCorner(g, now);  // 四隅の星のショップと専用強化 (game/corner.js)
       updateSword(g, now);   // 剣 (自機・サブ機・オプションに付けた剣を振る・飛ぶ斬撃・燃える所: game/sword.js)
       updateGolem(g, now);   // 遺跡のゴーレム (落とし物を集めて基地へ・浮いたブロックを運ぶ: game/golem.js)
       updateDrops(g, now);   // 飛び散った素材 (落ちる・吸い寄せて拾う)

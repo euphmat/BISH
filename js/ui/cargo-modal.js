@@ -25,6 +25,7 @@ function setCargoModal(open){
     if (equipOpen) setEquipModal(false);
     if (newsOpen) setNews(false);
     if (museumOpen) setMuseum(false);
+    if (cxShopOn) setCxShop(false);   // 四隅の星のショップも (ui/corner-shop.js)
     if (matsOpen) setMatsModal(false);
     if (travelOpen) setTravel(false);
     if (skillOpen) setSkillModal(false);

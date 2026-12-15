@@ -35,6 +35,8 @@ const MAT_GROUPS = [
   ["n_works", "工場"],
   ["n_mist",  "霧の沼と海"],
   ["n_deep",  "地下の遺構"],
+  // はじまりの星のまわりの四隅の小さな星 (data/corner.js)
+  ["corner",  "四隅の星"],
 ];
 
 const MATS = [
@@ -112,6 +114,18 @@ const MATS = [
   { key: "ruin",     g: "ruins",  name: "古代石", color: "#d9ceb4", hp: 60,   ar: 3,  xp: 3,  desc: "草と花にのみこまれた、昔の街の白い石" },
   { key: "vine",     g: "ruins",  name: "蔦",     color: "#4cb06a", hp: 15,   ar: 0,  xp: 1,  desc: "遺跡と大樹から垂れ下がる、みずみずしい蔦" },
   { key: "iris",     g: "ruins",  name: "虹晶",   color: "#a9d6ff", hp: 80,   ar: 4,  xp: 6,  desc: "雪の峰と遺跡から突き出す、虹色にきらめく大きな結晶", glow: "175,205,255" },
+
+  /* ===== はじまりの星のまわりの四隅の星 (ユーザーの指示: 宇宙基地のある星のななめ 4 か所に小さな星。どれも 2 種の素材でできている: data/corner.js) =====
+     corner: 四隅の星の素材 (いまの星の素材 STAR_MATS には数えない = 倉庫の区画・優先採掘・30 種の数の外。素材の画面には「四隅の星」のまとまりで出る)
+     使い道は四隅の星のショップの専用強化だけ (data/corner.js の CX)。宝石は無い。音はほかの素材の音を借りる (sound/mat-sfx.js の alias) */
+  { key: "stardust",  g: "corner", corner: 1, name: "星屑",   color: "#b9c4e6", hp: 140, ar: 8,  xp: 4,  desc: "隕鉄の星の表面をおおう、青白く光る砂", glow: "190,205,255" },
+  { key: "meteor",    g: "corner", corner: 1, name: "隕鉄",   color: "#5d6274", hp: 420, ar: 30, xp: 12, rare: 1, desc: "空から落ちてきた、ずっしり重い黒い鉄" },
+  { key: "moonsand",  g: "corner", corner: 1, name: "月砂",   color: "#d9d5c3", hp: 120, ar: 6,  xp: 4,  desc: "月の星をおおう、きめの細かい灰色の砂" },
+  { key: "moonstone", g: "corner", corner: 1, name: "月長石", color: "#cfe6ff", hp: 380, ar: 26, xp: 12, rare: 1, desc: "月の星の芯で青く揺らめく、乳白色の石", glow: "200,225,255" },
+  { key: "wax",       g: "corner", corner: 1, name: "蜜蝋",   color: "#f2c45a", hp: 100, ar: 5,  xp: 4,  desc: "蜜の星をおおう、六角の巣の形の蝋" },
+  { key: "amber",     g: "corner", corner: 1, name: "琥珀",   color: "#e07a1f", hp: 360, ar: 24, xp: 12, rare: 1, desc: "蜜の星の芯で固まった、透きとおる飴色の石", glow: "255,170,60" },
+  { key: "sulfur",    g: "corner", corner: 1, name: "硫黄",   color: "#e3dc3c", hp: 130, ar: 7,  xp: 4,  desc: "火薬の星をおおう、黄色いもろい結晶" },
+  { key: "niter",     g: "corner", corner: 1, name: "硝石",   color: "#eef0ea", hp: 400, ar: 28, xp: 12, rare: 1, desc: "火薬の星の芯にある、白くとがった結晶" },
 ];
 const MAT_ID = {};
 MATS.forEach((m, i) => { if (m){ m.id = i; m.rgb = hexRgb(m.color); m.star = m.star || 0; MAT_ID[m.key] = i; } });

@@ -37,7 +37,7 @@ const NEON = STAR.theme === "neon";
 const PLANET_NAME = STAR.name;
 const PLANET_SEED = STAR.seed;
 const LIQ = MAT_ID[STAR.liq];                            // いまの星の流れる素材 (水・霧。game/water.js が流す)
-const STAR_MATS = MAT_LIST.filter(m => m.star === STAGE);   // いまの星の素材 (倉庫の区画・優先採掘の一覧・素材の音。30 種まで)
+const STAR_MATS = MAT_LIST.filter(m => m.star === STAGE && !m.corner);   // いまの星の素材 (倉庫の区画・優先採掘の一覧・素材の音。30 種まで。四隅の星の素材は数えない: data/corner.js)
 const PLANET_VER = 13;       // 生成の中身・保存の形を変えたら上げる (古い破壊ビットマップを読まない)
 const SEA = 178;             // 海面の半径 (ブロック数)。地方ごとの地形はこれを基準に上下する
 const GC = 234;              // 格子の中心 (惑星の中心のセル)
@@ -335,6 +335,7 @@ function setIf(bx, by, m, test){ const i = cellAt(bx, by); if (i >= 0 && test(i)
       if (!BACK[i] && ORIG[i] !== LIQ && outBoxHas(k, g2w(gx) + BS / 2, g2w(gy) + BS / 2, 30)) ORIG[i] = 0;
     }
   }
+  if (!NEON) cornerGenerate();   // はじまりの星のまわりの四隅の星 (data/corner.js)
   // 6. HP と総数
   GEN.set(ORIG);
   for (let i = 0; i < NCELL; i++){

@@ -286,6 +286,7 @@ function drawEquipWorld(now){
   drawMirrors(now);   // ミラーボール (render/art-deep.js)
   drawAwake(now);     // 覚醒の追加効果: 飛ぶもの・残るもの・爆発・連鎖雷 (render/awake-fx.js)
   drawGem(now);       // 宝石の効果と、機体に付く小さな武器 (render/gem-fx.js)
+  drawCorner(now);    // 四隅の星のショップと、専用強化の攻撃 (render/corner.js)
   drawThunder(now);   // 覚醒したボットの大きな雷 (render/art.js)
   drawFlowerFly(now); // フラワーボットが吸い込んで、持ち主の船へ送る素材 (render/art.js)
 }

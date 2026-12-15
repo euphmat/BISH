@@ -277,6 +277,18 @@
     </div>
   </div>
 
+  <!-- ================= 四隅の星のショップ (ui/corner-shop.js。中身は data/corner.js) ================= -->
+  <div id="cxShopOverlay">
+    <div class="cxshop-card plate" role="dialog" aria-modal="true" aria-labelledby="cxShopTitle">
+      <div class="settings-head">
+        <h3><span id="cxShopTitle"></span><small id="cxShopSub"></small></h3>
+        <span class="cx-frag" id="cxShopFrag"></span>
+        <button id="cxShopClose" class="icon-btn" aria-label="閉じる">×</button>
+      </div>
+      <div class="cx-list" id="cxShopList"></div>
+    </div>
+  </div>
+
   <!-- ================= アップデート情報 (ui/news.js。中身は data/news.js) ================= -->
   <div id="newsOverlay">
     <div class="news-card plate" role="dialog" aria-modal="true" aria-labelledby="newsTitle">
@@ -382,6 +394,8 @@
 <script src="js/svg/equip-delve.js"></script>
 <script src="js/svg/materials.js"></script>
 <script src="js/svg/materials-neon.js"></script>
+<script src="js/svg/materials-corner.js"></script>
+<script src="js/svg/corner.js"></script>
 <script src="js/svg/ui.js"></script>
 <script src="js/svg/base.js"></script>
 <script src="js/svg/outpost.js"></script>
@@ -396,6 +410,7 @@
 <script src="js/data/materials.js"></script>
 <script src="js/data/planet-neon.js"></script>
 <script src="js/data/planet-origin.js"></script>
+<script src="js/data/corner.js"></script>
 <script src="js/data/planet.js"></script>
 <script src="js/data/equipment.js"></script>
 <script src="js/data/ship.js"></script>
@@ -447,6 +462,7 @@
 <script src="js/game/option.js"></script>
 <script src="js/game/sword.js"></script>
 <script src="js/game/drops.js"></script>
+<script src="js/game/corner.js"></script>
 <script src="js/game/water.js"></script>
 <script src="js/game/golem.js"></script>
 <script src="js/game/sound.js"></script>
@@ -457,9 +473,11 @@
 <script src="js/render/art-delve.js"></script>
 <script src="js/render/awake-fx.js"></script>
 <script src="js/render/gem-fx.js"></script>
+<script src="js/render/corner.js"></script>
 <script src="js/render/sword.js"></script>
 <script src="js/render/block-tex.js"></script>
 <script src="js/render/block-tex-neon.js"></script>
+<script src="js/render/block-tex-corner.js"></script>
 <script src="js/render/blocks.js"></script>
 <script src="js/render/chunks.js"></script>
 <script src="js/render/fx.js"></script>
@@ -486,6 +504,7 @@
 <script src="js/ui/settings.js"></script>
 <script src="js/ui/news.js"></script>
 <script src="js/ui/museum.js"></script>
+<script src="js/ui/corner-shop.js"></script>
 <script src="js/ui/mats-modal.js"></script>
 <script src="js/ui/devhud.js"></script>
 <script src="js/ui/equip-modal.js"></script>

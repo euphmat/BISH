@@ -226,6 +226,7 @@ function boot(){
   // Math を関数の中に持ち込む (vm のグローバル参照は遅く、ブラウザとかけ離れた時間になるため)
   vm.runInContext(`(function(){ const Math = globalThis.Math;\n${src}\n;globalThis.__G = {
     get player(){ return player; }, state, drill, get started(){ return started; }, get broken(){ return planetBroken; }, setBroken: n => { planetBroken = n; },
+    CX, CX_KEYS, CX_MAX, CORNERS, CORNER_CELLS, cornerLeft, cornerBuilt, cornerNeed, cxLv, cxv, cornerCX, cornerCY, cornerNear, cx, cxNext, cxCanPay, cxBuy, cxClear, cxBee, cxBombBoom, cxShots, cxZones, cxLater, get CORNER_SHOP_R(){ return CORNER_SHOP_R; }, get cxShopOn(){ return cxShopOn; }, setCxShop, renderCxShop, cxIn, cornerOn, breakBlock,
     PLANET_TOTAL, MATS, MAT_LIST, EQUIPS, SLOTS, SLOT_TYPES, BOT_SLOTS, bots, SVG_ASSETS, shipAtCrystal, SOIL_BANKS, HULL_EASE, svgBody, TEX_PIXEL, EQUIP_ART, texSheet, texStats, texWarm, texPump, texQueue, svgStats,
     blockAlive, w2g, g2w, BS, D, PLAYER_R, locationAt, drillStats, isPaused, setZoom: z => { zoom = z; }, updatePlayer, updateDrill, draw, perf,
     equipItem, unequipSlot, setEquipModal, eqmShowItem, eqmSetFocus, renderEquipModal, get equipOpen(){ return equipOpen; }, get eqmFocus(){ return eqmFocus; }, get eqmWho(){ return eqmWho; }, get eqmTab(){ return eqmTab; },
@@ -777,7 +778,7 @@ head("5. 抜け (素材・装備・コードで使っている名前)");
       parts[g.part] = (parts[g.part] || 0) + 1;
       gemN++;
     }
-    for (const m of G.MAT_LIST) if (!m.star && !G.GEMS[m.key]) missing.push(`素材「${m.name}」の宝石 (data/gem.js の GEMS。はじまりの星の素材はどれも 1 種類)`);
+    for (const m of G.MAT_LIST) if (!m.star && !m.corner && !G.GEMS[m.key]) missing.push(`素材「${m.name}」の宝石 (data/gem.js の GEMS。はじまりの星の素材はどれも 1 種類)`);
     for (const pt of G.GEM_PARTS) if (!parts[pt]) missing.push(`${G.GEM_PART_NAME[pt]}に挿せる宝石`);
     if (G.GEM_AWAKE_AT.length !== G.GEM_SOCKETS || G.GEM_HULL_LV.length !== G.GEM_SOCKETS) missing.push(`ソケットが開く条件 GEM_AWAKE_AT・GEM_HULL_LV (${G.GEM_SOCKETS} 個分)`);
     if (G.GEM_N > 32) missing.push(`宝石は 32 種まで (作り置きのビット GEM_BITS が 32 ビット): ${G.GEM_N} 種`);
@@ -3566,6 +3567,206 @@ if (!QUICK){
     audio.media = media0; audio.els = els0;
   }
 
+  /* ----- 四隅の星と専用強化のショップ (ユーザーの指示: はじまりの星のまわりの ななめ 4 か所に小さな星。どれも新しい素材 2 種。
+       星を壊しつくすとショップが建ち、その枠の装備の専用強化 (覚醒とは別の向きの効果) を Lv1〜5 まで、フラグメント + その星の素材で買える) -----
+     星を壊すので、ここまでのセーブから別のゲームを起こして試す (このあとの点検の地形を変えない) */
+  {
+    const snap = Object.assign({}, store), media0 = audio.media, els0 = audio.els;
+    const B = boot(), G = B.G;
+    softPlanet(G);
+    B.fire("startBtn", "click", {}); B.step(2);
+    const p = G.player, S = G.state;
+    const key = (k, down) => B.fire("window", down ? "keydown" : "keyup", { key: k, code: k === " " ? "Space" : "Key" + k.toUpperCase(), target: {}, preventDefault(){} });
+    const goBase = () => { p.x = G.BASE_X; p.y = G.BASE_Y; B.step(15); };
+    G.dropsClear();
+
+    // a. 星: 4 つ・それぞれ素材 2 種だけ・数は値段から決めたとおり (どの素材も専用強化で 7 割ほど使う)・惑星から離れている
+    {
+      const bad = [];
+      G.CORNERS.forEach((C, k) => {
+        const cells = G.CORNER_CELLS[k], need = G.cornerNeed(k), sh = G.MAT_ID[C.shell], co = G.MAT_ID[C.core];
+        if (!cells || cells.length !== need.shell + need.core) bad.push(`${C.name}のブロックの数`);
+        else if ([...cells].some(i => G.ORIG[i] !== sh && G.ORIG[i] !== co)) bad.push(`${C.name}にほかの素材`);
+        if (G.MAT_LEFT[sh] !== need.shell || G.MAT_LEFT[co] !== need.core) bad.push(`${C.name}の素材の数 (${G.MAT_LEFT[sh]}・${G.MAT_LEFT[co]})`);
+        if (Math.hypot(G.cornerCX(k), G.cornerCY(k)) < G.WORLD_R * 0.3) bad.push(`${C.name}が惑星に近い`);
+        if (G.cornerNear(G.cornerCX(k) + 30, G.cornerCY(k) - 30) !== k || G.cornerNear(0, 0) !== -1) bad.push(`${C.name}の重力の範囲`);
+        if (C.keys.some(q => G.EQUIPS[q].slot !== C.slot && !(C.slot === "bot" && G.EQUIPS[q].kind === "bot"))) bad.push(`${C.name}の売り物の枠`);
+      });
+      const all = G.CORNERS.flatMap(C => C.keys);
+      if (all.length !== 30 || new Set(all).size !== 30 || all.some(q => !G.CX[q])) bad.push("専用強化は 30 の装備に 1 つずつ");
+      const desc = new Set(G.CX_KEYS.map(q => G.CX[q].desc)), name = new Set(G.CX_KEYS.map(q => G.CX[q].name));
+      if (desc.size !== 30 || name.size !== 30) bad.push("専用強化の名前と解説はどれも別");
+      G.CX_KEYS.forEach(q => { if (!G.SVG_ASSETS["cx/" + q]) bad.push(`専用強化の絵 cx/${q}`); if (G.CX[q].desc.length > 12) bad.push(`解説が長い: ${G.CX[q].desc}`); });
+      for (const s of ["nose", "wing", "bot", "bomb"]) if (!G.SVG_ASSETS["cx/shop_" + s]) bad.push(`ショップの絵 cx/shop_${s}`);
+      check(!bad.length, bad.length ? `四隅の星: ${bad.join("・")}` : `四隅の星 4 つ (${G.CORNERS.map(C => C.name + " " + G.CORNER_CELLS[G.CORNERS.indexOf(C)].length).join("・")} ブロック)・専用強化 30 個の名前と解説と絵がそろっている`);
+    }
+
+    // b. 落とし物は四隅の星の近くでは その星へ落ちて止まる
+    {
+      G.dropsClear();
+      const k = 0, cx0 = G.cornerCX(k), cy0 = G.cornerCY(k), D_ = G.drops;
+      const i = G.spawnDrop(cx0 + 200, cy0 - 140, G.MAT_ID.stardust, B.now(), 1);
+      for (let f = 0; f < 60 * 6 && D_.st[i] !== 2; f++) B.step(1);
+      const d = Math.hypot(D_.x[i] - cx0, D_.y[i] - cy0);
+      check(D_.st[i] === 2 && d < 260, `四隅の星のそばの落とし物は、その星へ落ちて止まる (中心から ${d.toFixed(0)})`);
+      G.dropsClear();
+    }
+
+    // c. 壊しつくすとショップが建ち、入ると画面が開く (開いている間はゲームが止まる)
+    {
+      {
+        const k = 1, cells = G.CORNER_CELLS[k];
+        const b0 = G.cx.built;
+        for (let q = 0; q < cells.length - 1; q++) G.breakBlock(cells[q], B.now());
+        B.step(2);
+        const early = G.cornerBuilt(k);
+        G.breakBlock(cells[cells.length - 1], B.now());
+        B.step(2);
+        const built = G.cornerBuilt(k) && G.cx.built === b0 + 1 && G.cornerLeft(k) === 0;
+        p.x = G.cornerCX(k) + G.CORNER_SHOP_R * 4; p.y = G.cornerCY(k); B.step(3);
+        const before = G.cxShopOn;
+        p.x = G.cornerCX(k); p.y = G.cornerCY(k); B.step(2);
+        const opened = G.cxShopOn && G.isPaused() && (B.els.cxShopList._html || "").includes("#s_cx_" + G.CORNERS[k].keys[0]);
+        G.setCxShop(false); B.step(3);
+        const again = G.cxShopOn;   // 離れるまでは開き直さない
+        p.x = G.cornerCX(k) + G.CORNER_SHOP_R * 4; B.step(3); p.x = G.cornerCX(k); B.step(2);
+        const reopen = G.cxShopOn;
+        G.setCxShop(false);
+        check(!early && built && !before && opened && !again && reopen,
+          `${G.CORNERS[k].name}を壊しつくすとショップが建つ (1 つ残っている間は建たない)。入ると画面が開いてゲームが止まり、閉じても離れるまでは開き直さない`);
+      }
+    }
+
+    // d. 買う: フラグメント + 星の素材。素材は倉庫から先に、足りない分は積み荷から。5 段まで
+    {
+      const q = "blade_leaf", C = G.CORNERS[1];
+      S.cx = {}; S.frag = 0; S.mats[C.shell] = 0; S.mats[C.core] = 0; S.cargo = {}; G.cargoRecount();
+      const c1 = G.cxNext(q);
+      const no = !G.cxCanPay(c1) && !G.cxBuy(q);
+      S.frag = 1e6; S.mats[C.shell] = 1; S.cargo[C.shell] = 10; S.cargo[C.core] = 10; G.cargoRecount();
+      const yes = G.cxBuy(q) && G.cxLv(q) === 1 && S.mats[C.shell] === 0 && S.cargo[C.shell] === 10 - (c1[C.shell] - 1) && S.frag === 1e6 - c1[G.FRAG_KEY];
+      S.mats[C.shell] = 999; S.mats[C.core] = 999;
+      let n = 0;
+      while (G.cxBuy(q)) n++;
+      const max = G.cxLv(q) === G.CX_MAX && n === G.CX_MAX - 1 && !G.cxNext(q);
+      // 画面の押しボタンでも買える
+      S.cx = {};
+      G.setCxShop(true);
+      B.fire("cxShopOverlay", "click", { target: Object.assign(fakeEl("[data-cx]", { cx: q }), { id: "" }) });
+      const byBtn = G.cxLv(q) === 1;
+      G.setCxShop(false);
+      check(no && yes && max && byBtn, `専用強化を買う: 足りないと買えない・素材は倉庫から先に、足りない分は積み荷から払う・5 段まで (値段 Lv1 ${Object.entries(c1).map(([m, v]) => v + " " + (m === G.FRAG_KEY ? "フラグメント" : G.MATS[G.MAT_ID[m]].name)).join("・")})・画面の押しボタンでも買える`);
+      S.cx = {}; S.cargo = {}; G.cargoRecount();
+    }
+
+    // e. 効果: 30 個とも付けた装備で出て、ブロックに当たる (メイン・サブ・ボット 3 つ・ボムを入れ替えながら掘る)
+    {
+      for (const q of G.CX_KEYS){ S.cx[q] = 3; S.owned[q] = true; S.wlv[q] = Math.min(10, G.weaponMaxLv(G.EQUIPS[q])); }   // (Lv10: 掘るのが速すぎると、遅れて当たる効果の先が もう掘れていて当たらない)
+      const by = s => G.CORNERS.find(C => C.slot === s).keys;
+      const nose = by("nose"), wing = by("wing"), bots = by("bot").filter(q => q !== "bot_flower"), bomb = by("bomb");
+      const rounds = Math.max(nose.length, wing.length, Math.ceil(bots.length / 3), bomb.length);
+      const deadNow = () => G.CX_KEYS.filter(q => q !== "bot_flower" && (!G.cx.fired[G.CX[q].i] || !G.cx.hit[G.CX[q].i]));
+      // 1 回: メイン・サブ・ボム・ボット 3 つを付けて、宇宙基地から出て地表 (はじめに当たるブロックの上) まで運んでから 8 秒掘る
+      // (掘る → 高速移動で掘る → 止まる)
+      // 毎回ちがう縦の列の地表へ運ぶ (同じ穴を掘り続けると星の中心まで抜けて、当てるブロックが無くなるので)
+      let col = 0;
+      const ground = () => {
+        p.x = G.BASE_X + ((col++ % 20) - 9.5) * 5 * G.BS;
+        let y = G.BASE_Y + G.BASE_BOT;
+        while (y < 0 && !G.blockAlive(G.w2g(p.x), G.w2g(y))) y += 4;
+        return y;
+      };
+      const round = (n, w, bm, bs) => {
+        for (const sl of G.SLOT_KEYS) G.unequipSlot(sl);
+        G.equipItem(n); G.equipItem(w); G.equipItem(bm);
+        for (const q of bs) G.equipItem(q);
+        goBase(); S.hp = G.shipMaxHp(); G.bombsClear();
+        key("s", true); for (let f = 0; f < 120 && G.base.docked; f++) B.step(1);
+        const y = ground();
+        p.y = y - G.PLAYER_R - 6; p.vx = p.vy = 0;
+        let ph = -1;
+        for (let f = 0; f < 60 * 8; f++){
+          const q = Math.floor(f / 90) % 3;
+          if (q !== ph){ key("s", q !== 2); key(" ", q === 1); ph = q; }
+          if (f % 30 === 0) S.hp = G.shipMaxHp();
+          B.step(1);
+        }
+        key("s", false); key(" ", false);
+      };
+      const t0 = performance.now();
+      let runs = 0;
+      for (let r = 0; r < rounds; r++, runs++) round(nose[r % nose.length], wing[r % wing.length], bomb[r % bomb.length], [0, 1, 2].map(q => bots[(r * 3 + q) % bots.length]));
+      // ボムを投げる間合いや当たり方は運しだいなので、まだ出ていないものだけ付け直して 3 回までやり直す
+      for (let r = 0; r < 3 && deadNow().length; r++, runs++){
+        const d = deadNow(), pick = (list, k) => d.filter(q => list.includes(q))[k] || list[k % list.length];
+        round(pick(nose, 0), pick(wing, 0), pick(bomb, 0), [pick(bots, 0), pick(bots, 1), pick(bots, 2)]);
+      }
+      // ボムの専用強化は、投げたボムがはじけた所から出る (game/bomb.js)。投げる間合いと落ちる所は運しだいなので、
+      // 遊びの中で 1 つでも出ていればつながっていることにして、まだのものは地表でボムがはじけたことにして確かめる
+      const bombLive = bomb.filter(q => G.cx.fired[G.CX[q].i] > 0).length;
+      for (let t = 0; t < 3; t++) for (const q of bomb.filter(q => !G.cx.fired[G.CX[q].i] || !G.cx.hit[G.CX[q].i])){
+        for (const sl of G.SLOT_KEYS) G.unequipSlot(sl);
+        G.equipItem(q);
+        goBase(); S.hp = G.shipMaxHp(); G.bombsClear();
+        key("s", true); for (let f = 0; f < 120 && G.base.docked; f++) B.step(1); key("s", false);
+        const y = ground();
+        p.y = y - G.PLAYER_R - 40; p.vx = p.vy = 0;
+        G.cxBombBoom(G.SHIPS[0], G.EQUIPS[q], p.x, y + 4 * G.BS, G.weaponDmg(G.EQUIPS[q]), 16, B.now());
+        for (let f = 0; f < 120; f++){ p.vx = p.vy = 0; B.step(1); }
+        runs++;
+      }
+      const ms = performance.now() - t0;
+      check(bombLive > 0, `ボムの専用強化は、投げたボムがはじけると出る (遊びの中で ${bombLive} / ${bomb.length} 種)`);
+      const dead = deadNow();
+      check(!dead.length, dead.length ? `出ない (当たらない) 専用強化: ${dead.map(q => G.CX[q].name + " " + G.cx.fired[G.CX[q].i] + "/" + G.cx.hit[G.CX[q].i]).join("・")}`
+        : `専用強化 29 個 (蜂のほか) がどれも出てブロックに当たる (${runs} 回に分けて ${runs * 8} 秒・当てた ${G.cx.hits.toLocaleString()} 回・飛ぶもの ${G.cx.shots}・残るもの ${G.cx.zones}・あとの爆発 ${G.cx.laters}・${(ms / (runs * 480)).toFixed(3)}ms / フレーム)`);
+      check(G.cx.shots < 60 * runs * 8 * 4 && G.cxShots.n <= 160 && G.cxZones.cnt <= 48, `専用強化の飛ぶもの・残るものはリングの中に収まる (いま 飛ぶもの ${G.cxShots.n}・残るもの ${G.cxZones.cnt})`);
+    }
+
+    // f. 蜂 (ミツバチ): フラワーボットより遠くの落とし物を、何匹も同時に運んでくる (積み荷に入る)
+    {
+      for (const sl of G.SLOT_KEYS) G.unequipSlot(sl);
+      G.equipItem("bot_flower");
+      S.cx.bot_flower = 5; S.cargo = {}; G.cargoRecount(); G.dropsClear();
+      goBase();
+      p.x = G.BASE_X + G.BASE_HALF_W + 300; p.y = G.BASE_Y; B.step(10);
+      const e = G.EQUIPS.bot_flower, R = G.grabRange(e);
+      for (let q = 0; q < 12; q++){ const a = q / 12 * 6.283; G.spawnDrop(p.x + Math.cos(a) * R * 1.4, p.y + Math.sin(a) * R * 0.5, G.MAT_ID.soil, B.now(), 3); }
+      const c0 = G.cx.carried, n0 = G.cargo.n, x0 = p.x, y0 = p.y;
+      for (let f = 0; f < 60 * 12; f++){ p.x = x0; p.y = y0; if (f % 30 === 0) S.hp = G.shipMaxHp(); B.step(1); }
+      const carried = G.cx.carried - c0, most = G.cxBee.n;
+      check(carried > 0 && G.cargo.n > n0 && G.cx.fired[G.CX.bot_flower.i] > 0,
+        `ミツバチ: フラワーボットの回収範囲の外の落とし物を、蜂が運んで積み荷に入れる (12 秒で ${carried} 個・積み荷 ${n0} → ${G.cargo.n}・回収範囲 ${R} の ${G.cxv(G.CX.bot_flower, "rangeK", 5)} 倍まで)`);
+      G.cxClear();
+      check(G.cxBee.n === 0, "止めると (旅立ち・読み込み) 運んでいる途中の素材も持ち主へ渡す (なくさない)");
+    }
+
+    // g. 入港中は専用強化を出さない (大水晶を削らない・共鳴を使わない)
+    {
+      for (const sl of G.SLOT_KEYS) G.unequipSlot(sl);
+      G.equipItem("drill_starter"); G.equipItem("blade_leaf");   // (ボム・ボットなどは付けない: 入港中に大水晶を削るのはふつうの遊び。宝石の点検と同じ)
+      G.cxClear(); G.bombsClear(); G.dropsClear();
+      goBase();
+      S.crystalHp = G.CRYSTAL_HP; S.fragCharge = G.FRAG_CHARGE_MAX; S.hp = G.shipMaxHp();
+      const h0 = G.cx.hits, f0 = G.cx.fired.reduce((a, b) => a + b, 0);
+      B.step(60 * 3);
+      check(S.crystalHp === G.CRYSTAL_HP && S.fragCharge === G.FRAG_CHARGE_MAX && G.cx.hits === h0 && G.cx.fired.reduce((a, b) => a + b, 0) === f0, "入港中は専用強化を出さない (大水晶を削らない・共鳴を勝手に使わない)");
+    }
+
+    // h. 保存: 買った段と建ったショップは残る
+    {
+      S.cx = { gun_snow: 4 }; S.cxShop = [0, 1, 0, 0];
+      G.saveState();
+      const B2 = boot(); B2.step(1);
+      const G2 = B2.G;
+      check(G2.cxLv("gun_snow") === 4 && G2.cornerBuilt(1) && !G2.cornerBuilt(0), "買った専用強化の段と、建ったショップは保存される");
+    }
+
+    for (const q in store) delete store[q];
+    Object.assign(store, snap);   // (このあとの点検は、ここまでのセーブのまま)
+    audio.media = media0; audio.els = els0;
+  }
+
   /* ----- 秘宝と激レア鉱石・レアな雲 (ユーザーの指示: はじまりの星に激レア鉱石が眠っていて、砕くと武器が出る。
        → 作り直し: 全部ちがう面白い攻撃・属性攻撃・いろんな種類の武器。序盤の雲にもレアな雲。合わせて 40 種。
        秘宝は自機・サブ機・オプションに付けられる。宝石とは別のもの) -----
@@ -5804,6 +6005,7 @@ head("10. バランス (星核までの道のり)");
   G.CANNON_COST.forEach(add);   // 星核砲 (星核)
   G.GOLEM_COST.forEach(add);    // 遺跡のゴーレム (古代石・蔦)
   for (let k = 0; k < G.GATE_NAMES.length; k++) add(G.GATE_COST);   // 遺跡のワープ門 2 つ (古代石・虹晶)
+  for (const k of G.CX_KEYS) G.CX[k].cost.forEach(add);   // 四隅の星のショップの専用強化 30 個の Lv1〜5 (星屑・隕鉄 …: data/corner.js)
   delete need[G.FRAG_KEY];   // (覚醒・進化の段のフラグメントは素材ではない: 下の「フラグメント」の行)
   const shares = Object.keys(need).map(m => [m, need[m] / (supply[m] || 0)]).sort((a, b) => b[1] - a[1]);
   const name = m => G.MATS[G.MAT_ID[m]].name, over = shares.filter(([, r]) => !(r <= BUDGET.costShare));
@@ -5836,9 +6038,10 @@ head("10. バランス (星核までの道のり)");
     const nSub = G.subStarMax(), subs = G.SUB_COSTS.slice(0, nSub).reduce((a, b) => a + b, 0), skills = Object.values(G.SUB_SKILLS).reduce((a, k) => a + k.cost * nSub, 0);
     const optC = G.OPT_COSTS.reduce((a, b) => a + b, 0);   // オプション 2 機 (ユーザーの指示: 自機にだけ付く随伴機)
     const swLv = G.SWORD_KEYS.reduce((a, k) => a + G.swordLvCostAll(k), 0);   // 秘宝 40 個の Lv100 まで (ユーザーの指示: フラグメントで強化)
-    const use = (evo + golemEvo + subs + skills + optC + swLv) / all;
+    const cxF = G.CX_KEYS.reduce((a, k) => a + G.CX[k].cost.reduce((b, c) => b + (c[G.FRAG_KEY] || 0), 0), 0);   // 四隅の星の専用強化 30 個の Lv5 まで (ユーザーの指示)
+    const use = (evo + golemEvo + subs + skills + optC + swLv + cxF) / all;
     check(use >= BUDGET.fragUse[0] && use <= BUDGET.fragUse[1] && Object.values(G.EQUIPS).every(e => e.awake && G.awakeTiers(e).length === 3 && G.weaponMaxAwake(e) >= G.awakeTiers(e)[2]),
-      `フラグメントもフルに活用: 覚醒・進化 ${evo.toLocaleString()} + ゴーレム ${golemEvo.toLocaleString()} + サブ機 ${subs.toLocaleString()} + スキル ${skills.toLocaleString()} + オプション ${optC.toLocaleString()} + 秘宝の強化 ${swLv.toLocaleString()} = 星全部のフラグメント ${all.toLocaleString()} の ${(use * 100).toFixed(0)}% (目安 ${BUDGET.fragUse.map(v => v * 100).join("〜")}%。星核までに ${(frags / all * 100).toFixed(0)}%)・${Object.keys(G.EQUIPS).length} の装備と遺跡のゴーレムはどれも 3 段階に進化する`);
+      `フラグメントもフルに活用: 覚醒・進化 ${evo.toLocaleString()} + ゴーレム ${golemEvo.toLocaleString()} + サブ機 ${subs.toLocaleString()} + スキル ${skills.toLocaleString()} + オプション ${optC.toLocaleString()} + 秘宝の強化 ${swLv.toLocaleString()} + 専用強化 ${cxF.toLocaleString()} = 星全部のフラグメント ${all.toLocaleString()} の ${(use * 100).toFixed(0)}% (目安 ${BUDGET.fragUse.map(v => v * 100).join("〜")}%。星核までに ${(frags / all * 100).toFixed(0)}%)・${Object.keys(G.EQUIPS).length} の装備と遺跡のゴーレムはどれも 3 段階に進化する`);
   }
   const [slo, shi] = BUDGET.subShare, sh = est.subAt.length ? est.subAt[0] / est.hours : Infinity;
   check(sh >= slo && sh <= shi && all >= G.SUB_COSTS.reduce((a, b) => a + b, 0), `1 機目のサブ機 (${G.SUB_COSTS[0].toLocaleString()}) は 約 ${est.subAt[0]?.toFixed(1)} 時間で買える (星核までの ${(sh * 100).toFixed(0)}%。目安 ${slo * 100}〜${shi * 100}%)・4 機とも星のブロックで買える`);

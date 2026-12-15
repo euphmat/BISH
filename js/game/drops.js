@@ -299,14 +299,15 @@ function dropFly(i, dt, kd){
   const D_ = drops;
   let x = D_.x[i], y = D_.y[i], vx = D_.vx[i], vy = D_.vy[i];
   if (D_.m[i] === DROP_FRAG && dropInBase(x, y)){ dropFlyFrag(i, dt, kd); return; }
-  const len = Math.hypot(x, y) || 1;
-  // ブロックの中にいる (水が流れ込んで埋まった: game/water.js): 外側 (惑星の中心から離れる向き) へ浮かび上がる
+  // 重力の中心: 惑星の中心 (四隅の星の近くでは その星の中心: game/corner.js)
+  const ck = cornerNear(x, y), rx = ck < 0 ? x : x - cornerCX(ck), ry = ck < 0 ? y : y - cornerCY(ck), len = Math.hypot(rx, ry) || 1;
+  // ブロックの中にいる (水が流れ込んで埋まった: game/water.js): 外側 (重力の中心から離れる向き) へ浮かび上がる
   if (dropSolidAt(x, y)){
-    D_.x[i] = x + x / len * DROP_FLOAT * dt; D_.y[i] = y + y / len * DROP_FLOAT * dt;
-    D_.vx[i] = x / len * 40; D_.vy[i] = y / len * 40;
+    D_.x[i] = x + rx / len * DROP_FLOAT * dt; D_.y[i] = y + ry / len * DROP_FLOAT * dt;
+    D_.vx[i] = rx / len * 40; D_.vy[i] = ry / len * 40;
     return;
   }
-  vx -= x / len * DROP_GRAV * dt; vy -= y / len * DROP_GRAV * dt;
+  vx -= rx / len * DROP_GRAV * dt; vy -= ry / len * DROP_GRAV * dt;
   vx *= kd; vy *= kd;   // 空気の抵抗 (kd = exp(-DROP_DRAG × dt)。フレームで1回だけ計算する)
   let hit = false;
   const nx = x + vx * dt, sx = vx > 0 ? DROP_R : -DROP_R;
@@ -321,9 +322,10 @@ function dropFly(i, dt, kd){
 
 // 止まっているものの下 (惑星の中心の向き)・横・上にブロックがあるか
 function dropSupported(i){
-  const D_ = drops, x = D_.x[i], y = D_.y[i], len = Math.hypot(x, y) || 1, r = DROP_R + 3;
+  const D_ = drops, x = D_.x[i], y = D_.y[i], r = DROP_R + 3;
   if (D_.m[i] === DROP_FRAG && dropInBase(x, y)) return true;   // 基地の中のフラグメントは浮かんで止まっている
-  return dropSolidAt(x - x / len * r, y - y / len * r) || dropSolidAt(x + r, y) || dropSolidAt(x - r, y) || dropSolidAt(x, y + r) || dropSolidAt(x, y - r);
+  const ck = cornerNear(x, y), rx = ck < 0 ? x : x - cornerCX(ck), ry = ck < 0 ? y : y - cornerCY(ck), len = Math.hypot(rx, ry) || 1;   // (下 = 重力の中心の向き)
+  return dropSolidAt(x - rx / len * r, y - ry / len * r) || dropSolidAt(x + r, y) || dropSolidAt(x - r, y) || dropSolidAt(x, y + r) || dropSolidAt(x, y - r);
 }
 
 // セル (gx, gy) のブロックが壊れた (game/drill.js の breakBlock から): そのまわりで止まっていたものが支えを失ったら、また落ちる

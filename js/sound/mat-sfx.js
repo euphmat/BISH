@@ -226,12 +226,22 @@ function matGrind(P, rnd){
   return o;
 }
 
+/* 四隅の星の素材 8 種 (data/corner.js) は、はじまりの星の素材の音を借りる (alias = 借りる素材のキー。新しい音は焼かない = 音のメモリを増やさない)。
+   鳴らす名前は game/sound.js の SND_HIT・SND_BRK・SND_GRIND が借りる先に読みかえる */
+Object.assign(MAT_SFX, {
+  stardust: { alias: "sand" }, meteor: { alias: "iron" },
+  moonsand: { alias: "snow" }, moonstone: { alias: "crystal" },
+  wax: { alias: "clay" },      amber: { alias: "ice" },
+  sulfur: { alias: "gravel" }, niter: { alias: "stone" },
+});
+const matSnd = key => (MAT_SFX[key] && MAT_SFX[key].alias) || key;   // 鳴らす音の素材のキー
+
 // 登録 (いまの星の素材の一覧の順。ほかの星の素材は掘らないので焼かない = 音のメモリを増やさない)
 // 素材の多い星 (ネオンの星 30 種) は、壊す音の種類を 3 → 2 にして、全部の音のメモリを目安 (32MB) に収める (高さの揺らぎ jit で変化は残る)
 const MAT_BRK_VARS = STAR_MATS.length > 26 ? 2 : 3;
 for (const m of STAR_MATS){
   const P = MAT_SFX[m.key];
-  if (!P) continue;
+  if (!P || P.alias) continue;
   const vol = P.vol || 1;
   sfxDef("hit/" + m.key, { gain: 0.36 * vol, vars: 4, jit: P.jit ?? 0.05, pri: 1 }, rnd => matSound(P, rnd, false));
   sfxDef("brk/" + m.key, { gain: 0.5 * vol * (P.bvol || 1), vars: MAT_BRK_VARS, jit: P.jit ?? 0.04, pri: 2 }, rnd => matSound(P, rnd, true));

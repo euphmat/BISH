@@ -32,6 +32,7 @@ function setMatsModal(open){
     if (cargoOpen) setCargoModal(false);
     if (newsOpen) setNews(false);
     if (museumOpen) setMuseum(false);
+    if (cxShopOn) setCxShop(false);   // 四隅の星のショップも (ui/corner-shop.js)
     if (travelOpen) setTravel(false);
     if (skillOpen) setSkillModal(false);
     if (typeof setSheet === "function") setSheet(false);   // スマホ: 右パネル (下から出るシート) は閉じる
