@@ -1239,6 +1239,19 @@ const EQUIPS = {
     cost: { rust: 40, ashstone: 30, relic: 2 },
     up: rampCost(99, { ashstone: [2, 8] }),   // 灰岩だけ
   },
+  /* 鉄格子の玉 (ボム。瓦礫・煤煙・黒鉄鉱): はじけた所を中心に、縦横 GRATE_PT ごとの点の網 (半分の大きさ grateS) を一度に削る
+     (威力 × gratePct %。丸い爆発より薄く広く、四角い面をまとめて傷める。game/neon-arms.js の grateBoom)。数字の色は連続発破と同じ。覚醒で網が広がる。強化は瓦礫だけ */
+  bomb_grate: {
+    slot: "bomb", kind: "bomb", popKind: "blast", art: "equip/bomb_grate",
+    name: "鉄格子の玉",
+    desc: "工場街の排水口の鉄格子を丸めて玉にしたもの。はじけると四角い網が広がり、面ごとまとめて傷める。",
+    dmg: lvTable(9, 160), hz: 1, radius: 8, throwV: 90, range: 420, count: 1,
+    grateS: 20, gratePct: 40,   // 網の半分の大きさ / 威力 (%)
+    awake: { name: "網の広さ", key: "grateS", per: 2, pct: true },   // 覚醒 10 で 200%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { rubble: 30, smog: 30, blackiron: 2 },
+    up: rampCost(99, { rubble: [2, 8] }),   // 瓦礫だけ
+  },
   /* からくり蜘蛛 (ボット。緋木・煤・霧の核): 糸巻きは持ち主のそばを回り、蜘蛛が糸を垂らして、持ち主から silk 以内のむき出しのブロックへ這っていく (速さ crawl)。
      着いたら 1 秒に hz 回かむ (半径 biteR: game/neon-arms.js の spiderStep)。ボットなので耐久は使わない。数字の色はからくり梟と同じ。覚醒で糸が長くなる。強化は真鍮管だけ */
   bot_spider: {
@@ -1346,6 +1359,20 @@ const EQUIPS = {
     neon: 1,   // ネオンの星の装備の印
     cost: { spore: 30, redwood: 20, relic: 2 },
     up: rampCost(99, { ashsoil: [2, 8] }),   // 灰土だけ
+  },
+  /* 測量の望遠鏡 (ボット。霧・灰岩・霧晶): 持ち主のそばを回り、1 秒に hz 回、まわり range のむき出しのブロックのうち
+     いちばん残りの HP が多いものを狙い撃つ (半径 scopeR・威力 × scopeMul %。game/neon-arms.js の scopeStep)。硬いブロックほど先に崩す。
+     ボットなので耐久は使わない。数字の色は砲台ボットと同じ。覚醒で見通す広さが広がる。強化は煤煙だけ */
+  bot_scope: {
+    slot: "bot", kind: "bot", popKind: "turret", art: "equip/bot_scope",
+    name: "測量の望遠鏡",
+    desc: "時計塔の測量技師が使っていた真鍮の望遠鏡。いちばん硬いブロックを見つけて、光で撃ち抜く。",
+    dmg: lvTable(8, 130), hz: 1, range: 200, scopeR: 6, scopeMul: 220, speed: 220,   // 見通す広さ / 撃ち抜く半径 / 威力 (%)
+    scopeBot: 1,
+    awake: { name: "見通す広さ", key: "range", per: 20, pct: true },   // 覚醒 10 で 200%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { fume: 30, ashstone: 20, mistcrystal: 2 },
+    up: rampCost(99, { smog: [2, 8] }),   // 煤煙だけ
   },
 };
 for (const k in EQUIPS) EQUIPS[k].key = k;
@@ -1650,6 +1677,12 @@ const AWK = {
   wind_spring: [{ name: "巻き戻し", desc: "勢いがさらに前へ跳ぶ", p: 0.6, d: 14, r: 8, mul: 0.7 },                        // ほどいたとき確率 p で、さらに d 前を半径 r
     { name: "二重ゼンマイ", desc: "二つ目のばねも弾ける", k: 0.6, mul: 0.7 },                                              // ほどいたとき、reach × (1 + k) 前も打つ (威力 × mul)
     { name: "大ゼンマイ", desc: "大きなばねが一気に戻る", cd: 5, k: 1.8, r: 12, mul: 1.2 }],                              // cd 秒ごとに、reach から reach × k までの 3 か所を半径 r
+  bomb_grate: [{ name: "格子の鋲", desc: "網の四隅が強く弾ける", p: 0.4, r: 8, mul: 0.8 },                                // 網の四隅で、確率 p ずつ半径 r
+    { name: "二重格子", desc: "ずらした網がもう一枚", k: 0.7, mul: 0.6 },                                                // 半目ずらした網 (大きさ × k・威力 × mul)
+    { name: "大鉄格子", desc: "大きく太い網が広がる", cd: 5, k: 1.6, r: 5, mul: 1 }],                                    // cd 秒ごとに、大きさ × k・1 点の半径 r の網
+  bot_scope: [{ name: "照準線", desc: "狙った線の上も撃ち抜く", p: 0.5, mul: 0.5 },                                       // 撃つたびに確率 p で、望遠鏡から的までの線を削る
+    { name: "二つ目の的", desc: "次に硬い所も撃つ", k: 0.8, mul: 0.6 },                                                   // 次に硬いブロックも (半径 × k・威力 × mul)
+    { name: "星図", desc: "広く硬い所を一斉に撃つ", cd: 6, n: 5, k: 1.4, r: 8, mul: 1.2 }],                              // cd 秒ごとに、range × k の中の硬いブロック n か所
   bot_spider: [{ name: "毒牙", desc: "かんだ所に毒が回る", p: 0.35, r: 10, mul: 0.6 },                                  // かむたびに 確率 p ではじける
     { name: "八つ脚", desc: "となりのブロックもかむ", mul: 0.6 },                                                   // となりのむき出しのブロックも (威力 × mul)
     { name: "蜘蛛の巣", desc: "まわりに巣を張って締める", cd: 5, r: 26, mul: 1.6 }],                                // cd 秒ごとに、蜘蛛のまわり r に巣 (威力 × mul)
@@ -1752,6 +1785,8 @@ const AWK_GROW = {
   bot_pigeon: [{ p: 0.7, r: 14, mul: 1 }, { k: 1.1, mul: 0.9 }],            // よく燃えて・大きく / 二羽目も大きく
   gun_rod: [{ p: 0.7, r: 12, mul: 1 }, { k: 0.9, mul: 0.8 }],               // よく弾けて・大きく / 地中へも長く
   wind_spring: [{ p: 0.95, d: 20, r: 12, mul: 0.9 }, { k: 0.9, mul: 0.9 }],  // よく跳んで・遠く大きく / 二つ目も遠く
+  bomb_grate: [{ p: 0.7, r: 12, mul: 1 }, { k: 1.2, mul: 0.9 }],             // よく弾けて・大きく / 二枚目も大きく
+  bot_scope: [{ p: 0.9, mul: 0.8 }, { k: 1.3, mul: 0.9 }],                   // よく撃ち抜いて / 二つ目も大きく
   gun_helix: [{ p: 0.3, r: 11, mul: 0.7 }, { mul: 0.9 }],                  // よく弾けて・大きく / まん中も強く
   pinch_iron: [{ p: 0.6, r: 11, mul: 0.8 }, { mul: 1 }],                   // よくむしり・大きく / もう一方も強く
   gun_rail: [{ p: 0.25, r: 11, mul: 0.6 }, { mul: 0.9 }],                  // よく弾けて・大きく / 二本目も強く

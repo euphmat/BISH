@@ -5159,6 +5159,8 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     if (has("pinch_iron") && !(d("pinches") > 0 && d("pinchDeep") > 0 && d("pinchRips") > 0 && d("pinchTwins") > 0 && d("bigPinches") > 0 && d("bigPinchHits") > d("bigPinches"))) bad.push("鉄のやっとこ");
     if (has("gun_rod") && !(d("rodShots") > 0 && d("rodPins") > 0 && d("rodStrikes") > 0 && d("rodHits") > 0 && d("rodZaps") > 0 && d("rodDowns") > 0 && d("bigRods") > 0 && d("bigRodHits") > 0)) bad.push("避雷針砲");
     if (has("wind_spring") && !(d("windPokes") > 0 && d("windPokeHits") > 0 && d("windReleases") > 0 && d("windHits") > 0 && d("windRewinds") > 0 && d("windTwins") > 0 && d("bigWinds") > 0 && d("bigWindHits") > 0)) bad.push("ゼンマイ羽根");
+    if (has("bomb_grate") && !(d("grateBooms") > 0 && d("grateHits") > 0 && d("grateCores") > 0 && d("grateTwins") > 0 && d("bigGrates") > 0 && d("bigGrateHits") > 0)) bad.push("鉄格子の玉");
+    if (has("bot_scope") && !(d("scopeShots") > 0 && d("scopeHits") > 0 && d("scopeLines") > 0 && d("scopeLineHits") > 0 && d("scopeTwins") > 0 && d("bigScopes") > 0 && d("bigScopeHits") > 0)) bad.push("測量の望遠鏡");
     if (has("bomb_cross") && !(d("crossBooms") > 0 && d("crossHits") > 0 && d("crossEnds") > 0 && d("crossDiags") > 0 && d("bigCrosses") > 0 && d("bigCrossHits") > 0)) bad.push("十字路の信号玉");
     if (has("bot_pigeon") && !(d("pigeonDrops") > 0 && d("pigeonHits") > 0 && d("pigeonHomes") > 0 && d("pigeonSeals") > 0 && d("pigeonPairs") > 0 && d("bigPigeons") > 0 && d("bigPigeonHits") > 0)) bad.push("伝書鳩");
     if (has("gun_warp") && !(d("warps") > 0 && d("warpHits") > 0 && d("warpRifts") > 0 && d("warpTwins") > 0 && d("bigWarps") > 0 && d("bigWarpHits") > 0)) bad.push("転送砲");
@@ -5209,6 +5211,8 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
       + `やっとこ ${d("pinches")} 回 (傷んだ所 ${d("pinchDeep")}・引きちぎり ${d("pinchRips")}・二丁 ${d("pinchTwins")}・閻魔 ${d("bigPinches")} (${d("bigPinchHits")})) / `
       + `避雷針 ${d("rodShots")} 発 (刺さった ${d("rodPins")}・雷 ${d("rodStrikes")} (${d("rodHits")})・誘雷 ${d("rodZaps")}・地を這う ${d("rodDowns")}・嵐 ${d("bigRods")} (${d("bigRodHits")})) / `
       + `ゼンマイ ${d("windReleases")} 回 (突く ${d("windPokes")} (${d("windPokeHits")})・当たり ${d("windHits")}・巻き戻し ${d("windRewinds")}・二重 ${d("windTwins")}・大ゼンマイ ${d("bigWinds")} (${d("bigWindHits")})) / `
+      + `鉄格子 ${d("grateBooms")} 回 (${d("grateHits")}・鋲 ${d("grateCores")}・二重 ${d("grateTwins")}・大鉄格子 ${d("bigGrates")} (${d("bigGrateHits")})) / `
+      + `望遠鏡 ${d("scopeShots")} 発 (${d("scopeHits")}・照準線 ${d("scopeLines")} (${d("scopeLineHits")})・二つ目 ${d("scopeTwins")}・星図 ${d("bigScopes")} (${d("bigScopeHits")})) / `
       + `十字路 ${d("crossBooms")} 回 (当たり ${d("crossHits")}・赤信号 ${d("crossEnds")}・斜め ${d("crossDiags")}・大交差点 ${d("bigCrosses")} (${d("bigCrossHits")})) / `
       + `鳩 ${d("pigeonDrops")} 通 (当たり ${d("pigeonHits")}・帰った ${d("pigeonHomes")}・封蝋 ${d("pigeonSeals")}・二羽 ${d("pigeonPairs")}・群れ ${d("bigPigeons")} (${d("bigPigeonHits")})) / `
       + `転送 ${d("warps")} 回 (当たり ${d("warpHits")}・空間の傷 ${d("warpRifts")}・二段 ${d("warpTwins")}・大転移 ${d("bigWarps")} (${d("bigWarpHits")})) / `

@@ -51,6 +51,8 @@
      両翼: 砥石車 equip/grind_iron (砥石 equip/grind_iron_one・火花 fx/grind_spark)
      機首: 避雷針砲 equip/gun_rod (刺さった針 fx/rod_pin・雷 fx/rod_bolt)
      両翼: ゼンマイ羽根 equip/wind_spring (ゼンマイ equip/wind_spring_one・ほどけた光 fx/wind_snap)
+     ボム: 鉄格子の玉 equip/bomb_grate (玉 equip/grate_ball・はじけた所 fx/grate_burst)
+     ボット: 測量の望遠鏡 equip/bot_scope (撃ち抜いた所 fx/scope_hit)
      ボム: 十字路の信号玉 equip/bomb_cross (玉 equip/cross_ball・はじけた所 fx/cross_burst)
      ボット: 伝書鳩 equip/bot_pigeon (手紙 fx/pigeon_letter)
      ボム: 蒸気釜 equip/bomb_boil (玉 equip/boil_ball・割れ fx/boil_burst・残った釜 fx/boiler。蒸気はキャンバスの線)
@@ -1942,3 +1944,69 @@ awi("gun_rod", 3, `${awiRodBolt(6, 12, 1, "#ffd84a")}${awiRodBolt(12, 12, 1, "#f
 awi("wind_spring", 1, `${awiSpringCoil(9, 12, 5, "#c99a45")}<path d="M15 12H21M18 9L21 12L18 15" stroke="#ffd84a" stroke-width="1.3" fill="none"/>`);
 awi("wind_spring", 2, `${awiSpringCoil(8, 9, 4, "#c99a45")}${awiSpringCoil(16, 15, 4, "#c99a45")}`);
 awi("wind_spring", 3, `${awiSpringCoil(12, 12, 8, "#ffd84a")}<path d="M12 4V1M9 2H15" stroke="#ffd84a" stroke-width="1.3"/>`);
+
+/* ---------- 鉄格子の玉 (ボム) ----------
+   台の玉 equip/grate_ball (原点 = 玉の中心。黒い鋳鉄の玉に、縦横の鉄格子)・はじけた所 fx/grate_burst。
+   段 1 = 格子の継ぎ目に真鍮の鋲 / 段 2 = 格子がもう一重 / 段 3 = 金の玉と光 */
+function neGrateBall(p, t){
+  let s = `<defs>${SV.rad(p + "b", -.9, -1, 3.4, t === 3 ? [[0, "#fff0a0"], [0.5, "#c99a45"], [1, "#4a3008"]] : [[0, "#7a808c"], [0.5, "#343a46"], [1, "#0e1016"]])}</defs>`;
+  if (t === 3) s += avAura(p + "a", 0, 0, 4.4, 4.4, "#ffd84a", 0.35);
+  s += `<circle r="3" fill="url(#$${p}b)" stroke="#06080c" stroke-width=".3"/>`;
+  const bar = t === 3 ? "#fff4c0" : "#a35a2c";
+  s += `<path d="M-1.5 -2.6V2.6M0 -3V3M1.5 -2.6V2.6M-2.6 -1.5H2.6M-3 0H3M-2.6 1.5H2.6" stroke="#06080c" stroke-width=".55"/>`;
+  s += `<path d="M-1.5 -2.6V2.6M0 -3V3M1.5 -2.6V2.6M-2.6 -1.5H2.6M-3 0H3M-2.6 1.5H2.6" stroke="${bar}" stroke-width=".28"/>`;
+  if (t >= 1) for (const x of [-1.5, 0, 1.5]) for (const y of [-1.5, 0, 1.5]) s += `<circle cx="${x}" cy="${y}" r=".3" fill="#c99a45"/>`;
+  if (t >= 2) s += `<path d="M-2.2 -2.2L2.2 2.2M2.2 -2.2L-2.2 2.2" stroke="#ffc83d" stroke-width=".22" opacity=".8"/>`;
+  s += `<rect x="-.6" y="-3.6" width="1.2" height=".8" rx=".2" fill="#c99a45" stroke="#5a3a14" stroke-width=".2"/>`;
+  s += `<path d="M0 -3.6Q.6 -4.4 1.4 -4.2" fill="none" stroke="#c9b48a" stroke-width=".3"/><circle cx="1.5" cy="-4.2" r=".35" fill="#ffb347"/>`;
+  s += `<ellipse cx="-1.2" cy="-1.9" rx=".6" ry=".3" fill="#ffffff" opacity=".3"/>`;
+  return s;
+}
+const neGrateIn = (p, x, t) => `<g transform="translate(${x} 0) scale(${BOMB_IN_RACK})">${neGrateBall(p, t)}</g>`;
+defSVG("equip/grate_ball", [-4, -5, 8, 9], () => neGrateBall("d", 0), { canvas: true, dom: true });
+defAwake("equip/grate_ball", [[-4, -5, 8, 9], [-4, -5, 8, 9], [-5, -5.4, 10, 10.4]], (a, t) => neGrateBall("d", t), { canvas: true, dom: true });
+defSVG("equip/bomb_grate", [-5.6, -5.4, 11.6, 10.8], () => bombRack("r") + neGrateIn("a", -BOMB_RACK_X, 0) + neGrateIn("b", BOMB_RACK_X, 0), { canvas: true, dom: true });
+defAwake("equip/bomb_grate", AV_RACK_VB, (a, t) => avRack("r", t) + neGrateIn("a", -BOMB_RACK_X, t) + neGrateIn("b", BOMB_RACK_X, t), { canvas: true, dom: true });
+// はじけた所: 四角い網の光
+defSVG("fx/grate_burst", [-12, -12, 24, 24], () => `<defs>${SV.radBox("g", [[0.1, "#fff4c0", 0.9], [0.5, "#ff8a3a", 0.5], [1, "#5a1a08", 0]])}</defs><circle r="8" fill="url(#$g)"/>
+  <path d="M-6 -9V9M0 -10V10M6 -9V9M-9 -6H9M-10 0H10M-9 6H9" stroke="#ffc83d" stroke-width="1" stroke-linecap="round" opacity=".75"/><rect x="-2" y="-2" width="4" height="4" fill="#ffffff"/>`, { canvas: true });
+
+/* ---------- 測量の望遠鏡 (ボット) ----------
+   equip/bot_scope (原点 = 筒の中心・右向き。真鍮の筒と青く光るレンズ)。段 1 = 真鍮の輪がもう一つ / 段 2 = 小さな照準器を背負う / 段 3 = 金の筒と光 */
+function neScope(p, t){
+  const b1 = t === 3 ? "#fff0a0" : "#e2c27a", b2 = t === 3 ? "#c99a45" : "#7a5a24";
+  let s = `<defs>${SV.lin(p + "b", 0, -2, 0, 2, [[0, b1], [1, b2]])}${SV.rad(p + "l", -.3, -.3, 1.4, [[0, "#ffffff"], [0.4, "#7df9ff"], [1, "#0a4a5a"]])}</defs>`;
+  if (t === 3) s += avAura(p + "a", 0, 0, 6, 4.4, "#ffd84a", 0.35);
+  s += `<path d="M-4.6 -1.1L2.6 -1.8V1.8L-4.6 1.1Z" fill="url(#$${p}b)" stroke="#2a1a08" stroke-width=".25"/>`;   // 筒
+  s += `<rect x="2.4" y="-2.3" width="1.6" height="4.6" rx=".4" fill="${b2}" stroke="#2a1a08" stroke-width=".25"/>`;   // 先の太い輪
+  s += `<ellipse cx="4.1" cy="0" rx=".6" ry="1.9" fill="url(#$${p}l)" stroke="#2a1a08" stroke-width=".2"/>`;   // レンズ
+  s += `<rect x="-5.4" y="-.8" width="1" height="1.6" rx=".3" fill="${b2}" stroke="#2a1a08" stroke-width=".2"/>`;   // 接眼の端
+  s += `<path d="M-1 -1.4V1.4" stroke="#2a1a08" stroke-width=".45"/>`;
+  if (t >= 1) s += `<path d="M-2.8 -1.25V1.25M.8 -1.6V1.6" stroke="#5a3a14" stroke-width=".4"/>`;
+  if (t >= 2) s += `<path d="M-2 -1.4V-2.4H1.4V-1.7" fill="none" stroke="#2a1a08" stroke-width=".3"/><rect x="-2.4" y="-3.4" width="4" height="1.1" rx=".4" fill="${b1}" stroke="#2a1a08" stroke-width=".2"/><circle cx="1.6" cy="-2.85" r=".35" fill="#7df9ff"/>`;
+  s += `<path d="M-4 -.6L1.8 -1.1" stroke="#ffffff" stroke-width=".3" opacity=".45"/>`;
+  return s;
+}
+defSVG("equip/bot_scope", [-6, -5, 12.6, 9], () => neScope("o", 0), { canvas: true, dom: true });
+defAwake("equip/bot_scope", [[-6, -5, 12.6, 9], [-6, -5, 12.6, 9], [-7, -6, 14.6, 11]], (a, t) => neScope("o", t), { canvas: true, dom: true });
+// 撃ち抜いた所: 照準の輪と十字 (半径 10)
+defSVG("fx/scope_hit", [-12, -12, 24, 24], () => `<defs>${SV.radBox("g", [[0, "#ffffff", 0.85], [0.4, "#7df9ff", 0.4], [1, "#0a4a5a", 0]])}</defs><circle r="9" fill="url(#$g)"/>
+  <circle r="7" fill="none" stroke="#7df9ff" stroke-width="1"/><path d="M-11 0H-4M4 0H11M0 -11V-4M0 4V11" stroke="#e8ffff" stroke-width="1" stroke-linecap="round"/><circle r="1.4" fill="#ffffff"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果の絵 (鉄格子の玉・測量の望遠鏡) ---------- */
+// 格子の芯 (FXB): 網のまんなかが赤くはじける
+defSVG("fx/awk_gcore", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.9], [0.35, "#ff8a3a", 0.7], [1, "#5a1a08", 0]])}</defs>
+  <circle r="13" fill="url(#$c)"/><rect x="-5" y="-5" width="10" height="10" fill="none" stroke="#ffc83d" stroke-width="1.4"/><path d="M-5 0H5M0 -5V5" stroke="#ffc83d" stroke-width="1"/>`, { canvas: true });
+// 星図 (FXB): 青い星がまたたく
+defSVG("fx/awk_starmap", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.9], [0.4, "#7df9ff", 0.55], [1, "#0a2a5a", 0]])}</defs>
+  <circle r="12" fill="url(#$c)"/><path d="M0 -9L2 -2L9 0L2 2L0 9L-2 2L-9 0L-2 -2Z" fill="#e8ffff"/>${avRing(6, 8, (x, y) => `<circle cx="${x}" cy="${y}" r=".9" fill="#ffd84a"/>`, 30)}`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (鉄格子の玉・測量の望遠鏡) ---------- */
+const awiGrid = (S, c, w) => `<path d="M${12 - S} ${12 - S}H${12 + S}M${12 - S} 12H${12 + S}M${12 - S} ${12 + S}H${12 + S}M${12 - S} ${12 - S}V${12 + S}M12 ${12 - S}V${12 + S}M${12 + S} ${12 - S}V${12 + S}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+const awiLens = (x, y, s, c) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-4.6 -1.1L2.6 -1.8V1.8L-4.6 1.1Z" fill="${c}" stroke="#2a1a08" stroke-width=".3"/><ellipse cx="3.4" rx=".8" ry="2" fill="#7df9ff"/></g>`;
+awi("bomb_grate", 1, `${awiGrid(8, "#a35a2c", 1.4)}<circle cx="12" cy="12" r="4" fill="#ff8a3a"/><circle cx="12" cy="12" r="1.8" fill="#fff4c0"/>`);
+awi("bomb_grate", 2, `${awiGrid(8, "#a35a2c", 1.2)}<g transform="translate(3 3)">${awiGrid(6, "#ffc83d", 1)}</g>`);
+awi("bomb_grate", 3, `${awiGrid(10, "#ffd84a", 2.6)}${awiGrid(10, "#ffffff", .9)}`);
+awi("bot_scope", 1, `${awiLens(8, 8, 1.2, "#e2c27a")}<path d="M12 10L21 20" stroke="#7df9ff" stroke-width="1.6" stroke-dasharray="2 1.4"/><circle cx="20" cy="19" r="2.4" fill="none" stroke="#ff6a2a" stroke-width="1"/>`);
+awi("bot_scope", 2, `${awiLens(7, 12, 1, "#e2c27a")}<circle cx="18" cy="6" r="3" fill="none" stroke="#ff6a2a" stroke-width="1"/><circle cx="18" cy="18" r="3" fill="none" stroke="#ff6a2a" stroke-width="1"/>`);
+awi("bot_scope", 3, `${avRing(5, 8, (x, y) => `<path d="M${nf(12 + x)} ${nf(12 + y - 2)}L${nf(12 + x + .6)} ${nf(12 + y - .6)}L${nf(12 + x + 2)} ${nf(12 + y)}L${nf(12 + x + .6)} ${nf(12 + y + .6)}L${nf(12 + x)} ${nf(12 + y + 2)}L${nf(12 + x - .6)} ${nf(12 + y + .6)}L${nf(12 + x - 2)} ${nf(12 + y)}L${nf(12 + x - .6)} ${nf(12 + y - .6)}Z" fill="#ffd84a"/>`, 0)}${awiLens(12, 12, .9, "#fff0a0")}`);
