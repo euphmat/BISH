@@ -3077,7 +3077,9 @@ if (!QUICK){
         };
         for (let a = 0.85; a < 2.5; a += 0.07){ stand(-Math.PI / 2 - a); if (G.golemWorkHere() && hitN() >= 6) break; }
         for (let f = 0; f < 120 && Gm.mode !== G.GOLEM_WORK; f++) tickT();   // (攻撃に入ってから素材を落とす: 置いてすぐの跳躍の途中を「やめた」と数えない)
-        const thp = Math.atan2(Gm.y, Gm.x) + 300 / ((G.surfaceR(Math.atan2(Gm.y, Gm.x)) + 8) * G.BS), rp = (G.surfaceR(thp) + 8) * G.BS, px = Math.cos(thp) * rp, py = Math.sin(thp) * rp;
+        // (山は石の拳の届く所のすぐ外に置く: 届く所だと、拳が下のブロックを砕いて山が転がり、拾われたように見える)
+        const pd = G.golemAwk(1).range + G.golemAwk(1).r + 2 * G.BS;
+        const thp = Math.atan2(Gm.y, Gm.x) + pd / ((G.surfaceR(Math.atan2(Gm.y, Gm.x)) + 8) * G.BS), rp = (G.surfaceR(thp) + 8) * G.BS, px = Math.cos(thp) * rp, py = Math.sin(thp) * rp;
         const jp = G.spawnDrop(px, py, G.MAT_ID.coal, t - G.GOLEM_DROP_WAIT_MS - 1000, 9);
         Dr.x[jp] = px; Dr.y[jp] = py; Dr.vx[jp] = Dr.vy[jp] = 0;
         Gm.workT = 0;
@@ -3095,8 +3097,13 @@ if (!QUICK){
         Gm.workT = G.GOLEM_WORK_SEC;
         const tr0 = Gm.trips;
         let toDrop = 0, toHome = 0;
-        for (; toDrop < 4 && Gm.kind !== 1; toDrop += 1 / 60) tickT();
-        for (; toHome < 20 && Gm.mode !== G.GOLEM_HOME && Gm.mode !== G.GOLEM_THROW && Gm.trips === tr0; toHome += 1 / 60) tickT();
+        // (浮いたかたまりは無いことにする: 回収の間は かたまりを落としてから帰る (上の点検) ので、前の点検で掘った跡にかたまりが多く残ると
+        //  惑星じゅうを回って 20 秒では帰らないことがある。ここで見るのは「拾う物が無くなれば帰る」だけ)
+        const noChunk = () => { G.gscan.candN = 0; if (G.gscan.phase === 3) G.gscan.wait = 99; };
+        noChunk();
+        for (; toDrop < 4 && Gm.kind !== 1; toDrop += 1 / 60){ tickT(); noChunk(); }
+        for (; toHome < 20 && Gm.mode !== G.GOLEM_HOME && Gm.mode !== G.GOLEM_THROW && Gm.trips === tr0; toHome += 1 / 60){ tickT(); noChunk(); }
+        G.gscan.wait = 0;
         const picked = !(Dr.st[jq] === 2 && Dr.cnt[jq] === 9);
         const goesHome = toHome < 20;
         // 積み荷が空で、攻撃しきったら次の所へ移る
@@ -4099,8 +4106,13 @@ if (!QUICK){
       G.dropsClear();
       G.subPrioSet(0, 0, want);
       const m0 = Object.assign({}, S.mats), t0 = sub.trips, r0 = sub.rescues, w0_ = sub.warps, h0 = sub.hunted, wid = G.MAT_ID[want];
-      let huntF = 0, bad = 0, startHunt = false, hudIco = false, wasDock = true;
+      let huntF = 0, bad = 0, startHunt = false, hudIco = false, wasDock = true, gaveUp = false;
+      sub.prioMiss = -1e9;
+      // (届く所の優先の素材を掘りつくすと、そこからはふだんどおりに掘る = 設計どおり。前の点検がどれだけ掘ったかで、4 分のうちにそうなる回がある。
+      //  見るのは掘りつくすまで: あきらめたあと、積んでいた分を下ろしたところで止める)
       const st = runSub(60 * 4, () => {
+        if (sub.prioMiss > simT) gaveUp = true;
+        if (gaveUp && sub.docked && !sub.n && sub.trips - t0 >= 2) return true;
         if (wasDock && !sub.docked) startHunt = !!sub.hunt;
         wasDock = sub.docked;
         if (sub.hunt){ huntF++; if (startHunt) for (const k in Sb.cargo) if (k !== want) bad++; }
@@ -4111,7 +4123,8 @@ if (!QUICK){
       for (const k in S.mats){ const d = (S.mats[k] || 0) - (m0[k] || 0); if (d > 0){ dm[k] = d; tot += d; } }
       const share = tot ? (dm[want] || 0) / tot : 0, got = dm[want] || 0;
       check(sub.trips - t0 >= 2 && sub.hunted - h0 >= 8 && share >= 0.6 && huntF > 0 && sub.rescues === r0 && sub.warps === w0_ && st.maxOv < 0.5,
-        `${G.MATS[wid].name}を優先 1 にすると: 4 分で ${sub.trips - t0} 回帰り、持ち帰った ${tot} 個のうち ${G.MATS[wid].name} ${got} 個 (${(share * 100).toFixed(0)}%。優先の素材を掘った ${sub.hunted - h0} 回)・耐久切れ・詰まり無し`);
+        `${G.MATS[wid].name}を優先 1 にすると: ${(st.frames / 30 / 60).toFixed(1)} 分で ${sub.trips - t0} 回帰り、持ち帰った ${tot} 個のうち ${G.MATS[wid].name} ${got} 個 (${(share * 100).toFixed(0)}%。優先の素材を掘った ${sub.hunted - h0} 回)・耐久切れ・詰まり無し`
+        + (gaveUp ? ` (届く所の${G.MATS[wid].name}を掘りつくしたので、そこまで)` : ""));
       check(!bad, `優先の素材を追いかけている間は、ほかの素材を拾わない (道の途中で掘った素材は置いていく。違反 ${bad})`);
       check(hudIco, "追いかけている間、サブ機の様子は「優先」で、サブ機のまわりに計器が出る (その素材の絵も)");
       check(st.ms / st.frames < 0.6 && st.nav[7] < BUDGET.navSliceMs, `優先採掘の道さがしも重くない (${(st.ms / st.frames).toFixed(3)}ms / フレーム・1 回 ${st.nav[7].toFixed(2)}ms。目安 ${BUDGET.navSliceMs}ms)`);
