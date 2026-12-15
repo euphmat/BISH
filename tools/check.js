@@ -5151,6 +5151,8 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     if (has("bomb_cracker") && !(d("crackers") > 0 && d("crackPops") > d("crackers") && d("crackHits") > 0 && d("tantrums") > 0 && d("crackForks") > 0 && d("crackRains") > 0)) bad.push("爆竹");
     if (has("bot_organ") && !(d("organRings") > 0 && d("organHits") > d("organRings") && d("basses") > 0 && d("organEchoes") > 0 && d("organBlasts") > 0)) bad.push("パイプオルガン");
     if (has("gun_sign") && !(d("signs") > 0 && d("signHits") > d("signs") && d("signBlinks") > 0 && d("signTwins") > 0 && d("bigSigns") > 0)) bad.push("ネオン看板砲");
+    if (has("bomb_anchor") && !(d("anchorBooms") > 0 && d("anchorSteps") > d("anchorBooms") && d("anchorHits") > 0 && d("anchorChains") > 0 && d("anchorTwins") > 0 && d("bigAnchors") > 0)) bad.push("鉄の錨");
+    if (has("bot_jelly") && !(d("jellyStings") > 0 && d("jellyHits") > 0 && d("jellyShocks") > 0 && d("jellyExtra") > 0 && d("bigJellies") > 0 && d("bigJellyHits") > 0)) bad.push("ネオンクラゲ");
     if (has("gun_rail") && !(d("rails") > 0 && d("railHits") > d("rails") && d("railBurns") > 0 && d("railTwins") > 0 && d("bigRails") > 0 && d("bigRailHits") > 0)) bad.push("レールガン");
     if (has("net_iron") && !(d("nets") > 0 && d("netHits") > 0 && d("netKnots") > 0 && d("netTwins") > 0 && d("bigNets") > 0 && d("bigNetHits") > 0)) bad.push("鋼の投網");
     if (has("yoyo_steel") && !(d("yoyos") > 0 && d("yoyoHits") > d("yoyos") && d("frictions") > 0 && d("yoyoBacks") > 0 && d("yoyoWorlds") > 0 && d("yoyoWorldHits") > 0)) bad.push("鋼のヨーヨー");
@@ -5185,6 +5187,8 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
       + `泡 ${d("bubbles")} 個 (はじけた ${d("bubblePops")}・当たり ${d("bubbleHits")}・大玉 ${d("bigBubbles")}・泡つなぎ ${d("bubbleChains")}・泡の嵐 ${d("foams")}) / `
       + `爆竹 ${d("crackers")} 本 ${d("crackPops")} 回鳴る (当たり ${d("crackHits")}・癇癪玉 ${d("tantrums")}・ふた筋 ${d("crackForks")}・爆竹の雨 ${d("crackRains")}) / `
       + `看板 ${d("signs")} 回 (当たり ${d("signHits")}・点滅 ${d("signBlinks")}・二枚看板 ${d("signTwins")}・大看板 ${d("bigSigns")}) / `
+      + `錨 ${d("anchorBooms")} 回 (沈む ${d("anchorSteps")}・当たり ${d("anchorHits")}・底 ${d("anchorEnds")}・錨鎖 ${d("anchorChains")}・二本錨 ${d("anchorTwins")}・大錨 ${d("bigAnchors")}) / `
+      + `クラゲ ${d("jellyStings")} 回 (当たり ${d("jellyHits")}・しびれ ${d("jellyShocks")}・絡む触手 ${d("jellyExtra")}・大クラゲ ${d("bigJellies")} (${d("bigJellyHits")})) / `
       + `レール ${d("rails")} 回 (当たり ${d("railHits")}・焼け溝 ${d("railBurns")}・二条 ${d("railTwins")}・惑星貫通 ${d("bigRails")} (${d("bigRailHits")})) / `
       + `投網 ${d("nets")} 回 (当たり ${d("netHits")}・網の目 ${d("netKnots")}・二重網 ${d("netTwins")}・大漁網 ${d("bigNets")} (${d("bigNetHits")})) / `
       + `ヨーヨー ${d("yoyos")} 回 (当たり ${d("yoyoHits")}・摩擦熱 ${d("frictions")}・往復 ${d("yoyoBacks")}・世界一周 ${d("yoyoWorlds")} (${d("yoyoWorldHits")})) / `

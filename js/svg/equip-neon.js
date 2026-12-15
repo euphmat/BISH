@@ -37,6 +37,8 @@
      ボット: 鬼火のランタン equip/bot_wisp (鬼火 fx/wisp。百鬼夜行の飛ぶ鬼火は覚醒の飛ぶもの fx/awk_wispfly)
      機首: レールガン equip/gun_rail (線の光はキャンバスの線)
      両翼: 鋼の投網 equip/net_iron (筒 equip/net_iron_one。飛んでいる網と削った跡はキャンバスの線)
+     ボム: 鉄の錨 equip/bomb_anchor (玉 equip/anchor_ball・はじけた所 fx/anchor_burst・沈む錨 fx/anchor)
+     ボット: ネオンクラゲ equip/bot_jelly (触手はキャンバスの線)
      ボム: 蒸気釜 equip/bomb_boil (玉 equip/boil_ball・割れ fx/boil_burst・残った釜 fx/boiler。蒸気はキャンバスの線)
      ボット: 鉄球ボット equip/bot_pend (滑車。鉄球 fx/pend_ball・鎖はキャンバスの線)
    色はネオンの星と同じ: 霧の青緑 #5fc9b4 / ガス灯の琥珀 #ffb347 / 緋 #c23a4c / 真鍮 #c99a45 / 錆 #a35a2c。鉄は青みの黒
@@ -1409,3 +1411,57 @@ awi("gun_rail", 3, `<circle cx="14" cy="12" r="7" fill="#5a3a20" stroke="#2a1a10
 awi("net_iron", 1, `${awiNet(12, 12, 1.4, "#c9d6e2")}<circle cx="17" cy="7" r="3.4" fill="#ffffff" opacity=".8"/>`);
 awi("net_iron", 2, `${awiNet(9, 12, 1, "#c9d6e2")}${awiNet(16, 12, 1, "#e8eef4")}`);
 awi("net_iron", 3, `${awiNet(12, 12, 2, "#ffd84a")}`);
+
+/* ---------- 鉄の錨 (ボム) ----------
+   台の玉 equip/anchor_ball (原点 = 玉の中心)・はじけた所 fx/anchor_burst・沈む錨 fx/anchor (原点 = 錨の中心、+x が沈む向き)。段 1 = 真鍮の輪 / 段 2 = 鎖が巻く / 段 3 = 金の錨と光 */
+function neAnchorShape(p, t){
+  const f = t === 3 ? "#e0b040" : "#5a6478", st = t === 3 ? "#6a4a10" : "#0c1018";
+  return `<path d="M0 -3.4V2.6M-1.6 -1.6H1.6" stroke="${f}" stroke-width=".9" stroke-linecap="round"/><circle cx="0" cy="-3.8" r=".8" fill="none" stroke="${t >= 1 ? "#c99a45" : f}" stroke-width=".5"/>
+    <path d="M-2.8 .6Q-2.4 3.4 0 3.4Q2.4 3.4 2.8 .6" fill="none" stroke="${f}" stroke-width=".9" stroke-linecap="round"/><path d="M-3.4 .2L-2.6 1.2L-2 .2ZM3.4 .2L2.6 1.2L2 .2Z" fill="${f}" stroke="${st}" stroke-width=".15"/>`;
+}
+function neAnchorBall(p, t){
+  let s = `<defs>${SV.rad(p + "b", -.8, -.8, 3.4, [[0, "#8a96a8"], [0.6, "#3a4458"], [1, "#12161e"]])}</defs>`;
+  if (t === 3) s += avAura(p + "a", 0, 0, 4.4, 4.4, "#ffd84a", 0.35);
+  s += `<circle r="3" fill="url(#$${p}b)" stroke="#0c1018" stroke-width=".3"/>`;
+  if (t >= 2) s += `<path d="M-3 -.6Q0 .6 3 -.6M-3 .8Q0 2 3 .8" stroke="#c9d6e2" stroke-width=".35" fill="none" stroke-dasharray=".6 .4"/>`;
+  s += `<g transform="scale(.62)">${neAnchorShape(p, t)}</g>`;
+  return s;
+}
+const neAnchorIn = (p, x, t) => `<g transform="translate(${x} 0) scale(${BOMB_IN_RACK})">${neAnchorBall(p, t)}</g>`;
+defSVG("equip/anchor_ball", [-4, -4, 8, 8], () => neAnchorBall("d", 0), { canvas: true, dom: true });
+defAwake("equip/anchor_ball", [[-4, -4, 8, 8], [-4, -4, 8, 8], [-5, -5, 10, 10]], (a, t) => neAnchorBall("d", t), { canvas: true, dom: true });
+defSVG("equip/bomb_anchor", [-5.6, -5.4, 11.6, 10.8], () => bombRack("r") + neAnchorIn("a", -BOMB_RACK_X, 0) + neAnchorIn("b", BOMB_RACK_X, 0), { canvas: true, dom: true });
+defAwake("equip/bomb_anchor", AV_RACK_VB, (a, t) => avRack("r", t) + neAnchorIn("a", -BOMB_RACK_X, t) + neAnchorIn("b", BOMB_RACK_X, t), { canvas: true, dom: true });
+defSVG("fx/anchor_burst", [-12, -12, 24, 24], () => `<defs>${SV.radBox("g", [[0.15, "#ffffff", 0.85], [0.55, "#c9d6e2", 0.45], [1, "#3a4458", 0]])}</defs><circle r="9" fill="url(#$g)"/>`, { canvas: true });
+defSVG("fx/anchor", [-5, -5, 10, 10], (a) => `<g transform="rotate(-90)">${neAnchorShape("f", a.t | 0)}</g>`, { canvas: true });
+
+/* ---------- ネオンクラゲ (ボット) ----------
+   equip/bot_jelly (原点 = かさの中心)。桃色に光るかさ。触手はキャンバスの線。段 1 = 真鍮の輪 / 段 2 = かさに水玉 / 段 3 = 金の縁と光 */
+function neJelly(p, t){
+  let s = `<defs>${SV.rad(p + "g", 0, -.6, 3.6, [[0, "#ffffff", 0.95], [0.45, "#ff9ae0", 0.8], [1, "#a02a8a", 0.55]])}</defs>`;
+  if (t === 3) s += avAura(p + "a", 0, -.4, 4.6, 4.2, "#ffd84a", 0.35);
+  s += `<path d="M-3.4 1Q-3.4 -3.6 0 -3.6Q3.4 -3.6 3.4 1Q2.6 .4 1.7 1Q.8 .4 0 1Q-.8 .4 -1.7 1Q-2.6 .4 -3.4 1Z" fill="url(#$${p}g)" stroke="${t === 3 ? "#e0b040" : t >= 1 ? "#c99a45" : "#ff5ad8"}" stroke-width=".35"/>`;
+  if (t >= 2) s += `<circle cx="-1.4" cy="-1.6" r=".45" fill="#ffffff"/><circle cx=".6" cy="-2.4" r=".35" fill="#ffffff"/><circle cx="1.6" cy="-.8" r=".4" fill="#ffffff"/>`;
+  s += `<circle cx="-.9" cy="-.6" r=".35" fill="#3a0c2a"/><circle cx=".9" cy="-.6" r=".35" fill="#3a0c2a"/>`;
+  return s;
+}
+defSVG("equip/bot_jelly", [-4.4, -4.4, 8.8, 6.4], () => neJelly("j", 0), { canvas: true, dom: true });
+defAwake("equip/bot_jelly", [[-4.4, -4.4, 8.8, 6.4], [-4.4, -4.4, 8.8, 6.4], [-5.4, -5.2, 10.8, 8]], (a, t) => neJelly("j", t), { canvas: true, dom: true });
+
+/* ---------- 覚醒の追加効果の絵 (鉄の錨・ネオンクラゲ) ---------- */
+// 錨鎖 (FXB): 鉄の鎖のはじけ
+defSVG("fx/awk_sinkpop", FXB, () => `<defs>${SV.radBox("c", [[0.2, "#ffffff", 0.8], [0.6, "#c9d6e2", 0.45], [1, "#3a4458", 0]])}</defs>
+  <circle r="9" fill="url(#$c)"/>${avRing(6, 6, (x, y, k, a) => `<ellipse transform="translate(${nf(x)} ${nf(y)}) rotate(${nf(a)})" rx="1.4" ry=".8" fill="none" stroke="#e8eef4" stroke-width=".4"/>`, 0)}`, { canvas: true });
+// しびれ (FXB): 桃色の電気
+defSVG("fx/awk_sting", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.95], [0.4, "#ff9ae0", 0.6], [1, "#a02a8a", 0]])}</defs>
+  <circle r="9" fill="url(#$c)"/><path d="M-6 -2L-2 0L-3 2L3 -1L2 1L6 -1" fill="none" stroke="#ffffff" stroke-width=".7"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (鉄の錨・ネオンクラゲ) ---------- */
+const awiAnchor = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})">${neAnchorShape("i", 0)}</g>`;
+const awiJelly = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-4 1Q-4 -4 0 -4Q4 -4 4 1Z" fill="#ff9ae0"/><path d="M-2.4 1V5M0 1V6M2.4 1V5" stroke="#ff5ad8" stroke-width=".8" fill="none"/></g>`;
+awi("bomb_anchor", 1, `<path d="M12 2V12" stroke="#8a96a8" stroke-width="1"/>${awiAnchor(12, 14, 1.4)}<circle cx="18" cy="8" r="3.6" fill="#e8eef4" opacity=".7"/>`);
+awi("bomb_anchor", 2, `${awiAnchor(8, 12, 1.2)}${awiAnchor(16, 12, 1.2)}`);
+awi("bomb_anchor", 3, `${awiAnchor(12, 12, 2.4)}`);
+awi("bot_jelly", 1, `${awiJelly(10, 10, 1.3)}<circle cx="17" cy="17" r="4" fill="#ff9ae0" opacity=".7"/><circle cx="17" cy="17" r="1.8" fill="#ffffff"/>`);
+awi("bot_jelly", 2, `${awiJelly(12, 9, 1.4)}<path d="M5 11L3 19M19 11L21 19" stroke="#ff5ad8" stroke-width="1"/>`);
+awi("bot_jelly", 3, `${awiJelly(12, 10, 1.4)}${avRing(9, 8, (x, y, k, a) => `<path transform="translate(${nf(12 + x * 0.5)} ${nf(12 + y * 0.5)}) rotate(${nf(a)})" d="M0 0H4" stroke="#ff5ad8" stroke-width=".7"/>`, 0)}`);

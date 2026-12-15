@@ -1065,6 +1065,19 @@ const EQUIPS = {
     cost: { redwood: 40, sludge: 20, obsidian: 4 },
     up: rampCost(99, { smog: [1, 4] }),   // 煤煙だけ
   },
+  /* 鉄の錨 (ボム。瓦礫・黒鉄・霧晶): はじけると、錨が星の中心へ向かって沈んでいく。ANCHOR_GAP 秒ごとに ANCHOR_STEP 沈み、
+     その場を半径 anchorR 削る (威力 × anchorPct %)。sink の深さまで沈むと、底で大きく削る (game/neon-arms.js の anchors)。数字の色は岩盤ハンマーと同じ。覚醒で深く沈む。強化はスレートだけ */
+  bomb_anchor: {
+    slot: "bomb", kind: "bomb", popKind: "hammer", art: "equip/bomb_anchor",
+    name: "鉄の錨",
+    desc: "沈んだ蒸気船から引き上げた錨。はじけると錨が星の奥へまっすぐ沈み、通り道を削って底で大きく砕く。",
+    dmg: lvTable(9, 160), hz: 1, radius: 10, throwV: 90, range: 420, count: 1,
+    sink: 80, anchorR: 9, anchorPct: 50,   // 沈む深さ / 削る半径 / 威力 (%)
+    awake: { name: "沈む深さ", key: "sink", per: 14, pct: true },   // 覚醒 10 で 240%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { rubble: 40, blackiron: 20, mistcrystal: 2 },
+    up: rampCost(99, { slate: [1, 4] }),   // スレートだけ
+  },
   /* からくり蜘蛛 (ボット。緋木・煤・霧の核): 糸巻きは持ち主のそばを回り、蜘蛛が糸を垂らして、持ち主から silk 以内のむき出しのブロックへ這っていく (速さ crawl)。
      着いたら 1 秒に hz 回かむ (半径 biteR: game/neon-arms.js の spiderStep)。ボットなので耐久は使わない。数字の色はからくり梟と同じ。覚醒で糸が長くなる。強化は真鍮管だけ */
   bot_spider: {
@@ -1118,6 +1131,19 @@ const EQUIPS = {
     neon: 1,   // ネオンの星の装備の印
     cost: { glowbell: 30, soot: 30, mistcore: 2 },
     up: rampCost(99, { spore: [1, 4] }),   // 胞子茸だけ
+  },
+  /* ネオンクラゲ (ボット。色ガラス・霧・魔石): 持ち主のそばをふわふわ回り、1 秒に hz 回、星の中心のほうへ tent 本の触手 (長さ tentL) をのばす。
+     触手は TENT_STEP ごとに半径 tentR を刺す (埋まったブロックにも当たる: game/neon-arms.js の jellyStep)。ボットなので耐久は使わない。数字の色はマッシュルームボムと同じ。覚醒で触手が伸びる。強化は煉瓦だけ */
+  bot_jelly: {
+    slot: "bot", kind: "bot", popKind: "poison", art: "equip/bot_jelly",
+    name: "ネオンクラゲ",
+    desc: "霧の海に浮かぶ、ネオンのように光るクラゲ。光る触手を星の奥へのばし、触れたブロックを刺してしびれさせる。",
+    dmg: lvTable(8, 130), hz: 2, tent: 3, tentL: 48, tentR: 5, speed: 220,   // 触手の数 / 長さ / 刺す半径
+    jelly: 1,
+    awake: { name: "触手の長さ", key: "tentL", per: 14, pct: true },   // 覚醒 10 で 240%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { glass: 30, fume: 30, magistone: 2 },
+    up: rampCost(99, { brick: [1, 4] }),   // 煉瓦だけ
   },
 };
 for (const k in EQUIPS) EQUIPS[k].key = k;
@@ -1374,6 +1400,12 @@ const AWK = {
   net_iron: [{ name: "網の目", desc: "網の目が弾ける", p: 0.15, r: 9, mul: 0.5 },                                      // 削れた点ごとに 確率 p ではじける
     { name: "二重網", desc: "少し奥でもう一度削る", d: 10, mul: 0.7 },                                               // d 奥でもう一度 (威力 × mul)
     { name: "大漁網", desc: "大きな網で根こそぎ", cd: 5, k: 2.2, d: 30, mul: 1.2 }],                                  // cd 秒ごとに、船の d 前に 幅 × k の網
+  bomb_anchor: [{ name: "錨鎖", desc: "沈む道がときどき弾ける", p: 0.15, r: 11, mul: 0.6 },                              // 1 歩ごとに 確率 p ではじける
+    { name: "二本錨", desc: "錨をもう一つ落とす", d: 2.2, mul: 0.7 },                                                 // 半径 × d 横にもう 1 本 (威力 × mul)
+    { name: "大錨", desc: "巨大な錨が深く沈む", cd: 6, k: 2, rk: 1.8, mul: 1.2 }],                                    // cd 秒ごとに、深さ × k・半径 × rk の錨
+  bot_jelly: [{ name: "しびれ", desc: "触れた所がしびれて弾ける", p: 0.1, r: 9, mul: 0.5 },                           // 刺したたびに 確率 p ではじける
+    { name: "絡む触手", desc: "触手が二本増える", mul: 0.7 },                                                         // 外側に 2 本 (威力 × mul)
+    { name: "大クラゲ", desc: "触手が全方位へ伸びる", cd: 5, n: 8, k: 1.5, mul: 1.2 }],                               // cd 秒ごとに n 本の触手を全方位へ (長さ × k)
   bot_spider: [{ name: "毒牙", desc: "かんだ所に毒が回る", p: 0.35, r: 10, mul: 0.6 },                                  // かむたびに 確率 p ではじける
     { name: "八つ脚", desc: "となりのブロックもかむ", mul: 0.6 },                                                   // となりのむき出しのブロックも (威力 × mul)
     { name: "蜘蛛の巣", desc: "まわりに巣を張って締める", cd: 5, r: 26, mul: 1.6 }],                                // cd 秒ごとに、蜘蛛のまわり r に巣 (威力 × mul)
@@ -1462,6 +1494,8 @@ const AWK_GROW = {
   yoyo_steel: [{ p: 0.45, r: 12, mul: 0.7 }, { mul: 0.9 }],
   bomb_domino: [{ p: 0.3, r: 14, mul: 1 }, { mul: 0.9 }],                  // よく弾けて・大きく / 一段下も強く
   bot_wisp: [{ p: 0.35, r: 14, mul: 0.8 }, { mul: 0.9 }],                  // よく燃えて・大きく / 二つ目も強く
+  bomb_anchor: [{ p: 0.3, r: 13, mul: 0.8 }, { d: 2.6, mul: 0.9 }],        // よく弾けて・大きく / 二本目も強く
+  bot_jelly: [{ p: 0.22, r: 11, mul: 0.7 }, { mul: 0.9 }],                 // よく弾けて・大きく / 外の触手も強く
   gun_rail: [{ p: 0.25, r: 11, mul: 0.6 }, { mul: 0.9 }],                  // よく弾けて・大きく / 二本目も強く
   net_iron: [{ p: 0.28, r: 11, mul: 0.6 }, { mul: 0.9 }],                   // よく弾けて・大きく / 二度目も強く
   bot_trilo: [{ depth: 4, mul: 0.9 }, { max: 40 }],                         // 音波が奥まで / 装甲の消える所が増える
