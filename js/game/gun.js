@@ -105,6 +105,8 @@ function gunFire(c, e, now){
   if (mode === "yoyo") return yoyoFire(c, e, now);     // 鋼のヨーヨー (game/neon-arms.js)
   if (mode === "rail") return railFire(c, e, now);     // レールガン (game/neon-arms.js)
   if (mode === "net") return netFire(c, e, now);       // 鋼の投網 (game/neon-arms.js)
+  if (mode === "twig") return twigFire(c, e, now);     // 枝分かれ砲 (game/neon-arms.js)
+  if (mode === "pin") return pinFire(c, e, now);       // 縫い針 (game/neon-arms.js)
   const n = weaponStat(e, "count"), fan = e.shot.spread, jit = e.shot.jit, a0 = c.body.angle;
   for (let k = 0; k < e.muzzles.length; k++){
     const o = gunMuzzle(c, e.muzzles[k]), x = o.x, y = o.y;

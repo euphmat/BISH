@@ -39,6 +39,8 @@
      両翼: 鋼の投網 equip/net_iron (筒 equip/net_iron_one。飛んでいる網と削った跡はキャンバスの線)
      ボム: 鉄の錨 equip/bomb_anchor (玉 equip/anchor_ball・はじけた所 fx/anchor_burst・沈む錨 fx/anchor)
      ボット: ネオンクラゲ equip/bot_jelly (触手はキャンバスの線)
+     機首: 枝分かれ砲 equip/gun_twig (枝の先 fx/twig_tip。枝はキャンバスの線)
+     両翼: 縫い針 equip/pin_sew (針刺し equip/pin_sew_one・刺さった針 fx/pin)
      ボム: 蒸気釜 equip/bomb_boil (玉 equip/boil_ball・割れ fx/boil_burst・残った釜 fx/boiler。蒸気はキャンバスの線)
      ボット: 鉄球ボット equip/bot_pend (滑車。鉄球 fx/pend_ball・鎖はキャンバスの線)
    色はネオンの星と同じ: 霧の青緑 #5fc9b4 / ガス灯の琥珀 #ffb347 / 緋 #c23a4c / 真鍮 #c99a45 / 錆 #a35a2c。鉄は青みの黒
@@ -1465,3 +1467,60 @@ awi("bomb_anchor", 3, `${awiAnchor(12, 12, 2.4)}`);
 awi("bot_jelly", 1, `${awiJelly(10, 10, 1.3)}<circle cx="17" cy="17" r="4" fill="#ff9ae0" opacity=".7"/><circle cx="17" cy="17" r="1.8" fill="#ffffff"/>`);
 awi("bot_jelly", 2, `${awiJelly(12, 9, 1.4)}<path d="M5 11L3 19M19 11L21 19" stroke="#ff5ad8" stroke-width="1"/>`);
 awi("bot_jelly", 3, `${awiJelly(12, 10, 1.4)}${avRing(9, 8, (x, y, k, a) => `<path transform="translate(${nf(12 + x * 0.5)} ${nf(12 + y * 0.5)}) rotate(${nf(a)})" d="M0 0H4" stroke="#ff5ad8" stroke-width=".7"/>`, 0)}`);
+/* ---------- 枝分かれ砲 (機首) ----------
+   equip/gun_twig (原点 = スロット、+x が前)。銅の筒の先が 3 つに分かれ、緑の光。枝はキャンバスの線。段 1 = 真鍮の輪 / 段 2 = 先が 5 つに / 段 3 = 金の枝と光 */
+const TWIG_TIP = 15;
+function neTwigGun(p, t){
+  let s = `<defs>${DP_HB()}${SV.lin(p + "k", 0, -2.2, 0, 2.2, t === 3 ? NE_GOLD : [[0, "#e0a070"], [0.5, "#a35a2c"], [1, "#4a2410"]])}${SV.rad(p + "g", 0, 0, 3, [[0, "#ffffff"], [0.5, "#9cff8a"], [1, "#2a8a3a"]])}</defs>
+    ${dpHub()}`;
+  s += `<rect x="1.6" y="-1.7" width="6.4" height="3.4" rx="1.2" fill="url(#$${p}k)" stroke="#0c1018" stroke-width=".3"/>`;
+  if (t >= 1) s += `<rect x="4.6" y="-2.1" width="1.1" height="4.2" rx=".4" fill="#c99a45" stroke="#3a2408" stroke-width=".2"/>`;
+  const br = t >= 2 ? [-0.5, -0.25, 0, 0.25, 0.5] : [-0.4, 0, 0.4];
+  for (const a of br){
+    const ex = 8 + Math.cos(a) * (TWIG_TIP - 8), ey = Math.sin(a) * (TWIG_TIP - 8) * 1.3;
+    s += `<path d="M7.6 0Q${nf(10)} ${nf(ey * 0.2)} ${nf(ex)} ${nf(ey)}" stroke="url(#$${p}k)" stroke-width="1.3" fill="none" stroke-linecap="round"/><circle cx="${nf(ex)}" cy="${nf(ey)}" r=".8" fill="url(#$${p}g)"/>`;
+  }
+  if (t === 3) s += avAura(p + "a", TWIG_TIP - 3, 0, 5, 4.6, "#ffd84a", 0.35);
+  return s;
+}
+defSVG("equip/gun_twig", [-1, -5, 18, 10], () => neTwigGun("g", 0), { canvas: true, dom: true });
+defAwake("equip/gun_twig", [[-1, -5, 18, 10], [-1, -6.4, 18, 12.8], [-1, -6.8, 19, 13.6]], (a, t) => neTwigGun("g", t), { canvas: true, dom: true });
+defSVG("fx/twig_tip", [-6, -6, 12, 12], () => `<defs>${SV.radBox("g", [[0, "#ffffff", 0.95], [0.4, "#9cff8a", 0.6], [1, "#2a8a3a", 0]])}</defs><circle r="5" fill="url(#$g)"/>`, { canvas: true });
+
+/* ---------- 縫い針 (両翼) ----------
+   翼の針刺し equip/pin_sew_one (原点 = 付け根、+x が前、-y が外側)。刺さった針は fx/pin (+x が針先)。段 1 = 真鍮の指ぬき / 段 2 = 針が 2 列 / 段 3 = 金の針と光 */
+function nePinOne(p, t, lo){
+  let s = `<defs>${dvG(p + "mt", -1.6, 1.6, DV_MOUNT, lo)}${neG(p + "i", -1.4, 1.4, [[0, "#ff9ab0"], [0.5, "#c23a4c"], [1, "#5a1020"]], lo)}</defs>`;
+  s += `<ellipse cx="5.6" cy="0" rx="3.8" ry="1.9" fill="url(#$${p}i)" stroke="#2a0810" stroke-width=".3"/>`;
+  const col = t === 3 ? "#ffd84a" : "#e8eef4", rows = t >= 2 ? [-0.8, 0.8] : [0];
+  for (const y of rows) for (let j = 0; j < 3; j++) s += `<path d="M${nf(4 + j * 1.6)} ${nf(y)}L${nf(9.6 + j * 1.4)} ${nf(y - 0.4 + j * 0.2)}" stroke="${col}" stroke-width=".3"/>`;
+  if (t >= 1) s += `<rect x="2" y="-1.3" width="1.4" height="2.6" rx=".5" fill="#c99a45" stroke="#3a2408" stroke-width=".2"/>`;
+  if (t === 3) s += avAura(p + "a", 10, 0, 3.2, 2.8, "#ffd84a", 0.35);
+  s += `<rect x="-1.5" y="-1.5" width="3.8" height="3" rx=".8" fill="url(#$${p}mt)" stroke="#c9d6e2" stroke-width=".35"/><circle cx=".2" cy="0" r=".45" fill="#e8eef4"/>`;
+  return s;
+}
+const PIN_VB = [-2, -2.6, 15.6, 5.2];
+defSVG("equip/pin_sew_one", PIN_VB, (a) => nePinOne("s", 0, !!a.lo), { canvas: true, dom: true });
+defAwake("equip/pin_sew_one", [PIN_VB, PIN_VB, [-2, -3.4, 16, 6.8]], (a, t) => nePinOne("s", t, !!a.lo), { canvas: true, dom: true });
+const nePinPair = t => `<g transform="translate(0 ${-GUN_SAND_ROOT_Y})">${nePinOne("u", t, false)}</g><g transform="translate(0 ${GUN_SAND_ROOT_Y}) scale(1 -1)">${nePinOne("l", t, true)}</g>`;
+defSVG("equip/pin_sew", [-2, -21, 16.4, 42], () => nePinPair(0), { dom: true });
+defAwake("equip/pin_sew", [[-2, -21, 16.4, 42], [-2, -21, 16.4, 42], [-2, -21, 16.4, 42]], (a, t) => nePinPair(t), { dom: true });
+defSVG("fx/pin", [-6, -2, 12, 4], () => `<defs>${SV.lin("n", 0, -0.6, 0, 0.6, [[0, "#ffffff"], [1, "#8a96a8"]])}</defs><path d="M-5 -.5L5 0L-5 .5Z" fill="url(#$n)" stroke="#2a3040" stroke-width=".15"/><ellipse cx="-4.2" cy="0" rx=".8" ry=".35" fill="none" stroke="#2a3040" stroke-width=".25"/><path d="M-5 0Q-6 -1 -5.6 -1.6" stroke="#ff7a9a" stroke-width=".35" fill="none"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果の絵 (枝分かれ砲・縫い針) ---------- */
+// 枝咲き (FXB): 緑の花びらがひらく
+defSVG("fx/awk_bloom", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.95], [0.4, "#9cff8a", 0.6], [1, "#2a8a3a", 0]])}</defs>
+  <circle r="9" fill="url(#$c)"/>${avRing(5, 5, (x, y) => `<ellipse cx="${nf(x)}" cy="${nf(y)}" rx="2.4" ry="2.4" fill="#d8ffc8" opacity=".7"/>`, -90)}`, { canvas: true });
+// 縫い止め (FXB): 赤い糸の十字のはじけ
+defSVG("fx/awk_stitch", FXB, () => `<defs>${SV.radBox("c", [[0.15, "#ffffff", 0.85], [0.55, "#ff7a9a", 0.5], [1, "#5a1020", 0]])}</defs>
+  <circle r="9" fill="url(#$c)"/><path d="M-6 -6L6 6M-6 6L6 -6" stroke="#ffffff" stroke-width=".8" stroke-dasharray="1.6 1" opacity=".9"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (枝分かれ砲・縫い針) ---------- */
+const awiTwig = (n, c) => `<path d="M3 12H10${n >= 3 ? "M10 12H20" : ""}M10 12L19 5M10 12L19 19" stroke="${c}" stroke-width="1.4" stroke-linecap="round"/>`;
+const awiPin = (x, y, a, c) => `<path transform="translate(${x} ${y}) rotate(${a})" d="M-7 -.7L7 0L-7 .7Z" fill="${c}" stroke="#2a3040" stroke-width=".3"/>`;
+awi("gun_twig", 1, `${awiTwig(2, "#7ac86a")}<circle cx="19" cy="5" r="3.2" fill="#d8ffc8" opacity=".85"/><circle cx="19" cy="19" r="3.2" fill="#d8ffc8" opacity=".85"/>`);
+awi("gun_twig", 2, `${awiTwig(3, "#7ac86a")}`);
+awi("gun_twig", 3, `<path d="M3 21L12 12L12 3M12 12L21 3M12 12L21 21M7 16L3 12M16 8L20 12" stroke="#ffd84a" stroke-width="2" stroke-linecap="round" fill="none"/>`);
+awi("pin_sew", 1, `${awiPin(8, 8, 30, "#e8eef4")}${awiPin(16, 16, 30, "#e8eef4")}<path d="M8 8Q14 6 16 16" stroke="#ff7a9a" stroke-width="1" fill="none"/>`);
+awi("pin_sew", 2, `${awiPin(10, 12, 0, "#e8eef4")}${awiPin(16, 12, 0, "#c9d6e2")}`);
+awi("pin_sew", 3, `${[-40, -20, 0, 20, 40].map(a => awiPin(12, 12, a, "#ffd84a")).join("")}`);

@@ -5100,7 +5100,7 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     for (let r = 0; ; r++){ const s = Object.values(bySlot).map(l => l[r]).filter(Boolean); if (!s.length) break; sets.push(s); }
     let t = 230000, worst = 0, mostT = 0, mostS = 0, mostW = 0, mostG = 0, mostR = 0, mostSh = 0, mostTl = 0, mostTb = 0, mostMc = 0, mostHt = 0, mostWd = 0, mostPl = 0, mostBo = 0, mostBu = 0, mostCk = 0, mostOg = 0, mostDm = 0, dnMax = 0, dworst = 0;
     for (let r = 0; r < sets.length; r++){
-      { const x = [300, -300, 560, -560, 130, -130, 430, -1000, 1100, 1400][r % 10]; let y = 6000; while (G.locationAt(x, y).depth < depthAt) y -= 12; p.x = x; p.y = y; p.angle = -Math.PI / 2; }
+      { const x = [300, -300, 560, -560, 130, -130, 430, -1000, 1100, 1400, -1400][r % 11]; let y = 6000; while (G.locationAt(x, y).depth < depthAt) y -= 12; p.x = x; p.y = y; p.angle = -Math.PI / 2; }
       for (const q of G.SLOT_KEYS) G.unequipSlot(q);
       for (const k of sets[r]){ G.state.owned[k] = true; G.state.wlv[k] = G.weaponMaxLv(G.EQUIPS[k]); G.equipItem(k); }
       key("w", true);
@@ -5151,6 +5151,8 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     if (has("bomb_cracker") && !(d("crackers") > 0 && d("crackPops") > d("crackers") && d("crackHits") > 0 && d("tantrums") > 0 && d("crackForks") > 0 && d("crackRains") > 0)) bad.push("爆竹");
     if (has("bot_organ") && !(d("organRings") > 0 && d("organHits") > d("organRings") && d("basses") > 0 && d("organEchoes") > 0 && d("organBlasts") > 0)) bad.push("パイプオルガン");
     if (has("gun_sign") && !(d("signs") > 0 && d("signHits") > d("signs") && d("signBlinks") > 0 && d("signTwins") > 0 && d("bigSigns") > 0)) bad.push("ネオン看板砲");
+    if (has("gun_twig") && !(d("twigShots") > 0 && d("twigSplits") > d("twigShots") && d("twigHits") > 0 && d("twigBlooms") > 0 && d("twigTriples") > 0 && d("bigTwigs") > 0 && d("bigTwigHits") > 0)) bad.push("枝分かれ砲");
+    if (has("pin_sew") && !(d("pinShots") > 0 && d("pinHits") > 0 && d("pinBursts") > 0 && d("pinLinks") > 0 && d("pinBacks") > 0 && d("bigPins") > 0 && d("bigPinHits") > 0)) bad.push("縫い針");
     if (has("bomb_anchor") && !(d("anchorBooms") > 0 && d("anchorSteps") > d("anchorBooms") && d("anchorHits") > 0 && d("anchorChains") > 0 && d("anchorTwins") > 0 && d("bigAnchors") > 0)) bad.push("鉄の錨");
     if (has("bot_jelly") && !(d("jellyStings") > 0 && d("jellyHits") > 0 && d("jellyShocks") > 0 && d("jellyExtra") > 0 && d("bigJellies") > 0 && d("bigJellyHits") > 0)) bad.push("ネオンクラゲ");
     if (has("gun_rail") && !(d("rails") > 0 && d("railHits") > d("rails") && d("railBurns") > 0 && d("railTwins") > 0 && d("bigRails") > 0 && d("bigRailHits") > 0)) bad.push("レールガン");
@@ -5187,6 +5189,8 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
       + `泡 ${d("bubbles")} 個 (はじけた ${d("bubblePops")}・当たり ${d("bubbleHits")}・大玉 ${d("bigBubbles")}・泡つなぎ ${d("bubbleChains")}・泡の嵐 ${d("foams")}) / `
       + `爆竹 ${d("crackers")} 本 ${d("crackPops")} 回鳴る (当たり ${d("crackHits")}・癇癪玉 ${d("tantrums")}・ふた筋 ${d("crackForks")}・爆竹の雨 ${d("crackRains")}) / `
       + `看板 ${d("signs")} 回 (当たり ${d("signHits")}・点滅 ${d("signBlinks")}・二枚看板 ${d("signTwins")}・大看板 ${d("bigSigns")}) / `
+      + `枝 ${d("twigShots")} 回 (分かれた ${d("twigSplits")}・当たり ${d("twigHits")}・枝咲き ${d("twigBlooms")}・三叉 ${d("twigTriples")}・大樹 ${d("bigTwigs")} (${d("bigTwigHits")})) / `
+      + `針 ${d("pinShots")} 回 (刺さった ${d("pinHits")}・はじけた ${d("pinBursts")}・糸引き ${d("pinLinks")}・返し針 ${d("pinBacks")}・千本針 ${d("bigPins")} (${d("bigPinHits")})) / `
       + `錨 ${d("anchorBooms")} 回 (沈む ${d("anchorSteps")}・当たり ${d("anchorHits")}・底 ${d("anchorEnds")}・錨鎖 ${d("anchorChains")}・二本錨 ${d("anchorTwins")}・大錨 ${d("bigAnchors")}) / `
       + `クラゲ ${d("jellyStings")} 回 (当たり ${d("jellyHits")}・しびれ ${d("jellyShocks")}・絡む触手 ${d("jellyExtra")}・大クラゲ ${d("bigJellies")} (${d("bigJellyHits")})) / `
       + `レール ${d("rails")} 回 (当たり ${d("railHits")}・焼け溝 ${d("railBurns")}・二条 ${d("railTwins")}・惑星貫通 ${d("bigRails")} (${d("bigRailHits")})) / `

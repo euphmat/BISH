@@ -1013,6 +1013,36 @@ const EQUIPS = {
     cost: { ashsoil: 40, cobble: 20, mistcore: 2 },
     up: rampCost(99, { ash: [1, 4] }),   // 灰だけ
   },
+  /* 枝分かれ砲 (メインウェポン。緋木・鋳鉄・霧晶): 機首から枝の弾を撃つ。弾は seg 進むごとに左右へ 2 つに分かれ (TWIG_GEN 代まで)、
+     むき出しのブロックに触れた弾は半径 twigR を削って消える (game/neon-arms.js の twigs)。数字の色は導線ドリルと同じ。覚醒で枝が長くなる。強化は煤だけ */
+  gun_twig: {
+    slot: "nose", kind: "twig", popKind: "copper", art: "equip/gun_twig",
+    name: "枝分かれ砲",
+    desc: "緋の樹海の庭師が作った銅の砲。撃った弾が木の枝のように何度も分かれ、扇に広がって壁を削る。",
+    dmg: lvTable(9, 150), hz: 2, count: 1,
+    seg: 24, twigR: 5,   // 分かれるまでの長さ / 削る半径
+    shot: { mode: "twig", speed: 320, range: 70, r: 3, snd: "gun/prism" },
+    muzzles: [[16, 0]],
+    awake: { name: "枝の長さ", key: "seg", per: 3, pct: true },   // 覚醒 10 で 225%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { redwood: 40, ironwork: 20, mistcrystal: 2 },
+    up: rampCost(99, { soot: [1, 4] }),   // 煤だけ
+  },
+  /* 縫い針 (サブウェポン。赤葉・白亜・魔石): 両翼から交互に count 本の針を扇に撃つ (すぐ届く)。針はブロックを少し削って刺さり、
+     そばに pins 本たまると、その場で半径 pinR がはじける (威力 × pinPct %。game/neon-arms.js の pins)。数字の色は鎖の鉤と同じ。覚醒で針が増える。強化は瓦礫だけ */
+  pin_sew: {
+    slot: "wing", kind: "pin", popKind: "hook", art: "equip/pin_sew", icon: "equip/pin_sew_one",
+    name: "縫い針",
+    desc: "仕立て屋の女主人が使っていた鋼の針。何本も同じ所へ刺し、たまった所をまとめて弾けさせる。",
+    dmg: lvTable(9, 150), hz: 4, count: 2,
+    pins: 5, pinR: 9, pinPct: 120,   // はじけるまでの本数 / はじける半径 / 威力 (%)
+    shot: { mode: "pin", speed: 900, range: 110, r: 2, spread: 0, jit: 0, snd: "blade/slice" },
+    muzzles: [[4, -12], [4, 12]],
+    awake: { name: "針の数", key: "count", per: 1, unit: "本" },   // 覚醒 10 で 12 本
+    neon: 1,   // ネオンの星の装備の印
+    cost: { redleaf: 40, chalk: 20, magistone: 2 },
+    up: rampCost(99, { rubble: [1, 4] }),   // 瓦礫だけ
+  },
   /* 鉛玉の壺 (ボム。石畳・黒鉄鉱・遺物): はじけると、星の外側へ扇 (±fan rad) に pellets 粒の鉛玉を速さ lift で打ち上げる。
      鉛玉は重さで星へ落ちて当たる (覚醒の飛ぶもの awkShotAdd の grav。威力 × leadPct %: game/neon-arms.js の leadBoom)。数字の色は錆の瓶と同じ。覚醒で粒が増える。強化は煉瓦だけ */
   bomb_lead: {
@@ -1406,6 +1436,12 @@ const AWK = {
   bot_jelly: [{ name: "しびれ", desc: "触れた所がしびれて弾ける", p: 0.1, r: 9, mul: 0.5 },                           // 刺したたびに 確率 p ではじける
     { name: "絡む触手", desc: "触手が二本増える", mul: 0.7 },                                                         // 外側に 2 本 (威力 × mul)
     { name: "大クラゲ", desc: "触手が全方位へ伸びる", cd: 5, n: 8, k: 1.5, mul: 1.2 }],                               // cd 秒ごとに n 本の触手を全方位へ (長さ × k)
+  gun_twig: [{ name: "枝咲き", desc: "枝の先が弾けて咲く", p: 0.2, r: 9, mul: 0.5 },                                      // 最後の代の枝が当たると 確率 p ではじける
+    { name: "三叉", desc: "枝が三つに分かれる", mul: 0.7 },                                                           // 分かれるとき、まん中にもう 1 本 (威力 × mul)
+    { name: "大樹", desc: "太い幹が大きく枝を張る", cd: 6, r: 9, mul: 1.2 }],                                         // cd 秒ごとに、2 代多く分かれる半径 r の枝
+  pin_sew: [{ name: "糸引き", desc: "糸でつながった針も弾ける", r: 40, mul: 0.6 },                                    // はじけたとき、r 以内のいちばん近い刺さった所も
+    { name: "返し針", desc: "奥のブロックにも針を刺す", d: 8 },                                                       // 刺さった所の d 奥にも 1 本
+    { name: "千本針", desc: "扇いっぱいに針を放つ", cd: 5, n: 12, fan: 1.6, k: 1.4, mul: 1.1 }],                       // cd 秒ごとに、開き fan の扇に n 本 (長さ × k)
   bot_spider: [{ name: "毒牙", desc: "かんだ所に毒が回る", p: 0.35, r: 10, mul: 0.6 },                                  // かむたびに 確率 p ではじける
     { name: "八つ脚", desc: "となりのブロックもかむ", mul: 0.6 },                                                   // となりのむき出しのブロックも (威力 × mul)
     { name: "蜘蛛の巣", desc: "まわりに巣を張って締める", cd: 5, r: 26, mul: 1.6 }],                                // cd 秒ごとに、蜘蛛のまわり r に巣 (威力 × mul)
@@ -1496,6 +1532,8 @@ const AWK_GROW = {
   bot_wisp: [{ p: 0.35, r: 14, mul: 0.8 }, { mul: 0.9 }],                  // よく燃えて・大きく / 二つ目も強く
   bomb_anchor: [{ p: 0.3, r: 13, mul: 0.8 }, { d: 2.6, mul: 0.9 }],        // よく弾けて・大きく / 二本目も強く
   bot_jelly: [{ p: 0.22, r: 11, mul: 0.7 }, { mul: 0.9 }],                 // よく弾けて・大きく / 外の触手も強く
+  gun_twig: [{ p: 0.35, r: 11, mul: 0.7 }, { mul: 0.9 }],                  // よく咲いて・大きく / まん中も強く
+  pin_sew: [{ r: 70, mul: 0.8 }, { d: 12 }],                                // 遠くまでつながり・強く / もっと奥へ
   gun_rail: [{ p: 0.25, r: 11, mul: 0.6 }, { mul: 0.9 }],                  // よく弾けて・大きく / 二本目も強く
   net_iron: [{ p: 0.28, r: 11, mul: 0.6 }, { mul: 0.9 }],                   // よく弾けて・大きく / 二度目も強く
   bot_trilo: [{ depth: 4, mul: 0.9 }, { max: 40 }],                         // 音波が奥まで / 装甲の消える所が増える
