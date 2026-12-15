@@ -184,6 +184,7 @@ function bombBoom(i, now){
   if (n && !bomb.aim[i] && !bomb.seed[i] && e.puffs && !c.docked()) boilBoom(c, e, x, y, bomb.dmg[i], now);   // 蒸気釜 (game/neon-arms.js)
   if (n && !bomb.aim[i] && !bomb.seed[i] && e.pellets && !c.docked()) leadBoom(c, e, x, y, bomb.dmg[i], now);   // 鉛玉の壺 (game/neon-arms.js)
   if (n && !bomb.aim[i] && !bomb.seed[i] && e.pops && !c.docked()) crackBoom(c, e, x, y, bomb.dmg[i], now);   // 爆竹 (game/neon-arms.js)
+  if (n && !bomb.aim[i] && !bomb.seed[i] && e.tiles && !c.docked()) dominoBoom(c, e, x, y, bomb.dmg[i], now);   // ドミノの箱 (game/neon-arms.js)
   if (n && !bomb.aim[i] && !bomb.seed[i] && (e.pulses || e.auger)) delveBoom(c, e, x, y, bomb.dmg[i], bomb.rad[i], bomb.tier[i], now);   // 連続発破・ドリル爆弾 (game/delve-bot.js)
   if (n) awkBoom(i, c, e, x, y, now);   // 覚醒: 破片・余震・大地割り / 胞子増殖・キノコの森 / 果汁・二度はじけ・黄金の実 (game/awake.js)
   const vol = (hit ? 1 : 0.6) * (c.id ? 0.6 : 1) * (cry ? 0.4 : 1);   // (大水晶を削る音はうるさすぎないように、小さく)

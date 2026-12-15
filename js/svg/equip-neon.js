@@ -33,6 +33,8 @@
      ボット: パイプオルガン equip/bot_organ (音の輪はキャンバスの線)
      機首: ネオン看板砲 equip/gun_sign (押した看板の光はキャンバスの点)
      両翼: 鋼のヨーヨー equip/yoyo_steel (持ち手 equip/yoyo_steel_one・飛んでいるヨーヨー fx/yoyo。糸はキャンバスの線)
+     ボム: ドミノの箱 equip/bomb_domino (箱 equip/domino_ball・割れ fx/domino_burst・倒れる札 fx/domino)
+     ボット: 鬼火のランタン equip/bot_wisp (鬼火 fx/wisp。百鬼夜行の飛ぶ鬼火は覚醒の飛ぶもの fx/awk_wispfly)
      ボム: 蒸気釜 equip/bomb_boil (玉 equip/boil_ball・割れ fx/boil_burst・残った釜 fx/boiler。蒸気はキャンバスの線)
      ボット: 鉄球ボット equip/bot_pend (滑車。鉄球 fx/pend_ball・鎖はキャンバスの線)
    色はネオンの星と同じ: 霧の青緑 #5fc9b4 / ガス灯の琥珀 #ffb347 / 緋 #c23a4c / 真鍮 #c99a45 / 錆 #a35a2c。鉄は青みの黒
@@ -1289,3 +1291,62 @@ awi("gun_sign", 3, `${awiSign(12, 12, 2, "#ff5ad8")}`);
 awi("yoyo_steel", 1, `<path d="M3 4L12 13" stroke="#f4efe2" stroke-width=".6"/>${awiYoyo(13, 14, 1)}<circle cx="13" cy="14" r="7" fill="none" stroke="#ffb04a" stroke-width="1.2" stroke-dasharray="2 1.6"/>`);
 awi("yoyo_steel", 2, `<path d="M3 12H18" stroke="#f4efe2" stroke-width=".6"/><path d="M8 8H17M17 8L15 6.4M17 8L15 9.6M16 16H7M7 16L9 14.4M7 16L9 17.6" stroke="#ffd27a" stroke-width=".8" fill="none"/>${awiYoyo(19, 12, 0.8)}`);
 awi("yoyo_steel", 3, `<circle cx="12" cy="12" r="8" fill="none" stroke="#f4efe2" stroke-width=".6" stroke-dasharray="1.6 1.2"/>${awiYoyo(20, 12, 0.8)}<circle cx="12" cy="12" r="2" fill="#5a6478"/>`);
+
+/* ---------- ドミノの箱 (ボム) ----------
+   箱 equip/domino_ball (原点 = 箱の中心)・はじけた所 fx/domino_burst・倒れる札 fx/domino (原点 = 札の下の端、-y が上)。段 1 = 金の留め金 / 段 2 = 札がのぞく / 段 3 = 金の箱と光 */
+function neDominoBox(p, t){
+  let s = `<defs>${SV.lin(p + "w", -3, 0, 3, 0, t === 3 ? NE_GOLD : [[0, "#3a2418"], [0.5, "#6a4428"], [1, "#2a160c"]])}</defs>`;
+  if (t === 3) s += avAura(p + "a", 0, 0, 4.4, 4.4, "#ffd84a", 0.35);
+  if (t >= 2) s += [-1.6, -0.4, 0.8].map((x, j) => `<rect x="${nf(x)}" y="${nf(-4 + j * 0.3)}" width="1.1" height="2.6" rx=".25" fill="#f4efe2" stroke="#1a1a1a" stroke-width=".18"/><circle cx="${nf(x + 0.55)}" cy="${nf(-3.3 + j * 0.3)}" r=".22" fill="#1a1a1a"/>`).join("");
+  s += `<rect x="-3" y="-2.2" width="6" height="4.6" rx=".6" fill="url(#$${p}w)" stroke="#120804" stroke-width=".3"/>`;
+  s += `<rect x="-.7" y="-.4" width="1.4" height="1" rx=".2" fill="${t >= 1 ? "#ffd84a" : "#8a96a8"}" stroke="#120804" stroke-width=".18"/>`;
+  s += `<circle cx="-1.8" cy="1.2" r=".3" fill="#f4efe2"/><circle cx="1.8" cy="1.2" r=".3" fill="#f4efe2"/><circle cx="0" cy="1.6" r=".3" fill="#f4efe2"/>`;
+  return s;
+}
+const neDominoIn = (p, x, t) => `<g transform="translate(${x} 0) scale(${BOMB_IN_RACK})">${neDominoBox(p, t)}</g>`;
+defSVG("equip/domino_ball", [-4, -4.6, 8, 8.6], () => neDominoBox("d", 0), { canvas: true, dom: true });
+defAwake("equip/domino_ball", [[-4, -4.6, 8, 8.6], [-4, -4.6, 8, 8.6], [-5, -5.2, 10, 10.4]], (a, t) => neDominoBox("d", t), { canvas: true, dom: true });
+defSVG("equip/bomb_domino", [-5.6, -5.4, 11.6, 10.8], () => bombRack("r") + neDominoIn("a", -BOMB_RACK_X, 0) + neDominoIn("b", BOMB_RACK_X, 0), { canvas: true, dom: true });
+defAwake("equip/bomb_domino", AV_RACK_VB, (a, t) => avRack("r", t) + neDominoIn("a", -BOMB_RACK_X, t) + neDominoIn("b", BOMB_RACK_X, t), { canvas: true, dom: true });
+defSVG("fx/domino_burst", [-12, -12, 24, 24], () => `<defs>${SV.radBox("g", [[0.15, "#ffffff", 0.85], [0.55, "#ffd27a", 0.45], [1, "#6a4428", 0]])}</defs><circle r="9" fill="url(#$g)"/>
+  ${avRing(8, 6, (x, y, k, a) => `<rect transform="translate(${nf(x)} ${nf(y)}) rotate(${nf(a)})" x="-.6" y="-1.3" width="1.2" height="2.6" rx=".25" fill="#f4efe2" stroke="#1a1a1a" stroke-width=".15"/>`, 0)}`, { canvas: true });
+defSVG("fx/domino", [-2, -6, 4, 6.4], `<rect x="-1.2" y="-5.6" width="2.4" height="5.6" rx=".4" fill="#f4efe2" stroke="#1a1a1a" stroke-width=".25"/><path d="M-1 -2.8H1" stroke="#1a1a1a" stroke-width=".2"/><circle cx="0" cy="-4.2" r=".35" fill="#1a1a1a"/><circle cx="-.5" cy="-1.6" r=".3" fill="#1a1a1a"/><circle cx=".5" cy="-1" r=".3" fill="#1a1a1a"/>`, { canvas: true });
+
+/* ---------- 鬼火のランタン (ボット) ----------
+   equip/bot_wisp (原点 = 中心)。手さげのランタン。鬼火 fx/wisp (原点 = 炎の中心)。段 1 = 真鍮の枠 / 段 2 = 青い火が二つ / 段 3 = 金の枠と光 */
+function neWispLamp(p, t){
+  let s = `<defs>${SV.lin(p + "f", -3, 0, 3, 0, t === 3 ? NE_GOLD : t >= 1 ? NE_BRASS : NE_IRON)}${SV.rad(p + "g", 0, .4, 2.6, [[0, "#ffffff"], [0.4, "#9af0ff"], [1, "#2a6a9a", 0.3]])}</defs>`;
+  if (t === 3) s += avAura(p + "a", 0, 0, 4.6, 4.6, "#9af0ff", 0.35);
+  s += `<path d="M-1.2 -3.6Q0 -5.2 1.2 -3.6" stroke="url(#$${p}f)" stroke-width=".45" fill="none"/>`;
+  s += `<path d="M-2.4 -3.2H2.4L2 -2.4H-2Z" fill="url(#$${p}f)" stroke="#0c1018" stroke-width=".25"/>`;
+  s += `<rect x="-1.9" y="-2.4" width="3.8" height="4.6" rx=".4" fill="url(#$${p}g)" stroke="url(#$${p}f)" stroke-width=".4"/>`;
+  s += `<path d="M0 -2.4V2.2M-1.9 0H1.9" stroke="url(#$${p}f)" stroke-width=".25" opacity=".7"/>`;
+  if (t >= 2) s += `<circle cx="-.7" cy=".8" r=".5" fill="#ffffff"/><circle cx=".7" cy="-.6" r=".5" fill="#ffffff"/>`;
+  s += `<path d="M-2.4 2.2H2.4L2 3H-2Z" fill="url(#$${p}f)" stroke="#0c1018" stroke-width=".25"/>`;
+  return s;
+}
+defSVG("equip/bot_wisp", [-5, -5.6, 10, 9.4], () => neWispLamp("w", 0), { canvas: true, dom: true });
+defAwake("equip/bot_wisp", [[-5, -5.6, 10, 9.4], [-5, -5.6, 10, 9.4], [-6, -6.4, 12, 11]], (a, t) => neWispLamp("w", t), { canvas: true, dom: true });
+defSVG("fx/wisp", [-5, -7, 10, 12], () => `<defs>${SV.rad("g", 0, 1, 4.6, [[0, "#ffffff", 0.95], [0.35, "#9af0ff", 0.75], [1, "#2a6a9a", 0]])}</defs>
+  <path d="M0 -6Q2.6 -2 2.8 1.4Q2.6 4.4 0 4.6Q-2.6 4.4 -2.8 1.4Q-2.6 -1 -1 -2.6Q-.4 -1 .4 -1.6Q.6 -3.6 0 -6Z" fill="url(#$g)"/><circle cx="-.9" cy="1.2" r=".5" fill="#0c2a3a"/><circle cx=".9" cy="1.2" r=".5" fill="#0c2a3a"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果の絵 (ドミノの箱・鬼火のランタン) ---------- */
+// 勢い (FXB): 白い札が散る
+defSVG("fx/awk_topple", FXB, () => `<defs>${SV.radBox("c", [[0.2, "#ffffff", 0.8], [0.6, "#ffd27a", 0.45], [1, "#6a4428", 0]])}</defs>
+  <circle r="9" fill="url(#$c)"/>${avRing(7, 5, (x, y, k, a) => `<rect transform="translate(${nf(x)} ${nf(y)}) rotate(${nf(a + 30)})" x="-.7" y="-1.4" width="1.4" height="2.8" rx=".3" fill="#f4efe2" stroke="#1a1a1a" stroke-width=".15"/>`, 0)}`, { canvas: true });
+// 狐火 (FXB): 青白い火の玉
+defSVG("fx/awk_foxfire", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.95], [0.35, "#9af0ff", 0.65], [0.75, "#3a8ac8", 0.35], [1, "#0c2a4a", 0]])}</defs>
+  <circle r="10" fill="url(#$c)"/>`, { canvas: true });
+// 百鬼夜行の飛ぶ鬼火 (+x が進む向き)
+defSVG("fx/awk_wispfly", [-6, -3, 9, 6], () => `<defs>${SV.lin("t", -6, 0, 2, 0, [[0, "#2a6a9a", 0], [1, "#9af0ff", 0.8]])}</defs>
+  <path d="M-6 0Q-2 -2.4 1 -1.6Q2.6 0 1 1.6Q-2 2.4 -6 0Z" fill="url(#$t)"/><circle cx=".6" cy="0" r="1.4" fill="#ffffff"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (ドミノの箱・鬼火のランタン) ---------- */
+const awiDomino = (x, y, a) => `<g transform="translate(${x} ${y}) rotate(${a})"><rect x="-1.8" y="-4" width="3.6" height="8" rx=".6" fill="#f4efe2" stroke="#1a1a1a" stroke-width=".5"/><path d="M-1.4 0H1.4" stroke="#1a1a1a" stroke-width=".4"/><circle cx="0" cy="-2" r=".6" fill="#1a1a1a"/><circle cx="0" cy="2" r=".6" fill="#1a1a1a"/></g>`;
+const awiWisp = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 -6Q3 -2 3 1.5Q3 4.6 0 4.6Q-3 4.6 -3 1.5Q-3 -1 -1 -2.6Q0 -1 .4 -1.8Z" fill="#9af0ff"/><circle cx="0" cy="1.4" r="1.6" fill="#ffffff"/></g>`;
+awi("bomb_domino", 1, `${awiDomino(6, 14, 0)}${awiDomino(11, 14, 25)}${awiDomino(17, 16, 60)}<circle cx="19" cy="9" r="4" fill="#ffd27a" opacity=".7"/>`);
+awi("bomb_domino", 2, `${awiDomino(8, 8, 20)}${awiDomino(14, 8, 45)}${awiDomino(8, 17, 20)}${awiDomino(14, 17, 45)}`);
+awi("bomb_domino", 3, `${[0, 1, 2, 3, 4].map(j => awiDomino(4 + j * 4, 13, j * 18)).join("")}`);
+awi("bot_wisp", 1, `${awiWisp(9, 13, 1.1)}<circle cx="17" cy="9" r="4.6" fill="#3a8ac8" opacity=".6"/><circle cx="17" cy="9" r="2.2" fill="#ffffff"/>`);
+awi("bot_wisp", 2, `${awiWisp(8, 12, 0.9)}${awiWisp(16, 12, 0.9)}`);
+awi("bot_wisp", 3, `${avRing(8, 6, (x, y) => awiWisp(nf(12 + x), nf(12 + y), 0.45), 0)}`);

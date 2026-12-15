@@ -1022,6 +1022,19 @@ const EQUIPS = {
     cost: { chalk: 40, redleaf: 20, mistcore: 2 },
     up: rampCost(99, { ash: [1, 4] }),   // 灰だけ
   },
+  /* ドミノの箱 (ボム。緋木・汚泥・黒曜石): はじけると、星の地面に沿って左右へドミノが倒れていく。DOMINO_GAP 秒ごとに DOMINO_STEP 進み、
+     その場の地面を半径 domR 削る (威力 × domPct %)。tiles 枚ぶん進むか、段差が高すぎると止まる (game/neon-arms.js の dominos)。数字の色は連続発破と同じ。覚醒で札が増える。強化は煤煙だけ */
+  bomb_domino: {
+    slot: "bomb", kind: "bomb", popKind: "blast", art: "equip/bomb_domino",
+    name: "ドミノの箱",
+    desc: "おもちゃ屋の倉庫で見つけた鋼の札の箱。はじけると札が地面に沿って左右へ倒れていき、地表をなめるように削る。",
+    dmg: lvTable(9, 160), hz: 1, radius: 10, throwV: 90, range: 420, count: 1,
+    tiles: 10, domR: 9, domPct: 45,   // 倒れる札の数 (片側) / 削る半径 / 威力 (%)
+    awake: { name: "札の数", key: "tiles", per: 2, unit: "枚" },   // 覚醒 10 で 30 枚
+    neon: 1,   // ネオンの星の装備の印
+    cost: { redwood: 40, sludge: 20, obsidian: 4 },
+    up: rampCost(99, { smog: [1, 4] }),   // 煤煙だけ
+  },
   /* からくり蜘蛛 (ボット。緋木・煤・霧の核): 糸巻きは持ち主のそばを回り、蜘蛛が糸を垂らして、持ち主から silk 以内のむき出しのブロックへ這っていく (速さ crawl)。
      着いたら 1 秒に hz 回かむ (半径 biteR: game/neon-arms.js の spiderStep)。ボットなので耐久は使わない。数字の色はからくり梟と同じ。覚醒で糸が長くなる。強化は真鍮管だけ */
   bot_spider: {
@@ -1061,6 +1074,20 @@ const EQUIPS = {
     neon: 1,   // ネオンの星の装備の印
     cost: { rust: 40, blackiron: 30, obsidian: 4 },
     up: rampCost(99, { fume: [2, 8] }),   // 霧だけ
+  },
+  /* 鬼火のランタン (ボット。光る鈴・煤・霧の核): ランタンは持ち主のそばを回り、鬼火が持ち主の下 wispDeep の所を中心に、横 wispSpan の 8 の字に飛ぶ。
+     鬼火は地面の中もすり抜け、1 秒に hz 回、重なったブロックを半径 wispR 削る (埋まったブロックにも当たる: game/neon-arms.js の wispStep)。ボットなので耐久は使わない。
+     数字の色はフロストレイと同じ。覚醒で 8 の字が広がる。強化は胞子茸だけ */
+  bot_wisp: {
+    slot: "bot", kind: "bot", popKind: "ice", art: "equip/bot_wisp",
+    name: "鬼火のランタン",
+    desc: "霧の墓地で拾った古いランタン。中の青い鬼火が地面をすり抜けて飛びまわり、埋まったブロックを内側から焼く。",
+    dmg: lvTable(8, 130), hz: 3, wispR: 10, wispDeep: 40, wispSpan: 40, wispSpin: 2.4, speed: 220,   // 焼く半径 / 持ち主からの深さ / 8 の字の幅 / 飛ぶ速さ (rad/秒)
+    wisp: 1,
+    awake: { name: "鬼火の飛ぶ広さ", key: "wispSpan", per: 14, pct: true },   // 覚醒 10 で 240%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { glowbell: 30, soot: 30, mistcore: 2 },
+    up: rampCost(99, { spore: [1, 4] }),   // 胞子茸だけ
   },
 };
 for (const k in EQUIPS) EQUIPS[k].key = k;
@@ -1305,6 +1332,12 @@ const AWK = {
   yoyo_steel: [{ name: "摩擦熱", desc: "回る所が熱く弾ける", p: 0.25, r: 9, mul: 0.6 },                                // 回って削るたびに 確率 p ではじける
     { name: "往復", desc: "戻りながらも削る", mul: 0.7 },                                                            // 戻る途中も YOYO_TICK ごとに削る (威力 × mul)
     { name: "世界一周", desc: "ぐるりと大きく振り回す", cd: 5, k: 1.4, r: 10, mul: 1.2 }],                            // cd 秒ごとに、船のまわり 糸 × k を 1 周 (半径 r)
+  bomb_domino: [{ name: "勢い", desc: "倒れた札がときどき弾ける", p: 0.15, r: 11, mul: 0.8 },                         // 札が倒れるたびに 確率 p ではじける
+    { name: "二段積み", desc: "一段下も倒れる", mul: 0.7 },                                                         // 倒れた所の一段下も削る (威力 × mul)
+    { name: "大ドミノ", desc: "大きな札が遠くまで倒れる", cd: 5, k: 1.8, rk: 1.6, mul: 1.3 }],                        // cd 秒ごとに、枚数 × k・半径 × rk の札も左右へ
+  bot_wisp: [{ name: "狐火", desc: "鬼火がときどき燃え上がる", p: 0.2, r: 12, mul: 0.7 },                               // 焼くたびに 確率 p ではじける
+    { name: "二つ火", desc: "鬼火がもう一つ飛ぶ", mul: 0.7 },                                                        // 8 の字の反対側にもう 1 つ (威力 × mul)
+    { name: "百鬼夜行", desc: "鬼火が四方へ飛び散る", cd: 5, n: 8, speed: 160, range: 140, r: 5, pierce: 4, mul: 1 }],   // cd 秒ごとに、まわりへ n 個 (地面をすり抜けて pierce 個まで)
   bot_spider: [{ name: "毒牙", desc: "かんだ所に毒が回る", p: 0.35, r: 10, mul: 0.6 },                                  // かむたびに 確率 p ではじける
     { name: "八つ脚", desc: "となりのブロックもかむ", mul: 0.6 },                                                   // となりのむき出しのブロックも (威力 × mul)
     { name: "蜘蛛の巣", desc: "まわりに巣を張って締める", cd: 5, r: 26, mul: 1.6 }],                                // cd 秒ごとに、蜘蛛のまわり r に巣 (威力 × mul)
@@ -1390,7 +1423,9 @@ const AWK_GROW = {
   bomb_cracker: [{ p: 0.35, r: 15, mul: 1.2 }, { k: 0.9, mul: 1 }],          // よく爆ぜて・大きく / 二本目も長く・強く
   bot_organ: [{ p: 0.3, r: 13, mul: 0.7 }, { mul: 0.9 }],
   gun_sign: [{ p: 0.12, r: 10, mul: 0.6 }, { mul: 0.9 }],                  // よく弾けて・大きく / 二枚目も強く
-  yoyo_steel: [{ p: 0.45, r: 12, mul: 0.7 }, { mul: 0.9 }],                // よく弾けて・大きく / 戻りも強く                  // よく弾けて・大きく / 残響が強く                 // よく毒が回って・大きく / となりも強く
+  yoyo_steel: [{ p: 0.45, r: 12, mul: 0.7 }, { mul: 0.9 }],
+  bomb_domino: [{ p: 0.3, r: 14, mul: 1 }, { mul: 0.9 }],                  // よく弾けて・大きく / 一段下も強く
+  bot_wisp: [{ p: 0.35, r: 14, mul: 0.8 }, { mul: 0.9 }],                  // よく燃えて・大きく / 二つ目も強く                // よく弾けて・大きく / 戻りも強く                  // よく弾けて・大きく / 残響が強く                 // よく毒が回って・大きく / となりも強く
   bot_trilo: [{ depth: 4, mul: 0.9 }, { max: 40 }],                         // 音波が奥まで / 装甲の消える所が増える
   bot_ammo: [{ n: 5, endR: 18 }, { cd: 2.3, max: 46 }],                     // 泡が増える / 早く・たくさん飲む
   bot_ptera: [{ cd: 0.8, mul: 1.9 }, { mul: 1.4 }],                         // つかみ取りが早く・強く / 追い風が強く
