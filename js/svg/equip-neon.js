@@ -65,6 +65,8 @@
      両翼: 鋼の独楽 equip/top_steel (独楽投げ equip/top_steel_one・回る独楽 fx/steel_top)
      ボム: ぜんまいの玉 equip/bomb_spring (玉 equip/spring_ball・爆ぜる点 fx/spring_spark)
      ボット: 鑿の石工 equip/bot_chisel
+     機首: 電信の打鍵砲 equip/gun_morse
+     両翼: 鉄の熊手 equip/rake_iron (熊手 equip/rake_iron_one・打ち込んだ爪 fx/rake_tine)
      ボム: 十字路の信号玉 equip/bomb_cross (玉 equip/cross_ball・はじけた所 fx/cross_burst)
      ボット: 伝書鳩 equip/bot_pigeon (手紙 fx/pigeon_letter)
      ボム: 蒸気釜 equip/bomb_boil (玉 equip/boil_ball・割れ fx/boil_burst・残った釜 fx/boiler。蒸気はキャンバスの線)
@@ -2418,3 +2420,67 @@ awi("bomb_spring", 3, `${awiSpiral(12, 12, 2.1, "#ffd84a")}<circle cx="12" cy="1
 awi("bot_chisel", 1, `${awiMason(9, 13, 1.3, "#e6e2d6")}<path d="M18 6l2 -1.4l1 2.2l-2.2 .8Z M20 11l1.6 1l-1.2 1.6l-1.4 -1Z" fill="#f4f0e4" stroke="#5a564c" stroke-width=".5"/>`);
 awi("bot_chisel", 2, `${awiMason(8, 13, 1.1, "#e6e2d6")}<path d="M14 9L20 5M14 11L20 16" stroke="#7df9ff" stroke-width="1.6" stroke-linecap="round"/><rect x="19" y="3" width="3" height="3" fill="#e8fff8"/><rect x="19" y="14.5" width="3" height="3" fill="#e8fff8"/>`);
 awi("bot_chisel", 3, `${awiMason(12, 13, 1, "#ffd84a")}${avRing(8, 9.6, (x, y) => `<rect x="${nf(11 + x)}" y="${nf(11 + y)}" width="2" height="2" fill="#ffd84a"/>`)}`);
+
+/* ---------- 電信の打鍵砲 (機首) ----------
+   equip/gun_morse (原点 = スロット、+x が前)。真鍮の台に黒い打鍵のつまみ、前に銅線を巻いた送信の筒と碍子。
+   段 1 = 筒の線が光る / 段 2 = 電線が 2 本 / 段 3 = 金の台と光 */
+function neMorse(p, t){
+  let s = `<defs>${DP_HB()}${SV.lin(p + "b", 0, -3, 0, 3, t === 3 ? NE_GOLD : [[0, "#f0d08a"], [0.5, "#c99a45"], [1, "#5a3a10"]])}${SV.lin(p + "c", 0, -1.6, 0, 1.6, [[0, "#f0a070"], [0.5, "#b0602a"], [1, "#4a1c08"]])}</defs>
+    ${dpHub()}`;
+  s += `<rect x="1.2" y="-2.6" width="6" height="5.2" rx=".8" fill="url(#$${p}b)" stroke="#3a2008" stroke-width=".3"/>`;   // 台
+  s += `<path d="M2.4 -1.4L6.4 -.4" stroke="#2a2e38" stroke-width=".7"/><circle cx="6.4" cy="-.4" r="1" fill="#1a1c22" stroke="#c99a45" stroke-width=".25"/>`;   // 打鍵のつまみ
+  s += `<rect x="7" y="-1.6" width="7.4" height="3.2" rx=".6" fill="url(#$${p}c)" stroke="#2a0c04" stroke-width=".25"/>`;   // 送信の筒
+  for (let j = 0; j < 6; j++) s += `<path d="M${nf(7.8 + j * 1.1)} -1.5V1.5" stroke="${t >= 1 ? "#8ff0dc" : "#e0a070"}" stroke-width=".28" opacity=".85"/>`;   // 巻いた銅線
+  s += `<path d="M14.4 -1.2Q15.6 0 14.4 1.2" fill="#e8eef4" stroke="#8a929e" stroke-width=".25"/>`;   // 碍子
+  const w = t >= 2 ? [-2.6, 2.6] : [-2.6];
+  w.forEach(y => { s += `<path d="M3 ${nf(y)}Q8 ${nf(y + (y < 0 ? -1 : 1))} 14.6 ${nf(y * .5)}" fill="none" stroke="#c99a45" stroke-width=".35"/>`; });   // 電線
+  if (t === 3) s += avAura(p + "a", 8, 0, 7, 4.6, "#ffd84a", 0.35);
+  return s;
+}
+defSVG("equip/gun_morse", [-1, -4.4, 17.2, 8.8], () => neMorse("o", 0), { canvas: true, dom: true });
+defAwake("equip/gun_morse", [[-1, -4.4, 17.2, 8.8], [-1, -4.4, 17.2, 8.8], [-1, -5.4, 18.2, 10.8]], (a, t) => neMorse("o", t), { canvas: true, dom: true });
+
+/* ---------- 鉄の熊手 (両翼) ----------
+   翼の熊手 equip/rake_iron_one (原点 = 付け根、+x が前、-y が外側)。緋木の柄の先に、鉄の爪が櫛のように並ぶ。
+   打ち込んだ爪は fx/rake_tine。段 1 = 爪の先が青緑 / 段 2 = 爪が増える / 段 3 = 金の爪と光 */
+function neRakeOne(p, t, lo){
+  let s = `<defs>${dvG(p + "mt", -1.6, 1.6, DV_MOUNT, lo)}${neG(p + "h", -.5, .5, [[0, "#c0603a"], [1, "#3a1008"]], lo)}${neG(p + "k", -1.6, 1.6, t === 3 ? [[0, "#fff6c8"], [0.5, "#ffd84a"], [1, "#8a5a08"]] : [[0, "#c8ced8"], [0.5, "#6a707c"], [1, "#22262e"]], lo)}</defs>`;
+  s += `<path d="M2 -.45L10.4 -.45L10.4 .45L2 .45Z" fill="url(#$${p}h)" stroke="#2a0c04" stroke-width=".2"/>`;   // 柄
+  s += `<rect x="10" y="-2.6" width="1.2" height="5.2" rx=".3" fill="url(#$${p}k)" stroke="#0c1018" stroke-width=".22"/>`;   // 爪の根もと
+  const n = t >= 2 ? 6 : 4;
+  for (let j = 0; j < n; j++){
+    const y = -2.2 + j * 4.4 / (n - 1);
+    s += `<path d="M11 ${nf(y - .3)}L13.6 ${nf(y)}L11 ${nf(y + .3)}Z" fill="url(#$${p}k)" stroke="#0c1018" stroke-width=".15"/>`;
+    if (t >= 1) s += `<circle cx="13.4" cy="${nf(y)}" r=".3" fill="${t === 3 ? "#ffffff" : "#8ff0dc"}"/>`;
+  }
+  if (t === 3) s += avAura(p + "x", 11.6, 0, 3.6, 3.8, "#ffd84a", 0.35);
+  s += `<rect x="-1.5" y="-1.5" width="3.8" height="3" rx=".8" fill="url(#$${p}mt)" stroke="#c9d6e2" stroke-width=".35"/><circle cx=".2" cy="0" r=".45" fill="#e8eef4"/>`;
+  return s;
+}
+const RAKE_VB = [-2, -3.6, 16.2, 7.2];
+defSVG("equip/rake_iron_one", RAKE_VB, (a) => neRakeOne("r", 0, !!a.lo), { canvas: true, dom: true });
+defAwake("equip/rake_iron_one", [RAKE_VB, RAKE_VB, [-2, -4.6, 17.2, 9.2]], (a, t) => neRakeOne("r", t, !!a.lo), { canvas: true, dom: true });
+const neRakePair = t => `<g transform="translate(0 ${-GUN_SAND_ROOT_Y})">${neRakeOne("u", t, false)}</g><g transform="translate(0 ${GUN_SAND_ROOT_Y}) scale(1 -1)">${neRakeOne("l", t, true)}</g>`;
+defSVG("equip/rake_iron", [-2, -24, 16.2, 48], () => neRakePair(0), { dom: true });
+defAwake("equip/rake_iron", [[-2, -24, 16.2, 48], [-2, -24, 16.2, 48], [-2, -25, 17.2, 50]], (a, t) => neRakePair(t), { dom: true });
+// 打ち込んだ爪 (+x が かき寄せる向き。鉄の爪と、かいた土ぼこり)
+defSVG("fx/rake_tine", [-6, -4, 12, 8], (a) => `<defs>${SV.radBox("g", [[0, "#e0c8a0", 0.55], [0.6, a.big ? "#ffd84a" : "#a35a2c", 0.25], [1, "#2a1808", 0]])}${SV.lin("k", 0, -1, 0, 1, a.big ? [[0, "#fff6c8"], [1, "#8a5a08"]] : [[0, "#c8ced8"], [1, "#22262e"]])}</defs>
+  <ellipse cx="-1.4" rx="4.6" ry="3.4" fill="url(#$g)"/><path d="M3.6 -.9L-3 0L3.6 .9Z" fill="url(#$k)" stroke="#0c1018" stroke-width=".3"/><circle cx="-3" r=".6" fill="${a.big ? "#ffffff" : "#8ff0dc"}"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果の絵 (電信の打鍵砲・鉄の熊手) ---------- */
+// 雑音 (FXB): ぎざぎざの電気の輪
+defSVG("fx/awk_static", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.9], [0.45, "#8ff0dc", 0.45], [1, "#0e2e2a", 0]])}</defs>
+  <circle r="12" fill="url(#$c)"/><path d="M-9 0L-6 -3L-3 2L0 -4L3 3L6 -2L9 0" fill="none" stroke="#ffffff" stroke-width=".9"/><path d="M-7 5L-4 3L-1 6L2 3L5 6L8 4" fill="none" stroke="#5fc9b4" stroke-width=".7"/><path d="M-7 -6L-4 -4L-1 -7L2 -4L5 -7" fill="none" stroke="#5fc9b4" stroke-width=".7"/>`, { canvas: true });
+// 土くれ (FXB): 茶色の土くれが四方へはじける
+defSVG("fx/awk_clod", FXB, () => `<defs>${SV.radBox("c", [[0, "#f0d8b0", 0.9], [0.45, "#a35a2c", 0.45], [1, "#2a1808", 0]])}</defs>
+  <circle r="12" fill="url(#$c)"/>${[0, 1, 2, 3, 4, 5].map(j => { const a = j * Math.PI / 3 + 0.3; return `<path d="M${nf(Math.cos(a) * 6)} ${nf(Math.sin(a) * 6 - 1)}l1.6 -.4l.6 1.4l-1.2 1.2l-1.4 -.6Z" fill="#7a4a24" stroke="#2a1808" stroke-width=".3"/>`; }).join("")}<circle r="3" fill="none" stroke="#ffffff" stroke-width=".8"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (電信の打鍵砲・鉄の熊手) ---------- */
+const awiMorse = (y, c) => `<circle cx="4" cy="${y}" r="1.4" fill="${c}"/><path d="M8 ${y}H14" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/><circle cx="18" cy="${y}" r="1.4" fill="${c}"/>`;
+const awiRake = (x, y, s, c) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-6 0H2" stroke="#a35a2c" stroke-width="1.4"/><path d="M2 -4V4" stroke="${c}" stroke-width="1.4"/><path d="M2 -4H5M2 -1.3H5M2 1.3H5M2 4H5" stroke="${c}" stroke-width="1"/></g>`;
+awi("gun_morse", 1, `${awiMorse(12, "#8ff0dc")}<path d="M10 4L12 7L14 4L16 7M8 18L10 21L12 18L14 21" fill="none" stroke="#ffffff" stroke-width="1"/>`);
+awi("gun_morse", 2, `${awiMorse(8, "#8ff0dc")}${awiMorse(16, "#5fc9b4")}`);
+awi("gun_morse", 3, `${awiMorse(5, "#ffd84a")}${awiMorse(12, "#ffd84a")}${awiMorse(19, "#ffd84a")}`);
+awi("rake_iron", 1, `${awiRake(10, 12, 1.2, "#8a929e")}<circle cx="19" cy="7" r="1.6" fill="#a35a2c"/><circle cx="20" cy="15" r="1.3" fill="#7a4a24"/><circle cx="16" cy="19" r="1.1" fill="#a35a2c"/>`);
+awi("rake_iron", 2, `${awiRake(10, 7, 1, "#8a929e")}${awiRake(10, 17, 1, "#5fc9b4")}`);
+awi("rake_iron", 3, `${awiRake(11, 12, 2, "#ffd84a")}<path d="M3 21H21" stroke="#a35a2c" stroke-width="1.1"/>`);

@@ -1230,6 +1230,38 @@ const EQUIPS = {
     cost: { rust: 30, spore: 20, mistcrystal: 2 },
     up: rampCost(99, { rust: [2, 8] }),   // 錆鉄だけ
   },
+  /* 電信の打鍵砲 (メインウェポン。煤・真鍮管・霧晶): 撃つたびに 1 字ぶんの信号 (点と線) を、前の最初のブロックから奥へ打ち込む。
+     点はその所を、線は長さ MORSE_DASH を削る (威力 × morsePct %: game/neon-arms.js の morseFire)。字は撃つたびに次へ進む。
+     数字の色は導線ドリルと同じ。覚醒で打つ速さが上がる。強化は煤だけ */
+  gun_morse: {
+    slot: "nose", kind: "morse", popKind: "copper", art: "equip/gun_morse",
+    name: "電信の打鍵砲",
+    desc: "霧の街の電信局の打鍵機を砲にした。点と線の信号をブロックに打ちこみ、字の形に奥へ削り進む。",
+    dmg: lvTable(9, 150), hz: 2, count: 1,
+    morseAt: 26, morsePct: 40,   // 前にブロックが無いときの打ち始め / 威力 (%)
+    shot: { mode: "morse", speed: 900, range: 80, r: 3, snd: "crystal/tap" },
+    muzzles: [[16, 0]],
+    awake: { name: "打つ速さ", key: "hz", per: 1 },   // 覚醒 10 で 1 秒に 12 字
+    neon: 1,   // ネオンの星の装備の印
+    cost: { soot: 30, pipe: 10, mistcrystal: 2 },
+    up: rampCost(99, { soot: [2, 8] }),   // 煤だけ
+  },
+  /* 鉄の熊手 (サブウェポン。灰岩・緋木・黒鉄鉱): 撃つたびに左右の翼が交互に、前の最初のブロックの奥へ熊手の爪 rakeN 本を打ち込み、
+     爪は船の側へかき寄せながら 1 歩ごとに削る (RAKE_STEPS 歩。威力 × rakePct %: game/neon-arms.js の rakeFire・rakesStep)。
+     数字の色はワームボットと同じ。覚醒で爪が増える。強化は灰岩だけ */
+  rake_iron: {
+    slot: "wing", kind: "rake", popKind: "worm", art: "equip/rake_iron", icon: "equip/rake_iron_one",
+    name: "鉄の熊手",
+    desc: "霧の沼の泥さらいに使う鉄の熊手。爪をブロックの奥に打ちこみ、手前へかき寄せながら削り取る。",
+    dmg: lvTable(9, 140), hz: 1, count: 1,
+    rakeN: 3, rakePct: 35,   // 爪の数 / 1 歩の威力 (%)
+    shot: { mode: "rake", speed: 900, range: 80, r: 2, spread: 0, jit: 0, snd: "blade/swing" },
+    muzzles: [[10, -12], [10, 12]],
+    awake: { name: "爪の数", key: "rakeN", per: 1 },   // 覚醒 10 で 13 本
+    neon: 1,   // ネオンの星の装備の印
+    cost: { ashstone: 30, redwood: 10, blackiron: 2 },
+    up: rampCost(99, { ashstone: [2, 8] }),   // 灰岩だけ
+  },
   /* 鉛玉の壺 (ボム。石畳・黒鉄鉱・遺物): はじけると、星の外側へ扇 (±fan rad) に pellets 粒の鉛玉を速さ lift で打ち上げる。
      鉛玉は重さで星へ落ちて当たる (覚醒の飛ぶもの awkShotAdd の grav。威力 × leadPct %: game/neon-arms.js の leadBoom)。数字の色は錆の瓶と同じ。覚醒で粒が増える。強化は煉瓦だけ */
   bomb_lead: {
@@ -1895,6 +1927,12 @@ const AWK = {
   bot_chisel: [{ name: "欠け飛び", desc: "欠けがとなりを砕く", p: 0.3, r: 8, mul: 0.8 },                               // 削るたびに確率 p で、となりのブロックを半径 r
     { name: "二本鑿", desc: "二番目の出っぱりも削る", k: 1, mul: 0.6 },                                                // 2 番目に出っぱったブロックを半径 CHISEL_HIT × k
     { name: "大彫刻", desc: "出っぱりをまとめて削る", cd: 5, n: 10, r: 6, mul: 0.8 }],                                // cd 秒ごとに、面が 2 つ以上のブロックを n 個まで半径 r
+  gun_morse: [{ name: "雑音", desc: "信号に雑音がはじける", p: 0.4, r: 8, mul: 0.8 },                                  // 撃つたびに確率 p で、打った信号のどこかを半径 r
+    { name: "二本の電線", desc: "横の電線にも同じ字", k: 1, mul: 0.6 },                                                // 横にずれた電線にも、点の半径 × k で
+    { name: "一斉送信", desc: "扇に長い信号を送る", cd: 6, n: 3, k: 2, mul: 0.8 }],                                   // cd 秒ごとに、扇に n 本、k 字ずつ
+  rake_iron: [{ name: "土くれ", desc: "かき終わりに土がはじける", p: 0.4, r: 10, mul: 1 },                             // 撃つたびに確率 p で、かき寄せ終えた所を半径 r
+    { name: "二本熊手", desc: "両方の翼でかき寄せる", k: 1.5, mul: 0.6 },                                              // もう一方の翼からも、歩数 × k
+    { name: "大熊手", desc: "幅の広い熊手でかく", cd: 5, n: 7, k: 2, r: 9, mul: 0.8 }],                               // cd 秒ごとに、幅 × k に太さ r の爪 n 本
   bot_spider: [{ name: "毒牙", desc: "かんだ所に毒が回る", p: 0.35, r: 10, mul: 0.6 },                                  // かむたびに 確率 p ではじける
     { name: "八つ脚", desc: "となりのブロックもかむ", mul: 0.6 },                                                   // となりのむき出しのブロックも (威力 × mul)
     { name: "蜘蛛の巣", desc: "まわりに巣を張って締める", cd: 5, r: 26, mul: 1.6 }],                                // cd 秒ごとに、蜘蛛のまわり r に巣 (威力 × mul)
@@ -2011,6 +2049,8 @@ const AWK_GROW = {
   top_steel: [{ p: 0.8, r: 13, mul: 1.4 }, { k: 1.8, mul: 0.9 }],            // よく弾けて・大きく / もう一つを長く
   bomb_spring: [{ p: 0.9, r: 16, mul: 1.2 }, { k: 1.6, mul: 0.9 }],          // よく爆ぜて・大きく / 逆巻きを長く
   bot_chisel: [{ p: 0.7, r: 12, mul: 1 }, { k: 1.6, mul: 0.9 }],             // よく欠けて・大きく / 二本目を太く
+  gun_morse: [{ p: 0.8, r: 12, mul: 1.2 }, { k: 1.6, mul: 0.9 }],              // よく雑音がはじけ・大きく / 二本目を太く
+  rake_iron: [{ p: 0.8, r: 14, mul: 1.3 }, { k: 2.2, mul: 0.9 }],              // よくはじけ・大きく / もう一方を長く
   gun_helix: [{ p: 0.3, r: 11, mul: 0.7 }, { mul: 0.9 }],                  // よく弾けて・大きく / まん中も強く
   pinch_iron: [{ p: 0.6, r: 11, mul: 0.8 }, { mul: 1 }],                   // よくむしり・大きく / もう一方も強く
   gun_rail: [{ p: 0.25, r: 11, mul: 0.6 }, { mul: 0.9 }],                  // よく弾けて・大きく / 二本目も強く

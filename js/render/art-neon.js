@@ -894,6 +894,29 @@ Object.assign(EQUIP_ART, {
       uaEnd();
     },
   },
+  /* 電信の打鍵砲: 真鍮の台の打鍵と送信の筒 (打った点と線は drawNeonMorse) */
+  gun_morse: {
+    body: svgBake("equip/gun_morse", 4.5),
+    tb: [null, null, null, null],   // 覚醒の段ごと (線が光る → 電線が 2 本 → 金の台)
+    shot: svgBake("fx/awk_static", 3),
+    hit: svgBake("fx/awk_static", 3),
+    draw(slot, S, now, c){
+      const t = awakeTier(EQUIPS.gun_morse);
+      uaImg(t ? tierArt(this.tb, t, "equip/gun_morse", 4.5) : this.body, slot.x * S, slot.y * S, S);
+    },
+  },
+  /* 鉄の熊手: 両翼の熊手 (打ち込んだ爪は drawNeonRakes) */
+  rake_iron: {
+    up: svgBake("equip/rake_iron_one", 4.5, { lo: false }, "u"), lo: svgBake("equip/rake_iron_one", 4.5, { lo: true }, "l"),
+    tu: [null, null, null, null], tl: [null, null, null, null],   // 覚醒の段ごと (青緑の爪先 → 爪が増える → 金の爪)
+    shot: svgBake("fx/rake_tine", 7, { big: 0 }),
+    hit: svgBake("fx/awk_clod", 3),
+    draw(slot, S, now, c){
+      const x = slot.x * S, y = GUN_SAND_ROOT_Y * S, t = awakeTier(EQUIPS.rake_iron);
+      uaImg(t ? tierArt(this.tu, t, "equip/rake_iron_one", 4.5, { lo: false }, "u") : this.up, x, -y, S);
+      uaImg(t ? tierArt(this.tl, t, "equip/rake_iron_one", 4.5, { lo: true }, "l") : this.lo, x, y, S);
+    },
+  },
   /* 鉄球ボット: 滑車から鎖が下り、鉄球が振れる (鎖と鉄球もここで描く: 位置は pendAt と同じ式) */
   bot_pend: {
     body: svgBake("equip/bot_pend", 6),
@@ -1018,7 +1041,7 @@ const neArtGet = () => neArt || (neArt = {
   bomb: svgBake("fx/tick_bomb", 4), hand: svgBake("fx/tick_hand", 6), boom: svgBake("fx/tick_boom", 3),
   shard: [0, 1, 2, 3].map(h => svgBake("fx/glass_shard", 7, { h }, "h" + h)),
   puff: svgBake("fx/gas_puff", 3), fire: svgBake("fx/gas_fire", 3), coat: svgBake("fx/rust_coat", 3), head: svgBake("fx/hook_head", 6), link: svgBake("fx/hook_link", 6),
-  shell: svgBake("fx/mortar_shell", 7), mboom: svgBake("fx/mortar_boom", 3), bat: [0, 1].map(f => svgBake("fx/bat", 7, { f }, "f" + f)), toll: svgBake("fx/toll_bell", 6), tring: svgBake("fx/toll_ring", 3), tube: svgBake("fx/neon_tube", 6), umb: [0, 1, 2, 3].map(t => svgBake("fx/umbrella", 6, { t }, "t" + t)), mouse: [0, 1].map(f => svgBake("fx/mouse", 7, { f }, "f" + f)), hglow: svgBake("fx/heat_glow", 3), wedge: svgBake("fx/wedge", 6), plane: [0, 1].map(f => svgBake("fx/paper_plane", 7, { f }, "f" + f)), fist: svgBake("fx/fist", 7), bubble: svgBake("fx/bubble", 6), bpop: svgBake("fx/bubble_pop", 3), cracker: svgBake("fx/cracker", 6), cpop: svgBake("fx/crack_pop", 3), yoyo: [0, 1, 2, 3].map(t => svgBake("fx/yoyo", 6, { t }, "t" + t)), domino: svgBake("fx/domino", 6), twig: svgBake("fx/twig_tip", 6), pin: svgBake("fx/pin", 6), vortex: svgBake("fx/vortex_ring", 4), smoke: svgBake("fx/smoke_ring", 4), gate: svgBake("fx/warp_gate", 5), gateBig: svgBake("fx/warp_gate", 5, { big: 1 }, "b"), grit: svgBake("fx/grind_spark", 5), gritBig: svgBake("fx/grind_spark", 5, { big: 1 }, "b"), cburst: svgBake("fx/cross_burst", 4), rodPin: svgBake("fx/rod_pin", 5), bolt: svgBake("fx/rod_bolt", 4), boltBig: svgBake("fx/rod_bolt", 4, { big: 1 }, "b"), snap: svgBake("fx/wind_snap", 5), snapBig: svgBake("fx/wind_snap", 5, { big: 1 }, "b"), gburst: svgBake("fx/grate_burst", 4), qhit: svgBake("fx/quake_hit", 4), spress: svgBake("fx/stamp_press", 4), tknot: svgBake("fx/tether_knot", 4, { big: 0 }, "s"), tknotB: svgBake("fx/tether_knot", 4, { big: 1 }, "b"), skip: svgBake("fx/skip_stone", 4, { big: 0 }, "s"), skipB: svgBake("fx/skip_stone", 4, { big: 1 }, "b"), fspk: svgBake("fx/fuse_spark", 4, { big: 0 }, "s"), fspkB: svgBake("fx/fuse_spark", 4, { big: 1 }, "b"), loom: svgBake("fx/loom_shuttle", 4, { big: 0 }, "s"), loomB: svgBake("fx/loom_shuttle", 4, { big: 1 }, "b"), top: svgBake("fx/steel_top", 4, { big: 0 }, "s"), topB: svgBake("fx/steel_top", 4, { big: 1 }, "b"), spr: svgBake("fx/spring_spark", 4, { big: 0 }, "s"), sprB: svgBake("fx/spring_spark", 4, { big: 1 }, "b"), helix: svgBake("fx/helix_bead", 6), helixR: svgBake("fx/helix_bead", 6, { c: "#ff5a6a" }, "r"), jaw: svgBake("fx/pinch_jaw", 5), jawBig: svgBake("fx/pinch_jaw", 5, { big: 1 }, "b"), anchor: [0, 1, 2, 3].map(t => svgBake("fx/anchor", 6, { t }, "t" + t)), boiler: svgBake("fx/boiler", 6),
+  shell: svgBake("fx/mortar_shell", 7), mboom: svgBake("fx/mortar_boom", 3), bat: [0, 1].map(f => svgBake("fx/bat", 7, { f }, "f" + f)), toll: svgBake("fx/toll_bell", 6), tring: svgBake("fx/toll_ring", 3), tube: svgBake("fx/neon_tube", 6), umb: [0, 1, 2, 3].map(t => svgBake("fx/umbrella", 6, { t }, "t" + t)), mouse: [0, 1].map(f => svgBake("fx/mouse", 7, { f }, "f" + f)), hglow: svgBake("fx/heat_glow", 3), wedge: svgBake("fx/wedge", 6), plane: [0, 1].map(f => svgBake("fx/paper_plane", 7, { f }, "f" + f)), fist: svgBake("fx/fist", 7), bubble: svgBake("fx/bubble", 6), bpop: svgBake("fx/bubble_pop", 3), cracker: svgBake("fx/cracker", 6), cpop: svgBake("fx/crack_pop", 3), yoyo: [0, 1, 2, 3].map(t => svgBake("fx/yoyo", 6, { t }, "t" + t)), domino: svgBake("fx/domino", 6), twig: svgBake("fx/twig_tip", 6), pin: svgBake("fx/pin", 6), vortex: svgBake("fx/vortex_ring", 4), smoke: svgBake("fx/smoke_ring", 4), gate: svgBake("fx/warp_gate", 5), gateBig: svgBake("fx/warp_gate", 5, { big: 1 }, "b"), grit: svgBake("fx/grind_spark", 5), gritBig: svgBake("fx/grind_spark", 5, { big: 1 }, "b"), cburst: svgBake("fx/cross_burst", 4), rodPin: svgBake("fx/rod_pin", 5), bolt: svgBake("fx/rod_bolt", 4), boltBig: svgBake("fx/rod_bolt", 4, { big: 1 }, "b"), snap: svgBake("fx/wind_snap", 5), snapBig: svgBake("fx/wind_snap", 5, { big: 1 }, "b"), gburst: svgBake("fx/grate_burst", 4), qhit: svgBake("fx/quake_hit", 4), spress: svgBake("fx/stamp_press", 4), tknot: svgBake("fx/tether_knot", 4, { big: 0 }, "s"), tknotB: svgBake("fx/tether_knot", 4, { big: 1 }, "b"), skip: svgBake("fx/skip_stone", 4, { big: 0 }, "s"), skipB: svgBake("fx/skip_stone", 4, { big: 1 }, "b"), fspk: svgBake("fx/fuse_spark", 4, { big: 0 }, "s"), fspkB: svgBake("fx/fuse_spark", 4, { big: 1 }, "b"), loom: svgBake("fx/loom_shuttle", 4, { big: 0 }, "s"), loomB: svgBake("fx/loom_shuttle", 4, { big: 1 }, "b"), top: svgBake("fx/steel_top", 4, { big: 0 }, "s"), topB: svgBake("fx/steel_top", 4, { big: 1 }, "b"), spr: svgBake("fx/spring_spark", 4, { big: 0 }, "s"), sprB: svgBake("fx/spring_spark", 4, { big: 1 }, "b"), rake: svgBake("fx/rake_tine", 4, { big: 0 }, "s"), rakeB: svgBake("fx/rake_tine", 4, { big: 1 }, "b"), helix: svgBake("fx/helix_bead", 6), helixR: svgBake("fx/helix_bead", 6, { c: "#ff5a6a" }, "r"), jaw: svgBake("fx/pinch_jaw", 5), jawBig: svgBake("fx/pinch_jaw", 5, { big: 1 }, "b"), anchor: [0, 1, 2, 3].map(t => svgBake("fx/anchor", 6, { t }, "t" + t)), boiler: svgBake("fx/boiler", 6),
 });
 // 仕掛けた時限弾・はじけた所・色ガラスのかけら (render/draw.js の drawEquipWorld から)
 function drawNeonArms(now){
@@ -1073,6 +1096,8 @@ function drawNeonArms(now){
   drawNeonLooms(now);
   drawNeonTops(now);
   drawNeonSprings(now);
+  drawNeonMorse(now);
+  drawNeonRakes(now);
   drawNeonBoilers(now);
   if (!T.n && !H.n && !boomOn) return;
   const A = neArtGet();
@@ -2131,4 +2156,32 @@ function drawNeonSprings(now){
     uaXf(toScreenX(Q.x[k]), toScreenY(Q.y[k]), age * 2); uaImg(Q.kind[k] === 3 ? A.sprB : A.spr, 0, 0, z * (0.5 + 0.5 * age) * (Q.kind[k] === 3 ? 1.4 : 1)); uaEnd();
   }
   if (on){ ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
+}
+const NE_MORSE_MS = 420;   // 電信の打鍵砲の打った点と線が消えるまで
+// 電信の打鍵砲: 打った点 (光る丸) と線 (光る太い線)
+function drawNeonMorse(now){
+  const F = morsefx, z = zoom;
+  let on = false;
+  for (let k = 0; k < MORSE_FX; k++){
+    const age = (now - F.at[k]) / NE_MORSE_MS;
+    if (age < 0 || age >= 1) continue;
+    if (!on){ on = true; ctx.globalCompositeOperation = "lighter"; ctx.lineCap = "round"; }
+    const big = F.big[k], x1 = toScreenX(F.x1[k]), y1 = toScreenY(F.y1[k]);
+    ctx.globalAlpha = (1 - age) * 0.9;
+    ctx.strokeStyle = big ? "#ffd84a" : "#8ff0dc";
+    ctx.lineWidth = Math.max(1.2, MORSE_HIT * 1.3 * z);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(toScreenX(F.x2[k]) + 0.01, toScreenY(F.y2[k])); ctx.stroke();
+  }
+  if (on){ ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; ctx.lineCap = "butt"; }
+}
+// 鉄の熊手: 打ち込んだ爪 (かき寄せる向きへ向き、少しゆれる)
+function drawNeonRakes(now){
+  const Q = rakeQ, A = neArtGet(), z = zoom;
+  if (!Q.n) return;
+  for (let k = 0; k < RAKE_MAX; k++){
+    if (!Q.on[k]) continue;
+    const big = Q.kind[k] === 3, sc = z * Q.r[k] / RAKE_HIT * 0.5, w = Math.sin(now * 0.03 + k) * 0.08;
+    uaXf(toScreenX(Q.x[k]), toScreenY(Q.y[k]), Math.atan2(Q.uy[k], Q.ux[k]) + w);
+    uaImg(big ? A.rakeB : A.rake, 0, 0, sc); uaEnd();
+  }
 }

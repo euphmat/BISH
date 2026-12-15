@@ -119,6 +119,8 @@ function gunFire(c, e, now){
   if (mode === "skip") return skipFire(c, e, now);     // 灰岩の水切り石 (game/neon-arms.js)
   if (mode === "loom") return loomFire(c, e, now);     // 機織りの杼砲 (game/neon-arms.js)
   if (mode === "top") return topFire(c, e, now);       // 鋼の独楽 (game/neon-arms.js)
+  if (mode === "morse") return morseFire(c, e, now);   // 電信の打鍵砲 (game/neon-arms.js)
+  if (mode === "rake") return rakeFire(c, e, now);     // 鉄の熊手 (game/neon-arms.js)
   const n = weaponStat(e, "count"), fan = e.shot.spread, jit = e.shot.jit, a0 = c.body.angle;
   for (let k = 0; k < e.muzzles.length; k++){
     const o = gunMuzzle(c, e.muzzles[k]), x = o.x, y = o.y;
