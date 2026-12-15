@@ -10,9 +10,11 @@
    ========================================================= */
 
 const swOreArt = new Array(SWORD_N).fill(null);    // 鉱石の絵 (はじめて画面に出たときに焼く)
-const swWeapArt = new Array(SWORD_N).fill(null);   // 秘宝の絵
+const swWeapArt = Array.from({ length: SWORD_N }, () => [null, null, null, null]);   // 秘宝の絵 (進化の段ごと。はじめてその段で出たときに焼く)
+const swMountArt = [null, null, null, null];        // 機体のそばの台座の光 (進化の段ごと)
 const swOreA = i => swOreArt[i] || (swOreArt[i] = svgBake("ore/" + SWORD_KEYS[i], 3));
-const swWeapA = i => swWeapArt[i] || (swWeapArt[i] = svgBake("sword/" + SWORD_KEYS[i], 3));
+const swWeapA = (i, t) => swWeapArt[i][t] || (swWeapArt[i][t] = svgBake("sword/" + SWORD_KEYS[i] + AWK_SUFFIX[t], 3));
+const swMountA = t => swMountArt[t] || (swMountArt[t] = svgBake("fx/sw_mount", 3, { t }, "t" + t));
 // 秘宝の絵の大きさ (長い絵は縮め、小さな絵は そのまま。機体の 1 単位 = shipPx)
 const SW_ART_K = new Float32Array(SWORD_N);
 SWORD_KEYS.forEach((k, i) => { const vb = SVG_ASSETS["sword/" + k] ? SVG_ASSETS["sword/" + k].vb : [0, 0, 40, 40]; SW_ART_K[i] = Math.min(1, 46 / Math.max(vb[2], vb[3])); });
@@ -76,24 +78,46 @@ function swGlow(x, y, r, rgb, a){
   ctx.drawImage(glowSpr(rgb), x - r, y - r, r * 2, r * 2);
   ctx.globalCompositeOperation = "source-over";
 }
-// 秘宝の絵を (x, y) に向き a で (k = 大きさの倍率)
-function swArt(si, x, y, a, k){
-  uaXf(x, y, a); uaImg(swWeapA(si), 0, 0, shipPx() * SW_ART_K[si] * k); uaEnd();
+// 秘宝の絵を (x, y) に向き a で (k = 大きさの倍率・ev = 進化の段。省くといまの段)
+function swArt(si, x, y, a, k, ev){
+  if (ev === undefined) ev = swordTier(SWORD_KEYS[si]);
+  uaXf(x, y, a); uaImg(swWeapA(si, ev), 0, 0, shipPx() * SW_ART_K[si] * k); uaEnd();
+}
+/* 機体のそばに浮かぶ秘宝の足もとの台座 (ユーザーの指示: 付けたときの見た目を良く)。
+   秘宝の色の光の上に、回る魔法陣 (fx/sw_mount。進化の段で 刻印 → 二重の輪 → 天輪 と豪華に)。段 3 は光の粒が 2 つ回る。
+   「演出を控えめにする」では光だけ */
+function drawSwordMount(s, ev, x, y, S, now, id, c){
+  const R = (9 + ev * 1.6) * S, pulse = 0.75 + 0.25 * Math.sin(now / 520 + id);
+  swGlow(x, y, R * 1.7, s.col[3], (0.32 + ev * 0.08) * pulse);
+  if (state.fxLow || R < 3) return;
+  ctx.globalAlpha = 0.55 + ev * 0.1;
+  uaXf(x, y, now / (2600 - ev * 300) * (id % 2 ? -1 : 1)); uaImg(swMountA(ev), 0, 0, R / 20); uaEnd();
+  ctx.globalAlpha = 1;
+  if (ev >= 3) for (let q = 0; q < 2; q++){   // 天輪: 光の粒が回る
+    const ang = now / 700 + q * Math.PI + id, px = x + Math.cos(ang) * R * 1.15, py = y + Math.sin(ang) * R * 0.5;
+    swGlow(px, py, R * 0.42, s.col[3], 0.9);
+  }
 }
 
-// 機体のそばの秘宝 (構えごと)
+// 手ごとの位置 (機体の座標。+x が機首。枠 0 = 左 / 1 = 右 / 2 = 後ろ): ふだん浮かぶ所 [x, y, 向き] / 攻撃するときの根もと [x, y]
+const SW_IDLE = [[-5, -16, -0.9], [-5, 16, 0.9], [-17, 0, Math.PI]];
+const SW_FIGHT = [[1, -6], [1, 6], [-5, 0]];
+// 機体のそばの秘宝 (構えごと)。id = 手 (船の番号 × SW_SLOTS + 枠)
 function drawSwordHeld(id, c, now){
-  const si = SWORD_ON[id], s = SWORD_LIST[si], b = c.body, S = shipPx();
-  const sx = toScreenX(b.x), sy = toScreenY(b.y);
+  const si = SWORD_ON[id], s = SWORD_LIST[si], b = c.body, S = shipPx(), j = id % SW_SLOTS, ev = swordTier(s.key);
+  const ca = Math.cos(b.angle), sa = Math.sin(b.angle);
+  const fight = now - swAt[id] < 1600 && !c.docked();
+  const o = fight ? SW_FIGHT[j] : SW_IDLE[j];
+  const sx = toScreenX(b.x) + (ca * o[0] - sa * o[1]) * S, sy = toScreenY(b.y) + (sa * o[0] + ca * o[1]) * S;
   if (sx < -240 || sy < -240 || sx > CW + 240 || sy > CH + 240) return;
   if (swHide[id] > now) return;   // 投げて手から離れている
-  const t = (now - swAt[id]) / SWING_MS, fight = now - swAt[id] < 1600 && !c.docked(), a0 = swA[id], side = swSide[id];
-  const ca = Math.cos(b.angle), sa = Math.sin(b.angle);
+  const t = (now - swAt[id]) / SWING_MS, a0 = swA[id], side = swSide[id];
   let x, y, a, k = 0.9;
-  if (!fight){   // ふだん: 機体の左上に浮かぶ (ゆっくり上下)
-    const lx = -6, ly = -15 + Math.sin(now / 650 + id) * 1.2;
-    x = sx + (ca * lx - sa * ly) * S; y = sy + (sa * lx + ca * ly) * S;
-    a = b.angle - 0.9 + Math.sin(now / 900 + id) * 0.08; k = 0.75;
+  if (!fight){   // ふだん: 機体のまわりの決まった所に浮かぶ (ゆっくり上下。足もとに秘宝の台座の光: 進化の段で豪華に)
+    const bob = Math.sin(now / 650 + id) * 1.2 * S;
+    x = sx - sa * bob; y = sy + ca * bob;
+    a = b.angle + o[2] + Math.sin(now / 900 + id) * 0.08; k = 0.75;
+    drawSwordMount(s, ev, x, y, S, now, id, c);
   } else {
     const e = t >= 0 && t < 1 ? swEase(t) : 1, pulse = t >= 0 && t < 1 ? Math.sin(Math.PI * t) : 0;
     switch (s.pose){
@@ -132,7 +156,7 @@ function drawSwordHeld(id, c, now){
         ctx.globalAlpha = 1;
         swGlow(x, y, s.reach * zoom * 0.5, s.col[3], 0.5);
         a = a0 + Math.PI / 2; x -= Math.cos(a0) * 4 * S; y -= Math.sin(a0) * 4 * S;
-        swArt(si, x, y, a0, 1);
+        swArt(si, x, y, a0, 1, ev);
         return;
       }
       default: {   // throw: 投げる前の構え (手元に戻ってきた)
@@ -152,7 +176,7 @@ function drawSwordHeld(id, c, now){
       }
     }
   }
-  swArt(si, x, y, a, k);
+  swArt(si, x, y, a, k, ev);
 }
 const SW_DASH = [3, 2], SW_NODASH = [];
 
@@ -583,9 +607,10 @@ function drawSwordLater(now){
 
 function drawSwords(now){
   if (swordAnyOn) for (let id = 0; id < SHIPS.length; id++){
-    if (SWORD_ON[id] < 0) continue;
+    if (!SWORD_SHIP[id]) continue;
     const c = SHIPS[id];
-    if (c.active()) drawSwordHeld(id, c, now);
+    if (!c.active()) continue;
+    for (let j = 0, h = id * SW_SLOTS; j < SW_SLOTS; j++, h++) if (SWORD_ON[h] >= 0) drawSwordHeld(h, c, now);
   }
   drawSwordZones(now);
   drawSwordLater(now);

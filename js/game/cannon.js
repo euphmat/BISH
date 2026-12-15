@@ -44,7 +44,7 @@ function cannonFire(now){
   state.crystalHp -= d;
   state.fragCharge -= CANNON_CHARGE * FRAG_COST;
   crystal.hitAt = now; crystal.fragAt = now; crystal.fragN += CANNON_CHARGE;
-  const n = CANNON_CHARGE * fragYield() / 8;   // (120 × 4 ÷ 8 = 60 ずつ。CANNON_CHARGE は 8 の倍数)
+  const n = CANNON_CHARGE * fragYield() / 8;   // (1200 × 6 ÷ 8 = 900 ずつ。CANNON_CHARGE は 8 の倍数)
   for (let k = 0; k < 8; k++) spawnFragDrop(x, y, CRYSTAL_X, CRYSTAL_Y, n, now, 1.6);
   spawnDmgPopAt(x, y, d, "copper", state.crystalHp <= 0, now);
   crystalFxChip(x, y, 2, now);

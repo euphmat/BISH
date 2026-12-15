@@ -99,7 +99,7 @@ function waterMove(i, j){
   MAXHP[j] = cellMaxHp(j, WATER_ID); HP[j] = Math.min(MAXHP[j], hp);
   planetDirty = true;
   layerCount(i, -1); layerCount(j, 1);
-  relightAround(i); relightFill(j);
+  relightAround(i); relightFill(j, i);
   paintCell(i); paintCell(j);
   dropsWake(i % D, (i / D) | 0);    // 水の上に止まっていた素材は落ちる
   dropsFlood(j % D, (j / D) | 0);   // 流れ込んだセルの中の素材は浮かぶ

@@ -36,6 +36,7 @@ function drawMinimapBg(size, dpr, now){
   g.fillStyle = gr; g.beginPath(); g.arc(c, c, pr * 1.3, 0, Math.PI * 2); g.fill();
   const s = D * BS * k;
   g.imageSmoothingEnabled = true;
+  planetFlush();
   g.drawImage(planetCv, c + g2w(0) * k, c + g2w(0) * k, s, s);
   // 宇宙基地 (外壁の大きさの四角。小さすぎるときは 7 × 5)
   const bw = Math.max(7, BASE_HALF_W * 2 * k), bh = Math.max(5, (BASE_BOT - BASE_TOP) * k);

@@ -268,7 +268,7 @@ function eqmRenderInsp(){
   setHTML(eqmEl.head, head);
   setHTML(eqmEl.body, body);
   setHTML(eqmEl.acts, acts);
-  setCls(eqmEl.insp, "eqm-insp" + (f === GEM_HULL ? " hull" : f === SW_FOCUS ? (swordOf(eqmWho) ? " full sw" : " none sw") : eq[f] ? " full" : " none") + (sub ? " sub" : eqmOpt() ? " opt" : ""));
+  setCls(eqmEl.insp, "eqm-insp" + (f === GEM_HULL ? " hull" : f === SW_FOCUS ? (swordOf(eqmWho, eqmSwSlot) ? " full sw" : " none sw") : eq[f] ? " full" : " none") + (sub ? " sub" : eqmOpt() ? " opt" : ""));
   gemRender();   // 宝石のソケット (ui/gem.js)
 }
 
@@ -535,7 +535,7 @@ eqmEl.insp.addEventListener("click", e => {
   const b = e.target.closest("[data-act]");
   if (!b) return;
   const act = b.dataset.act;
-  if (act === "swoff") eqmCommit(() => swordTake(eqmWho), "eq/detach");   // 剣を外す
+  if (act === "swoff") eqmCommit(() => swordTake(eqmWho, eqmSwSlot), "eq/detach");   // 秘宝を外す (選んでいる枠)
   else if (act === "off" && SLOTS[eqmFocus]) eqmCommit(() => unequipSlot(eqmFocus, eqmEq()), "eq/detach");
   else if (act === "up") panelGo(b.dataset.key);
   else if (act === "skill"){ const s = eqmSub(); if (s) setSkillModal(true, s.k); }   // 優先採掘の設定へ

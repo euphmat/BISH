@@ -123,21 +123,45 @@ function dspTone(out, rnd, o){
   const fmR = o.fm ? o.fm[0] : 0, fmM = o.fm && o.fm[2] ? Math.exp(-1 / (o.fm[2] * SND_SR)) : 1;
   let fmI = o.fm ? o.fm[1] : 0, mp = 0;
   const vW = o.vib ? 2 * Math.PI * o.vib[0] / SND_SR : 0, vD = o.vib ? o.vib[1] : 0;
-  let ph = o.phase ?? rnd(), vp = 0, e = 1;
-  for (let j = 0; j < n; j++){
+  let ph = o.phase ?? rnd(), e = 1;
+  // ビブラートの正弦は回転の漸化式で (1 サンプルごとに表を引かない。焼く時間の対策: 長い和音の音が 40ms を超えていた)
+  const vc = Math.cos(vW), vs = Math.sin(vW);
+  let vx = 1, vy = 0;
+  // 波の形 (1 サンプルごとに文字を比べない): 0 正弦 / 1 三角 / 2 のこぎり / 3 矩形 / 4 FM (変調が消えたら 0 へ)
+  let W = fmR ? 4 : wave === "sine" ? 0 : wave === "tri" ? 1 : wave === "saw" ? 2 : 3;
+  const T = DSP_SIN, steady = !vW && !gm;   // steady = 音程が動かない (ビブラートもグライドも無い)
+  let j = 0, rot = false;
+  for (; j < n; j++){
     let f = f1 + fd; fd *= gm;
-    if (vW){ vp += vW; f *= 1 + vD * dspSin(vp * 0.159154943); }
+    if (vW){ const nx = vx * vc - vy * vs; vy = vx * vs + vy * vc; vx = nx; f *= 1 + vD * vy; }
     const dt = f / SND_SR;
     ph += dt; ph -= Math.floor(ph);
     let y;
-    if (fmR){ mp += dt * fmR; mp -= Math.floor(mp); y = dspSin(ph + fmI * 0.159154943 * dspSin(mp)); fmI *= fmM; }
-    else if (wave === "sine") y = dspSin(ph);
-    else if (wave === "tri") y = 1 - 4 * Math.abs(ph - 0.5);
-    else if (wave === "saw") y = 2 * ph - 1 - dspBlep(ph, dt);
+    if (W === 4){
+      mp += dt * fmR; mp -= Math.floor(mp);
+      let x = mp * 4096, i = x | 0;
+      let q = ph + fmI * 0.159154943 * (T[i] + (T[i + 1] - T[i]) * (x - i));
+      q -= Math.floor(q); x = q * 4096; i = x | 0;
+      y = T[i] + (T[i + 1] - T[i]) * (x - i);
+      fmI *= fmM; if (fmI < 1e-5) W = 0;   // (変調が聞こえなくなったら、ただの正弦)
+    }
+    else if (W === 0){ const x = ph * 4096, i = x | 0; y = T[i] + (T[i + 1] - T[i]) * (x - i); }
+    else if (W === 1) y = 1 - 4 * Math.abs(ph - 0.5);
+    else if (W === 2) y = 2 * ph - 1 - dspBlep(ph, dt);
     else y = (ph < 0.5 ? 1 : -1) + dspBlep(ph, dt) - dspBlep((ph + 0.5) % 1, dt);
-    let g = j < A ? j / A : 1;
     if (j >= H){ e *= dm; if (e < 1e-4) break; }   // 聞こえなくなったら打ち切る
-    out[i0 + j] += y * g * e * amp;
+    out[i0 + j] += y * (j < A ? j / A : 1) * e * amp;
+    if (W === 0 && steady && j > 0 && j >= A){ j++; rot = true; break; }   // ただの正弦になった: 下の回転へ
+  }
+  // 音程の動かない正弦 (鐘の余韻など) は、立ち上がりのあと回転の漸化式で続ける (表を引かない。焼く時間の対策)
+  if (rot){
+    const w = 2 * Math.PI * f1 / SND_SR, c = Math.cos(w), sn = Math.sin(w);
+    let x = Math.cos(2 * Math.PI * ph), y = Math.sin(2 * Math.PI * ph);
+    for (; j < n; j++){
+      const nx = x * c - y * sn; y = x * sn + y * c; x = nx;
+      if (j >= H){ e *= dm; if (e < 1e-4) break; }
+      out[i0 + j] += y * e * amp;
+    }
   }
 }
 // のこぎり波・矩形波の折り返し雑音を減らす (polyBLEP)

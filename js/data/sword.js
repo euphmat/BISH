@@ -8,10 +8,11 @@
    - 秘宝は 40 個 (SWORD_LIST の順 = 番号 = 鉱石の番号 RARE − 1)。どれも武器の種類も攻撃もちがう (弓・槍・斧・鞭・大鎌・錨・竪琴・大砲 …)。
      攻撃の働きは game/sword.js の SW_ACT (キーごとに 1 つ)・絵は js/svg/sword.js・描画は js/render/sword.js・画面は js/ui/sword.js
    - 出る所 (tier): 0 = 空のレアな雲 (はじまりの星の雲のブロック。序盤から) / 1 = 浅い層 / 2 = 深い層 / 3 = 地底 の激レア鉱石。深いほど強い
-   - 秘宝は 機体ごとに 1 つ (枠「秘宝」。装備の受け口とは別)。自機・サブ機 4 機・オプション 2 機に付けられる (state.swordOn = 機体 → 秘宝のキー)。
-     同じ秘宝を何個も持っていれば、持っている数だけの機体に付けられる
+   - 秘宝は 機体ごとに 3 つまで (枠「秘宝」1〜3。装備の受け口とは別。ユーザーの指示)。自機・サブ機 4 機・オプション 2 機に付けられる
+     (state.swordOn = 機体 → 枠ごとのキー 3 つ)。1 つの機体に同じ秘宝は 1 つまで。同じ秘宝を何個も持っていれば、持っている数だけの機体に付けられる
+   - フラグメントで Lv100 まで強化 (ユーザーの指示。段は種類ごと = state.swordLv)。Lv30・60・100 で進化して、威力と速さが上がり絵が変わる
    - **手に入れるほど強くなる** (宝石と同じ考え方): 同じ秘宝を持っている数がそのまま ★ (★1〜SW_STAR_MAX)。★ で威力の % が上がる (SW_STAR_K)
-   - 威力 = 付けている船のいちばん強い武器の威力 (game/gem.js の gemRef。無ければ段ごとの下限 SW_TIER_BASE × 自機のレベル) × pct %。整数 1 以上
+   - 威力 = 付けている船のいちばん強い武器の威力 (game/gem.js の gemRef。無ければ段ごとの下限 SW_TIER_BASE × 自機のレベル) × pct % (★ と段で上がる)。整数 1 以上
    - 激レア鉱石・レアな雲 (RARE): はじまりの星の生まれたときのブロックに、1 種あたり ORE_PER 個ずつ (合計 120 個)。
      場所は星の種から決まる (乱数の種つき) のでセーブしない (壊したかは惑星のセーブ = DEAD でわかる)。
      「削った惑星を全部戻す」と鉱石も戻る = もう一度掘ると同じ秘宝がもう 1 つ (★ が上がる)
@@ -135,60 +136,143 @@ SWORD_LIST.forEach((s, i) => {
 const SWORD_KEYS = SWORD_LIST.map(s => s.key);
 const SWORD_N = SWORD_KEYS.length;
 
-/* 画面に出す数字 (ユーザーの方針: 名前と、いちばん大事な数字だけ) */
-const swordPct = s => Math.round(s.pct * SW_STAR_K[swordStar(s.key) - 1]);
-const swordInfo = s => `威力 ${swordPct(s)}%・${s.hz}/秒`;
-// おすすめで付ける順 (段の下限の威力 × % × 速さ。ui/equip-auto.js)
-const swordPow = s => SW_TIER_BASE[s.tier] * swordPct(s) * s.hz;
+/* ---------- 強化 (ユーザーの指示: 秘宝はフラグメントで Lv100 まで強化・成長すると 3 段階で絵が進化する) ----------
+   段は秘宝の種類ごと (state.swordLv = キー → 段。同じ秘宝を何個持っていても 1 つ)。強化は宇宙基地でだけ・フラグメントだけで払う (swordLvUp)。
+   段ごとに威力の % が SW_LV_PCT ずつ上がり、進化の段 (SW_EVO_AT = Lv30・60・100。武器の覚醒 3・6・10 回目と同じ) で
+   威力 (SW_EVO_PCT) と攻撃の速さ (SW_EVO_HZ) が大きく上がって、絵が sword/<キー>_a1〜_a3 に変わる (js/svg/sword-evo.js)。
+   費用は SW_LV_FRAG (段ごと・なだらかに増える) と、進化の段の SW_EVO_FRAG。出る所の段ごとに SW_TIER_FRAG を掛ける (深いほど高い)。
+   全部の秘宝の Lv100 までの合計は、星全部のフラグメントの使い道に入る (check.js の「10. バランス」の fragUse) */
+const SW_LV_MAX = 100;
+const SW_PANEL_PRE = "sw_";                  // 右パネルの強化のタイルのキーの頭 ("sw_" + 秘宝のキー。ui/panel.js)
+const SW_EVO_AT = [30, 60, 100];              // 進化する段 (この段に上がると進化)
+const SW_LV_PCT = 1.5;                        // 1 段ごとに威力 +% (もとの % に対して)
+const SW_EVO_PCT = [0, 15, 35, 70];           // 進化の段ごとの威力の上乗せ % (段 0〜3)
+const SW_EVO_HZ = [1, 1.1, 1.2, 1.35];        // 進化の段ごとの攻撃の速さの倍率
+const SW_EVO_FRAG = [4400, 8800, 17500];      // 進化する段の強化の費用 (フラグメント。SW_TIER_FRAG を掛ける)
+const SW_TIER_FRAG = [0.6, 0.85, 1.15, 1.4];  // 出る所の段ごとの費用の倍率 (空の雲 → 地底)
+// ふつうの段の費用 (Lv n → n + 1 は SW_LV_FRAG[n − 1])。進化する段は SW_EVO_FRAG で置きかえる
+const SW_LV_FRAG = rampCost(SW_LV_MAX - 1, { frag: [230, 2300] }).map(c => c.frag);
+const swordLv = k => clamp(Math.floor(state.swordLv[k]) || 1, 1, SW_LV_MAX);
+const swordTierOfLv = lv => lv >= SW_EVO_AT[2] ? 3 : lv >= SW_EVO_AT[1] ? 2 : lv >= SW_EVO_AT[0] ? 1 : 0;
+const swordTier = k => swordTierOfLv(swordLv(k));
+// 段 lv → lv + 1 の費用 (フラグメント。整数・10 の倍数)。Lv100 なら 0
+function swordLvCost(k, lv){
+  const s = SWORDS[k];
+  if (!s || lv >= SW_LV_MAX) return 0;
+  const evo = SW_EVO_AT.indexOf(lv + 1), base = evo >= 0 ? SW_EVO_FRAG[evo] : SW_LV_FRAG[lv - 1];
+  return Math.max(10, Math.round(base * SW_TIER_FRAG[s.tier] / 10) * 10);
+}
+// Lv1 から Lv100 までの合計 (check.js のフラグメントの使い道)
+const swordLvCostAll = k => { let n = 0; for (let lv = 1; lv < SW_LV_MAX; lv++) n += swordLvCost(k, lv); return n; };
+// 段 lv の威力の倍率 (もとの % に掛ける)
+const swordLvK = lv => 1 + ((lv - 1) * SW_LV_PCT + SW_EVO_PCT[swordTierOfLv(lv)]) / 100;
+/* 1 段上げる (宇宙基地でだけ。フラグメントだけで払う)。できたら true */
+function swordLvUp(k){
+  const lv = swordLv(k), cost = swordLvCost(k, lv);
+  if (!SWORDS[k] || swordHave(k) <= 0 || !cost || !atBase() || (state.frag | 0) < cost) return false;
+  state.frag -= cost;
+  state.swordLv[k] = lv + 1;
+  return true;
+}
 
-/* ---------- 持っている数と付けている機体 (セーブ: state.swords / state.swordOn) ---------- */
+/* 画面に出す数字 (ユーザーの方針: 名前と、いちばん大事な数字だけ) */
+const swordPctAt = (s, lv) => Math.round(s.pct * SW_STAR_K[swordStar(s.key) - 1] * swordLvK(lv));
+const swordPct = s => swordPctAt(s, swordLv(s.key));
+const swordHzAt = (s, lv) => Math.round(s.hz * SW_EVO_HZ[swordTierOfLv(lv)] * 100) / 100;
+const swordHz = s => swordHzAt(s, swordLv(s.key));
+const swordInfo = s => `威力 ${swordPct(s)}%・${swordHz(s)}/秒`;
+// おすすめで付ける順 (段の下限の威力 × % × 速さ。ui/equip-auto.js)
+const swordPow = s => SW_TIER_BASE[s.tier] * swordPct(s) * swordHz(s);
+
+/* ---------- 持っている数と付けている機体 (セーブ: state.swords / state.swordOn) ----------
+   ユーザーの指示: 秘宝は 1 つの機体に SW_SLOTS (3) つまで。state.swordOn = 機体の名前 → 枠ごとのキー ["", "", ""]。
+   1 つの機体に同じ秘宝は 1 つまで (攻撃の残るもの・飛ぶものを、船と秘宝の番号で見分けるため) */
+const SW_SLOTS = 3;
 // 機体の名前 (装備画面の eqmWho と同じ: "main" = 自機 / "0"〜"3" = サブ機 / "o0"〜"o1" = オプション)。並びは SHIPS の番号と同じ
 const SWORD_WHO = ["main"].concat(SUB_COSTS.map((_, k) => String(k)), OPT_COSTS.map((_, q) => "o" + q));
 const swordHave = k => Math.max(0, Math.floor(state.swords[k]) || 0);
 const swordStar = k => clamp(swordHave(k), 1, SW_STAR_MAX);
 const swordStarText = k => "★".repeat(swordStar(k));
 const swordOwnedKeys = () => SWORD_KEYS.filter(k => swordHave(k) > 0);
-const swordOf = who => { const k = state.swordOn[who]; return k && SWORDS[k] ? k : ""; };
+// 機体 who の枠 j の秘宝 (無ければ "")。j を省くと いちばん前の枠の秘宝
+function swordOf(who, j){
+  const a = state.swordOn[who];
+  if (!Array.isArray(a)) return "";
+  if (j === undefined){ for (let q = 0; q < SW_SLOTS; q++) if (a[q] && SWORDS[a[q]]) return a[q]; return ""; }
+  const k = a[j];
+  return k && SWORDS[k] ? k : "";
+}
+// 機体 who の枠の並び (いつも長さ SW_SLOTS。無ければ作る)
+function swordRow(who){
+  let a = state.swordOn[who];
+  if (!Array.isArray(a)){ a = state.swordOn[who] = []; }
+  while (a.length < SW_SLOTS) a.push("");
+  return a;
+}
+const swordSlotOf = (who, k) => { const a = state.swordOn[who]; return Array.isArray(a) ? a.indexOf(k) : -1; };
+const swordCount = who => { let n = 0; for (let j = 0; j < SW_SLOTS; j++) if (swordOf(who, j)) n++; return n; };
 // いま付けている数 / 付けられる (余っている) 数
-function swordUsed(k){ let n = 0; for (const w of SWORD_WHO) if (state.swordOn[w] === k) n++; return n; }
+function swordUsed(k){ let n = 0; for (const w of SWORD_WHO) if (swordSlotOf(w, k) >= 0) n++; return n; }
 const swordFree = k => swordHave(k) - swordUsed(k);
 // k を付けている機体 (except 以外。無ければ "")
-const swordWhere = (k, except) => SWORD_WHO.find(w => w !== except && state.swordOn[w] === k) || "";
-/* 機体 who に秘宝 k を付ける (宇宙基地の外でもできる = 付け替えと同じ)。余りが無ければ、ほかの機体から外して移す。できたら true */
-function swordPut(k, who){
-  if (!SWORDS[k] || !SWORD_WHO.includes(who) || swordHave(k) <= 0 || state.swordOn[who] === k) return false;
-  if (swordFree(k) <= 0){ const o = swordWhere(k, who); if (!o) return false; state.swordOn[o] = ""; }
-  state.swordOn[who] = k;
+const swordWhere = (k, except) => SWORD_WHO.find(w => w !== except && swordSlotOf(w, k) >= 0) || "";
+// 機体 who のいちばん前の空いている枠 (無ければ −1)
+const swordFreeSlot = who => { for (let j = 0; j < SW_SLOTS; j++) if (!swordOf(who, j)) return j; return -1; };
+/* 機体 who の枠 j に秘宝 k を付ける (宇宙基地の外でもできる = 付け替えと同じ)。
+   j を省くと空いている枠 (無ければ付けない)。同じ機体のほかの枠に付いていれば入れかえる。
+   余りが無ければ、ほかの機体から外して移す。できたら true */
+function swordPut(k, who, j){
+  if (!SWORDS[k] || !SWORD_WHO.includes(who) || swordHave(k) <= 0) return false;
+  const row = swordRow(who), at = row.indexOf(k);
+  if (j === undefined){ if (at >= 0) return false; j = swordFreeSlot(who); if (j < 0) return false; }
+  if (!(j >= 0 && j < SW_SLOTS) || row[j] === k) return false;
+  if (at >= 0){ row[at] = swordOf(who, j); row[j] = k; swordApply(); return true; }   // 同じ機体の中で入れかえ
+  if (swordFree(k) <= 0){ const o = swordWhere(k, who); if (!o) return false; const r = swordRow(o); r[r.indexOf(k)] = ""; }
+  row[j] = k;
   swordApply();
   return true;
 }
-function swordTake(who){
-  if (!swordOf(who)) return false;
-  state.swordOn[who] = "";
+// 機体 who の枠 j の秘宝を外す (j を省くと全部)
+function swordTake(who, j){
+  if (j === undefined){ if (!swordCount(who)) return false; state.swordOn[who] = ["", "", ""]; swordApply(); return true; }
+  if (!swordOf(who, j)) return false;
+  swordRow(who)[j] = "";
   swordApply();
   return true;
 }
 
-/* 作り置き: 船の番号 → 付けている秘宝の番号 (−1 = 無し)。付け替え・読み込みのときだけ作り直す (毎フレームは読むだけ) */
-const SWORD_ON = new Int8Array(SHIP_ID_MAX).fill(-1);
+/* 作り置き: 手 (船の番号 × SW_SLOTS + 枠) → 付けている秘宝の番号 (−1 = 無し)。付け替え・読み込みのときだけ作り直す (毎フレームは読むだけ)。
+   SWORD_SHIP[船の番号] = その船に付いている数 */
+const SW_HANDS = SHIP_ID_MAX * SW_SLOTS;
+const SWORD_ON = new Int8Array(SW_HANDS).fill(-1);
+const SWORD_SHIP = new Uint8Array(SHIP_ID_MAX);
 let swordAnyOn = false;
 function swordApply(){
-  SWORD_ON.fill(-1);
+  SWORD_ON.fill(-1); SWORD_SHIP.fill(0);
   swordAnyOn = false;
-  SWORD_WHO.forEach((w, id) => { const k = swordOf(w); if (k){ SWORD_ON[id] = SWORDS[k].i; swordAnyOn = true; } });
+  SWORD_WHO.forEach((w, id) => {
+    for (let j = 0; j < SW_SLOTS; j++){ const k = swordOf(w, j); if (k){ SWORD_ON[id * SW_SLOTS + j] = SWORDS[k].i; SWORD_SHIP[id]++; swordAnyOn = true; } }
+  });
 }
-/* 読み込んだセーブを整える: 無い秘宝 (前の形の剣のキーも)・持っている数より多く付けている秘宝を外す */
+/* 読み込んだセーブを整える: 無い秘宝 (前の形の剣のキーも)・持っている数より多く付けている秘宝・1 つの機体に重なる秘宝を外す。
+   前の形 (1 つの機体に 1 つ = 機体 → キーの文字) は、いちばん前の枠へ。段 (state.swordLv) は 1〜100 の整数に */
 function swordLoad(){
   if (!isPlainObj(state.swords)) state.swords = {};
   if (!isPlainObj(state.swordOn)) state.swordOn = {};
+  if (!isPlainObj(state.swordLv)) state.swordLv = {};
   for (const k in state.swords){ const n = Math.floor(state.swords[k]); if (!SWORDS[k] || !(n > 0)) delete state.swords[k]; else state.swords[k] = n; }
+  for (const k in state.swordLv){ const n = Math.floor(state.swordLv[k]); if (!SWORDS[k] || !(n > 1)) delete state.swordLv[k]; else state.swordLv[k] = Math.min(SW_LV_MAX, n); }
   for (const w in state.swordOn) if (!SWORD_WHO.includes(w)) delete state.swordOn[w];
   const seen = {};
   for (const w of SWORD_WHO){   // 自機 → サブ機 → オプション の順に残す
     if (!(w in state.swordOn)) continue;
-    const k = state.swordOn[w];
-    if (!k || !SWORDS[k] || (seen[k] || 0) >= swordHave(k)){ delete state.swordOn[w]; continue; }
-    seen[k] = (seen[k] || 0) + 1;
+    const v = state.swordOn[w], src = typeof v === "string" ? [v] : Array.isArray(v) ? v : [], row = ["", "", ""];
+    for (let j = 0; j < SW_SLOTS; j++){
+      const k = src[j];
+      if (typeof k !== "string" || !SWORDS[k] || row.includes(k) || (seen[k] || 0) >= swordHave(k)) continue;
+      seen[k] = (seen[k] || 0) + 1; row[j] = k;
+    }
+    if (row.some(k => k)) state.swordOn[w] = row; else delete state.swordOn[w];
   }
   swordApply();
 }

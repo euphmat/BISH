@@ -173,10 +173,14 @@
     for (const k of swKeys.filter(k => SW_ART_TIER[k] === t)){
       html += `<div class="card"><div class="ico">${svgInline("sword/" + k, "")}</div><div class="lbl"><code>sword/${k}</code></div></div>`;
       html += `<div class="card"><div class="ico">${svgInline("ore/" + k, "")}</div><div class="lbl">${t ? "鉱石" : "雲"} <code>ore/${k}</code></div></div>`;
+      for (let e = 1; e <= 3; e++)   // 進化の段 (Lv30 刻印・Lv60 双翼・Lv100 天輪。js/svg/sword-evo.js)
+        html += `<div class="card"><div class="ico">${svgInline("sword/" + k + AWK_SUFFIX[e], "")}</div><div class="lbl">Lv${[0, 30, 60, 100][e]} <code>_a${e}</code></div></div>`;
     }
     html += `</div>`;
   }
-  html += `<div class="grid"><div class="card">${svgInline("ui/sword", "")}<div class="lbl"><code>ui/sword</code></div></div></div>`;
+  html += `<div class="grid"><div class="card">${svgInline("ui/sword", "")}<div class="lbl"><code>ui/sword</code></div></div>`;
+  for (let e = 0; e <= 3; e++) html += `<div class="card fx">${svgInline("fx/sw_mount", "", { t: e })}<div class="lbl">台座 <code>fx/sw_mount</code> 段 ${e}</div></div>`;
+  html += `</div>`;
 
   // ---- UI アイコン ----
   const uiNames = Object.keys(SVG_ASSETS).filter(n => n.startsWith("ui/"));

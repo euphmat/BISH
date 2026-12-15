@@ -10,7 +10,7 @@
    - 残りの HP は state.crystalHp にずっと覚えておく (セーブされる)。削った割合でひびが増える (CRYSTAL_CRACKS)
    - 自機はぶつかる (game/base.js の resolveBaseWalls)。壊れたら通り抜けられる
    - 当てるとフラグメント (専用の通貨) が出る。ただし削り放題にならないよう「共鳴」を通す (data/station.js の FRAG_*):
-     共鳴は積み荷を宇宙基地に持ち帰ったときだけ溜まり (fragCharge)、当てた 1 回ごとに FRAG_COST 使って fragYield() 個出る (掘り進んだ地層で 1 → 3 → 4)。
+     共鳴は積み荷を宇宙基地に持ち帰ったときだけ溜まり (fragCharge。素材 1 個で FRAG_PER_MAT = 10)、当てた 1 回ごとに FRAG_COST 使って fragYield() 個出る (掘り進んだ地層で 1 → 3 → 6)。
      威力によらず 1 回で 1 つ (強い武器でも一気に増えない)。
      共鳴が足りなければ削れない (ダメージも入らない・数字も出ない。ユーザーの指示)。削れたのは共鳴を使った回数だけ
    - 出たフラグメントは素材と同じように飛び散り (game/drops.js の spawnFragDrop)、少しすると入港中の自機へ自動で吸い込まれて state.frag に入る (積み荷ではない)
@@ -31,7 +31,8 @@
 const CRYSTAL_CELL = -2;   // 大水晶に当たっているときの contactI (ブロックのセルの代わり。音を分けるため)
 const CRYSTAL_FLOW_SEC = 4, CRYSTAL_REST_MS = 1200;                          // 勢いが満ちるまでの秒・これだけ間があくと途切れる
 const CRYSTAL_CHIP_N = 6, CRYSTAL_CHIP_MS = 800, CRYSTAL_END_N = 15;         // 一片が割れるまでの回数と間隔・削りきりになる回数
-const CRYSTAL_BURST = 10;                                                    // 一片が割れたとき、まとめてはじけ出るフラグメントの数 (共鳴があるだけ)
+const CRYSTAL_BURST = 100;                                                   // 一片が割れたとき、まとめてはじけ出るフラグメントの数 (共鳴があるだけ。素材 1 つで削れる数を 10 にしたとき 10 → 100: 削る時間は前と同じくらい)
+const CRYSTAL_BURST_DROPS = 10;                                              // まとめて出す分を、いくつの落とし物に分けて飛ばすか (100 個を 1 つずつ飛ばさない)
 const crystal = {
   flow: 0,         // 勢い (0〜1)
   run: 0,          // 続けて削った回数 (削りきり)
@@ -57,7 +58,7 @@ function crystalPerch(id, k, gap, now, o){
   return o;
 }
 // 帰還の集計で、持ち帰った素材 n 個の分だけ共鳴を溜める (上限まで。game/cargo.js の bankCargo・game/sub.js)
-function fragChargeAdd(n){ state.fragCharge = Math.min(FRAG_CHARGE_MAX, (state.fragCharge | 0) + Math.max(0, n | 0)); }
+function fragChargeAdd(n){ state.fragCharge = Math.min(FRAG_CHARGE_MAX, (state.fragCharge | 0) + Math.max(0, n | 0) * FRAG_PER_MAT); }
 // いまの共鳴で出せるフラグメントの数
 const fragReady = () => Math.floor(state.fragCharge / FRAG_COST);
 const crystalAlive = () => state.crystalHp > 0;
@@ -95,7 +96,7 @@ function crystalHit(x, y, n, dmg, now, o, e){
   state.fragCharge -= t * FRAG_COST; crystal.fragAt = now; crystal.fragN += t;
   const fy = fragYield();
   spawnFragDrop(o.contactX, o.contactY, CRYSTAL_X, CRYSTAL_Y, f * fy, now);   // 素材と同じように飛び散る。自機に吸い込まれて state.frag へ (game/drops.js)
-  for (let k = 0; k < b; k++) spawnFragDrop(o.contactX, o.contactY, CRYSTAL_X, CRYSTAL_Y, fy, now, 1.7);   // 1 回分ずつ、広く速くはじける
+  for (let left = b, per = Math.ceil(b / CRYSTAL_BURST_DROPS); left > 0; left -= per) spawnFragDrop(o.contactX, o.contactY, CRYSTAL_X, CRYSTAL_Y, Math.min(per, left) * fy, now, 1.7);   // 広く速くはじける (CRYSTAL_BURST_DROPS 個までに分ける)
   crystal.burstN += b;
   spawnDmgPopAt(o.contactX, o.contactY, d, e ? e.popKind || e.kind : "", kill, now);
   if (kill) crystalBreak(now);

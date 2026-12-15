@@ -17,16 +17,20 @@
    - リングはどれも型付き配列 (毎フレーム配列もオブジェクトも作らない)
    ========================================================= */
 
-const SW_SHOT_MAX = 128, SW_ZONE_MAX = 48, SW_LATER_MAX = 96, SW_FX_MAX = 160, SW_HIT_MEM = 10;
+const SW_SHOT_MAX = 384, SW_ZONE_MAX = 128, SW_LATER_MAX = 256, SW_FX_MAX = 320, SW_HIT_MEM = 10;   // (秘宝 3 つ × 7 機。ユーザーの指示で 1 機に 3 つまで)
 const SWING_MS = 300;   // 構えの動きの長さ (render/sword.js)
 // 点検用の数 (check.js。fired = 秘宝ごとに当たった数 / acts = 攻撃を出した数)
 const sword = { swings: 0, hits: 0, ores: 0, got: 0, shots: 0, zones: 0, laters: 0, freezes: 0, chains: 0, splits: 0, burns: 0,
   fired: new Uint32Array(SWORD_N), acts: new Uint32Array(SWORD_N) };
-// 船ごと (SHIPS の番号): 次に攻撃できるまでの秒 / 攻撃した時刻 / 向き / 振る側 / 数 (連打) / 振り子の位相 / 連射の残り・間 / 投げて手から消えている間 (時刻)
-const swCd = new Float32Array(SHIP_ID_MAX), swAt = new Float64Array(SHIP_ID_MAX).fill(-1e9), swA = new Float32Array(SHIP_ID_MAX), swSide = new Int8Array(SHIP_ID_MAX).fill(1);
-const swCnt = new Uint16Array(SHIP_ID_MAX), swPh = new Float32Array(SHIP_ID_MAX), swBurst = new Uint8Array(SHIP_ID_MAX), swBurstT = new Float32Array(SHIP_ID_MAX);
-const swHide = new Float64Array(SHIP_ID_MAX), swChargeAt = new Float64Array(SHIP_ID_MAX).fill(-1e9), swBurstSi = new Int8Array(SHIP_ID_MAX).fill(-1);
+// 手ごと (= 船の番号 × SW_SLOTS + 枠。data/sword.js の SWORD_ON と同じ並び): 次に攻撃できるまでの秒 / 攻撃した時刻 / 向き / 振る側 / 数 (連打) /
+// 振り子の位相 / 連射の残り・間 / 投げて手から消えている間 (時刻) / ためた時刻。音の間かくだけは船ごと
+const swCd = new Float32Array(SW_HANDS), swAt = new Float64Array(SW_HANDS).fill(-1e9), swA = new Float32Array(SW_HANDS), swSide = new Int8Array(SW_HANDS).fill(1);
+const swCnt = new Uint16Array(SW_HANDS), swPh = new Float32Array(SW_HANDS), swBurst = new Uint8Array(SW_HANDS), swBurstT = new Float32Array(SW_HANDS);
+const swHide = new Float64Array(SW_HANDS), swChargeAt = new Float64Array(SW_HANDS).fill(-1e9), swBurstSi = new Int8Array(SW_HANDS).fill(-1);
 const swordSndAt = new Float64Array(SHIP_ID_MAX).fill(-1e9);
+let swH = 0;   // いま攻撃している手 (swordStep が SW_ACT を呼ぶ前に書く。SW_ACT の中で手ごとの数を読む)
+// 船 id で秘宝 si を付けている手 (無ければ −1。1 つの船に同じ秘宝は 1 つまで)
+const swHandOf = (id, si) => { const h = id * SW_SLOTS; for (let j = 0; j < SW_SLOTS; j++) if (SWORD_ON[h + j] === si) return h + j; return -1; };
 
 /* 飛ぶもの。mode: SM の番号 / left = 残りの長さ (秒で数えるものは秒) / t = 飛んだ秒 / gen = 分かれた代 / ax, ay・p1, p2 = mode ごとの数 / tg = 狙うセル
    mem = 当てたセル (同じブロックに重ねて当てない) / bot = 1 なら耐久を使わない / col = 見た目の色の番号 (虹の矢) */
@@ -102,8 +106,8 @@ function swordGot(si, n, x, y, now){
   state.swords[k] = swordHave(k) + n;
   sword.got += n;
   const up = !first && swordStar(k) !== st0;
-  // はじめての秘宝: 自機に秘宝が無ければ、そのまま付ける (付け替えは装備画面で)
-  if (first && !swordOf("main")) swordPut(k, "main");
+  // はじめての秘宝: 自機の秘宝の枠が空いていれば、そのまま付ける (付け替えは装備画面で)
+  if (first && swordFreeSlot("main") >= 0) swordPut(k, "main");
   panelDirty = true;
   swFxAdd(SWFX.ore, si, x, y, 0, BS * 1.8, 1000, now);
   gemFxAdd(GEM_FX.shine, x, y, 34, now, 760);
@@ -297,7 +301,7 @@ const SW_ACT = {
     swShotAdd(c, s, SM.bounce, b.x + Math.cos(a) * BS * 0.6, b.y + Math.sin(a) * BS * 0.6, a, s.speed, BS * 16, BS * s.r * 0.6, dmg, s.bounce + 1, 0);
   },
   dawn(c, s, a, ti, dmg, now){   // 茜の手鏡: 光線が扇に動いて薙ぎ払う
-    const b = c.body, side = swSide[c.id], k = swZoneAdd(c, s, ZM.sweep, b.x, b.y, s.reach * 1.15, s.sec, s.tick, dmg, 0);
+    const b = c.body, side = swSide[swH], k = swZoneAdd(c, s, ZM.sweep, b.x, b.y, s.reach * 1.15, s.sec, s.tick, dmg, 0);
     swZones.p1[k] = a - s.arc * side; swZones.p2[k] = a + s.arc * side;
   },
   stardust(c, s, a, ti, dmg, now){   // 星屑のワンド: 星屑が空へ舞い上がり、落ちて弾ける
@@ -309,7 +313,7 @@ const SW_ACT = {
     }
   },
   hail(c, s, a, ti, dmg, now){   // 雹のスリング: 続けて雹を撃つ (残りは swordStep が連射する)
-    swBurst[c.id] = s.n; swBurstT[c.id] = 0; swBurstSi[c.id] = s.i;
+    swBurst[swH] = s.n; swBurstT[swH] = 0; swBurstSi[swH] = s.i;
   },
   scale(c, s, a, ti, dmg, now){   // 鱗雲の円盤: 円盤が機体のまわりを回る (回っている間は出さない)
     if (swShotCount(c.id, s.i, SM.orbit)) return;
@@ -331,12 +335,12 @@ const SW_ACT = {
   icespear(c, s, a, ti, dmg, now){   // 氷の槍: まっすぐ貫き、当たったブロックを凍らせる
     const b = c.body;
     swShotAdd(c, s, SM.line, b.x + Math.cos(a) * BS * 0.8, b.y + Math.sin(a) * BS * 0.8, a, s.speed, s.reach * 1.5, BS * 0.42, dmg, s.pierceN, 0);
-    swHide[c.id] = now + 260;
+    swHide[swH] = now + 260;
   },
   fireaxe(c, s, a, ti, dmg, now){   // 炎の斧: 振り下ろした前の扇。いちばん近いブロックに火が付き、となりへ燃え広がる
     const b = c.body;
     if (swSector(s, b.x, b.y, 0, s.reach, a, s.arc, dmg, now) && swPick.i >= 0) swIgnite(c, s, swPick.i, swPart(dmg, s.burnPct), 0);
-    swFxAdd(SWFX.arc, s.i, b.x, b.y, a, s.reach, 280, now, swSide[c.id], 0, 0, s.arc);
+    swFxAdd(SWFX.arc, s.i, b.x, b.y, a, s.reach, 280, now, swSide[swH], 0, 0, s.arc);
   },
   maul(c, s, a, ti, dmg, now){   // 大地の戦槌: たたきつけ、衝撃波が輪になって広がる
     const b = c.body, x = b.x + Math.cos(a) * s.reach * 0.7, y = b.y + Math.sin(a) * s.reach * 0.7;
@@ -362,7 +366,7 @@ const SW_ACT = {
     }
   },
   whip(c, s, a, ti, dmg, now){   // 茨の鞭: しなる鞭の弧に沿って打ち、先で鋭く鳴る
-    const b = c.body, side = swSide[c.id], ca = Math.cos(a), sa = Math.sin(a), R = s.reach;
+    const b = c.body, side = swSide[swH], ca = Math.cos(a), sa = Math.sin(a), R = s.reach;
     const cx = b.x + ca * R * 0.5 - sa * side * R * 0.45, cy = b.y + sa * R * 0.5 + ca * side * R * 0.45, tx = b.x + ca * R, ty = b.y + sa * R;
     let m = 0;
     for (let q = 1; q <= s.seg; q++){
@@ -381,13 +385,13 @@ const SW_ACT = {
   scythe(c, s, a, ti, dmg, now){   // 砂の大鎌: まわりをぐるりと刈り取る
     const b = c.body;
     swSector(s, b.x, b.y, BS * s.r0, s.reach, a, s.arc, dmg, now);
-    swFxAdd(SWFX.arc, s.i, b.x, b.y, a, s.reach, 360, now, swSide[c.id], 0, 0, s.arc);
+    swFxAdd(SWFX.arc, s.i, b.x, b.y, a, s.reach, 360, now, swSide[swH], 0, 0, s.arc);
   },
   gauntlet(c, s, a, ti, dmg, now){   // 雷の手甲: 拳の連打。何発かに 1 回、拳の先に雷が落ちる
     const b = c.body, x1 = b.x + Math.cos(a) * s.reach, y1 = b.y + Math.sin(a) * s.reach;
     swSeg(s, b.x, b.y, x1, y1, BS * 0.7, dmg, now, 1);
     swFxAdd(SWFX.thrust, s.i, b.x, b.y, a, s.reach, 140, now);
-    if (++swCnt[c.id] % s.every === 0){
+    if (++swCnt[swH] % s.every === 0){
       const j = swPick.far >= 0 ? swPick.far : ti;
       swLaterAdd(c, s, LK.circle, gemCX(j), gemCY(j), now + 60, BS * s.boltR, swPart(dmg, s.boltPct), now, 0);
     }
@@ -397,7 +401,7 @@ const SW_ACT = {
     swShotAdd(c, s, SM.line, b.x + Math.cos(a) * BS * 0.6, b.y + Math.sin(a) * BS * 0.6, a, s.speed, s.reach * 1.3, BS * 0.3, dmg, 1, 0);
   },
   pendulum(c, s, a, ti, dmg, now){   // 琥珀の振り子: 振り子の刃が前を行ったり来たり
-    const b = c.body, id = c.id;
+    const b = c.body, id = swH;
     swPh[id] = (swPh[id] + Math.PI / 3) % (Math.PI * 2);
     const aa = a + Math.sin(swPh[id]) * s.swing;
     swA[id] = aa;
@@ -416,7 +420,7 @@ const SW_ACT = {
       if (i0 >= 0) swZoneAdd(c, s, ZM.pool, gemCX(i0), gemCY(i0), BS * s.r, s.sec, 0.33, swPart(dmg, s.poolPct), 1);
       if (i1 >= 0 && i1 !== i0 && s.pools > 1) swZoneAdd(c, s, ZM.pool, gemCX(i1), gemCY(i1), BS * s.r, s.sec, 0.33, swPart(dmg, s.poolPct), 1);
     }
-    swFxAdd(SWFX.arc, s.i, b.x, b.y, a, s.reach, 340, now, swSide[c.id], 0, 0, s.arc);
+    swFxAdd(SWFX.arc, s.i, b.x, b.y, a, s.reach, 340, now, swSide[swH], 0, 0, s.arc);
   },
   thunderstaff(c, s, a, ti, dmg, now){   // 雷霆の杖: 雷がブロックからブロックへ連鎖して跳ぶ
     const b = c.body;
@@ -434,7 +438,7 @@ const SW_ACT = {
   anchor(c, s, a, ti, dmg, now){   // 重力の錨: 投げた錨が止まった所に重力の渦
     const b = c.body;
     swShotAdd(c, s, SM.line, b.x, b.y, a, s.speed, s.reach * 1.2, BS * 0.5, dmg, 1, 0);
-    swHide[c.id] = now + 3000;   // (錨が飛んでいる間は手から消える: 渦ができたら戻る)
+    swHide[swH] = now + 3000;   // (錨が飛んでいる間は手から消える: 渦ができたら戻る)
   },
   crossbow(c, s, a, ti, dmg, now){   // 玻璃の弩: 貫く矢。通ったあとから結晶のとげが生える
     const b = c.body;
@@ -443,7 +447,7 @@ const SW_ACT = {
   kusari(c, s, a, ti, dmg, now){   // 鎖鎌: 鎌を投げ、先で回して引き戻す (行きも帰りも当たる)
     const b = c.body;
     swShotAdd(c, s, SM.ret, b.x, b.y, a, s.speed, s.reach, BS * s.r, dmg, 255, 0);
-    swHide[c.id] = now + 3000;
+    swHide[swH] = now + 3000;
   },
   harp(c, s, a, ti, dmg, now){   // 響きの竪琴: 音の波が扇に広がり、ブロックを抜けて奥まで響く
     const b = c.body;
@@ -463,7 +467,7 @@ const SW_ACT = {
   flask(c, s, a, ti, dmg, now){   // 酸のフラスコ: 投げたフラスコが割れ、酸が星の中心へ溶かし進む
     const b = c.body, ux = swUpX(b.x, b.y), uy = swUpY(b.x, b.y), vx = Math.cos(a) * s.speed + ux * 140, vy = Math.sin(a) * s.speed + uy * 140;
     swShotAdd(c, s, SM.fall, b.x, b.y, Math.atan2(vy, vx), Math.hypot(vx, vy), 2.4, BS * 0.4, dmg, 1, 0);
-    swHide[c.id] = now + 2400;
+    swHide[swH] = now + 2400;
   },
   twinblade(c, s, a, ti, dmg, now){   // 磁鉄の双剣: 二本の剣が前の一点で渦を巻き、戻ってくる
     const b = c.body, cx = b.x + Math.cos(a) * BS * s.dist, cy = b.y + Math.sin(a) * BS * s.dist;
@@ -471,7 +475,7 @@ const SW_ACT = {
       const k = swShotAdd(c, s, SM.swirl, b.x, b.y, a + (q ? 0.5 : -0.5), s.speed, 6, BS * 0.6, dmg, 255, 0);
       swShots.ax[k] = cx; swShots.ay[k] = cy; swShots.p1[k] = q * Math.PI; swShots.col[k] = q;
     }
-    swHide[c.id] = now + 4000;
+    swHide[swH] = now + 4000;
   },
   hourglass(c, s, a, ti, dmg, now){   // 時の砂時計: まわりのブロックに傷を刻み、少しあとに まとめて爆ぜる
     const b = c.body, n = swPickN(b.x, b.y, s.reach, s.n);
@@ -499,7 +503,7 @@ const SW_ACT = {
     const x = b.x + Math.cos(a) * s.reach * 0.75, y = b.y + Math.sin(a) * s.reach * 0.75;
     const k = swZoneAdd(c, s, ZM.rift, x, y, BS * 0.65, s.sec, 1 / s.tick, swPart(dmg, s.riftPct), 1);
     swZones.p1[k] = a + Math.PI / 2; swZones.p2[k] = s.len * BS * 0.5;
-    swFxAdd(SWFX.arc, s.i, b.x, b.y, a, s.reach, 380, now, swSide[c.id], 0, 0, s.arc);
+    swFxAdd(SWFX.arc, s.i, b.x, b.y, a, s.reach, 380, now, swSide[swH], 0, 0, s.arc);
   },
   sunstaff(c, s, a, ti, dmg, now){   // 太陽の錫杖: 機体の前に小さな太陽が灯り、まわりを焼く
     const k = swZoneOf(c.id, s.i, ZM.sun);
@@ -507,7 +511,7 @@ const SW_ACT = {
     swZoneAdd(c, s, ZM.sun, c.body.x, c.body.y, BS * s.r, s.sec, 1 / s.tick, dmg, 1);
   },
   meteor(c, s, a, ti, dmg, now){   // 流星錘: 空から隕石を落とす
-    const x = gemCX(ti), y = gemCY(ti), ux = swUpX(x, y), uy = swUpY(x, y), h = BS * s.high, side = swSide[c.id] * BS * 3;
+    const x = gemCX(ti), y = gemCY(ti), ux = swUpX(x, y), uy = swUpY(x, y), h = BS * s.high, side = swSide[swH] * BS * 3;
     const sx = x + ux * h - uy * side, sy = y + uy * h + ux * side;
     swShotAdd(c, s, SM.line, sx, sy, Math.atan2(y - sy, x - sx), s.speed, h * 1.3, BS * 0.6, dmg, 1, 0);
   },
@@ -519,14 +523,14 @@ const SW_ACT = {
     }
   },
   cannon(c, s, a, ti, dmg, now){   // 光の大砲: 力を溜めて、極太の光線を撃つ
-    swChargeAt[c.id] = now;
+    swChargeAt[swH] = now;
     const k = swLaterAdd(c, s, LK.beam, 0, 0, now + s.charge, BS * s.len, dmg, now, 0);
     swLater.r0[k] = BS * s.w; swLater.a[k] = a;
   },
   narwhal(c, s, a, ti, dmg, now){   // 螺旋の角槍: 螺旋を描いて飛び、通った所を穿つ
     const b = c.body;
     swShotAdd(c, s, SM.spiral, b.x, b.y, a, s.speed, BS * s.range, BS * 0.48, dmg, s.pierceN, 0);
-    swHide[c.id] = now + 300;
+    swHide[swH] = now + 300;
   },
   darkorb(c, s, a, ti, dmg, now){   // 闇の宝珠: 当たると弾けて二つに分かれ、それがまた分かれる
     const b = c.body;
@@ -593,11 +597,18 @@ function swTarget(c, s){
   return best;
 }
 
-/* ---------- 攻撃する (船 1 つ) ---------- */
+/* ---------- 攻撃する (船 1 つ。付けている秘宝 3 つまで、手ごとに) ---------- */
 function swordStep(c, dt, now){
-  const si = SWORD_ON[c.id];
-  if (si < 0 || !c.active() || c.docked()) return;   // 宇宙基地では攻撃しない (大水晶を削らない)
-  const id = c.id, s = SWORD_LIST[si], b = c.body;
+  const n = SWORD_SHIP[c.id];
+  if (!n || !c.active() || c.docked()) return;   // 宇宙基地では攻撃しない (大水晶を削らない)
+  for (let j = 0, h = c.id * SW_SLOTS; j < SW_SLOTS; j++, h++){
+    const si = SWORD_ON[h];
+    if (si >= 0) swordHand(c, h, si, dt, now);
+  }
+}
+function swordHand(c, id, si, dt, now){
+  const s = SWORD_LIST[si], b = c.body;
+  swH = id;
   // 雹の連射の続き
   if (swBurst[id] && swBurstSi[id] === si){
     if ((swBurstT[id] -= dt) <= 0 && c.live()){
@@ -610,13 +621,13 @@ function swordStep(c, dt, now){
   if (!c.live()){ swCd[id] = 0.3; return; }
   const ti = swTarget(c, s);
   if (ti < 0){ swCd[id] = 0.2; return; }
-  swCd[id] = 1 / s.hz;
+  swCd[id] = 1 / swordHz(s);
   const a = Math.atan2(gemCY(ti) - b.y, gemCX(ti) - b.x);
   if (s.pose !== "pendulum"){ swA[id] = a; swSide[id] = -swSide[id]; }
   swAt[id] = now;
   sword.swings++; sword.acts[si]++;
   const dmg = swordDmg(c, s), ho = hitOwn;
-  hitOwn = id; swHitN = 0;
+  hitOwn = c.id; swHitN = 0;
   SW_ACT[s.key](c, s, a, ti, dmg, now);
   hitOwn = ho;
   if (swHitN > 0) c.work();
@@ -637,7 +648,7 @@ function swShotOnHit(k, c, s, i, now){
 function swShotEnd(k, c, s, now, blast){
   const S = swShots, x = S.x[k], y = S.y[k];
   S.live[k] = 0; S.n--;
-  if (S.own[k] === c.id && swHide[c.id] > now && (s.pose === "throw")) swHide[c.id] = now + 150;   // 投げた武器が手へ戻る
+  if (s.pose === "throw"){ const h = swHandOf(c.id, s.i); if (h >= 0 && swHide[h] > now) swHide[h] = now + 150; }   // 投げた武器が手へ戻る
   if (!blast || c.docked() || !c.live()){ swFxAdd(SWFX.glow, s.i, x, y, 0, BS * 0.6, 220, now); return; }
   const ho = hitOwn;
   hitOwn = c.id; swHitN = 0;

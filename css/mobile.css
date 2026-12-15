@@ -64,6 +64,9 @@
   .eqm-bay { padding:16px 8px 30px; }
   .eqm-ship-box { width:min(100%, 34dvh * 78 / 48); }
   .eqm-hull { left:8px; bottom:6px; height:26px; }
+  .eqm-swords { right:8px; bottom:6px; gap:3px; }
+  .eqm-sword { height:26px; padding:0 6px 0 4px; }
+  .eqm-sword em { font-size:9px; }
   .eqm-insp { padding:8px; gap:7px; }
   .ei-art { width:58px; height:44px; }
   .gs { height:60px; }

@@ -129,6 +129,7 @@ function subMake(k){
     rank: new Uint8Array(MATS.length), hunt: 0, prioMiss: -1e9, hunted: 0,
     // 回収係 (掘る武器が無く、フラワーボットがある): gather = いまの道は落とし物の山へ / gatherI = 向かっている山 (drops の枠) / gatherCell = そのセル / gatherFail = 続けて道が引けなかった数 / gathered = 回収に出た数 (点検用)
     gather: false, gatherI: -1, gatherCell: -1, gatherFail: 0, gathered: 0,
+    swTool: { kind: "sword", sw: null },   // 秘宝を掘る道具にするときの入れ物 (subSwordTool)
   };
   s.ship = {
     id: k + 1, body: s, eq: () => s.S ? s.S.equip : SUB_NO_EQ, active: () => !!s.S, sub: s, opt: null,
@@ -145,8 +146,26 @@ const SHIPS = [SHIP_MAIN].concat(subs.map(s => s.ship));   // (このあと game
 const subCount = () => state.subs.length;                      // 持っているサブ機の数
 const subMaxHp = () => Math.floor(shipMaxHp() / 2);            // 耐久と積載量は自機の半分 (ユーザーの指示)
 const subCap = () => Math.floor(cargoCap() / 2);
-// 掘る道具: 機首 (ドリル・水鉄砲) → 両翼 (ブレード・サンドガン) の順。飛び道具は機首を向けて前のブロックを撃つ
-const subTool = s => { const q = s.S.equip, d = EQUIPS[q.nose], b = EQUIPS[q.wing]; return d && (d.kind === "drill" || d.shot) ? d : b && (b.kind === "blade" || b.kind === "hammer" || b.kind === "saw" || b.shot) ? b : null; };   // (岩盤ハンマーはまわり全部に当たるので、向けずに近づくだけ)
+// 掘る道具: 機首 (ドリル・水鉄砲) → 両翼 (ブレード・サンドガン) の順。飛び道具は機首を向けて前のブロックを撃つ。
+// どちらも無ければ、付けている秘宝 (ユーザーの指示: サブ機も秘宝を使う。いちばん強いもの) を道具にする = s.swTool (kind "sword"。機首を向けて近づく)
+const subTool = s => { const q = s.S.equip, d = EQUIPS[q.nose], b = EQUIPS[q.wing]; return d && (d.kind === "drill" || d.shot) ? d : b && (b.kind === "blade" || b.kind === "hammer" || b.kind === "saw" || b.shot) ? b : subSwordTool(s); };   // (岩盤ハンマーはまわり全部に当たるので、向けずに近づくだけ)
+// サブ機に付いている秘宝のうち、いちばん掘る力の強いもの (無ければ null)。道具の入れ物 s.swTool に入れて返す (毎回オブジェクトを作らない)
+function subSwordTool(s){
+  if (!SWORD_SHIP[s.ship.id]) return null;
+  let best = null, bp = 0;
+  for (let j = 0, h = s.ship.id * SW_SLOTS; j < SW_SLOTS; j++, h++){
+    const si = SWORD_ON[h];
+    if (si < 0) continue;
+    const w = SWORD_LIST[si], p = swordDmg(s.ship, w) * swordHz(w);
+    if (p > bp){ bp = p; best = w; }
+  }
+  if (!best) return null;
+  s.swTool.sw = best;
+  return s.swTool;
+}
+// 道具の 1 回の威力と 1 秒に当てる回数 (秘宝は data/sword.js の段と ★ で。ふつうの武器は強化の段の表)
+const subToolDmg = (s, e) => e.kind === "sword" ? swordDmg(s.ship, e.sw) : weaponDmg(e);
+const subToolHz = (s, e) => e.kind === "sword" ? swordHz(e.sw) : weaponHitHz(e);
 // ボットとボムで壊せる装甲 (いちばん強いものの威力。無ければ 0)
 function subHelpDmg(s){
   let d = 0;
@@ -270,7 +289,7 @@ function subCanReach(s, m){
     if (MAT_LEFT_L[k * NM + m] <= 0) continue;
     const ar = MAT_AR[m] + layers.press[k];
     if (e){   // 道さがしのコスト (掘る秒 × SUB_DIG_W × 深さの倍率) が、満タンの耐久で行ける遠さに収まる
-      const hp = MAT_HP_L[k * NM + m] * (layers.hard ? LAYERS[k].hp : 1), sec = Math.ceil(hp / Math.max(1, weaponDmg(e) - ar)) / weaponHitHz(e);
+      const hp = MAT_HP_L[k * NM + m] * (layers.hard ? LAYERS[k].hp : 1), sec = Math.ceil(hp / Math.max(1, subToolDmg(s, e) - ar)) / subToolHz(s, e);
       if (sec * SUB_DIG_W * NAV_LAYER_MUL[k] <= tank) return true;
     }
     if (help > ar) return true;
@@ -447,8 +466,8 @@ function navSetTool(s){
   N.helpDmg = nav.full && subHasBomb(s) ? Infinity : subHelpDmg(s);   // (ボムはどんなに硬くても 1 は入る)
   N.drop = !e && !subHasBot(s);
   if (e){
-    N.dmg = weaponDmg(e);
-    N.hz = weaponHitHz(e);
+    N.dmg = subToolDmg(s, e);
+    N.hz = subToolHz(s, e);
   }
 }
 function navBegin(kind, s, maxNodes){
@@ -858,7 +877,7 @@ function subAdopt(s, kind){
 // いまの道具でブロック j を掘る秒 (道さがしの表を使わずに)
 function subDigSec(s, j){
   const e = subTool(s);
-  return e ? Math.ceil(HP[j] / cellDmg(weaponDmg(e), j)) / weaponHitHz(e) : Infinity;
+  return e ? Math.ceil(HP[j] / cellDmg(subToolDmg(s, e), j)) / subToolHz(s, e) : Infinity;
 }
 
 /* ---------- 回収 (散らばった落とし物を拾う) ---------- */

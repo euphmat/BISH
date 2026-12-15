@@ -154,6 +154,7 @@ function ufxStamp(kind, t, o, a, D){
   let main, sub = "";
   if (kind === "hold") main = "+" + upFx.combo;
   else if (kind === "make"){ main = UFX_MADE[o.label] || "完成"; if (t.kind === "subs") sub = "サブ機 " + lv; else if (t.kind === "opts") sub = "オプション " + lv; }
+  else if (kind === "awake" && t.kind === "sword"){ main = "進化 " + swordTier(t.sw); sub = SW_EVO_NAME[swordTier(t.sw)]; }   // 秘宝の進化 (刻印・双翼・天輪)
   else if (kind === "awake"){
     const tier = awakeTier(e);
     main = awakeWord(e) + " " + weaponAwake(e);   // (化石ボットは「進化」)
@@ -179,11 +180,11 @@ function ufxAwake(t, o, a, D){
   const ex = udEl.extra;
   if (!ex || !ex.querySelector) return;
   ufxRun(ex.querySelector(".ua-n b"), [{ transform: "scale(2.2)", color: "#ffffff" }, { transform: "none" }], 700, D + 80, "ease-out");
-  const tier = awakeTier(EQUIPS[t.key]);
-  if (tier > o.tier){   // 新しく付いた追加効果のバッジ: 札が光り、六角形のバッジがはねる
-    const chip = ex.querySelectorAll(".ua-sk > i")[tier - 1];
+  const sw = t.kind === "sword", tier = sw ? swordTier(t.sw) : awakeTier(EQUIPS[t.key]);
+  if (tier > o.tier || sw){   // 新しく付いた追加効果のバッジ (秘宝は新しい段の絵): 札が光り、バッジがはねる
+    const chip = ex.querySelectorAll(sw ? ".sw-evs > i" : ".ua-sk > i")[tier - 1];
     ufxRun(chip, [{ transform: "scale(1.15)", boxShadow: "0 0 0 2px #ffd60a, 0 0 18px rgba(255,214,10,.8)" }, { transform: "none" }], 1100, D + 200, "ease-out");
-    if (chip) ufxRun(chip.querySelector(".ua-b"), [{ transform: "scale(1.9) rotate(-12deg)" }, { transform: "scale(.92)", offset: 0.6 }, { transform: "none" }], 900, D + 200, "cubic-bezier(.2,.7,.3,1)");
+    if (chip) ufxRun(chip.querySelector(sw ? ".sw-evsvg" : ".ua-b"), [{ transform: "scale(1.9) rotate(-12deg)" }, { transform: "scale(.92)", offset: 0.6 }, { transform: "none" }], 900, D + 200, "cubic-bezier(.2,.7,.3,1)");
   }
   // 前から付いていた追加効果が育った (data/equipment.js の AWK_GROW): その札の「+N」がはねる
   ex.querySelectorAll(".ua-sk > i.on .ua-g").forEach((g, k) => ufxRun(g, [{ transform: "scale(2.4)", filter: "brightness(2)" }, { transform: "none", filter: "none" }], 800, D + 260 + k * 90, "cubic-bezier(.2,.7,.3,1)"));

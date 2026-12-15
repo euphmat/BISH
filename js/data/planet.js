@@ -392,37 +392,51 @@ const lightLevel = i => LIGHT[i] > 0 ? LIGHT[i] - 1 : 0;
 const LIGHT_K = [1, 0.8, 0.66, 0.56];
 // 1セル壊れた: 周りの明るさだけ更新 (空気が増えると距離は縮むだけなので min を取ればよい)
 // 値は computeLight と同じ「空気までのチェビシェフ距離」(となり = 1)。ずれるとボットが掘った穴の縁を狙えない (game/bot.js は LIGHT = 1 を見る)
+// (LIGHT_MAX 離れたセルは LIGHT_MAX のまま変わらないので、見るのは 1 つ内側まで。水が流れると 1 回に何百回も呼ばれる)
 function relightAround(i){
-  const gx = i % D, gy = (i / D) | 0;
+  const gx = i % D, gy = (i / D) | 0, R = LIGHT_MAX - 1;
   LIGHT[i] = 0;
-  for (let y = Math.max(0, gy - LIGHT_MAX); y <= Math.min(D - 1, gy + LIGHT_MAX); y++){
-    for (let x = Math.max(0, gx - LIGHT_MAX); x <= Math.min(D - 1, gx + LIGHT_MAX); x++){
-      const j = y * D + x;
-      if (!LIGHT[j]) continue;
-      const v = Math.max(Math.abs(x - gx), Math.abs(y - gy));
-      if (v < LIGHT[j]){ LIGHT[j] = v; paintCell(j); }
+  const x0 = Math.max(0, gx - R), x1 = Math.min(D - 1, gx + R);
+  for (let y = Math.max(0, gy - R), y1 = Math.min(D - 1, gy + R); y <= y1; y++){
+    const ay = y > gy ? y - gy : gy - y;
+    for (let x = x0, j = y * D + x0; x <= x1; x++, j++){
+      const L = LIGHT[j];
+      if (L <= ay) continue;   // (空気・すでにこの近さ以内)
+      const ax = x > gx ? x - gx : gx - x, v = ax > ay ? ax : ay;
+      if (v < L){ LIGHT[j] = v; paintCell(j); }
     }
   }
 }
 
-// 空気までの距離 (1〜LIGHT_MAX)。まわりの輪を近い順に見る
-function airDist(gx, gy){
-  for (let d = 1; d < LIGHT_MAX; d++){
+// 空気までの距離 (1〜LIGHT_MAX)。まわりの輪を近い順に見る (from = この輪から見る。それより近くに空気が無いと分かっているとき)
+function airDist(gx, gy, from){
+  for (let d = from || 1; d < LIGHT_MAX; d++){
     const x0 = Math.max(0, gx - d), x1 = Math.min(D - 1, gx + d), y0 = Math.max(0, gy - d), y1 = Math.min(D - 1, gy + d);
     for (let x = x0; x <= x1; x++) if ((gy - d >= 0 && isAir((gy - d) * D + x)) || (gy + d < D && isAir((gy + d) * D + x))) return d;
     for (let y = y0 + 1; y < y1; y++) if ((gx - d >= 0 && isAir(y * D + gx - d)) || (gx + d < D && isAir(y * D + gx + d))) return d;
   }
   return LIGHT_MAX;
 }
-// 1セルが空気からブロックになった (水が流れ込んだ: game/water.js): 明るさが変わりうるのは、そのセルがいちばん近い空気だったセルだけ
-function relightFill(i){
-  const gx = i % D, gy = (i / D) | 0;
-  for (let y = Math.max(0, gy - LIGHT_MAX); y <= Math.min(D - 1, gy + LIGHT_MAX); y++){
-    for (let x = Math.max(0, gx - LIGHT_MAX); x <= Math.min(D - 1, gx + LIGHT_MAX); x++){
-      const j = y * D + x;
-      if (isAir(j) || LIGHT[j] < Math.max(Math.abs(x - gx), Math.abs(y - gy))) continue;   // ほかにもっと近い空気がある
-      const v = airDist(x, y);
-      if (v !== LIGHT[j]){ LIGHT[j] = v; paintCell(j); }
+/* 1セルが空気からブロックになった (水が流れ込んだ: game/water.js): 明るさが変わりうるのは、そのセルがいちばん近い空気だったセルだけ。
+   重さの対策 (水が大きく流れ込むと 1 回に何百回も呼ばれる):
+   - LIGHT_MAX 離れたセルは変わらない (いちばん遠い段のまま) ので、見るのは 1 つ内側まで
+   - 明るさは増えるだけ (いまの明るさより近くに空気は無い) なので、空気をさがすのはいまの明るさの輪から
+   - freed = 同じときに空気になったセル (水が動いた元。relightAround の後で呼ぶ)。そこがいまの明るさ以内なら変わらない */
+function relightFill(i, freed){
+  const gx = i % D, gy = (i / D) | 0, R = LIGHT_MAX - 1;
+  const fx = freed >= 0 ? freed % D : -99, fy = freed >= 0 ? (freed / D) | 0 : -99;
+  const x0 = Math.max(0, gx - R), x1 = Math.min(D - 1, gx + R);
+  for (let y = Math.max(0, gy - R), y1 = Math.min(D - 1, gy + R); y <= y1; y++){
+    const ay = y > gy ? y - gy : gy - y, fy_ = y > fy ? y - fy : fy - y;
+    for (let x = x0, j = y * D + x0; x <= x1; x++, j++){
+      const L = LIGHT[j];
+      if (L < ay) continue;                                                             // ほかにもっと近い空気がある
+      const ax = x > gx ? x - gx : gx - x, c = ax > ay ? ax : ay;
+      if (L < c || isAir(j)) continue;                                                  // ほかにもっと近い空気がある / 空気
+      const near = L === c && c > 0;                                                    // (いまの明るさより近くに空気は無い)
+      if (near){ const fx_ = x > fx ? x - fx : fx - x; if ((fx_ > fy_ ? fx_ : fy_) <= L) continue; }   // 空いたセルが同じ近さにある
+      const v = airDist(x, y, near ? L : 1);
+      if (v !== L){ LIGHT[j] = v; paintCell(j); }
     }
   }
 }
@@ -437,30 +451,48 @@ let cellLogN = 0, cellLogAll = true;        // 記録の数 / 記録しきれな
 function cellTouched(i){ planetVer++; if (cellLogN < CELL_LOG_MAX) cellLog[cellLogN++] = i; else cellLogAll = true; }
 
 /* ---------- 惑星の縮小画像 (1セル = 1px) ----------
-   引いたズーム・ミニマップで使う。ブロックは明るさ込みの色、掘った跡は何も描かない (宇宙が見える) */
+   引いたズーム・ミニマップで使う。ブロックは明るさ込みの色、掘った跡は何も描かない (宇宙が見える)。
+   重さの対策: paintCell は画素の入れ物 (planetPx) に書くだけ (1 セルずつ fillRect しない。水が流れると 1 回に何百回も呼ばれる)。
+   キャンバスへ写すのは、縮小画像を描く直前 (planetFlush。変わった所を囲む四角だけ) */
 const planetCv = document.createElement("canvas");
 planetCv.width = planetCv.height = D;
 const planetCtx = planetCv.getContext("2d");
+let planetImg = null, planetPx = null;          // 画素の入れ物 (paintPlanet で作り、使い回す)
+let pdX0 = D, pdY0 = D, pdX1 = -1, pdY1 = -1;   // まだキャンバスへ写していない所 (囲む四角)
 function cellRgb(i){
   const m = ORIG[i];
   return m && !DEAD[i] ? shade(MATS[m].rgb, LIGHT_K[lightLevel(i)] * (0.92 + hash2(i, 7, 99) * 0.16)) : null;
 }
 function paintPlanet(){
-  const img = planetCtx.createImageData(D, D), px = img.data;
+  if (!planetImg){ planetImg = planetCtx.createImageData(D, D); planetPx = planetImg.data; }
+  const px = planetPx;
+  px.fill(0);
   for (let i = 0; i < NCELL; i++){
     const c = cellRgb(i);
     if (!c) continue;
     const o = i * 4;
     px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2]; px[o + 3] = 255;
   }
-  planetCtx.putImageData(img, 0, 0);
+  planetCtx.putImageData(planetImg, 0, 0);
+  pdX0 = pdY0 = D; pdX1 = pdY1 = -1;
   planetVer++; cellLogAll = true;   // 全部変わった (作り置きの画像は全部描き直す)
 }
 function paintCell(i){
   cellTouched(i);
-  const c = cellRgb(i), x = i % D, y = (i / D) | 0;
-  if (c){ planetCtx.fillStyle = rgbStr(c); planetCtx.fillRect(x, y, 1, 1); }
-  else planetCtx.clearRect(x, y, 1, 1);
+  if (!planetPx) return;   // (まだ縮小画像を作っていない: paintPlanet で全部書く)
+  const m = ORIG[i], o = i * 4, x = i % D, y = (i / D) | 0, px = planetPx;
+  if (m && !DEAD[i]){
+    const rgb = MATS[m].rgb, k = LIGHT_K[lightLevel(i)] * (0.92 + hash2(i, 7, 99) * 0.16);
+    px[o] = rgb[0] * k; px[o + 1] = rgb[1] * k; px[o + 2] = rgb[2] * k; px[o + 3] = 255;   // (Uint8ClampedArray: 0〜255 に丸まる)
+  } else { px[o] = px[o + 1] = px[o + 2] = px[o + 3] = 0; }
+  if (x < pdX0) pdX0 = x; if (x > pdX1) pdX1 = x;
+  if (y < pdY0) pdY0 = y; if (y > pdY1) pdY1 = y;
+}
+// 縮小画像を描く直前に呼ぶ (render/blocks.js・ui/minimap.js): 変わった所だけキャンバスへ写す
+function planetFlush(){
+  if (pdX1 < 0) return;
+  planetCtx.putImageData(planetImg, 0, 0, pdX0, pdY0, pdX1 - pdX0 + 1, pdY1 - pdY0 + 1);
+  pdX0 = pdY0 = D; pdX1 = pdY1 = -1;
 }
 
 // ブロックを壊す (素材の獲得などは game/drill.js 側)。まわりの水が流れ込み始める (game/water.js)

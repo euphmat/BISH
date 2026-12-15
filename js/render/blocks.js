@@ -76,6 +76,7 @@ function drawPlanet(now){
     perf.blocks = perf.clips = perf.glows = 0;
     ctx.imageSmoothingEnabled = bpx < 2;
     const s = D * BS * zoom;
+    planetFlush();
     ctx.drawImage(planetCv, toScreenX(g2w(0)), toScreenY(g2w(0)), s, s);
     ctx.imageSmoothingEnabled = true;
     return;
