@@ -12,6 +12,7 @@ const NE_BOOM_MS = 360;   // 時限弾のはじけが広がって消えるまで
 const NE_SWEEP_MS = 220;  // 大鎌の薙いだ扇が消えるまで
 const NE_TOLL_MS = 380;   // 鐘の響きが広がって消えるまで
 const NE_MIRROR_MS = 220; // 鏡の人形の光の線が消えるまで
+const NE_MOTH_MS = 260;   // ネオンの蛾の鱗粉の光が消えるまで
 const NE_FIRE_MS = 420;   // ガスが燃えた炎が消えるまで
 
 Object.assign(EQUIP_ART, {
@@ -543,6 +544,35 @@ Object.assign(EQUIP_ART, {
       uaImg(t ? tierArt(this.tl, t, "equip/pinch_iron_one", 4.5, { lo: true }, "l") : this.lo, x, y, S);
     },
   },
+  /* 煤の煙玉: 土爆弾と同じ台に、煤の玉が 2 つ (広がる輪は drawNeonSmokes) */
+  bomb_smoke: {
+    key: "bomb_smoke", ballName: "equip/smoke_ball", tb: [null, null, null, null],   // 覚醒の段ごとの玉 (真鍮の帯 → 口金が二つ → 金の帯)
+    rack: svgBake("equip/bomb_rack", 4.5),
+    ball: svgBake("equip/smoke_ball", 5),
+    burst: svgBake("fx/smoke_burst", 3),
+    draw(slot, S, now, c){ drawBombRack(this, slot, S, c); },
+  },
+  /* ネオンの蛾: 羽ばたく蛾 (羽の幅を揺らす) と、鱗粉をまいた所の光 (まいた直後だけ。番いの蛾の所も) */
+  bot_moth: {
+    body: svgBake("equip/bot_moth", 6),
+    dust: svgBake("fx/moth_dust", 4),
+    tb: [null, null, null, null],   // 覚醒の段ごと (真鍮の触角 → 羽が二重 → 金の羽)
+    drawBot(now, b){
+      if (!b.active) return;
+      const e = EQUIPS.bot_moth, S = shipPx(), t = awakeTier(e), z = zoom, hot = Math.max(0, 1 - (now - (b.zapAt || 0)) / NE_MOTH_MS), hot2 = Math.max(0, 1 - (now - (b.bigAt || 0)) / NE_MOTH_MS);
+      const R = weaponStat(e, "dustR");
+      if (hot > 0 || hot2 > 0){
+        ctx.globalCompositeOperation = "lighter";
+        if (hot > 0){ ctx.globalAlpha = 0.8 * hot; uaXf(toScreenX(b.mx[0]), toScreenY(b.my[0]), now / 300); uaImg(this.dust, 0, 0, z * R / 10 * (1.3 - 0.3 * hot)); }
+        if (hot2 > 0){ ctx.globalAlpha = 0.6 * hot2; uaXf(toScreenX(b.mx[1]), toScreenY(b.my[1]), -now / 300); uaImg(this.dust, 0, 0, z * R / 10 * (1.3 - 0.3 * hot2)); }
+        uaEnd(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+      }
+      uaXf(toScreenX(b.x), toScreenY(b.y), 0);
+      ctx.scale((b.face < 0 ? -1 : 1) * (0.55 + 0.45 * Math.abs(Math.sin(now / 70 + b.k))), 1);
+      uaImg(t ? tierArt(this.tb, t, "equip/bot_moth", 6) : this.body, 0, 0, S);
+      uaEnd();
+    },
+  },
   /* 鉄球ボット: 滑車から鎖が下り、鉄球が振れる (鎖と鉄球もここで描く: 位置は pendAt と同じ式) */
   bot_pend: {
     body: svgBake("equip/bot_pend", 6),
@@ -667,7 +697,7 @@ const neArtGet = () => neArt || (neArt = {
   bomb: svgBake("fx/tick_bomb", 4), hand: svgBake("fx/tick_hand", 6), boom: svgBake("fx/tick_boom", 3),
   shard: [0, 1, 2, 3].map(h => svgBake("fx/glass_shard", 7, { h }, "h" + h)),
   puff: svgBake("fx/gas_puff", 3), fire: svgBake("fx/gas_fire", 3), coat: svgBake("fx/rust_coat", 3), head: svgBake("fx/hook_head", 6), link: svgBake("fx/hook_link", 6),
-  shell: svgBake("fx/mortar_shell", 7), mboom: svgBake("fx/mortar_boom", 3), bat: [0, 1].map(f => svgBake("fx/bat", 7, { f }, "f" + f)), toll: svgBake("fx/toll_bell", 6), tring: svgBake("fx/toll_ring", 3), tube: svgBake("fx/neon_tube", 6), umb: [0, 1, 2, 3].map(t => svgBake("fx/umbrella", 6, { t }, "t" + t)), mouse: [0, 1].map(f => svgBake("fx/mouse", 7, { f }, "f" + f)), hglow: svgBake("fx/heat_glow", 3), wedge: svgBake("fx/wedge", 6), plane: [0, 1].map(f => svgBake("fx/paper_plane", 7, { f }, "f" + f)), fist: svgBake("fx/fist", 7), bubble: svgBake("fx/bubble", 6), bpop: svgBake("fx/bubble_pop", 3), cracker: svgBake("fx/cracker", 6), cpop: svgBake("fx/crack_pop", 3), yoyo: [0, 1, 2, 3].map(t => svgBake("fx/yoyo", 6, { t }, "t" + t)), domino: svgBake("fx/domino", 6), twig: svgBake("fx/twig_tip", 6), pin: svgBake("fx/pin", 6), vortex: svgBake("fx/vortex_ring", 4), helix: svgBake("fx/helix_bead", 6), helixR: svgBake("fx/helix_bead", 6, { c: "#ff5a6a" }, "r"), jaw: svgBake("fx/pinch_jaw", 5), jawBig: svgBake("fx/pinch_jaw", 5, { big: 1 }, "b"), anchor: [0, 1, 2, 3].map(t => svgBake("fx/anchor", 6, { t }, "t" + t)), boiler: svgBake("fx/boiler", 6),
+  shell: svgBake("fx/mortar_shell", 7), mboom: svgBake("fx/mortar_boom", 3), bat: [0, 1].map(f => svgBake("fx/bat", 7, { f }, "f" + f)), toll: svgBake("fx/toll_bell", 6), tring: svgBake("fx/toll_ring", 3), tube: svgBake("fx/neon_tube", 6), umb: [0, 1, 2, 3].map(t => svgBake("fx/umbrella", 6, { t }, "t" + t)), mouse: [0, 1].map(f => svgBake("fx/mouse", 7, { f }, "f" + f)), hglow: svgBake("fx/heat_glow", 3), wedge: svgBake("fx/wedge", 6), plane: [0, 1].map(f => svgBake("fx/paper_plane", 7, { f }, "f" + f)), fist: svgBake("fx/fist", 7), bubble: svgBake("fx/bubble", 6), bpop: svgBake("fx/bubble_pop", 3), cracker: svgBake("fx/cracker", 6), cpop: svgBake("fx/crack_pop", 3), yoyo: [0, 1, 2, 3].map(t => svgBake("fx/yoyo", 6, { t }, "t" + t)), domino: svgBake("fx/domino", 6), twig: svgBake("fx/twig_tip", 6), pin: svgBake("fx/pin", 6), vortex: svgBake("fx/vortex_ring", 4), smoke: svgBake("fx/smoke_ring", 4), helix: svgBake("fx/helix_bead", 6), helixR: svgBake("fx/helix_bead", 6, { c: "#ff5a6a" }, "r"), jaw: svgBake("fx/pinch_jaw", 5), jawBig: svgBake("fx/pinch_jaw", 5, { big: 1 }, "b"), anchor: [0, 1, 2, 3].map(t => svgBake("fx/anchor", 6, { t }, "t" + t)), boiler: svgBake("fx/boiler", 6),
 });
 // 仕掛けた時限弾・はじけた所・色ガラスのかけら (render/draw.js の drawEquipWorld から)
 function drawNeonArms(now){
@@ -706,6 +736,7 @@ function drawNeonArms(now){
   drawNeonVortexes(now);
   drawNeonHelixes(now);
   drawNeonPinches(now);
+  drawNeonSmokes(now);
   drawNeonBoilers(now);
   if (!T.n && !H.n && !boomOn) return;
   const A = neArtGet();
@@ -1442,4 +1473,19 @@ function drawNeonPinches(now){
     uaEnd();
   }
   if (on){ ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
+}
+// 煤の煙玉: 広がる煙の輪 (回りながら外へ。広がるほど薄く)
+function drawNeonSmokes(now){
+  const S = smokes, A = neArtGet(), z = zoom;
+  if (!S.n) return;
+  let drew = false;
+  for (let k = 0; k < SMOKE_MAX; k++){
+    if (!S.live[k] || S.step[k] === 0) continue;
+    const f = Math.min(1, S.step[k] / SMOKE_STEPS), r = SMOKE_R0 + (S.R[k] - SMOKE_R0) * f;
+    ctx.globalAlpha = 0.85 - 0.55 * f;
+    uaXf(toScreenX(S.x[k]), toScreenY(S.y[k]), S.rot[k]);
+    uaImg(A.smoke, 0, 0, z * r / 16); drew = true;
+  }
+  if (drew) uaEnd();
+  ctx.globalAlpha = 1;
 }

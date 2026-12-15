@@ -45,6 +45,8 @@
      ボット: 鏡の人形 equip/bot_mirror (叩いた所の光 fx/mirror_flash)
      機首: 二重螺旋砲 equip/gun_helix (弾 fx/helix_bead。尾はキャンバスの線)
      両翼: 鉄のやっとこ equip/pinch_iron (やっとこ equip/pinch_iron_one・挟んだ所 fx/pinch_jaw)
+     ボム: 煤の煙玉 equip/bomb_smoke (玉 equip/smoke_ball・煙の輪 fx/smoke_ring)
+     ボット: ネオンの蛾 equip/bot_moth (鱗粉 fx/moth_dust)
      ボム: 蒸気釜 equip/bomb_boil (玉 equip/boil_ball・割れ fx/boil_burst・残った釜 fx/boiler。蒸気はキャンバスの線)
      ボット: 鉄球ボット equip/bot_pend (滑車。鉄球 fx/pend_ball・鎖はキャンバスの線)
    色はネオンの星と同じ: 霧の青緑 #5fc9b4 / ガス灯の琥珀 #ffb347 / 緋 #c23a4c / 真鍮 #c99a45 / 錆 #a35a2c。鉄は青みの黒
@@ -1658,3 +1660,75 @@ awi("gun_helix", 3, `<path d="M3 12Q7.5 1 12 12T21 12M3 12Q7.5 23 12 12T21 12" s
 awi("pinch_iron", 1, `${awiJaw(10, 12, "#c8d4e8")}<path d="M17 9L21 7M17 12L22 12M17 15L21 17" stroke="#e8eef4" stroke-width="1.2" stroke-linecap="round"/>`);
 awi("pinch_iron", 2, `${awiJaw(12, 7, "#c8d4e8")}${awiJaw(12, 17, "#c8d4e8")}`);
 awi("pinch_iron", 3, `<circle cx="12" cy="12" r="9" fill="none" stroke="#ffd84a" stroke-width="1" opacity=".6"/>${awiJaw(13, 12, "#ffd84a")}`);
+
+/* ---------- 煤の煙玉 (ボム) ----------
+   台の玉 equip/smoke_ball (原点 = 玉の中心。煤けた鋳鉄の玉に真鍮の口金と導火線)・はじけた所 fx/smoke_burst・広がる煙の輪 fx/smoke_ring (原点 = 中心・半径 16)。
+   段 1 = 真鍮の帯 / 段 2 = 口金が二つ / 段 3 = 金の帯と光 */
+function neSmokeBall(p, t){
+  let s = `<defs>${SV.rad(p + "b", -.9, -1, 3.4, [[0, "#8a8a92"], [0.5, "#3a3a42"], [1, "#141418"]])}</defs>`;
+  if (t === 3) s += avAura(p + "a", 0, 0, 4.4, 4.4, "#ffd84a", 0.35);
+  s += `<circle r="3" fill="url(#$${p}b)" stroke="#0a0a0e" stroke-width=".3"/>`;
+  s += `<path d="M-1.6 1.2Q-.6 .4 .4 1.2Q1.2 1.8 2 1" fill="none" stroke="#6a6a72" stroke-width=".35" stroke-linecap="round" opacity=".8"/>`;
+  const br = t === 3 ? "#e0b040" : "#c99a45";
+  s += `<rect x="-.7" y="-3.6" width="1.4" height=".9" rx=".2" fill="${br}" stroke="#5a3a14" stroke-width=".2"/>`;
+  if (t >= 2) s += `<rect x="1.6" y="-3" width="1" height=".8" rx=".2" fill="${br}" stroke="#5a3a14" stroke-width=".2" transform="rotate(35 2.1 -2.6)"/>`;
+  s += `<path d="M0 -3.6Q.6 -4.4 1.4 -4.2" fill="none" stroke="#c9b48a" stroke-width=".3"/><circle cx="1.5" cy="-4.2" r=".35" fill="#ffb347"/>`;
+  if (t >= 1) s += `<path d="M-3 .2H3" stroke="${br}" stroke-width=".5"/>`;
+  s += `<ellipse cx="-1.1" cy="-1.3" rx=".7" ry=".4" fill="#ffffff" opacity=".35"/>`;
+  return s;
+}
+const neSmokeIn = (p, x, t) => `<g transform="translate(${x} 0) scale(${BOMB_IN_RACK})">${neSmokeBall(p, t)}</g>`;
+defSVG("equip/smoke_ball", [-4, -5, 8, 9], () => neSmokeBall("d", 0), { canvas: true, dom: true });
+defAwake("equip/smoke_ball", [[-4, -5, 8, 9], [-4, -5, 8, 9], [-5, -5.4, 10, 10.4]], (a, t) => neSmokeBall("d", t), { canvas: true, dom: true });
+defSVG("equip/bomb_smoke", [-5.6, -5.4, 11.6, 10.8], () => bombRack("r") + neSmokeIn("a", -BOMB_RACK_X, 0) + neSmokeIn("b", BOMB_RACK_X, 0), { canvas: true, dom: true });
+defAwake("equip/bomb_smoke", AV_RACK_VB, (a, t) => avRack("r", t) + neSmokeIn("a", -BOMB_RACK_X, t) + neSmokeIn("b", BOMB_RACK_X, t), { canvas: true, dom: true });
+defSVG("fx/smoke_burst", [-12, -12, 24, 24], () => `<defs>${SV.radBox("g", [[0.1, "#ffe0b0", 0.8], [0.45, "#6a6a72", 0.55], [1, "#1a1a20", 0]])}</defs><circle r="10" fill="url(#$g)"/>`, { canvas: true });
+// 煙の輪: もくもくした煙の玉が輪に並ぶ (半径 16)
+defSVG("fx/smoke_ring", [-20, -20, 40, 40], () => {
+  let s = `<defs>${SV.radBox("p", [[0, "#b8b8c0", 0.75], [0.6, "#5a5a64", 0.45], [1, "#2a2a30", 0]])}</defs>`;
+  for (let j = 0; j < 12; j++){ const a = j * Math.PI / 6, x = nf(Math.cos(a) * 16), y = nf(Math.sin(a) * 16); s += `<circle cx="${x}" cy="${y}" r="${j % 2 ? 3.4 : 2.8}" fill="url(#$p)"/>`; }
+  return s + `<circle r="16" fill="none" stroke="#ffb347" stroke-width=".4" opacity=".35"/>`;
+}, { canvas: true });
+
+/* ---------- ネオンの蛾 (ボット) ----------
+   equip/bot_moth (原点 = 胴の中心。羽を広げた蛾。羽にネオンの目玉模様)。段 1 = 真鍮の触角 / 段 2 = 羽が二重 / 段 3 = 金の羽と光 */
+function neMoth(p, t){
+  const w1 = t === 3 ? "#ffd84a" : "#ff6ec7", w2 = t === 3 ? "#ff9a2a" : "#7df9ff";
+  let s = `<defs>${SV.rad(p + "w", 0, 0, 1, [[0, w1, 0.95], [0.6, "#5a2a6a", 0.85], [1, "#1a0e24", 0.9]])}</defs>`;
+  if (t === 3) s += avAura(p + "a", 0, 0, 5.2, 4.4, "#ffd84a", 0.35);
+  for (const sx of [-1, 1]){
+    s += `<g transform="scale(${sx} 1)"><path d="M.4 -.4Q2.6 -3.8 4.6 -2.6Q5.2 -.6 .6 .2Z" fill="url(#$${p}w)" stroke="#1a0e24" stroke-width=".2"/>`;
+    s += `<path d="M.4 .2Q3.4 .8 3.4 2.8Q2 3.6 .4 .8Z" fill="url(#$${p}w)" stroke="#1a0e24" stroke-width=".2"/>`;
+    s += `<circle cx="3" cy="-1.8" r=".55" fill="${w2}"/><circle cx="3" cy="-1.8" r=".22" fill="#1a0e24"/>`;
+    if (t >= 2) s += `<path d="M1.2 -1.2Q3 -2.8 4.2 -2.2" fill="none" stroke="${w2}" stroke-width=".25" opacity=".8"/>`;
+    s += `<path d="M.2 -1.4Q.8 -2.8 1.6 -3.2" fill="none" stroke="${t >= 1 ? "#c99a45" : "#3a2a4a"}" stroke-width=".22"/></g>`;
+  }
+  s += `<ellipse rx=".55" ry="1.8" fill="#3a2a4a" stroke="#120a18" stroke-width=".2"/><circle cy="-1.5" r=".55" fill="#5a3a6a"/>`;
+  return s;
+}
+defSVG("equip/bot_moth", [-5, -4, 10, 8], () => neMoth("o", 0), { canvas: true, dom: true });
+defAwake("equip/bot_moth", [[-5, -4, 10, 8], [-5, -4, 10, 8], [-6, -5, 12, 10]], (a, t) => neMoth("o", t), { canvas: true, dom: true });
+// 鱗粉の雲: きらめく粉 (半径 10)
+defSVG("fx/moth_dust", [-12, -12, 24, 24], () => {
+  let s = `<defs>${SV.radBox("g", [[0, "#ffd0f0", 0.7], [0.6, "#ff6ec7", 0.3], [1, "#5a2a6a", 0]])}</defs><circle r="10" fill="url(#$g)"/>`;
+  for (let j = 0; j < 9; j++){ const a = j * 2.4, r = 2 + (j * 7) % 8; s += `<circle cx="${nf(Math.cos(a) * r)}" cy="${nf(Math.sin(a) * r)}" r=".55" fill="${j % 3 ? "#ffffff" : "#7df9ff"}"/>`; }
+  return s;
+}, { canvas: true });
+
+/* ---------- 覚醒の追加効果の絵 (煤の煙玉・ネオンの蛾) ---------- */
+// 煤だまり (FXB): 黒い煤がはじける
+defSVG("fx/awk_sootpuff", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffb347", 0.7], [0.35, "#4a4a52", 0.7], [1, "#141418", 0]])}</defs>
+  <circle r="13" fill="url(#$c)"/>${avRing(6, 9, (x, y) => `<circle cx="${x}" cy="${y}" r="2.4" fill="#5a5a64" opacity=".7"/>`, 15)}`, { canvas: true });
+// 鱗粉の帯・蛾の大群 (FXB): 桃色の鱗粉
+defSVG("fx/awk_scale", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.85], [0.4, "#ff6ec7", 0.5], [1, "#5a2a6a", 0]])}</defs>
+  <circle r="12" fill="url(#$c)"/>${avRing(8, 8, (x, y, k) => `<circle cx="${x}" cy="${y}" r=".9" fill="${k % 2 ? "#7df9ff" : "#ffffff"}"/>`, 0)}`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (煤の煙玉・ネオンの蛾) ---------- */
+const awiPuff = (x, y, s) => `<circle cx="${x}" cy="${y}" r="${2.2 * s}" fill="#6a6a72"/><circle cx="${x + 1.4 * s}" cy="${y - 1 * s}" r="${1.6 * s}" fill="#8a8a92"/>`;
+const awiMoth = (x, y, s, c) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 0Q-2.6 -3.8 -4.6 -2.6Q-5.2 0 0 .4Q5.2 0 4.6 -2.6Q2.6 -3.8 0 0Z" fill="${c}"/><path d="M0 .2Q-3.4 .8 -3.2 2.8Q0 2 0 .2Q0 2 3.2 2.8Q3.4 .8 0 .2Z" fill="${c}" opacity=".8"/><ellipse rx=".5" ry="1.6" fill="#3a2a4a"/></g>`;
+awi("bomb_smoke", 1, `<circle cx="12" cy="12" r="8" fill="none" stroke="#8a8a92" stroke-width="1.6"/>${awiPuff(17, 7, 1.2)}`);
+awi("bomb_smoke", 2, `<circle cx="12" cy="12" r="9" fill="none" stroke="#8a8a92" stroke-width="1.4"/><circle cx="12" cy="12" r="5" fill="none" stroke="#b8b8c0" stroke-width="1.4"/>`);
+awi("bomb_smoke", 3, `${avRing(8, 8, (x, y) => awiPuff(nf(12 + x), nf(12 + y), 0.8), 0)}<circle cx="12" cy="12" r="3" fill="#ffd84a"/>`);
+awi("bot_moth", 1, `${awiMoth(9, 10, 1.3, "#ff6ec7")}<circle cx="16" cy="16" r="1" fill="#ffd0f0"/><circle cx="19" cy="19" r=".8" fill="#ffd0f0"/><circle cx="15" cy="20" r=".7" fill="#7df9ff"/>`);
+awi("bot_moth", 2, `${awiMoth(8, 9, 1.1, "#ff6ec7")}${awiMoth(16, 15, 1.1, "#7df9ff")}`);
+awi("bot_moth", 3, `${avRing(5, 7, (x, y) => awiMoth(nf(12 + x), nf(12 + y), 0.6, "#ffd84a"), 0)}${awiMoth(12, 12, 0.9, "#ff6ec7")}`);

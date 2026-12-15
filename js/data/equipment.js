@@ -1051,8 +1051,8 @@ const EQUIPS = {
     desc: "工場街の時計職人が作ったねじれ溝の砲。絡み合う二本の光が、壁を縫うように突き抜けて削る。",
     dmg: lvTable(9, 150), hz: 2, count: 1,
     helixW: 10, helixR: 6,   // 螺旋の幅 / 削る半径
-    shot: { mode: "helix", speed: 360, range: 110, r: 3, snd: "gun/prism" },
-    muzzles: [[14, 0]],
+    shot: { mode: "helix", speed: 360, range: 140, r: 3, snd: "gun/prism" },
+    muzzles: [[14, 0], [14, -12], [14, 12]],   // 撃つのはまん中だけ。左右の 2 つは前にブロックがあるかを見るだけ (螺旋が揺れる幅)
     awake: { name: "螺旋の幅", key: "helixW", per: 2, pct: true },   // 覚醒 10 で 300%
     neon: 1,   // ネオンの星の装備の印
     cost: { rust: 40, pipe: 20, magistone: 2 },
@@ -1151,6 +1151,19 @@ const EQUIPS = {
     cost: { fume: 40, spore: 30, obsidian: 2 },
     up: rampCost(99, { fume: [1, 4] }),   // 霧だけ
   },
+  /* 煤の煙玉 (ボム。煤・煉瓦・魔石): はじけた所から煙の輪が半径 smokeR まで広がりながら、輪の上を削っていく
+     (威力 × smokePct %。game/neon-arms.js の smokes)。数字の色は土爆弾と同じ。覚醒で輪が大きくなる。強化は煤だけ */
+  bomb_smoke: {
+    slot: "bomb", kind: "bomb", popKind: "bomb", art: "equip/bomb_smoke",
+    name: "煤の煙玉",
+    desc: "工場街の煙突掃除が使う煤の玉。はじけると煙の輪がもくもくと広がり、輪の縁でブロックを崩していく。",
+    dmg: lvTable(9, 160), hz: 1, radius: 10, throwV: 90, range: 420, count: 1,
+    smokeR: 40, smokePct: 50,   // 輪の半径 / 威力 (%)
+    awake: { name: "輪の大きさ", key: "smokeR", per: 4, pct: true },   // 覚醒 10 で 200%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { soot: 40, brick: 20, magistone: 2 },
+    up: rampCost(99, { soot: [1, 4] }),   // 煤だけ
+  },
   /* からくり蜘蛛 (ボット。緋木・煤・霧の核): 糸巻きは持ち主のそばを回り、蜘蛛が糸を垂らして、持ち主から silk 以内のむき出しのブロックへ這っていく (速さ crawl)。
      着いたら 1 秒に hz 回かむ (半径 biteR: game/neon-arms.js の spiderStep)。ボットなので耐久は使わない。数字の色はからくり梟と同じ。覚醒で糸が長くなる。強化は真鍮管だけ */
   bot_spider: {
@@ -1230,6 +1243,20 @@ const EQUIPS = {
     neon: 1,   // ネオンの星の装備の印
     cost: { smog: 30, rust: 20, relic: 2 },
     up: rampCost(99, { ashstone: [1, 4] }),   // 灰岩だけ
+  },
+  /* ネオンの蛾 (ボット。緋葉・色ガラス・霧晶): 持ち主のまわりを 8 の字に舞い、まわり range のむき出しのブロックを見つけると飛んでいって、
+     1 秒に hz 回、半径 dustR に鱗粉をまいて削る (威力 × dustPct %。広く浅く。game/neon-arms.js の mothStep)。ボットなので耐久は使わない。
+     数字の色は花火と同じ。覚醒で鱗粉の広さが広がる。強化は緋葉だけ */
+  bot_moth: {
+    slot: "bot", kind: "bot", popKind: "fruit", art: "equip/bot_moth",
+    name: "ネオンの蛾",
+    desc: "ガス灯に集まる大きな蛾。羽にネオンの模様が光る。ブロックのまわりを舞い、鱗粉をまいて広く削る。",
+    dmg: lvTable(8, 130), hz: 3, range: 110, dustR: 10, dustPct: 60, speed: 240,   // 探す広さ / 鱗粉の半径 / 威力 (%)
+    moth: 1,
+    awake: { name: "鱗粉の広さ", key: "dustR", per: 1, pct: true },   // 覚醒 10 で 200%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { redleaf: 30, glass: 20, mistcrystal: 2 },
+    up: rampCost(99, { redleaf: [1, 4] }),   // 緋葉だけ
   },
 };
 for (const k in EQUIPS) EQUIPS[k].key = k;
@@ -1506,10 +1533,16 @@ const AWK = {
     { name: "鏡の間", desc: "ぐるりに映して砕く", cd: 5, n: 8, k: 1, r: 12, mul: 1 }],                                    // cd 秒ごとに、持ち主のまわりぐるりに n か所 (距離 × k・半径 r)
   gun_helix: [{ name: "ねじ山", desc: "削った所がねじれて弾ける", p: 0.18, r: 9, mul: 0.5 },                              // 弾が削るたびに 確率 p ではじける
     { name: "三重螺旋", desc: "まん中にもう一本走る", mul: 0.7 },                                                      // まっすぐ進む 3 本目 (威力 × mul)
-    { name: "大螺旋", desc: "太い螺旋が大きくうねる", cd: 6, k: 2.4, r: 10, mul: 1.2 }],                               // cd 秒ごとに、幅 × k・半径 r の太い 2 本
+    { name: "大螺旋", desc: "太い螺旋が大きくうねる", cd: 4, k: 2.4, r: 10, mul: 1.2 }],                               // cd 秒ごとに、幅 × k・半径 r の太い 2 本
   pinch_iron: [{ name: "引きちぎり", desc: "壊すと奥もむしり取る", p: 0.4, r: 8, mul: 0.6 },                         // 挟んで壊したら 確率 p で、その奥の半径 r も
     { name: "二丁やっとこ", desc: "両方の翼で別々に挟む", mul: 0.8 },                                                  // もう一方の翼も別のブロックを挟む (威力 × mul)
     { name: "閻魔のやっとこ", desc: "弱った所をまとめて挟む", cd: 5, n: 8, k: 2.5, mul: 1.1 }],                         // cd 秒ごとに、まわり reach × k のいちばん傷んだ n 個
+  bomb_smoke: [{ name: "煤だまり", desc: "輪の上で煤がはじける", p: 0.35, r: 10, mul: 0.7 },                                  // 輪が 1 段広がるたびに確率 p で、輪の上の 1 か所を半径 r
+    { name: "二重の輪", desc: "あとからもう一つ広がる", k: 0.8, mul: 0.7 },                                               // 少しあとに、半径 × k の輪をもう 1 つ (威力 × mul)
+    { name: "大煙幕", desc: "大きな煙の輪が広がる", cd: 5, k: 2.2, mul: 1.1 }],                                           // cd 秒ごとに、半径 × k の大きな輪
+  bot_moth: [{ name: "鱗粉の帯", desc: "飛んだ跡にも粉が舞う", p: 0.5, r: 8, mul: 0.6 },                                 // 目当てのまわりで MOTH_TRAIL 秒ごとに確率 p で、蛾のいる所を半径 r
+    { name: "番いの蛾", desc: "もう一匹が別を狙う", k: 0.8, mul: 0.7 },                                                    // 鱗粉をまくたびに、別のむき出しのブロックを半径 × k (威力 × mul)
+    { name: "蛾の大群", desc: "群れが一斉に舞い降りる", cd: 5, n: 7, k: 1.3, r: 10, mul: 1 }],                          // cd 秒ごとに、まわり range × k の n か所を半径 r
   bot_spider: [{ name: "毒牙", desc: "かんだ所に毒が回る", p: 0.35, r: 10, mul: 0.6 },                                  // かむたびに 確率 p ではじける
     { name: "八つ脚", desc: "となりのブロックもかむ", mul: 0.6 },                                                   // となりのむき出しのブロックも (威力 × mul)
     { name: "蜘蛛の巣", desc: "まわりに巣を張って締める", cd: 5, r: 26, mul: 1.6 }],                                // cd 秒ごとに、蜘蛛のまわり r に巣 (威力 × mul)
@@ -1604,6 +1637,8 @@ const AWK_GROW = {
   pin_sew: [{ r: 70, mul: 0.8 }, { d: 12 }],                                // 遠くまでつながり・強く / もっと奥へ
   bomb_vortex: [{ r: 20, mul: 1 }, { k: 0.65, mul: 0.9 }],                  // 大きく・強く / 内の渦も大きく
   bot_mirror: [{ p: 0.5, r: 16, mul: 0.9 }, { mul: 0.9 }],                  // よく映して・大きく / 四方も強く
+  bomb_smoke: [{ p: 0.6, r: 14, mul: 0.9 }, { k: 0.95, mul: 0.9 }],         // よくはじけて・大きく / 二つ目も大きく
+  bot_moth: [{ p: 0.8, r: 12, mul: 0.8 }, { k: 1, mul: 0.9 }],              // よく舞って・大きく / もう一匹も同じ広さで
   gun_helix: [{ p: 0.3, r: 11, mul: 0.7 }, { mul: 0.9 }],                  // よく弾けて・大きく / まん中も強く
   pinch_iron: [{ p: 0.6, r: 11, mul: 0.8 }, { mul: 1 }],                   // よくむしり・大きく / もう一方も強く
   gun_rail: [{ p: 0.25, r: 11, mul: 0.6 }, { mul: 0.9 }],                  // よく弾けて・大きく / 二本目も強く

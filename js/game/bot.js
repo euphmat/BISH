@@ -147,6 +147,7 @@ function updateOneBot(b, c, dt, now){
   if (e.wisp){ wispStep(b, c, e, o, live, dt, now); return; }       // 鬼火のランタン (game/neon-arms.js)
   if (e.jelly){ jellyStep(b, c, e, o, live, dt, now); return; }     // ネオンクラゲ (game/neon-arms.js)
   if (e.mirror){ mirrorStep(b, c, e, o, live, dt, now); return; }   // 鏡の人形 (game/neon-arms.js)
+  if (e.moth){ mothStep(b, c, e, o, live, dt, now); return; }       // ネオンの蛾 (game/neon-arms.js)
 
   // 大水晶 (ユーザーの指示: ボットも大水晶を攻撃する): 持ち主が宇宙基地に入港していて共鳴があれば、ブロックの代わりに大水晶へ雷を落とす (game/crystal.js)
   const cry = live && shipAtCrystal(c);
