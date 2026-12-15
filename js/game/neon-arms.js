@@ -19,8 +19,15 @@ const SHARD_MAX = 192;        // 飛んでいるかけらの数の上限
 const SHARD_FAN = 0.75;       // かけらが飛び散る扇の半分の開き (rad)
 const SHARD_SPEED = 330;      // かけらの速さ
 const SHARD_R = 3;            // かけらの当たりの半径
-const NQ = { bell: 2, rose: 3, nave: 4 };   // 船の c.awk の番号 (機首 0〜2・両翼 3〜5: game/awake.js の AWK_Q と同じ分け方)
-const neonArm = { ticks: 0, stacks: 0, booms: 0, shards: 0, shardHits: 0, bells: 0 };   // 点検用の数
+const NQ = { bell: 2, horn: 2, rose: 3, nave: 4, blaze: 6 };   // 船の c.awk の番号 (機首 0〜2・両翼 3〜5: game/awake.js の AWK_Q と同じ分け方)
+const WAVE_MAX = 32;          // 広がっている霧笛の波の数の上限
+const WAVE_STEP = BS * 0.9;   // 波がブロックに当たる輪の間かく (この幅ごとに 1 回)
+const WAVE_PT = BS * 0.8;     // 輪の上で当てる点の間かく
+const WAVE_HIT_R = BS * 0.42; // 1 つの点の当たりの半径 (ブロック 1 つ)
+const GAS_MAX = 768;          // ガスのマスの数の上限 (リング)
+const GAS_SPAN = 9;           // ガスが広がるのは、はじけた所から このマス数まで
+const GAS_POP = { kind: "gas" };   // 燃えたガスの与ダメージの数字の色
+const neonArm = { ticks: 0, stacks: 0, booms: 0, shards: 0, shardHits: 0, bells: 0, waves: 0, waveHits: 0, echoes: 0, gas: 0, gasCells: 0, burns: 0, gasHits: 0 };   // 点検用の数
 
 /* ---------- 時限砲 ---------- */
 const ticks = {
@@ -168,10 +175,159 @@ function glassFire(c, e, now){
   }
 }
 
+/* ---------- 霧笛砲 ---------- */
+const waves = {
+  x: new Float32Array(WAVE_MAX), y: new Float32Array(WAVE_MAX), a: new Float32Array(WAVE_MAX), half: new Float32Array(WAVE_MAX),
+  r: new Float32Array(WAVE_MAX), next: new Float32Array(WAVE_MAX), range: new Float32Array(WAVE_MAX), speed: new Float32Array(WAVE_MAX),
+  dmg: new Int32Array(WAVE_MAX), fall: new Float32Array(WAVE_MAX), own: new Uint8Array(WAVE_MAX), gen: new Uint8Array(WAVE_MAX),
+  born: new Float64Array(WAVE_MAX), live: new Uint8Array(WAVE_MAX), n: 0, head: 0,
+};
+// 波を 1 つ足す ((x, y) から向き a・扇の半分の開き half・range まで。gen = 0 ふつう / 1 反響 / 2 大霧笛)
+function waveAdd(c, x, y, a, half, range, speed, dmg, fall, gen, now){
+  const W = waves, i = W.head;
+  W.head = (i + 1) % WAVE_MAX;
+  if (!W.live[i]) W.n++;
+  W.x[i] = x; W.y[i] = y; W.a[i] = a; W.half[i] = half; W.r[i] = 0; W.next[i] = WAVE_STEP * 0.6; W.range[i] = range; W.speed[i] = speed;
+  W.dmg[i] = dmg; W.fall[i] = fall; W.own[i] = c.id; W.gen[i] = gen; W.born[i] = now; W.live[i] = 1;
+  neonArm.waves++;
+}
+// 撃つ (game/gun.js の gunFire から。弾は飛ばさない)
+function hornFire(c, e, now){
+  const o = gunMuzzle(c, e.muzzles[0]);
+  waveAdd(c, o.x, o.y, c.body.angle, weaponStat(e, "arcDeg") * Math.PI / 360, e.shot.range, e.shot.speed, weaponDmg(e), e.falloff / 100, 0, now);
+}
+// 波 i が半径 R の輪に来た: 輪の上の点で、触れたブロックに 1 回ずつ当てる (壁を抜ける)
+function waveRing(i, R, now){
+  const W = waves, c = SHIPS[W.own[i]], e = EQUIPS.gun_horn, live = c.live() ? 1 : 0;
+  if (!live) return;
+  const span = W.half[i] * 2, n = Math.max(1, Math.ceil(span * R / WAVE_PT)), d = Math.max(1, Math.round(W.dmg[i] * (1 - (1 - W.fall[i]) * R / W.range[i])));
+  const B = W.gen[i] !== 2 && !c.docked() ? awkOf(e, 2) : null;
+  let hits = 0, bn = B ? Math.round(B.n) : 0;
+  hitOwn = W.own[i];
+  for (let k = 0; k < n; k++){
+    const a = W.a[i] - W.half[i] + (n > 1 ? span * (k + 0.5) / n : W.half[i]), x = W.x[i] + Math.cos(a) * R, y = W.y[i] + Math.sin(a) * R;
+    if (!blockAlive(w2g(x), w2g(y))) continue;
+    if (cutCircle(x, y, WAVE_HIT_R, 1, d, now, awkHitO, x, y, e)){
+      hits++;
+      if (bn > 0 && Math.random() < 0.5){ bn--; awkLaterAdd(c, e, x, y, B.r, awkDmg(d, B.mul), B.sec, AWK_FX.hum); }   // 共鳴
+    }
+  }
+  hitOwn = 0;
+  if (!hits) return;
+  c.work(); neonArm.waveHits += hits;
+  if (B && bn < Math.round(B.n)) awkCount(e, 2);
+}
+function wavesStep(dt, now){
+  const W = waves;
+  if (!W.n) return;
+  for (let i = 0; i < WAVE_MAX; i++){
+    if (!W.live[i]) continue;
+    W.r[i] += W.speed[i] * dt;
+    while (W.next[i] <= W.r[i] && W.next[i] <= W.range[i]){ waveRing(i, W.next[i], now); W.next[i] += WAVE_STEP; }
+    if (W.r[i] < W.range[i]) continue;
+    W.live[i] = 0; W.n--;
+    const c = SHIPS[W.own[i]], e = EQUIPS.gun_horn, A = W.gen[i] === 0 && c.live() && !c.docked() ? awkOf(e, 1) : null;
+    if (A){   // 反響: 行き着いた所から、逆向きの波
+      const ex = W.x[i] + Math.cos(W.a[i]) * W.range[i], ey = W.y[i] + Math.sin(W.a[i]) * W.range[i];
+      waveAdd(c, ex, ey, W.a[i] + Math.PI, W.half[i], W.range[i] * A.rk, W.speed[i], awkDmg(W.dmg[i], A.mul), W.fall[i], 1, now);
+      neonArm.echoes++; awkCount(e, 1);
+    }
+  }
+}
+// 霧笛砲を撃った (game/gun.js の gunStep から): 大霧笛
+function hornBlast(c, e, now){
+  const C = awkOf(e, 3), q = c.awk;
+  if (!C || now < q[NQ.horn] || c.docked()) return;
+  q[NQ.horn] = now + C.cd * 1000;
+  waveAdd(c, c.body.x, c.body.y, c.body.angle, Math.PI, C.range, e.shot.speed * 1.3, awkDmg(weaponDmg(e), C.mul), e.falloff / 100, 2, now);
+  sfxAt("cannon/fire", c.body.x, c.body.y, c.id ? 0.35 : 0.6, 0.5);
+  awkCount(e, 3);
+}
+
+/* ---------- ガス爆弾 ---------- */
+const gas = {
+  cell: new Int32Array(GAS_MAX), at: new Float64Array(GAS_MAX), born: new Float64Array(GAS_MAX), dmg: new Int32Array(GAS_MAX),
+  own: new Uint8Array(GAS_MAX), far: new Uint8Array(GAS_MAX), live: new Uint8Array(GAS_MAX), n: 0, head: 0,
+  fx: new Float64Array(GAS_MAX).fill(-1e9), fxCell: new Int32Array(GAS_MAX), lastFx: -1e9,   // 燃えた絵 (描画。同じ番号)・いちばん新しく燃えた時刻
+};
+let gasSeen = null, gasGen = 0;                 // 広げるときに通ったマスの印 (初めて使うときに作る)
+const gasQ = new Int32Array(GAS_MAX), gasDist = new Uint8Array(GAS_MAX);   // 広げる順の並び (幅優先)
+// マス i がガスの通れるマスか: 空いていて (流れるものも無い)、となり 8 マスのどれかがブロック
+function gasRoom(i){
+  if (i < 0 || i >= NCELL || !isAir(i)) return false;
+  const gx = i % D, gy = (i / D) | 0;
+  if (gx < 1 || gy < 1 || gx >= D - 1 || gy >= D - 1) return false;
+  return cellAlive(i - 1) || cellAlive(i + 1) || cellAlive(i - D) || cellAlive(i + D) || cellAlive(i - D - 1) || cellAlive(i - D + 1) || cellAlive(i + D - 1) || cellAlive(i + D + 1);
+}
+// ボムがはじけた (game/bomb.js の bombBoom から。入港中は呼ばない): ガスが広がる
+function gasRelease(c, e, x, y, dmg, now){
+  if (!gasSeen) gasSeen = new Uint16Array(NCELL);
+  if (++gasGen > 65000){ gasSeen.fill(0); gasGen = 1; }
+  const C = awkOf(e, 3), q = c.awk, big = C && now >= q[NQ.blaze];
+  if (big){ q[NQ.blaze] = now + C.cd * 1000; awkCount(e, 3); }
+  const want = Math.min(GAS_MAX >> 2, Math.round(weaponStat(e, "gasCells") * (big ? C.k : 1))), d = awkDmg(dmg, e.gasPct / 100 * (big ? C.mul : 1));
+  const gx = w2g(x), gy = w2g(y);
+  let head = 0, tail = 0;
+  for (let oy = -1; oy <= 1 && !tail; oy++) for (let ox = -1; ox <= 1 && !tail; ox++){   // はじけた所 (か、そのとなり) の空いたマスから
+    const i = (gy + oy) * D + gx + ox;
+    if (gasRoom(i)){ gasSeen[i] = gasGen; gasQ[tail] = i; gasDist[tail++] = 0; }
+  }
+  while (head < tail && tail < want){
+    const i = gasQ[head], dd = gasDist[head++];
+    if (dd >= GAS_SPAN) continue;
+    for (let s = 0; s < 4 && tail < want; s++){
+      const j = s === 0 ? i - 1 : s === 1 ? i + 1 : s === 2 ? i - D : i + D;
+      if (gasSeen[j] === gasGen || !gasRoom(j)) continue;
+      gasSeen[j] = gasGen; gasQ[tail] = j; gasDist[tail++] = dd + 1;
+    }
+  }
+  if (!tail) return;
+  const G = gas, sec = e.gasSec * 1000;
+  for (let k = 0; k < tail; k++){
+    const g = G.head; G.head = (g + 1) % GAS_MAX;
+    if (G.live[g]) gasBurn(g, now);   // (あふれた: 古いガスをすぐに燃やす)
+    G.cell[g] = gasQ[k]; G.born[g] = now; G.at[g] = now + sec + gasDist[k] * 30; G.dmg[g] = d; G.own[g] = c.id;
+    G.far[g] = k >= tail - 1 ? 2 : 0;   // (2 = いちばん遠いマス: 誘爆)
+    G.live[g] = 1; G.n++;
+  }
+  neonArm.gas++; neonArm.gasCells += tail;
+  sfxAt("bomb/spore", x, y, c.id ? 0.4 : 0.7, 0.8);
+}
+// ガスのマス g が燃える
+function gasBurn(g, now){
+  const G = gas, c = SHIPS[G.own[g]], e = EQUIPS.bomb_gas, i = G.cell[g], x = g2w(i % D) + BS / 2, y = g2w((i / D) | 0) + BS / 2;
+  G.live[g] = 0; G.n--;
+  G.fx[g] = now; G.fxCell[g] = i; G.lastFx = now;
+  neonArm.burns++;
+  if (!c.live()) return;
+  hitOwn = G.own[g];
+  const hit = cutCircle(x, y, BS * 0.95, 1, G.dmg[g], now, awkHitO, x, y, GAS_POP);
+  hitOwn = 0;
+  if (hit){ c.work(); neonArm.gasHits++; }
+  if (c.docked()) return;
+  const A = awkOf(e, 1), B = awkOf(e, 2);
+  if (A && Math.random() < A.n / Math.max(4, weaponStat(e, "gasCells"))){   // 残り火 (燃えたマスの中から n か所ほど)
+    awkZoneAdd(c, e, x, y, A.r, A.sec, A.hz, awkDmg(G.dmg[g], A.mul), AWK_FX.gasfire, 0, 0, 0);
+    awkCount(e, 1);
+  }
+  if (B && G.far[g]){   // 誘爆 (いちばん遠いマスから)
+    for (let k = 0; k < Math.round(B.n); k++) awkLaterAdd(c, e, x + (Math.random() - 0.5) * BS * 2 * k, y + (Math.random() - 0.5) * BS * 2 * k, B.r, awkDmg(G.dmg[g], B.mul * 100 / e.gasPct), B.sec + k * 0.15, AWK_FX.gasboom);
+    awkCount(e, 2);
+  }
+}
+function gasStep(now){
+  const G = gas;
+  if (!G.n) return;
+  let snd = 0;
+  for (let g = 0; g < GAS_MAX; g++) if (G.live[g] && now >= G.at[g]){ gasBurn(g, now); snd = g + 1; }
+  if (snd){ const i = G.cell[snd - 1]; sfxAt("bomb/boom", g2w(i % D), g2w((i / D) | 0), 0.35, 1.3); }
+}
+
 /* ---------- まとめ ---------- */
 // 飛び道具を撃った (game/gun.js の gunStep から。前にブロックがあるときだけ)
 function neonGunFire(c, e, now){
   if (e.key === "gun_tick") tickBell(c, e, now);
+  else if (e.key === "gun_horn") hornBlast(c, e, now);
   else if (e.key === "gun_glass") glassFire(c, e, now);
 }
 // 弾が当たった (game/gun.js の shotHit から。当たって耐久が残っているときだけ)
@@ -184,9 +340,13 @@ function neonShotHit(c, e, i, x, y, a, dmg, now){
 function neonArmsClear(){
   ticks.live.fill(0); ticks.n = 0; ticks.fx.fill(-1e9);
   shards.live.fill(0); shards.n = 0;
+  waves.live.fill(0); waves.n = 0;
+  gas.live.fill(0); gas.n = 0; gas.fx.fill(-1e9); gas.lastFx = -1e9;
 }
 // 毎フレーム (game/loop.js)
 function updateNeonArms(dt, now){
   ticksStep(now);
   shardsStep(dt, now);
+  wavesStep(dt, now);
+  gasStep(now);
 }

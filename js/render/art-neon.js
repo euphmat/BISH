@@ -3,12 +3,13 @@
    render/art-neon.js - ネオンの星の装備をキャンバスに描く (ユーザーの指示: ネオンの星の武器の開発)
 
    きまりは render/art.js と同じ: 絵 (svg/equip-neon.js) は焼いておき、毎フレームは drawImage だけ。毎フレーム配列やオブジェクトを作らない
-     EQUIP_ART.gun_tick / gun_glass (機体に付く部分。弾としぶきは drawShots の GUN_ART)
-     drawNeonArms = 仕掛けた時限弾 (針が回り、はじける前に赤く点滅)・はじけた所・色ガラスのかけら (game/neon-arms.js)
+     EQUIP_ART.gun_tick / gun_glass / gun_horn (機体に付く部分。弾としぶきは drawShots の GUN_ART) / bomb_gas (背中の台と玉)
+     drawNeonArms = 仕掛けた時限弾 (針が回り、はじける前に赤く点滅)・はじけた所・色ガラスのかけら・霧笛の波・広がったガスと炎 (game/neon-arms.js)
    drawNeonArms は render/draw.js の drawEquipWorld から 1 回だけ呼ぶ (自機とサブ機の分をまとめて)
    ========================================================= */
 
 const NE_BOOM_MS = 360;   // 時限弾のはじけが広がって消えるまで
+const NE_FIRE_MS = 420;   // ガスが燃えた炎が消えるまで
 
 Object.assign(EQUIP_ART, {
   /* 時限砲: 撃つと少し下がり (反動)、口が琥珀に光る */
@@ -48,19 +49,48 @@ Object.assign(EQUIP_ART, {
       }
     },
   },
+  /* 霧笛砲: 撃つと少し下がり、ラッパの口が青緑に光る (波は drawNeonArms) */
+  gun_horn: {
+    body: svgBake("equip/gun_horn", 4.5),
+    tb: [null, null, null, null],   // 覚醒の段ごと (管が巻く → 二重のラッパ → 金のラッパ)
+    flash: svgBake("fx/horn_flash", 4),
+    shot: svgBake("fx/horn_shot", 7),
+    hit: svgBake("fx/horn_hit", 3),
+    draw(slot, S, now, c){
+      const g = c.guns.nose, kick = g.flash * g.flash * 1.2 * S, t = awakeTier(EQUIPS.gun_horn);
+      uaImg(t ? tierArt(this.tb, t, "equip/gun_horn", 4.5) : this.body, slot.x * S - kick, slot.y * S, S);
+      if (g.flash > 0.05){
+        ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = g.flash;
+        uaImg(this.flash, (slot.x + HORN_TIP[t] + 0.4) * S - kick, 0, S * (0.7 + 0.6 * g.flash));
+        ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+      }
+    },
+  },
+  /* ガス爆弾: 土爆弾と同じ台に、瘴気の瓶が 2 つ */
+  bomb_gas: {
+    key: "bomb_gas", ballName: "equip/gas_ball", tb: [null, null, null, null],   // 覚醒の段ごとの玉 (真鍮の口金 → 鉄の網 → 金の網)
+    rack: svgBake("equip/bomb_rack", 4.5),
+    ball: svgBake("equip/gas_ball", 5),
+    burst: svgBake("fx/gas_burst", 3),
+    draw(slot, S, now, c){ drawBombRack(this, slot, S, c); },
+  },
 });
 // render/art.js が先に作った番号の並びに、ここで足した分を入れる
 for (const k of GUN_KEYS) GUN_ART[EQUIPS[k].shotI] = EQUIP_ART[k];
+for (const k of BOMB_KEYS) BOMB_ART[EQUIPS[k].bombI] = EQUIP_ART[k];
 
 let neArt = null;
 const neArtGet = () => neArt || (neArt = {
   bomb: svgBake("fx/tick_bomb", 4), hand: svgBake("fx/tick_hand", 6), boom: svgBake("fx/tick_boom", 3),
   shard: [0, 1, 2, 3].map(h => svgBake("fx/glass_shard", 7, { h }, "h" + h)),
+  puff: svgBake("fx/gas_puff", 3), fire: svgBake("fx/gas_fire", 3),
 });
 // 仕掛けた時限弾・はじけた所・色ガラスのかけら (render/draw.js の drawEquipWorld から)
 function drawNeonArms(now){
   const T = ticks, H = shards, m = 60;
   const boomOn = now - T.fx[(T.fxHead + TICK_MAX - 1) % TICK_MAX] < NE_BOOM_MS;
+  if (waves.n) drawNeonWaves(now);
+  if (gas.n || now - gas.lastFx < NE_FIRE_MS) drawNeonGas(now);
   if (!T.n && !H.n && !boomOn) return;
   const A = neArtGet();
   if (T.n){   // 仕掛けた時限弾: 針が回り、はじける前の 0.4 秒は赤く点滅。重ねた数だけ大きく
@@ -107,4 +137,50 @@ function drawNeonArms(now){
     }
     uaEnd();
   }
+}
+
+// 霧笛の波: 青緑の弧 (二重の線。遠くへ行くほど薄く。反響は琥珀)
+function drawNeonWaves(now){
+  const W = waves, z = zoom;
+  ctx.globalCompositeOperation = "lighter"; ctx.lineCap = "round";
+  for (let i = 0; i < WAVE_MAX; i++){
+    if (!W.live[i]) continue;
+    const r = W.r[i], f = r / W.range[i], R = r * z, x = toScreenX(W.x[i]), y = toScreenY(W.y[i]);
+    if (x + R < 0 || y + R < 0 || x - R > CW || y - R > CH || R < 1) continue;
+    const a0 = W.a[i] - W.half[i], a1 = W.a[i] + W.half[i];
+    ctx.strokeStyle = W.gen[i] === 1 ? "#ffb347" : "#8ff0dc";
+    ctx.globalAlpha = 0.7 * (1 - f * f); ctx.lineWidth = Math.max(1, 3.2 * z);
+    ctx.beginPath(); ctx.arc(x, y, R, a0, a1); ctx.stroke();
+    ctx.globalAlpha = 0.3 * (1 - f); ctx.lineWidth = Math.max(1, 7 * z);
+    ctx.beginPath(); ctx.arc(x, y, Math.max(0.5, R - 5 * z), a0, a1); ctx.stroke();
+  }
+  ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1; ctx.lineCap = "butt";
+}
+// 広がったガス (燃えるまでふくらむ緑の霧) と、燃えた炎
+function drawNeonGas(now){
+  const G = gas, A = neArtGet(), z = zoom, m = 40;
+  for (let g = 0; g < GAS_MAX; g++){
+    if (!G.live[g]) continue;
+    const i = G.cell[g], x = toScreenX(g2w(i % D) + BS / 2), y = toScreenY(g2w((i / D) | 0) + BS / 2);
+    if (x < -m || y < -m || x > CW + m || y > CH + m) continue;
+    const f = Math.min(1, (now - G.born[g]) / Math.max(1, G.at[g] - G.born[g]));
+    ctx.globalAlpha = 0.35 + 0.45 * f;
+    uaXf(x, y, g * 1.7 + now / 900);
+    uaImg(A.puff, 0, 0, z * BS / 24 * (0.6 + 0.5 * f));
+  }
+  ctx.globalAlpha = 1;
+  if (now - G.lastFx < NE_FIRE_MS){
+    ctx.globalCompositeOperation = "lighter";
+    for (let g = 0; g < GAS_MAX; g++){
+      const age = (now - G.fx[g]) / NE_FIRE_MS;
+      if (age < 0 || age >= 1) continue;
+      const i = G.fxCell[g], x = toScreenX(g2w(i % D) + BS / 2), y = toScreenY(g2w((i / D) | 0) + BS / 2);
+      if (x < -m || y < -m || x > CW + m || y > CH + m) continue;
+      ctx.globalAlpha = 1 - age * age;
+      uaXf(x, y, g * 0.9);
+      uaImg(A.fire, 0, 0, z * BS / 22 * (0.7 + 0.5 * age));
+    }
+    ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+  }
+  uaEnd();
 }

@@ -247,7 +247,7 @@ function boot(){
     FRAG_KEY, AWAKE_FRAG, upgradeTargets, layerDug, rampCost, costHave, SLOT_KEYS, grabRange, grabSuck, dropCol, dropColSet, dropFlowerCol, dropNearestFor, flowerFly,
     hitstop, hitKill, hitPunch, hitstopStep, hitstopCommit, hitCam, drawHitFx, HITSTOP_SHARE, HITSTOP_TANK, HITSTOP_MAX, setHitOwn: n => { hitOwn = n; }, hitOwnNow: () => hitOwn, hitCamNow: () => [camX, camY],
     frost, FROZEN, FROST_MAX, frostClear, freezeCell, updateFrost, rang, RANG_MAX, snowB, SNOWB_MAX, throwsClear, updateThrows, gunRange, WORM_MAX, COAT, coatLv, coatPct, coatStage, coatUpgrade, coatApply, navMulBuild,
-    neonArm, ticks, shards, updateNeonArms, TICK_MAX, SHARD_MAX,
+    neonArm, ticks, shards, waves, gas, updateNeonArms, TICK_MAX, SHARD_MAX, WAVE_MAX, GAS_MAX,
     shots, guns, updateGun, updateShots, shotsClear, SHOT_MAX, spores, SPORE_MAX, poisonDmg, weaponShots, weaponHitHz, GUN_KEYS, BOMB_KEYS,
     ck, ckVerify, CK, CK_PMAX, CK_MEM, CK_BUDGET_CELLS, ckE, drawPlanet, planetVer: () => planetVer, frameGap, rafMs: () => rafMs, FPS_CAP, whWing, mmBg, drawMinimap, DPR: () => DPR,
     trackFrameRate, setDprCap, dprCap: () => dprCap, dprTop: () => dprTop, applyPowerSave,
@@ -5091,31 +5091,42 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     G.state.wlv = wlvKeep; Object.assign(G.state.equip, eqKeep); for (const k in G.state.owned) if (!(k in ownKeep)) delete G.state.owned[k];
     p.x = px; p.y = py; p.angle = pa; G.shotsClear(); G.awkClear(); G.bombsClear();
   }
-  /* ネオンの星の装備 (ユーザーの指示: ネオンの星の武器を増やす) を最大の段で: 時限砲 (機首) とステンドグラス砲 (両翼) を付けて掘る。
+  /* ネオンの星の装備 (ユーザーの指示: ネオンの星の武器を増やす) を最大の段で: 枠ごとに 1 つずつ付けた組を順に (時限砲・ステンドグラス砲・ガス爆弾 → 霧笛砲 …)。
      ときどき向きを変える。描画も (惑星の下の側で計る) */
   {
     const px = p.x, py = p.y, pa = p.angle, wlvKeep = Object.assign({}, G.state.wlv), eqKeep = Object.assign({}, G.state.equip), ownKeep = Object.assign({}, G.state.owned);
-    const N0 = Object.assign({}, G.neonArm), set = Object.keys(G.EQUIPS).filter(k => G.EQUIPS[k].neon);
-    let t = 230000, worst = 0, mostT = 0, mostS = 0;
-    { const x = 0; let y = 6000; while (G.locationAt(x, y).depth < depthAt) y -= 12; p.x = x; p.y = y; p.angle = -Math.PI / 2; }
-    for (const q of G.SLOT_KEYS) G.unequipSlot(q);
-    for (const k of set){ G.state.owned[k] = true; G.state.wlv[k] = G.weaponMaxLv(G.EQUIPS[k]); G.equipItem(k); }
-    key("w", true);
-    const t1 = performance.now();
-    for (let i = 0; i < 900; i++, t += 16.7){
-      G.updatePlayer(1 / 60, t); G.updateBase(1 / 60, t); G.updateCargo(1 / 60, t); G.updateDrill(1 / 60, t); G.updateGun(1 / 60, t);
-      G.updateNeonArms(1 / 60, t); G.updateDrops(1 / 60, t); G.state.hp = 1e6;
-      if (i % 150 === 149) p.angle += 2.4;
-      if (i === 600) key("w", false);
-      mostT = Math.max(mostT, G.ticks.n); mostS = Math.max(mostS, G.shards.n);
+    const N0 = Object.assign({}, G.neonArm), all = Object.keys(G.EQUIPS).filter(k => G.EQUIPS[k].neon), bySlot = {}, sets = [];
+    for (const k of all) (bySlot[G.EQUIPS[k].slot] = bySlot[G.EQUIPS[k].slot] || []).push(k);
+    for (let r = 0; ; r++){ const s = Object.values(bySlot).map(l => l[r]).filter(Boolean); if (!s.length) break; sets.push(s); }
+    let t = 230000, worst = 0, mostT = 0, mostS = 0, mostW = 0, mostG = 0, dnMax = 0, dworst = 0;
+    for (let r = 0; r < sets.length; r++){
+      { const x = r % 2 ? -300 : 300; let y = 6000; while (G.locationAt(x, y).depth < depthAt) y -= 12; p.x = x; p.y = y; p.angle = -Math.PI / 2; }
+      for (const q of G.SLOT_KEYS) G.unequipSlot(q);
+      for (const k of sets[r]){ G.state.owned[k] = true; G.state.wlv[k] = G.weaponMaxLv(G.EQUIPS[k]); G.equipItem(k); }
+      key("w", true);
+      const t1 = performance.now();
+      for (let i = 0; i < 900; i++, t += 16.7){
+        G.updatePlayer(1 / 60, t); G.updateBase(1 / 60, t); G.updateCargo(1 / 60, t); G.updateDrill(1 / 60, t); G.updateGun(1 / 60, t); G.updateBot(1 / 60, t); G.updateBomb(1 / 60, t);
+        G.updateNeonArms(1 / 60, t); G.updateDrops(1 / 60, t); G.state.hp = 1e6;
+        if (i % 150 === 149) p.angle += 2.4;
+        if (i === 600) key("w", false);
+        mostT = Math.max(mostT, G.ticks.n); mostS = Math.max(mostS, G.shards.n); mostW = Math.max(mostW, G.waves.n); mostG = Math.max(mostG, G.gas.n);
+      }
+      key("w", false);
+      worst = Math.max(worst, (performance.now() - t1) / 900);
+      G.draw(t);
+      const c0 = B.calls.n, t2 = performance.now(); G.draw(t + 16); dworst = Math.max(dworst, performance.now() - t2); dnMax = Math.max(dnMax, B.calls.n - c0);
     }
-    worst = (performance.now() - t1) / 900;
-    G.draw(t);
-    const c0 = B.calls.n, t2 = performance.now(); G.draw(t + 16); const dms = performance.now() - t2, dn = B.calls.n - c0;
-    const d = k => G.neonArm[k] - N0[k];
-    check(set.length >= 2 && worst < BUDGET.updateMs && d("ticks") > 0 && d("stacks") > 0 && d("booms") > 0 && d("shards") > 0 && d("shardHits") > 0 && d("bells") > 0
-      && mostT <= G.TICK_MAX && mostS <= G.SHARD_MAX && dn < BUDGET.drawCallsDetail && dms < 8 && !B.calls.bad.length,
-      `ネオンの星の装備 ${set.length} 種 (最大の段: 時限弾 ${d("ticks")} 発・重ね ${d("stacks")}・はじけた ${d("booms")}・鐘 ${d("bells")}・かけら ${d("shards").toLocaleString()} 枚 (当たり ${d("shardHits").toLocaleString()})・同時に 弾 ${mostT}/かけら ${mostS}) ${worst.toFixed(3)}ms / フレーム・描画命令 ${dn.toLocaleString()} 回・JS ${dms.toFixed(2)}ms`);
+    const d = k => G.neonArm[k] - N0[k], has = k => all.includes(k);
+    const bad = [];
+    if (has("gun_tick") && !(d("ticks") > 0 && d("stacks") > 0 && d("booms") > 0 && d("bells") > 0)) bad.push("時限砲");
+    if (has("gun_glass") && !(d("shards") > 0 && d("shardHits") > 0)) bad.push("ステンドグラス砲");
+    if (has("gun_horn") && !(d("waves") > 0 && d("waveHits") > 0 && d("echoes") > 0)) bad.push("霧笛砲");
+    if (has("bomb_gas") && !(d("gas") > 0 && d("gasCells") > d("gas") && d("burns") > 0 && d("gasHits") > 0)) bad.push("ガス爆弾");
+    check(!bad.length && worst < BUDGET.updateMs && mostT <= G.TICK_MAX && mostS <= G.SHARD_MAX && mostW <= G.WAVE_MAX && mostG <= G.GAS_MAX && dnMax < BUDGET.drawCallsDetail && dworst < 8 && !B.calls.bad.length,
+      `ネオンの星の装備 ${all.length} 種 (最大の段・${sets.length} 組: 時限弾 ${d("ticks")} 発・重ね ${d("stacks")}・はじけた ${d("booms")}・鐘 ${d("bells")} / かけら ${d("shards").toLocaleString()} 枚 (当たり ${d("shardHits").toLocaleString()}) / `
+      + `霧笛の波 ${d("waves")} (反響 ${d("echoes")}・当たり ${d("waveHits").toLocaleString()}) / ガス ${d("gas")} 回 ${d("gasCells")} マス (燃えて当たった ${d("gasHits")}) / 同時に 弾 ${mostT}・かけら ${mostS}・波 ${mostW}・ガス ${mostG}) `
+      + `${worst.toFixed(3)}ms / フレーム・描画命令 ${dnMax.toLocaleString()} 回・JS ${dworst.toFixed(2)}ms` + (bad.length ? ` (動かない: ${bad.join("・")})` : ""));
     G.state.wlv = wlvKeep; for (const q of G.SLOT_KEYS) G.unequipSlot(q); Object.assign(G.state.equip, eqKeep); for (const k in G.state.owned) if (!(k in ownKeep)) delete G.state.owned[k];
     p.x = px; p.y = py; p.angle = pa; G.shotsClear(); G.awkClear(); G.bombsClear();
   }
