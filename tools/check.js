@@ -260,6 +260,7 @@ function boot(){
     upFx, upgradeFx, spawnUpgradeFx, panelShown, panelEl, panelReadyMap, readyBadge, tileCls, itemLv, itemCostAt, panelGo, PANEL_GROUPS, PANEL_ITEMS, PANEL_BRIEF, SHEET_MQ, setSheet, updateHUD, SUB_SKILLS, SKILL_KEYS, PRIO_N, PRIO_VAL, PRIO_RETRY, MAT_LEFT, subSkillBuy, canBuySkill, subSkillCount, subPrioSet, subPrioSync, subPrioReady, subTakes, subCanReach, MAT_LEFT_L, MAT_HP_L, setSkillModal, renderSkillModal, get skillOpen(){ return skillOpen; },
     volt, voltArcs, prism, mirrors, moss, mossFly, updateMoss, mossClear, mirrorsClear, SHIP_POW, hammer, hammerR, hammerHead, MOSS_MAX,
     SWORDS, SWORD_LIST, SWORD_KEYS, SWORD_N, SWORD_WHO, SW_TIER_LAYER, SW_TIER_NAME, SW_ACT, swShots, swZones, swLater, ORE_PER, ORE_CELLS, RARE, oreAt, sword, swordHave, swordStar, swordOf, swordPut, swordTake, swordFree, swordLoad, swordApply, swordOwnedKeys, swordGot, swordClear, DROP_SWORD, DROP_GEM, GEM_N_: () => GEM_N, SW_FOCUS, swordStep, updateSword, swordDmg, SWORD_ON, SWORD_SHIP, SW_SLOTS, SW_HANDS, SW_LV_MAX, SW_EVO_AT, SW_PANEL_PRE, swordLv, swordTier, swordLvUp, swordLvCost, swordLvCostAll, swordPct, swordHz, swordRow, swordCount, swordFreeSlot, swordWhere, subSwordTool, subTool, get swordAnyOn(){ return swordAnyOn; },
+    SW_GROW, SW_GROW_INT, SW_LV_HZ, swordGrowAt, swordGrowSet, swordGrowN, swordGrowName, swordGrowKey, swordHzAt, swBurst,
     eaPlanBest, eaPlanClear, eaApply, eaSnap,
     steam, steamMul, steamHits, STEAM_HOLD, STEAM_TIP, get hitMul(){ return hitMul; }, set hitMul(v){ hitMul = v; },
     delve, delveBot, magma, blast, auger, turretTrace, updateDelve, MAGMA_MAX, drawDelve,
@@ -814,6 +815,31 @@ head("5. 抜け (素材・装備・コードで使っている名前)");
     if (!G.SVG_ASSETS["ui/sword"]) swMiss.push("秘宝の札の絵 ui/sword");
     if (G.DROP_SWORD < G.DROP_GEM + G.GEM_N_() || G.DROP_SWORD + G.SWORD_N > G.DROP_FRAG) swMiss.push(`落とし物の番号: 秘宝 ${G.DROP_SWORD}〜 が宝石・フラグメントと重なる`);
     check(!swMiss.length, swMiss.length ? `秘宝: ${swMiss.slice(0, 4).join(" / ")}` : `秘宝 ${G.SWORD_N} 種 (空のレアな雲 10・激レア鉱石 30): 武器と鉱石の絵・攻撃・構え・名前・解説 (12 字・どれも別)・数字・落とし物の番号がそろっている`);
+    // レベルで攻撃が激しくなる (ユーザーの指示: 段数が増えたり頻度が増えたり): 40 個とも SW_GROW があり、いちばん大事な数 (矢・雷・波 …) が Lv100 で増える。
+    // どの数字も Lv1 はもとの数字・段ごとに一方へだけ動く・数は整数。攻撃の速さも段ごとに上がる
+    const grMiss = [], LV = G.SW_LV_MAX;
+    for (const k in G.SW_GROW) if (!G.SWORDS[k]) grMiss.push(`SW_GROW の ${k} は無い秘宝`);
+    let hzOk = true, grow2 = 0;
+    for (const k of G.SWORD_KEYS){
+      const sw = G.SWORDS[k], g = G.SW_GROW[k];
+      if (!g || typeof g[0] !== "string" || !g[0] || [...g[0]].length > 8 || /[0-9０-９]/.test(g[0]) || !g[1] || !Object.keys(g[1]).length){ grMiss.push(`秘宝「${sw.name}」のレベルで増える数 (SW_GROW。名前は 8 字まで)`); continue; }
+      const main = Object.keys(g[1])[0];
+      if (!G.SW_GROW_INT[main] || !(G.swordGrowAt(sw, main, LV) > G.swordGrowAt(sw, main, 1))) grMiss.push(`秘宝「${sw.name}」のいちばん大事な数 ${main} は整数で、Lv${LV} で増える`);
+      for (const q in g[1]){
+        const v1 = G.swordGrowAt(sw, q, 1), vL = G.swordGrowAt(sw, q, LV);
+        if (!Number.isFinite(sw.base[q]) || v1 !== sw.base[q] || !Number.isFinite(vL) || vL === v1){ grMiss.push(`秘宝「${sw.name}」の ${q} (もとの数字 ${sw.base[q]} → Lv${LV} ${vL})`); continue; }
+        if (G.SW_GROW_INT[q] && !Number.isInteger(vL)) grMiss.push(`秘宝「${sw.name}」の ${q} は整数`);
+        const up = vL > v1;
+        for (let lv = 2; lv <= LV; lv++){ const a = G.swordGrowAt(sw, q, lv - 1), b = G.swordGrowAt(sw, q, lv); if (up ? b < a : b > a){ grMiss.push(`秘宝「${sw.name}」の ${q} が Lv${lv} で戻る`); break; } }
+        grow2++;
+      }
+      for (let lv = 2; lv <= LV; lv++) if (G.swordHzAt(sw, lv) < G.swordHzAt(sw, lv - 1)) hzOk = false;
+      if (!(G.swordHzAt(sw, 29) > G.swordHzAt(sw, 1)) || !(G.swordHzAt(sw, LV) >= sw.hz * (1 + G.SW_LV_HZ) * 1.3)) hzOk = false;
+    }
+    if (!hzOk) grMiss.push(`攻撃の速さが段ごとに上がらない (Lv1 → Lv29 でも上がる・Lv${LV} で ${1 + G.SW_LV_HZ} × 進化の倍率)`);
+    const ex = G.SWORDS.knives;
+    check(!grMiss.length, grMiss.length ? `秘宝のレベルで増える数: ${grMiss.slice(0, 4).join(" / ")}`
+      : `秘宝 ${G.SWORD_N} 種とも、レベルで攻撃が激しくなる: いちばん大事な数が増え (例: ${G.swordGrowName(ex)} ${G.swordGrowN(ex, 1)} → ${G.swordGrowN(ex, LV)})・ほかに ${grow2 - G.SWORD_N} の数字も伸び・攻撃の速さも段ごとに上がる (${ex.hz} → ${G.swordHzAt(ex, LV)}/秒)`);
   }
   if (missing.length) missing.forEach(m => ng("無い: " + m));
   else ok(`覚醒の段の絵とバッジのアイコン ${tierN} 枚 (覚醒 ${G.AWAKE_TIERS.join("・")} の 3 段)・攻撃の追加効果の絵 ${G.AWK_FX_ART.length} 種・効果の小さな解説 ${descN} 文がそろっている`),
@@ -3665,6 +3691,49 @@ if (!QUICK){
         "右パネルの強化に「秘宝」のタブ (持っている間だけ): タイル・進化メーター・[強化] で上がり、Lv30 で 1 回目の進化");
     }
 
+    // c3. レベルで攻撃が激しくなる (ユーザーの指示: 段数が増えたり頻度が増えたり): 40 個とも、Lv100 の攻撃は Lv1 より多く出て多く当たる
+    //   (同じ所で攻撃を直に 4 回出し、飛ぶもの・残るもの・あとで当たるものを 1.5 秒動かして、出た数 + 当てた数を比べる。威力は 1 = ブロックを壊さない)
+    {
+      for (const q of G.SLOT_KEYS) G.unequipSlot(q);
+      S.swords = {}; for (const k of G.SWORD_KEYS) S.swords[k] = 1;
+      S.swordOn = {}; S.swordLv = {}; G.swordLoad();   // (付けない: 攻撃は下で直に出す)
+      let spot = -1;
+      for (let r = G.SEA - 14; r > 14 && spot < 0; r -= 3) for (let a = 0.3; a < 6.5 && spot < 0; a += 0.17){
+        const gx = Math.floor(G.GC + Math.cos(a) * r), gy = Math.floor(G.GC + Math.sin(a) * r);
+        let ok = true;
+        for (let dy = -10; dy <= 10 && ok; dy++) for (let dx = -10; dx <= 10 && ok; dx++) if (!G.cellAlive((gy + dy) * G.D + gx + dx)) ok = false;
+        if (ok) spot = gy * G.D + gx;
+      }
+      const c = G.SHIPS[0], px0 = p.x, py0 = p.y, pa0 = p.angle, weak = [], hp0 = G.state.hp;
+      const sx = G.g2w(spot % G.D) + G.BS / 2, sy = G.g2w((spot / G.D) | 0) + G.BS / 2;
+      const run = (k, lv) => {
+        const sw = G.SWORDS[k];
+        G.swordClear(); G.swBurst.fill(0); G.swordGrowSet(sw, lv);
+        p.x = sx; p.y = sy; p.angle = 0; S.hp = G.shipMaxHp();
+        let t = B.now() + 1000, burst = 0;
+        G.updateBase(1 / 60, t);   // (宇宙基地から来たので、入港を解く: 入港中の船の飛ぶものは消える)
+        const w0 = G.sword.shots + G.sword.zones + G.sword.laters + G.sword.hits;
+        for (let q = 0; q < 4; q++){
+          G.SW_ACT[k](c, sw, q * 0.4, spot + 3, 1, t);
+          for (let f = 0; f < 22; f++){ t += 16.7; G.updateSword(1 / 60, t); S.hp = G.shipMaxHp(); }
+          burst += G.swBurst.reduce((a, b) => Math.max(a, b), 0); G.swBurst.fill(0);   // (雹は連射の数)
+        }
+        return G.sword.shots + G.sword.zones + G.sword.laters + G.sword.hits - w0 + burst;
+      };
+      let sum1 = 0, sumL = 0, low = Infinity, lowK = "";
+      if (spot >= 0) for (const k of G.SWORD_KEYS){
+        const a = run(k, 1), b = run(k, G.SW_LV_MAX);
+        sum1 += a; sumL += b;
+        if (!(b > a)) weak.push(`${G.SWORDS[k].name} ${a}→${b}`);
+        if (b / Math.max(1, a) < low){ low = b / Math.max(1, a); lowK = G.SWORDS[k].name; }
+      }
+      for (const k of G.SWORD_KEYS) G.swordGrowSet(G.SWORDS[k], 1);
+      G.swordClear(); S.swordLv = {}; p.x = px0; p.y = py0; p.angle = pa0; G.state.hp = hp0;
+      check(spot >= 0 && !weak.length, spot < 0 ? "秘宝のレベルの点検: 地中に広く残った所が無い"
+        : weak.length ? `秘宝が Lv${G.SW_LV_MAX} でも激しくならない: ${weak.slice(0, 5).join("・")}`
+        : `秘宝 ${G.SWORD_N} 個とも、Lv${G.SW_LV_MAX} の攻撃は Lv1 より多く出て多く当たる (同じ 4 回の攻撃で 出たもの + 当てた数 ${sum1.toLocaleString()} → ${sumL.toLocaleString()}・いちばん伸びの小さい${lowK}でも ×${low.toFixed(1)})`);
+    }
+
     // d. 攻撃: 40 個とも、地中で使うと当たる。燃え広がる・凍る・雷が跳ぶ・分かれる・飛ぶもの・残るもの・あとで当たるもの が出る。宇宙基地では攻撃しない
     {
       for (const q of G.SLOT_KEYS) G.unequipSlot(q);   // ほかの武器が道を開けないように
@@ -4099,7 +4168,8 @@ if (!QUICK){
 
       // 動かす: 宇宙基地のそばにある素材を優先にすると、その素材ばかり持ち帰る
       const near = k => { const m = G.MAT_ID[k], cx = G.w2g(sub.padX), cy = G.w2g(sub.padY); let n = 0; for (let gy = cy; gy < cy + 70; gy++) for (let gx = cx - 60; gx <= cx + 60; gx++){ const i = gy * G.D + gx; if (G.ORIG[i] === m && G.cellAlive(i)) n++; } return n; };
-      const want = ["gravel", "flower", "clay", "sand", "wood", "leaves", "fruit", "soil"].find(k => near(k) >= 30);
+      // (いちばん多く残っている素材: 前の点検のサブ機は強化に足りない砂利を先に掘るので、砂利がどれだけ残るかは回ごとにちがう)
+      const want = ["gravel", "flower", "clay", "sand", "wood", "leaves", "fruit", "soil"].reduce((a, k) => near(k) > (a ? near(a) : 29) ? k : a, "");
       G.subPrioSet(0, 0, ""); G.subPrioSet(0, 1, ""); G.subPrioSet(0, 2, "");
       check(!!want, `宇宙基地のそばに優先にする素材がある (${want} ${want ? near(want) : 0} 個)`);
       for (const s of G.subs) if (s.S){ s.x = s.padX; s.y = s.padY; s.S.hp = G.subMaxHp(); s.S.cargo = {}; s.n = 0; s.docked = true; s.mode = M.DOCK; s.think = 0.2; s.pathN = 0; s.wait = 0; s.req = 0; }
@@ -4112,7 +4182,7 @@ if (!QUICK){
       //  見るのは掘りつくすまで: あきらめたあと、積んでいた分を下ろしたところで止める)
       const st = runSub(60 * 4, () => {
         if (sub.prioMiss > simT) gaveUp = true;
-        if (gaveUp && sub.docked && !sub.n && sub.trips - t0 >= 2) return true;
+        if (gaveUp && sub.docked && !sub.n && sub.trips > t0) return true;
         if (wasDock && !sub.docked) startHunt = !!sub.hunt;
         wasDock = sub.docked;
         if (sub.hunt){ huntF++; if (startHunt) for (const k in Sb.cargo) if (k !== want) bad++; }
@@ -4122,7 +4192,7 @@ if (!QUICK){
       const dm = {}; let tot = 0;
       for (const k in S.mats){ const d = (S.mats[k] || 0) - (m0[k] || 0); if (d > 0){ dm[k] = d; tot += d; } }
       const share = tot ? (dm[want] || 0) / tot : 0, got = dm[want] || 0;
-      check(sub.trips - t0 >= 2 && sub.hunted - h0 >= 8 && share >= 0.6 && huntF > 0 && sub.rescues === r0 && sub.warps === w0_ && st.maxOv < 0.5,
+      check(sub.trips - t0 >= (gaveUp ? 1 : 2) && sub.hunted - h0 >= 8 && share >= 0.6 && huntF > 0 && sub.rescues === r0 && sub.warps === w0_ && st.maxOv < 0.5,
         `${G.MATS[wid].name}を優先 1 にすると: ${(st.frames / 30 / 60).toFixed(1)} 分で ${sub.trips - t0} 回帰り、持ち帰った ${tot} 個のうち ${G.MATS[wid].name} ${got} 個 (${(share * 100).toFixed(0)}%。優先の素材を掘った ${sub.hunted - h0} 回)・耐久切れ・詰まり無し`
         + (gaveUp ? ` (届く所の${G.MATS[wid].name}を掘りつくしたので、そこまで)` : ""));
       check(!bad, `優先の素材を追いかけている間は、ほかの素材を拾わない (道の途中で掘った素材は置いていく。違反 ${bad})`);

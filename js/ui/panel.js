@@ -493,10 +493,10 @@ function renderDetail(){
   else if (t.kind === "fac"){ const f = FACILITIES[t.key], u = v => (f.pre || "") + v + f.unit; eff = effLine(f.stat, u(facVal(t.key)), cost ? u(facVal(t.key, lv + 1)) : ""); }
   else if (t.kind === "skill"){ eff = effLine("優先する素材", PRIO_N); extra = `<div class="ud-skill">${state.subs.map((S, k) => skillRowHTML(t.sk, k)).join("")}</div>`; }
   else if (t.kind === "opts") extra = `<div class="ud-subs">${state.opts.map((O, q) => optRowHTML(q)).join("")}</div>`;
-  else if (t.kind === "sword"){   // 秘宝: 威力の % と速さ (進化で上がる)・進化のメーター (3 段の絵)
-    const w = SWORDS[t.sw], hz0 = swordHzAt(w, lv), hz1 = cost ? swordHzAt(w, lv + 1) : hz0;
-    eff = effLine("威力", swordPctAt(w, lv) + "%", cost ? swordPctAt(w, lv + 1) + "%" : "") + effLine("速さ", hz0 + "/秒", hz1 !== hz0 ? hz1 + "/秒" : "", hz1 !== hz0 ? " awk" : "")
-      + effLine("持っている数", swordStarText(t.sw));
+  else if (t.kind === "sword"){   // 秘宝: 威力の % と速さ・レベルで増える数 (矢・雷・波 …)・進化のメーター (3 段の絵)
+    const w = SWORDS[t.sw], hz0 = swordHzAt(w, lv), hz1 = cost ? swordHzAt(w, lv + 1) : hz0, g0 = swordGrowN(w, lv), g1 = cost ? swordGrowN(w, lv + 1) : g0;
+    eff = effLine("威力", swordPctAt(w, lv) + "%", cost ? swordPctAt(w, lv + 1) + "%" : "") + effLine("速さ", hz0 + "/秒", hz1 !== hz0 ? hz1 + "/秒" : "")
+      + effLine(swordGrowName(w), g0, g1 !== g0 ? g1 : "", g1 !== g0 ? " awk" : "") + effLine("持っている数", swordStarText(t.sw));
     extra = swordEvoMeter(t.sw, lv);
   }
   else extra = `<div class="ud-subs">${state.subs.map((S, k) => subRowHTML(k)).join("")}</div>`;
