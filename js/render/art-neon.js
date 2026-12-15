@@ -3,12 +3,14 @@
    render/art-neon.js - ネオンの星の装備をキャンバスに描く (ユーザーの指示: ネオンの星の武器の開発)
 
    きまりは render/art.js と同じ: 絵 (svg/equip-neon.js) は焼いておき、毎フレームは drawImage だけ。毎フレーム配列やオブジェクトを作らない
-     EQUIP_ART.gun_tick / gun_glass / gun_horn (機体に付く部分。弾としぶきは drawShots の GUN_ART) / bomb_gas・bomb_rust (背中の台と玉) / bot_owl・bot_gear・bot_bat (飛ぶボット) / gun_mortar (砲弾は drawNeonShells) / hook_chain (両翼の腕。鉤と鎖は drawNeonHooks)
+     EQUIP_ART.gun_tick / gun_glass / gun_horn (機体に付く部分。弾としぶきは drawShots の GUN_ART) / bomb_gas・bomb_rust (背中の台と玉) / bomb_toll (背中の台と玉。残った鐘は drawNeonTolls) / scythe_mist (両翼の鎌。薙いだ扇は drawNeonSweeps) / bot_owl・bot_gear・bot_bat (飛ぶボット) / gun_mortar (砲弾は drawNeonShells) / hook_chain (両翼の腕。鉤と鎖は drawNeonHooks)
      drawNeonArms = 仕掛けた時限弾 (針が回り、はじける前に赤く点滅)・はじけた所・色ガラスのかけら・霧笛の波・広がったガスと炎 (game/neon-arms.js)
    drawNeonArms は render/draw.js の drawEquipWorld から 1 回だけ呼ぶ (自機とサブ機の分をまとめて)
    ========================================================= */
 
 const NE_BOOM_MS = 360;   // 時限弾のはじけが広がって消えるまで
+const NE_SWEEP_MS = 220;  // 大鎌の薙いだ扇が消えるまで
+const NE_TOLL_MS = 380;   // 鐘の響きが広がって消えるまで
 const NE_FIRE_MS = 420;   // ガスが燃えた炎が消えるまで
 
 Object.assign(EQUIP_ART, {
@@ -155,6 +157,26 @@ Object.assign(EQUIP_ART, {
       uaEnd();
     },
   },
+  /* 霧の大鎌: 両翼の鎌。薙いだ直後は前へ少し振り出す (薙いだ扇は drawNeonSweeps) */
+  scythe_mist: {
+    up: svgBake("equip/scythe_mist_one", 4.5, { lo: false }, "u"), lo: svgBake("equip/scythe_mist_one", 4.5, { lo: true }, "l"),
+    tu: [null, null, null, null], tl: [null, null, null, null],   // 覚醒の段ごと (霧の筋 → 二枚刃 → 金の柄)
+    shot: svgBake("fx/scythe_shot", 7),
+    hit: svgBake("fx/scythe_hit", 3),
+    draw(slot, S, now, c){
+      const g = c.guns.wing, x = slot.x * S + g.flash * 1.6 * S, y = GUN_SAND_ROOT_Y * S, t = awakeTier(EQUIPS.scythe_mist);
+      uaImg(t ? tierArt(this.tu, t, "equip/scythe_mist_one", 4.5, { lo: false }, "u") : this.up, x, -y, S);
+      uaImg(t ? tierArt(this.tl, t, "equip/scythe_mist_one", 4.5, { lo: true }, "l") : this.lo, x, y, S);
+    },
+  },
+  /* 黒曜の鐘: 土爆弾と同じ台に、黒い鐘が 2 つ (地面に残った鐘は drawNeonTolls) */
+  bomb_toll: {
+    key: "bomb_toll", ballName: "equip/toll_ball", tb: [null, null, null, null],   // 覚醒の段ごとの玉 (真鍮の吊り輪 → 灯り花 → 金の縁)
+    rack: svgBake("equip/bomb_rack", 4.5),
+    ball: svgBake("equip/toll_ball", 5),
+    burst: svgBake("fx/toll_burst", 3),
+    draw(slot, S, now, c){ drawBombRack(this, slot, S, c); },
+  },
   /* 錆の瓶: 土爆弾と同じ台に、錆の瓶が 2 つ */
   bomb_rust: {
     key: "bomb_rust", ballName: "equip/rust_ball", tb: [null, null, null, null],   // 覚醒の段ごとの玉 (真鍮の栓 → 酸のしずく → 金の帯)
@@ -173,7 +195,7 @@ const neArtGet = () => neArt || (neArt = {
   bomb: svgBake("fx/tick_bomb", 4), hand: svgBake("fx/tick_hand", 6), boom: svgBake("fx/tick_boom", 3),
   shard: [0, 1, 2, 3].map(h => svgBake("fx/glass_shard", 7, { h }, "h" + h)),
   puff: svgBake("fx/gas_puff", 3), fire: svgBake("fx/gas_fire", 3), coat: svgBake("fx/rust_coat", 3), head: svgBake("fx/hook_head", 6), link: svgBake("fx/hook_link", 6),
-  shell: svgBake("fx/mortar_shell", 7), mboom: svgBake("fx/mortar_boom", 3), bat: [0, 1].map(f => svgBake("fx/bat", 7, { f }, "f" + f)),
+  shell: svgBake("fx/mortar_shell", 7), mboom: svgBake("fx/mortar_boom", 3), bat: [0, 1].map(f => svgBake("fx/bat", 7, { f }, "f" + f)), toll: svgBake("fx/toll_bell", 6), tring: svgBake("fx/toll_ring", 3),
 });
 // 仕掛けた時限弾・はじけた所・色ガラスのかけら (render/draw.js の drawEquipWorld から)
 function drawNeonArms(now){
@@ -185,6 +207,8 @@ function drawNeonArms(now){
   if (hooks.n) drawNeonHooks(now);
   drawNeonShells(now);
   drawNeonBats(now);
+  if (now - sweeps.last < NE_SWEEP_MS) drawNeonSweeps(now);
+  if (tolls.n) drawNeonTolls(now);
   if (!T.n && !H.n && !boomOn) return;
   const A = neArtGet();
   if (T.n){   // 仕掛けた時限弾: 針が回り、はじける前の 0.4 秒は赤く点滅。重ねた数だけ大きく
@@ -350,4 +374,39 @@ function drawNeonBats(now){
     drew = true;
   }
   if (drew) uaEnd();
+}
+// 大鎌の薙いだ扇 (霧の色の太い弧が、薙ぐ向きへ流れて消える)
+function drawNeonSweeps(now){
+  const W = sweeps, z = zoom;
+  ctx.globalCompositeOperation = "lighter"; ctx.lineCap = "round";
+  for (let k = 0; k < SWEEP_FX; k++){
+    const age = (now - W.at[k]) / NE_SWEEP_MS;
+    if (age < 0 || age >= 1) continue;
+    const x = toScreenX(W.x[k]), y = toScreenY(W.y[k]), R = W.reach[k] * z, h = W.half[k], a0 = W.a[k] - h, sweep = h * 2 * Math.min(1, age * 2.2);
+    const s0 = W.dir[k] > 0 ? a0 : a0 + h * 2 - sweep, s1 = s0 + sweep;
+    ctx.globalAlpha = (1 - age) * 0.55; ctx.strokeStyle = "#8ff0dc"; ctx.lineWidth = Math.max(1, R * 0.28);
+    ctx.beginPath(); ctx.arc(x, y, R * 0.78, s0, s1); ctx.stroke();
+    ctx.globalAlpha = (1 - age) * 0.9; ctx.strokeStyle = "#e4fff8"; ctx.lineWidth = Math.max(0.6, 1.4 * z);
+    ctx.beginPath(); ctx.arc(x, y, R * 0.95, s0, s1); ctx.stroke();
+  }
+  ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1; ctx.lineCap = "butt";
+}
+// 地面に残った黒曜の鐘 (鳴るたびに揺れて、紫の響きが広がる)
+function drawNeonTolls(now){
+  const T = tolls, A = neArtGet(), z = zoom, m = 40;
+  for (let k = 0; k < TOLL_MAX; k++){
+    if (!T.live[k]) continue;
+    const x = toScreenX(T.x[k]), y = toScreenY(T.y[k]);
+    if (x < -m || y < -m || x > CW + m || y > CH + m) continue;
+    const age = (now - T.ring[k]) / NE_TOLL_MS, sw = age >= 0 && age < 1 ? Math.sin(age * 14) * 0.35 * (1 - age) : 0;
+    uaXf(x, y, Math.atan2(T.y[k], T.x[k]) + Math.PI / 2 + sw);
+    uaImg(A.toll, 0, 0, z * 0.9);
+    if (age >= 0 && age < 1){
+      uaEnd();
+      ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 1 - age;
+      uaXf(x, y, 0); uaImg(A.tring, 0, 0, z * EQUIPS.bomb_toll.tollR / 16 * (0.4 + 0.6 * age));
+      ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+    }
+  }
+  uaEnd();
 }

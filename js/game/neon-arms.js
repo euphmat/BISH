@@ -19,7 +19,7 @@ const SHARD_MAX = 192;        // 飛んでいるかけらの数の上限
 const SHARD_FAN = 0.75;       // かけらが飛び散る扇の半分の開き (rad)
 const SHARD_SPEED = 330;      // かけらの速さ
 const SHARD_R = 3;            // かけらの当たりの半径
-const NQ = { bell: 2, horn: 2, rose: 3, nave: 4, swing: 5, blaze: 6, volley: 2 };   // 船の c.awk の番号 (機首 0〜2・両翼 3〜5: game/awake.js の AWK_Q と同じ分け方)
+const NQ = { bell: 2, horn: 2, rose: 3, nave: 4, swing: 5, blaze: 6, volley: 2, ring: 5 };   // 船の c.awk の番号 (機首 0〜2・両翼 3〜5: game/awake.js の AWK_Q と同じ分け方)
 const WAVE_MAX = 32;          // 広がっている霧笛の波の数の上限
 const WAVE_STEP = BS * 0.9;   // 波がブロックに当たる輪の間かく (この幅ごとに 1 回)
 const WAVE_PT = BS * 0.8;     // 輪の上で当てる点の間かく
@@ -40,7 +40,11 @@ const SHELL_FX = 16;          // はじけた所の絵の数 (リング)
 const BAT_PER = 24;           // 煤こうもり 1 つの こうもりの席の数
 const BAT_N = BAT_PER * 21;   // こうもりの席 (船 7 機 × ボット 3)
 const BAT_POP = { kind: "hook" };   // こうもりの数字の色
-const neonArm = { ticks: 0, stacks: 0, booms: 0, shards: 0, shardHits: 0, bells: 0, waves: 0, waveHits: 0, echoes: 0, gas: 0, gasCells: 0, burns: 0, gasHits: 0, owlPecks: 0, owlPerches: 0, owlDeep: 0, flaps: 0, feathers: 0, rusts: 0, rustBites: 0, rustSpread: 0, rustFalls: 0, decays: 0, hooks: 0, hookLatches: 0, hookYanks: 0, hookHops: 0, hookRips: 0, chainHits: 0, swings: 0, gearGrinds: 0, gearSparks: 0, gearBites: 0, bigGears: 0, shells: 0, shellDigs: 0, shellBooms: 0, shraps: 0, reBooms: 0, volleys: 0, bats: 0, batBites: 0, batSonics: 0, batCalls: 0, nightfalls: 0 };   // 点検用の数
+const SWEEP_FX = 16;          // 大鎌の薙いだ扇の絵の数 (リング)
+const TOLL_MAX = 32;          // 黒曜の鐘の数の上限 (リング)
+const TOLL_GAP = 0.45;        // 鐘が鳴る間かく (秒)
+const TOLL_POP = { kind: "owl" };   // 鐘の数字の色
+const neonArm = { ticks: 0, stacks: 0, booms: 0, shards: 0, shardHits: 0, bells: 0, waves: 0, waveHits: 0, echoes: 0, gas: 0, gasCells: 0, burns: 0, gasHits: 0, owlPecks: 0, owlPerches: 0, owlDeep: 0, flaps: 0, feathers: 0, rusts: 0, rustBites: 0, rustSpread: 0, rustFalls: 0, decays: 0, hooks: 0, hookLatches: 0, hookYanks: 0, hookHops: 0, hookRips: 0, chainHits: 0, swings: 0, gearGrinds: 0, gearSparks: 0, gearBites: 0, bigGears: 0, shells: 0, shellDigs: 0, shellBooms: 0, shraps: 0, reBooms: 0, volleys: 0, bats: 0, batBites: 0, batSonics: 0, batCalls: 0, nightfalls: 0, reaps: 0, reapHits: 0, mistBlades: 0, backReaps: 0, reapRings: 0, bellsLeft: 0, tolls: 0, tollHits: 0, tollEchoes: 0, bellShards: 0, vespers: 0 };   // 点検用の数
 
 /* ---------- 時限砲 ---------- */
 const ticks = {
@@ -796,6 +800,136 @@ function batStep(b, c, e, o, live, dt, now){
   if (any && !c.id) sfxAt("bot/munch", b.x, b.y, 0.15, 1.5);
 }
 
+/* ---------- 霧の大鎌 ---------- */
+// 薙いだ扇の絵 (リング): 中心・向き・半分の開き・届く長さ・向き (1 = 時計回り)
+const sweeps = { x: new Float32Array(SWEEP_FX), y: new Float32Array(SWEEP_FX), a: new Float32Array(SWEEP_FX), half: new Float32Array(SWEEP_FX), reach: new Float32Array(SWEEP_FX),
+  dir: new Int8Array(SWEEP_FX), at: new Float64Array(SWEEP_FX), head: 0, last: -1e9 };
+let sweepSeen = null, sweepId = 0;   // セルごと: 同じ薙ぎで 2 度当てない印 (初めて使うときに作る)
+// (x, y) から向き a・半分の開き half・届く長さ R の扇を薙ぐ。dir = 薙ぐ向き (絵だけ)。当てたブロックの数を返す
+function sweepArc(c, e, x, y, a, half, R, dmg, dir, now){
+  if (!sweepSeen) sweepSeen = new Uint32Array(NCELL);
+  sweepId++;
+  const W = sweeps, k = W.head; W.head = (k + 1) % SWEEP_FX;
+  W.x[k] = x; W.y[k] = y; W.a[k] = a; W.half[k] = half; W.reach[k] = R; W.dir[k] = dir; W.at[k] = now; W.last = now;
+  let hits = 0;
+  hitOwn = c.id;
+  for (let r = 8; r <= R; r += BS * 0.45){
+    const n = Math.max(1, Math.ceil(half * 2 * r / (BS * 0.45)));
+    for (let j = 0; j <= n; j++){
+      const t = a - half + half * 2 * j / n, px = x + Math.cos(t) * r, py = y + Math.sin(t) * r, gx = w2g(px), gy = w2g(py);
+      if (!blockAlive(gx, gy)) continue;
+      const i = gy * D + gx;
+      if (sweepSeen[i] === sweepId) continue;
+      sweepSeen[i] = sweepId;
+      if (cutCircle(g2w(gx) + BS / 2, g2w(gy) + BS / 2, BS * 0.3, 1, dmg, now, awkHitO, x, y, e)) hits++;
+    }
+  }
+  hitOwn = 0;
+  if (hits){ c.work(); neonArm.reapHits += hits; }
+  return hits;
+}
+// 撃つ (game/gun.js の gunFire から): 両翼の大鎌で前の扇を薙ぐ
+function scytheFire(c, e, now){
+  const R = weaponStat(e, "reach"), half = e.sweepDeg * Math.PI / 360, dmg = weaponDmg(e), a = c.body.angle, A = awkOf(e, 1), B = awkOf(e, 2);
+  for (let s = 0; s < 2; s++){
+    const o = gunMuzzle(c, e.muzzles[s]), ox = o.x, oy = o.y, aa = a + (s ? 0.35 : -0.35), dir = s ? -1 : 1;
+    sweepArc(c, e, ox, oy, aa, half, R, dmg, dir, now);
+    neonArm.reaps++;
+    if (c.docked()) continue;
+    if (A){ awkShotAdd(c, e, ox, oy, aa, A.speed, A.range, A.r, awkDmg(dmg, A.mul), A.pierce, AWK_FX.mistblade, false, AWK_END.none, 0, 0, AWK_FX.mistblade); neonArm.mistBlades++; awkCount(e, 1); }   // 霧の刃
+    if (B) reapLaterAdd(c, s, now + B.sec * 1000, awkDmg(dmg, B.mul));   // 返し刃
+  }
+}
+// 返し刃 (少しあとに逆向きにもう一度): 船ごと・翼ごとに 1 つ
+const reapLater = { at: new Float64Array(HOOK_N), dmg: new Int32Array(HOOK_N), n: 0 };
+function reapLaterAdd(c, s, at, dmg){
+  const h = c.id * 2 + s;
+  if (h >= HOOK_N) return;
+  if (!reapLater.at[h]) reapLater.n++;
+  reapLater.at[h] = at; reapLater.dmg[h] = dmg;
+}
+function reapStep(now){
+  const L = reapLater;
+  if (!L.n) return;
+  for (let h = 0; h < HOOK_N; h++){
+    if (!L.at[h] || now < L.at[h]) continue;
+    L.at[h] = 0; L.n--;
+    const c = SHIPS[h >> 1], e = EQUIPS.scythe_mist;
+    if (!c || !c.live() || c.docked() || equipOf(c.eq(), "wing") !== e) continue;
+    const o = gunMuzzle(c, e.muzzles[h & 1]), aa = c.body.angle + (h & 1 ? 0.35 : -0.35);
+    sweepArc(c, e, o.x, o.y, aa, e.sweepDeg * Math.PI / 360, weaponStat(e, "reach"), L.dmg[h], h & 1 ? 1 : -1, now);
+    neonArm.backReaps++; awkCount(e, 2);
+  }
+}
+// 大鎌の輪 (撃ったときに: neonGunFire から)
+function scytheRing(c, e, now){
+  const C = awkOf(e, 3), q = c.awk;
+  if (!C || now < q[NQ.ring] || c.docked()) return;
+  q[NQ.ring] = now + C.cd * 1000;
+  const b = c.body;
+  sweepArc(c, e, b.x, b.y, b.angle, Math.PI, weaponStat(e, "reach") * C.rk, awkDmg(weaponDmg(e), C.mul), 1, now);
+  awkFxAdd(AWK_FX.reapring, b.x, b.y, weaponStat(e, "reach") * C.rk, now, 420, e);
+  neonArm.reapRings++; awkCount(e, 3);
+  sfxAt("blade/swing", b.x, b.y, c.id ? 0.4 : 0.8, 0.6);
+}
+
+/* ---------- 黒曜の鐘 ---------- */
+const tolls = {
+  x: new Float32Array(TOLL_MAX), y: new Float32Array(TOLL_MAX), dmg: new Int32Array(TOLL_MAX), left: new Uint8Array(TOLL_MAX), own: new Uint8Array(TOLL_MAX),
+  next: new Float64Array(TOLL_MAX), ring: new Float64Array(TOLL_MAX), born: new Float64Array(TOLL_MAX), live: new Uint8Array(TOLL_MAX), n: 0, head: 0,
+};
+// ボムがはじけた (game/bomb.js の bombBoom から。入港中は呼ばない): その場に鐘を残す
+function tollAdd(c, e, x, y, dmg, now){
+  const T = tolls, k = T.head;
+  T.head = (k + 1) % TOLL_MAX;
+  if (!T.live[k]) T.n++;
+  T.x[k] = x; T.y[k] = y; T.dmg[k] = dmg; T.left[k] = Math.round(weaponStat(e, "tolls")); T.own[k] = c.id;
+  T.next[k] = now + TOLL_GAP * 1000; T.ring[k] = -1e9; T.born[k] = now; T.live[k] = 1;
+  neonArm.bellsLeft++;
+}
+// 鐘 k が鳴る (mul = 威力の倍率)
+function tollRing(k, mul, now){
+  const T = tolls, c = SHIPS[T.own[k]], e = EQUIPS.bomb_toll, R = e.tollR, d = Math.max(1, Math.round(T.dmg[k] * e.tollPct / 100 * mul));
+  T.ring[k] = now;
+  neonArm.tolls++;
+  if (!c.live()) return;
+  hitOwn = T.own[k];
+  if (cutCircle(T.x[k], T.y[k], R, 1, d, now, awkHitO, T.x[k], T.y[k], TOLL_POP)){ c.work(); neonArm.tollHits++; }
+  hitOwn = 0;
+  const A = c.docked() ? null : awkOf(e, 1);
+  if (A){ awkBlast(c, e, T.x[k], T.y[k], R * A.rk, awkDmg(T.dmg[k], A.mul), now, AWK_FX.echo, 420); neonArm.tollEchoes++; awkCount(e, 1); }   // 余韻
+  if (!c.id) sfxAt("bot/thunder", T.x[k], T.y[k], 0.12, 2.2);
+}
+function tollsStep(now){
+  const T = tolls;
+  if (!T.n) return;
+  for (let k = 0; k < TOLL_MAX; k++){
+    if (!T.live[k] || now < T.next[k]) continue;
+    T.next[k] = now + TOLL_GAP * 1000;
+    tollRing(k, 1, now);
+    if (--T.left[k] > 0) continue;
+    T.live[k] = 0; T.n--;
+    const c = SHIPS[T.own[k]], e = EQUIPS.bomb_toll, B = c.live() && !c.docked() ? awkOf(e, 2) : null;
+    if (B){   // 割れ鐘
+      const n = Math.round(B.n), d = awkDmg(T.dmg[k], B.mul), a0 = Math.random() * 6.283;
+      for (let j = 0; j < n; j++) awkShotAdd(c, e, T.x[k], T.y[k], a0 + j / n * 6.283, B.speed, B.range, B.r, d, 1, AWK_FX.bellshard, false, AWK_END.none, 0, 0, AWK_FX.bellshard);
+      neonArm.bellShards += n; awkCount(e, 2);
+    }
+  }
+}
+// 晩鐘 (ボムを投げたときに: bomb.js の bombBoom の鐘を足すときに見る)
+function tollVesper(c, e, now){
+  const C = awkOf(e, 3), q = c.awk;
+  if (!C || now < q[NQ.blaze]) return;
+  const T = tolls;
+  let n = 0;
+  for (let k = 0; k < TOLL_MAX; k++) if (T.live[k] && T.own[k] === c.id){ tollRing(k, C.mul, now); n++; }
+  if (!n) return;
+  q[NQ.blaze] = now + C.cd * 1000;
+  neonArm.vespers++; awkCount(e, 3);
+  sfxAt("bot/thunder", c.body.x, c.body.y, c.id ? 0.3 : 0.6, 0.8);
+}
+
 /* ---------- まとめ ---------- */
 // 飛び道具を撃った (game/gun.js の gunStep から。前にブロックがあるときだけ)
 function neonGunFire(c, e, now){
@@ -803,6 +937,7 @@ function neonGunFire(c, e, now){
   else if (e.key === "gun_horn") hornBlast(c, e, now);
   else if (e.key === "gun_glass") glassFire(c, e, now);
   else if (e.key === "gun_mortar") mortarVolley(c, e, now);
+  else if (e.key === "scythe_mist") scytheRing(c, e, now);
 }
 // 弾が当たった (game/gun.js の shotHit から。当たって耐久が残っているときだけ)
 function neonShotHit(c, e, i, x, y, a, dmg, now){
@@ -820,6 +955,8 @@ function neonArmsClear(){
   hooks.st.fill(0); hooks.n = 0;
   shells.live.fill(0); shells.n = 0; shells.fxAt.fill(-1e9);
   bats.out.fill(0);
+  sweeps.at.fill(-1e9); sweeps.last = -1e9; reapLater.at.fill(0); reapLater.n = 0;
+  tolls.live.fill(0); tolls.n = 0;
 }
 // 毎フレーム (game/loop.js)
 function updateNeonArms(dt, now){
@@ -830,4 +967,6 @@ function updateNeonArms(dt, now){
   rustStep(now);
   hooksStep(dt, now);
   shellsStep(dt, now);
+  reapStep(now);
+  tollsStep(now);
 }

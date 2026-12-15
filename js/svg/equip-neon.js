@@ -11,6 +11,8 @@
      ボット: 歯車ボット equip/bot_gear (削っている所 fx/gear_grind)
      機首: 白亜の臼砲 equip/gun_mortar (砲弾 fx/mortar_shell・はじけ fx/mortar_boom・口の光 fx/mortar_flash)
      ボット: 煤こうもり equip/bot_bat (籠。こうもり fx/bat)
+     両翼: 霧の大鎌 equip/scythe_mist (1 本 equip/scythe_mist_one。薙いだ扇はキャンバスの弧)
+     ボム: 黒曜の鐘 equip/bomb_toll (玉 equip/toll_ball・割れ fx/toll_burst・残った鐘 fx/toll_bell・響き fx/toll_ring)
    色はネオンの星と同じ: 霧の青緑 #5fc9b4 / ガス灯の琥珀 #ffb347 / 緋 #c23a4c / 真鍮 #c99a45 / 錆 #a35a2c。鉄は青みの黒
    どの絵も 1 つの関数 (段 t = 0〜3) から作り、覚醒の段の絵 (_a1〜_a3) は defAwake で同じ関数から作る。
    覚醒の追加効果の絵 fx/awk_cog … (render/awake-fx.js の AWK_FX_ART) とバッジのアイコン awk/<装備>_<段> (24x24) もここ。
@@ -503,3 +505,79 @@ awi("gun_mortar", 3, `${[4, 9, 14, 19].map((x, k) => `<path d="M${x} ${3 + k % 2
 awi("bot_bat", 1, `<g transform="translate(9 12) scale(1.6)">${neBat(0)}</g>${[5, 8, 11].map((r, k) => `<path d="M${nf(14 + r * 0.2)} ${nf(12 - r * 0.6)}A${r} ${r} 0 0 1 ${nf(14 + r * 0.2)} ${nf(12 + r * 0.6)}" stroke="#7df9ff" stroke-width="1.1" fill="none" opacity="${nf(1 - k * 0.25)}"/>`).join("")}`);
 awi("bot_bat", 2, `${[[6, 7, 0], [17, 6, 1], [11, 13, 1], [5, 18, 0], [18, 17, 0]].map(([x, y, f]) => `<g transform="translate(${x} ${y}) scale(1.1)">${neBat(f)}</g>`).join("")}`);
 awi("bot_bat", 3, `<circle cx="12" cy="12" r="10" fill="#2e1438" stroke="#e040c8" stroke-width="1"/><circle cx="12" cy="12" r="6" fill="#0a060c" opacity=".6"/>${[0, 120, 240].map(a => `<g transform="rotate(${a} 12 12) translate(12 5) scale(1.1)">${neBat(1)}</g>`).join("")}`);
+
+/* ---------- 霧の大鎌 (両翼) ----------
+   1 本の座標はステンドグラス砲と同じ (原点 = 付け根、+x が前、-y が外側)。鉄骨の柄の先に、外へ反った刃。
+   段 1 = 刃に霧の筋 / 段 2 = 真鍮の留め金と二枚刃 / 段 3 = 金の柄と光る刃 */
+function neScytheOne(p, t, lo){
+  const L = (a, b) => lo ? b : a;
+  let s = `<defs>${neG(p + "i", -1, 1, t === 3 ? NE_GOLD : [[0, "#7fbfb4"], [0.4, "#3f7f74"], [1, "#12302a"]], lo)}${neG(p + "b", -1.4, 1.4, NE_BRASS, lo)}${dvG(p + "mt", -1.6, 1.6, DV_MOUNT, lo)}
+    ${SV.lin(p + "e", 0, -6, 0, 0, [[0, "#ffffff"], [0.4, "#d4f4ee"], [1, "#6a9a92"]])}</defs>`;
+  s += `<rect x="1.6" y="-.7" width="10.6" height="1.4" rx=".4" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".3"/>
+    <path d="M3 -.7V.7M5 -.7V.7M7 -.7V.7M9 -.7V.7" stroke="#0c1018" stroke-width=".25" opacity=".6"/>`;
+  const blade = (x, k) => `<path d="M${x} -.4C${x + 1.6 * k} -2 ${x + 2.4 * k} -4.6 ${x + 0.6 * k} -6.6C${x + 3.8 * k} -5.4 ${x + 4.2 * k} -2.2 ${x + 2.2 * k} .4Z" fill="url(#$${p}e)" stroke="#2a3a38" stroke-width=".3" stroke-linejoin="round"/>
+    <path d="M${x + 0.9 * k} -5.4C${x + 2.6 * k} -4.4 ${x + 2.8 * k} -2.4 ${x + 1.8 * k} -.6" stroke="#ffffff" stroke-width=".3" fill="none" opacity="${L(0.85, 0.5)}"/>`;
+  s += blade(11.6, 1);
+  if (t >= 2) s += `<g opacity=".9">${blade(9.2, 0.7)}</g><rect x="11" y="-1" width="1.4" height="2" rx=".3" fill="url(#$${p}b)" stroke="#3a2408" stroke-width=".2"/>`;
+  if (t >= 1) s += `<path d="M12.4 -2.6C13.4 -3.2 13.8 -4.4 13.2 -5.4" stroke="#8ff0dc" stroke-width=".4" fill="none" opacity=".8"/>`;
+  if (t === 3) s += avAura(p + "a", 13.4, -3, 3.4, 3.4, "#8ff0dc", 0.35);
+  s += `<rect x="-1.5" y="-1.5" width="3.8" height="3" rx=".8" fill="url(#$${p}mt)" stroke="#c9d6e2" stroke-width=".35"/><circle cx=".2" cy="0" r=".45" fill="#e8eef4"/>`;
+  return s;
+}
+const SCYTHE_VB = [[-2, -7.2, 18, 9], [-2, -7.2, 18, 9], [-2, -7.2, 18, 9], [-2, -7.6, 18.6, 9.4]];
+defSVG("equip/scythe_mist_one", SCYTHE_VB[0], (a) => neScytheOne("s", 0, !!a.lo), { canvas: true, dom: true });
+defAwake("equip/scythe_mist_one", SCYTHE_VB.slice(1), (a, t) => neScytheOne("s", t, !!a.lo), { canvas: true, dom: true });
+const neScythePair = t => `<g transform="translate(0 ${-GUN_SAND_ROOT_Y})">${neScytheOne("u", t, false)}</g><g transform="translate(0 ${GUN_SAND_ROOT_Y}) scale(1 -1)">${neScytheOne("l", t, true)}</g>`;
+defSVG("equip/scythe_mist", [-2, -21, 18.6, 42], () => neScythePair(0), { dom: true });
+defAwake("equip/scythe_mist", [[-2, -21, 18.6, 42], [-2, -21, 18.6, 42], [-2, -21, 18.6, 42]], (a, t) => neScythePair(t), { dom: true });
+// (弾としぶきの決まりの絵。大鎌は弾を飛ばさないので使わない。薙いだ扇は drawNeonSweeps がキャンバスの弧で描く)
+defSVG("fx/scythe_shot", [-3, -3, 6, 6], `<circle r="1.6" fill="#8ff0dc" opacity=".6"/>`, { canvas: true });
+defSVG("fx/scythe_hit", [-12, -12, 24, 24], () => `<defs>${SV.radBox("g", [[0.3, "#d4f4ee", 0], [0.75, "#5fc9b4", 0.45], [1, "#12302a", 0]])}</defs><circle r="9" fill="url(#$g)"/>`, { canvas: true });
+
+/* ---------- 黒曜の鐘 (ボム) ----------
+   玉 = 黒曜石の小さな釣鐘 (原点 = 中心)。段 1 = 真鍮の吊り輪 / 段 2 = 灯り花の飾り / 段 3 = 金の縁と光る鐘。地面に残った鐘 fx/toll_bell */
+function neTollBall(p, t){
+  let s = `<defs>${SV.lin(p + "o", -3, 0, 3, 0, [[0, "#6a5a7a"], [0.35, "#2e2438"], [0.7, "#1a1222"], [1, "#0a060c"]])}${SV.lin(p + "b", -1.4, 0, 1.4, 0, t === 3 ? NE_GOLD : NE_BRASS)}</defs>`;
+  if (t === 3) s += avAura(p + "a", 0, 0.4, 4.6, 4.6, "#ffd84a", 0.35);
+  s += `<path d="M-1.6 -2.6C-1.6 -3.6 1.6 -3.6 1.6 -2.6L2.4 2L3.2 3H-3.2L-2.4 2Z" fill="url(#$${p}o)" stroke="#05030a" stroke-width=".3" stroke-linejoin="round"/>
+    <path d="M-3.2 3H3.2" stroke="${t === 3 ? `url(#$${p}b)` : "#4a3a5a"}" stroke-width=".5"/><circle cx="0" cy="3.4" r=".55" fill="#4a3a5a"/>
+    <path d="M-1 -2.4C-.8 -1 -1.2 .6 -1.6 1.8" stroke="#b49ad0" stroke-width=".3" fill="none" opacity=".75"/>`;
+  s += t >= 1 ? `<circle cx="0" cy="-3.9" r=".7" fill="none" stroke="url(#$${p}b)" stroke-width=".4"/>` : `<rect x="-.4" y="-4.2" width=".8" height=".8" fill="#4a3a5a"/>`;
+  if (t >= 2) s += `<circle cx="-1.6" cy=".6" r=".45" fill="#bfe6ff"/><circle cx="1.6" cy=".6" r=".45" fill="#bfe6ff"/>`;
+  return s;
+}
+const neTollIn = (p, x, t) => `<g transform="translate(${x} 0) scale(${BOMB_IN_RACK})">${neTollBall(p, t)}</g>`;
+defSVG("equip/toll_ball", [-3.6, -4.8, 7.2, 8.8], () => neTollBall("x", 0), { canvas: true, dom: true });
+defAwake("equip/toll_ball", [[-3.6, -4.8, 7.2, 8.8], [-3.6, -4.8, 7.2, 8.8], [-5, -5, 10, 10]], (a, t) => neTollBall("x", t), { canvas: true, dom: true });
+defSVG("equip/bomb_toll", [-5.6, -5.4, 11.6, 10.8], () => bombRack("r") + neTollIn("a", -BOMB_RACK_X, 0) + neTollIn("b", BOMB_RACK_X, 0), { canvas: true, dom: true });
+defAwake("equip/bomb_toll", AV_RACK_VB, (a, t) => avRack("r", t) + neTollIn("a", -BOMB_RACK_X, t) + neTollIn("b", BOMB_RACK_X, t), { canvas: true, dom: true });
+// 割れた所 (FXB): 紫の閃き
+defSVG("fx/toll_burst", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.9], [0.4, "#c8a0f0", 0.65], [1, "#1a1222", 0]])}</defs>
+  ${avRing(6, 9, (x, y, k, a) => `<path transform="translate(${nf(x)} ${nf(y)}) rotate(${nf(a)})" d="M-3 0L0 -1L3 0L0 1Z" fill="#e8d8ff" opacity=".8"/>`, 0)}<circle r="7" fill="url(#$c)"/>`, { canvas: true });
+// 地面に残った鐘 (原点 = 中心。描くときに揺らす)
+defSVG("fx/toll_bell", [-4, -5, 8, 9.4], () => neTollBall("t", 1), { canvas: true });
+// 鳴った響き (原点 = 鐘。半径 16 = 響きの広さ)
+defSVG("fx/toll_ring", FXB, () => `<defs>${SV.radBox("g", [[0.6, "#e8d8ff", 0], [0.86, "#b49ad0", 0.45], [0.94, "#ffffff", 0.85], [1, "#ffffff", 0]])}</defs><circle r="16" fill="url(#$g)"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果の絵 (霧の大鎌・黒曜の鐘) ---------- */
+// 霧の刃 (弾。右向き): 三日月の霧
+defSVG("fx/awk_mistblade", [-6, -6, 12, 12], () => `<defs>${SV.rad("g", 2, 0, 6, [[0, "#ffffff", 0.9], [0.5, "#8ff0dc", 0.7], [1, "#5fc9b4", 0]])}</defs>
+  <path d="M-1 -5.6C4 -4 5.4 4 -1 5.6C2.4 2.4 2.4 -2.4 -1 -5.6Z" fill="url(#$g)"/><path d="M-.4 -4.6C2.8 -2.8 2.8 2.8 -.4 4.6" stroke="#ffffff" stroke-width=".4" fill="none" opacity=".8"/>`, { canvas: true });
+// 大鎌の輪: 霧の大きな輪
+defSVG("fx/awk_reapring", FXB, () => `<defs>${SV.radBox("g", [[0.55, "#d4f4ee", 0], [0.85, "#5fc9b4", 0.55], [0.95, "#ffffff", 0.85], [1, "#ffffff", 0]])}</defs>
+  <circle r="16" fill="url(#$g)"/>${avRing(6, 13, (x, y, k, a) => `<path transform="translate(${nf(x)} ${nf(y)}) rotate(${nf(a + 90)})" d="M-3 0C-1 -1.6 1 -1.6 3 0" stroke="#ffffff" stroke-width=".7" fill="none"/>`, 0)}`, { canvas: true });
+// 遠鳴り: 紫の響きの輪
+defSVG("fx/awk_echo", FXB, () => `<defs>${SV.radBox("g", [[0.5, "#e8d8ff", 0], [0.8, "#b49ad0", 0.4], [0.93, "#ffffff", 0.75], [1, "#ffffff", 0]])}</defs>
+  <circle r="16" fill="url(#$g)"/><circle r="11" fill="none" stroke="#e8d8ff" stroke-width=".6" opacity=".6"/>`, { canvas: true });
+// 割れ鐘のかけら (弾。右向き)
+defSVG("fx/awk_bellshard", [-2.4, -1.6, 4.8, 3.2], `<path d="M-2 -.4L1.6 -1.2L2.2 .6L-1.4 1Z" fill="#2e2438" stroke="#b49ad0" stroke-width=".25"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (霧の大鎌・黒曜の鐘) ---------- */
+const awiBlade = (x, y, s, a) => `<path transform="translate(${x} ${y}) rotate(${a}) scale(${s})" d="M0 -.4C1.6 -2 2.4 -4.6 .6 -6.6C3.8 -5.4 4.2 -2.2 2.2 .4Z" fill="#d4f4ee" stroke="#2a3a38" stroke-width=".4"/>`;
+const awiBell = (x, y, s) => `<path transform="translate(${x} ${y}) scale(${s})" d="M-1.6 -2.6C-1.6 -3.6 1.6 -3.6 1.6 -2.6L2.4 2L3.2 3H-3.2L-2.4 2Z" fill="#2e2438" stroke="#b49ad0" stroke-width=".35"/>`;
+awi("scythe_mist", 1, `${awiBlade(5, 16, 1.4, 0)}<path d="M10 8C16 7 20 10 22 14C18 12 14 12 10 13Z" fill="#8ff0dc" opacity=".85"/>`);
+awi("scythe_mist", 2, `${awiBlade(6, 18, 1.4, 0)}${awiBlade(18, 18, 1.4, 0).replace('rotate(0)', 'rotate(0) scale(-1 1)')}<path d="M5 5A9 9 0 0 1 19 5" stroke="#8ff0dc" stroke-width="1.2" fill="none" stroke-dasharray="1.6 1"/>`);
+awi("scythe_mist", 3, `<circle cx="12" cy="12" r="9" fill="none" stroke="#8ff0dc" stroke-width="1.6"/>${[0, 90, 180, 270].map(a => awiBlade(nf(12 + 9 * Math.cos(a * Math.PI / 180)), nf(12 + 9 * Math.sin(a * Math.PI / 180)), 1, a)).join("")}`);
+awi("bomb_toll", 1, `${awiBell(8, 13, 1.8)}${[4, 7, 10].map((r, k) => `<path d="M${nf(13 + r * 0.3)} ${nf(12 - r * 0.6)}A${r} ${r} 0 0 1 ${nf(13 + r * 0.3)} ${nf(12 + r * 0.6)}" stroke="#b49ad0" stroke-width="1.1" fill="none" opacity="${nf(1 - k * 0.25)}"/>`).join("")}`);
+awi("bomb_toll", 2, `${awiBell(12, 11, 1.6)}<path d="M10 7L12 11L11 15" stroke="#e8d8ff" stroke-width=".8" fill="none"/>${[[4, 19], [20, 19], [6, 4], [19, 5]].map(([x, y]) => `<path d="M${x - 1.4} ${y}L${x} ${y - 1}L${x + 1.4} ${y}L${x} ${y + 1}Z" fill="#2e2438" stroke="#b49ad0" stroke-width=".5"/>`).join("")}`);
+awi("bomb_toll", 3, `${awiBell(6, 9, 1.2)}${awiBell(18, 9, 1.2)}${awiBell(12, 16, 1.4)}<circle cx="12" cy="12" r="10.4" fill="none" stroke="#ffd84a" stroke-width="1" stroke-dasharray="2 1.4"/>`);

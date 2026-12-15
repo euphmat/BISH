@@ -716,6 +716,34 @@ const EQUIPS = {
     cost: { soot: 80, smog: 60, magistone: 8 },
     up: rampCost(99, { redwood: [2, 8] }),   // 緋木だけ
   },
+  /* 霧の大鎌 (サブウェポン。鉄骨・緋葉・霧晶): 弾は飛ばさず、両翼の大鎌が 1 秒に hz 回、前の扇 (開き sweepDeg 度・届く reach) を薙ぐ。
+     扇に入ったブロックに 1 回ずつ当てる (game/neon-arms.js の scythe)。数字の色は霧笛砲と同じ。覚醒で届く長さが伸びる。強化は灰土だけ */
+  scythe_mist: {
+    slot: "wing", kind: "scythe", popKind: "horn", art: "equip/scythe_mist", icon: "equip/scythe_mist_one",
+    name: "霧の大鎌",
+    desc: "鉄骨を研いだ刃に霧をまとわせた大鎌。両翼で前を大きく薙ぎ、触れたブロックをまとめて刈り取る。",
+    dmg: lvTable(9, 160), hz: 2, count: 1,
+    reach: 40, sweepDeg: 110,   // 届く長さ / 薙ぐ扇の開き (度)
+    shot: { mode: "scythe", speed: 600, range: 40, r: 4, spread: 0, jit: 0, snd: "blade/swing" },
+    muzzles: [[6, -11], [6, 11]],
+    awake: { name: "届く長さ", key: "reach", per: 5, pct: true },   // 覚醒 10 で 150%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { girder: 80, redleaf: 60, mistcrystal: 8 },
+    up: rampCost(99, { ashsoil: [2, 8] }),   // 灰土だけ
+  },
+  /* 黒曜の鐘 (ボム。黒曜石・灯り花・煉瓦): はじけたあと、その場に鐘が残って TOLL_GAP 秒ごとに tolls 回鳴り、
+     鳴るたびに半径 tollR のブロックに 威力 × tollPct % を当てる (game/neon-arms.js の tolls)。数字の色はからくり梟と同じ。覚醒で鳴る回数が増える。強化は瓦礫だけ */
+  bomb_toll: {
+    slot: "bomb", kind: "bomb", popKind: "owl", art: "equip/bomb_toll",
+    name: "黒曜の鐘",
+    desc: "霧の核のそばで採れた黒曜石を削った小さな鐘。はじけたあとも地面に残り、何度も鳴ってまわりを揺さぶる。",
+    dmg: lvTable(9, 160), hz: 1, radius: 10, throwV: 90, range: 420, count: 1,
+    tolls: 3, tollR: 20, tollPct: 45,   // 鳴る回数 / 鳴ったときの半径 / 1 回の威力 (%)
+    awake: { name: "鳴る回数", key: "tolls", per: 1, unit: "回" },   // 覚醒 10 で 13 回
+    neon: 1,   // ネオンの星の装備の印
+    cost: { obsidian: 20, glowbell: 30, brick: 40 },
+    up: rampCost(99, { rubble: [2, 8] }),   // 瓦礫だけ
+  },
 };
 for (const k in EQUIPS) EQUIPS[k].key = k;
 
@@ -889,7 +917,13 @@ const AWK = {
     { name: "一斉砲撃", desc: "砲弾が雨のように降る", cd: 5, n: 5, mul: 0.8 }],                                       // cd 秒ごとに、砲弾を n 発まとめて扇に撃つ
   bot_bat: [{ name: "超音波", desc: "かじった所のまわりも響く", r: 8, mul: 0.4 },                                     // かじるたびに、まわり半径 r にも
     { name: "群れ呼び", desc: "こうもりがもっと集まる", n: 2, sp: 1.2 },                                              // こうもりが n 匹増え、飛ぶ速さが sp 倍
-    { name: "夜の帳", desc: "群れがいっせいにはじける", cd: 6, r: 14, mul: 1.2 }],                                    // cd 秒ごとに、こうもりのいる所が全部 半径 r ではじける                                    // cd 秒ごとに、錆びているブロック全部に 威力 × mul
+    { name: "夜の帳", desc: "群れがいっせいにはじける", cd: 6, r: 14, mul: 1.2 }],                                    // cd 秒ごとに、こうもりのいる所が全部 半径 r ではじける
+  scythe_mist: [{ name: "霧の刃", desc: "薙いだ先へ霧の刃が飛ぶ", speed: 320, range: 110, r: 6, pierce: 4, mul: 0.6 },   // 薙ぐたびに、霧の刃が前へ飛ぶ (pierce 個まで貫く)
+    { name: "返し刃", desc: "逆向きにもう一度薙ぐ", sec: 0.2, mul: 0.5 },                                             // sec 秒あとに 逆向きにもう一度 (威力 × mul)
+    { name: "大鎌の輪", desc: "まわり全部を薙ぎ払う", cd: 5, rk: 1.5, mul: 1 }],                                       // cd 秒ごとに、まわり全部を 届く長さ × rk で
+  bomb_toll: [{ name: "遠鳴り", desc: "鳴るたびに響きが遠くまで", rk: 1.6, mul: 0.3 },                                // 鳴るたびに、半径 × rk の輪にも (威力 × mul)
+    { name: "割れ鐘", desc: "鳴り終えると砕けて散る", n: 4, speed: 180, range: 80, r: 3, mul: 0.6 },                   // 鳴り終えた鐘が砕け、かけらが n 個飛ぶ
+    { name: "晩鐘", desc: "残った鐘がいっせいに鳴る", cd: 5, mul: 1.5 }],                                             // cd 秒ごとに、残っている鐘が全部 威力 × mul で鳴る
   // 化石ボットの進化 (game/fossil-bot.js。威力は fosFx = 進化の追加効果の威力の表 fxDmg × 太古の目覚め。ティラノはかむ力)。ボットなので耐久は使わない
   bot_trilo: [{ name: "共鳴音波", desc: "削った列の奥まで響く", depth: 2, mul: 0.7 },                                   // 削った列から音波が岩の奥へ響き、奥 depth 列のブロックも揺さぶる (装甲を無視)
     { name: "弱点看破", desc: "まわりの装甲が消える", r: 4, max: 28, sec: 20 },                                         // 削った所のまわり r ブロックは、sec 秒のあいだ装甲が消える (どの船のどの武器でも)
@@ -949,6 +983,8 @@ const AWK_GROW = {
   bot_gear: [{ n: 4, mul: 0.45 }, { k: 0.25, max: 3 }],                     // 火花が増え・強く / 早く・深く食い込む
   gun_mortar: [{ n: 7, mul: 0.55 }, { rk: 1.1, mul: 0.9 }],                // 破片が増え・強く / 二度目が大きく・強く
   bot_bat: [{ r: 12, mul: 0.6 }, { n: 5, sp: 1.6 }],                        // 超音波が広く・強く / もっと集まり・速く
+  scythe_mist: [{ range: 170, mul: 0.85 }, { sec: 0.15, mul: 0.8 }],       // 霧の刃が遠くまで・強く / 返し刃が早く・強く
+  bomb_toll: [{ rk: 2.2, mul: 0.45 }, { n: 7, mul: 0.8 }],                 // 余韻が遠くまで・強く / かけらが増え・強く
   bot_trilo: [{ depth: 4, mul: 0.9 }, { max: 40 }],                         // 音波が奥まで / 装甲の消える所が増える
   bot_ammo: [{ n: 5, endR: 18 }, { cd: 2.3, max: 46 }],                     // 泡が増える / 早く・たくさん飲む
   bot_ptera: [{ cd: 0.8, mul: 1.9 }, { mul: 1.4 }],                         // つかみ取りが早く・強く / 追い風が強く

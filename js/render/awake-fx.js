@@ -27,7 +27,7 @@ const AWK_FX_ART = [
   ["fx/awk_blast", 16, 0, 1], ["fx/awk_bullet", 4, 1, 1],
   ["fx/awk_lux", 16, 0, 1],   // 覚醒 1 回ごとの豪華さ (光の粒。下の awkLux)
   ["fx/awk_cog", 3, 0, 0], ["fx/awk_cogpop", 16, 0, 1], ["fx/awk_tock", 16, 0, 1], ["fx/awk_bell", 16, 0, 1],   // ネオンの星の装備 (svg/equip-neon.js)
-  ["fx/awk_rose", 16, 0, 1], ["fx/awk_rosehit", 16, 0, 1], ["fx/awk_nave", 4, 1, 1], ["fx/awk_hum", 16, 0, 1], ["fx/awk_gasfire", 16, 0, 1], ["fx/awk_gasboom", 16, 0, 1], ["fx/awk_flap", 16, 0, 1], ["fx/awk_feather", 4, 1, 0], ["fx/awk_rustfall", 16, 0, 0], ["fx/awk_decay", 16, 0, 0], ["fx/awk_rip", 16, 0, 1], ["fx/awk_hookswing", 16, 0, 1], ["fx/awk_cogspark", 2.5, 1, 1], ["fx/awk_biggear", 16, 1, 0], ["fx/awk_shrap", 3, 1, 0], ["fx/awk_reboom", 16, 0, 1], ["fx/awk_nightfall", 16, 0, 0],
+  ["fx/awk_rose", 16, 0, 1], ["fx/awk_rosehit", 16, 0, 1], ["fx/awk_nave", 4, 1, 1], ["fx/awk_hum", 16, 0, 1], ["fx/awk_gasfire", 16, 0, 1], ["fx/awk_gasboom", 16, 0, 1], ["fx/awk_flap", 16, 0, 1], ["fx/awk_feather", 4, 1, 0], ["fx/awk_rustfall", 16, 0, 0], ["fx/awk_decay", 16, 0, 0], ["fx/awk_rip", 16, 0, 1], ["fx/awk_hookswing", 16, 0, 1], ["fx/awk_cogspark", 2.5, 1, 1], ["fx/awk_biggear", 16, 1, 0], ["fx/awk_shrap", 3, 1, 0], ["fx/awk_reboom", 16, 0, 1], ["fx/awk_nightfall", 16, 0, 0], ["fx/awk_mistblade", 6, 1, 1], ["fx/awk_reapring", 16, 0, 1], ["fx/awk_echo", 16, 0, 1], ["fx/awk_bellshard", 3, 1, 0],
 ];
 const awkFxBaked = new Array(AWK_FX_ART.length).fill(null);
 /* 覚醒 1 回ごとの豪華さ (ユーザーの指示: 1 回覚醒するごとに少しずつ豪華に): 装備ごとに 0〜1 (段 1 の効果が付いてから最大の覚醒までに伸びた割合。
