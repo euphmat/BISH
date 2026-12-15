@@ -61,6 +61,8 @@
      両翼: 灰岩の水切り石 equip/stone_skip (石 equip/stone_skip_one・跳ねる石 fx/skip_stone)
      ボム: 導火線の玉 equip/bomb_fuse (玉 equip/fuse_ball・燃える点 fx/fuse_spark)
      ボット: 鉄の騎士駒 equip/bot_knight
+     メイン: 機織りの杼砲 equip/gun_loom (横切る杼 fx/loom_shuttle)
+     両翼: 鋼の独楽 equip/top_steel (独楽投げ equip/top_steel_one・回る独楽 fx/steel_top)
      ボム: 十字路の信号玉 equip/bomb_cross (玉 equip/cross_ball・はじけた所 fx/cross_burst)
      ボット: 伝書鳩 equip/bot_pigeon (手紙 fx/pigeon_letter)
      ボム: 蒸気釜 equip/bomb_boil (玉 equip/boil_ball・割れ fx/boil_burst・残った釜 fx/boiler。蒸気はキャンバスの線)
@@ -2277,3 +2279,70 @@ awi("bomb_fuse", 3, `${awiFuseLine("M12 12L3 4", "#ffd84a")}${awiFuseLine("M12 1
 awi("bot_knight", 1, `${awiKnightHead(9, 13, 1.3, "#8a92a2")}<circle cx="18" cy="7" r="3.6" fill="#7df9ff" opacity=".85"/><circle cx="18" cy="7" r="1.4" fill="#ffffff"/>`);
 awi("bot_knight", 2, `${awiKnightHead(8, 13, 1.1, "#8a92a2")}<path d="M12 9L20 4M12 9L20 15" stroke="#7df9ff" stroke-width="1.6" stroke-linecap="round"/><circle cx="20" cy="4" r="1.6" fill="#e8fff8"/><circle cx="20" cy="15" r="1.6" fill="#e8fff8"/>`);
 awi("bot_knight", 3, `${awiKnightHead(12, 13, 1, "#ffd84a")}${avRing(8, 9.6, (x, y) => `<circle cx="${nf(12 + x)}" cy="${nf(12 + y)}" r="1.4" fill="#ffd84a"/>`)}`);
+
+/* ---------- 機織りの杼砲 (機首) ----------
+   equip/gun_loom (原点 = スロット、+x が前)。緋木の枠に真鍮の金具の小さな織機。前に縦糸の筬 (おさ) と、青緑の糸を巻いた杼。
+   段 1 = 糸が光る / 段 2 = 杼が 2 本 / 段 3 = 金の枠と光 */
+const LOOM_REED = 12;
+function neLoom(p, t){
+  let s = `<defs>${DP_HB()}${SV.lin(p + "w", 0, -3, 0, 3, t === 3 ? NE_GOLD : [[0, "#c0603a"], [0.5, "#7a2a18"], [1, "#3a1008"]])}${SV.lin(p + "s", 0, -1, 0, 1, [[0, "#f0d08a"], [1, "#8a5a20"]])}</defs>
+    ${dpHub()}`;
+  s += `<rect x="1.4" y="-3" width="2" height="6" rx=".4" fill="url(#$${p}w)" stroke="#2a0c04" stroke-width=".25"/>`;   // 後ろの柱
+  s += `<path d="M3.2 -2.6H${LOOM_REED}M3.2 2.6H${LOOM_REED}" stroke="#7a2a18" stroke-width=".9"/><path d="M3.2 -2.6H${LOOM_REED}M3.2 2.6H${LOOM_REED}" stroke="#c99a45" stroke-width=".25"/>`;   // 枠
+  for (let j = 0; j < 7; j++) s += `<path d="M${nf(4 + j * 1.2)} -2.4V2.4" stroke="${t >= 1 ? "#8ff0dc" : "#c8c0b0"}" stroke-width=".18" opacity=".8"/>`;   // 縦糸
+  s += `<rect x="${LOOM_REED}" y="-3.2" width="1.1" height="6.4" rx=".3" fill="url(#$${p}w)" stroke="#c99a45" stroke-width=".25"/>`;   // 筬
+  const sh = t >= 2 ? [-1.1, 1.1] : [0];
+  sh.forEach(y => { s += `<path d="M6 ${nf(y)}Q8.5 ${nf(y - .9)} 11 ${nf(y)}Q8.5 ${nf(y + .9)} 6 ${nf(y)}Z" fill="url(#$${p}s)" stroke="#3a2008" stroke-width=".2"/><path d="M7.4 ${nf(y)}H9.6" stroke="#5fc9b4" stroke-width=".45"/>`; });   // 杼
+  if (t === 3) s += avAura(p + "a", 8, 0, 6, 4.6, "#ffd84a", 0.35);
+  return s;
+}
+defSVG("equip/gun_loom", [-1, -4, 15.6, 8], () => neLoom("o", 0), { canvas: true, dom: true });
+defAwake("equip/gun_loom", [[-1, -4, 15.6, 8], [-1, -4, 15.6, 8], [-1, -5, 16.6, 10]], (a, t) => neLoom("o", t), { canvas: true, dom: true });
+// 横切る杼 (糸の先に光る)
+defSVG("fx/loom_shuttle", [-6, -4, 12, 8], (a) => `<defs>${SV.radBox("g", [[0, "#ffffff", 0.6], [0.5, a.big ? "#ffd84a" : "#8ff0dc", 0.3], [1, "#0e2e2a", 0]])}${SV.lin("s", 0, -1, 0, 1, a.big ? [[0, "#fff6c8"], [1, "#b07a10"]] : [[0, "#f0d08a"], [1, "#8a5a20"]])}</defs>
+  <ellipse rx="5.8" ry="3.6" fill="url(#$g)"/><path d="M-4 0Q0 -1.6 4 0Q0 1.6 -4 0Z" fill="url(#$s)" stroke="#3a2008" stroke-width=".3"/><path d="M-1.4 0H1.4" stroke="${a.big ? "#ffffff" : "#5fc9b4"}" stroke-width=".7"/>`, { canvas: true });
+
+/* ---------- 鋼の独楽 (両翼) ----------
+   翼の独楽投げ equip/top_steel_one (原点 = 付け根、+x が前、-y が外側)。鋼の腕の先に、紐を巻いた鋼の独楽。
+   回っている独楽は fx/steel_top。段 1 = 独楽に青緑の輪 / 段 2 = 独楽が 2 つ / 段 3 = 金の独楽と光 */
+function neTopShape(x, y, sc, fill, line, ring){
+  return `<g transform="translate(${nf(x)} ${nf(y)}) scale(${nf(sc)})"><path d="M-1.6 -1.2L1.6 -1.2L1 .4L0 1.8L-1 .4Z" fill="${fill}" stroke="#0c1018" stroke-width=".22"/><path d="M-.3 -1.2V-2.2H.3V-1.2" fill="#3a3e48"/>`
+    + `<path d="M-1.5 -.8H1.5" stroke="${line}" stroke-width=".3"/>${ring ? `<path d="M-1.2 -.2H1.2" stroke="#5fc9b4" stroke-width=".3"/>` : ""}</g>`;
+}
+function neTopOne(p, t, lo){
+  let s = `<defs>${dvG(p + "mt", -1.6, 1.6, DV_MOUNT, lo)}${neG(p + "a", -.6, .6, [[0, "#b0b6c0"], [1, "#3a3e48"]], lo)}${neG(p + "t", -1.4, 1.4, t === 3 ? [[0, "#fff6c8"], [0.5, "#ffd84a"], [1, "#8a5a08"]] : [[0, "#e0e6ee"], [0.5, "#8a929e"], [1, "#2a2e38"]], lo)}</defs>`;
+  s += `<path d="M2 -.5L8.4 -1.4L8.8 -.4L2 .5Z" fill="url(#$${p}a)" stroke="#0c1018" stroke-width=".2"/>`;   // 腕
+  s += `<path d="M8.4 -1.8Q9.6 -3 10.8 -1.6" fill="none" stroke="#c99a45" stroke-width=".3"/>`;   // 紐
+  const tp = t >= 2 ? [[10, -1.6], [12.4, -.6]] : [[11, -1.2]];
+  tp.forEach(q => { s += neTopShape(q[0], q[1], 1.1, `url(#$${p}t)`, "#c99a45", t >= 1); });
+  if (t === 3) s += avAura(p + "x", 11, -1, 4.4, 3.6, "#ffd84a", 0.35);
+  s += `<rect x="-1.5" y="-1.5" width="3.8" height="3" rx=".8" fill="url(#$${p}mt)" stroke="#c9d6e2" stroke-width=".35"/><circle cx=".2" cy="0" r=".45" fill="#e8eef4"/>`;
+  return s;
+}
+const TOP_VB = [-2, -4.4, 16.6, 7];
+defSVG("equip/top_steel_one", TOP_VB, (a) => neTopOne("t", 0, !!a.lo), { canvas: true, dom: true });
+defAwake("equip/top_steel_one", [TOP_VB, TOP_VB, [-2, -5.4, 17.6, 9]], (a, t) => neTopOne("t", t, !!a.lo), { canvas: true, dom: true });
+const neTopPair = t => `<g transform="translate(0 ${-GUN_SAND_ROOT_Y})">${neTopOne("u", t, false)}</g><g transform="translate(0 ${GUN_SAND_ROOT_Y}) scale(1 -1)">${neTopOne("l", t, true)}</g>`;
+defSVG("equip/top_steel", [-2, -24, 16.6, 48], () => neTopPair(0), { dom: true });
+defAwake("equip/top_steel", [[-2, -24, 16.6, 48], [-2, -24, 16.6, 48], [-2, -25, 17.6, 50]], (a, t) => neTopPair(t), { dom: true });
+// 回っている独楽 (上から見た形: 鋼の円盤と、回る筋)
+defSVG("fx/steel_top", [-6, -6, 12, 12], (a) => `<defs>${SV.radBox("g", [[0, "#ffffff", 0.5], [0.5, a.big ? "#ffd84a" : "#8ff0dc", 0.25], [1, "#0e2e2a", 0]])}${SV.rad("d", -.3, -.3, 1.2, a.big ? [[0, "#fff6c8"], [0.6, "#ffd84a"], [1, "#6a4008"]] : [[0, "#f0f4f8"], [0.6, "#8a929e"], [1, "#2a2e38"]])}</defs>
+  <circle r="5.8" fill="url(#$g)"/><circle r="3.4" fill="url(#$d)" stroke="#0c1018" stroke-width=".3"/><path d="M0 -3.4A3.4 3.4 0 0 1 3.4 0M0 3.4A3.4 3.4 0 0 1 -3.4 0" fill="none" stroke="${a.big ? "#ffffff" : "#5fc9b4"}" stroke-width=".7"/><circle r=".8" fill="#c99a45"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果の絵 (機織りの杼砲・鋼の独楽) ---------- */
+// ほつれ (FXB): ほどけた糸が四方へはねる
+defSVG("fx/awk_fray", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.9], [0.45, "#8ff0dc", 0.45], [1, "#0e2e2a", 0]])}</defs>
+  <circle r="12" fill="url(#$c)"/><path d="M0 0Q3 -4 8 -6M0 0Q-4 -2 -8 -5M0 0Q-3 4 -7 7M0 0Q4 3 9 5" fill="none" stroke="#ffffff" stroke-width=".9"/><path d="M0 0Q2 -6 1 -10M0 0Q6 0 10 -1" fill="none" stroke="#5fc9b4" stroke-width=".7"/>`, { canvas: true });
+// はじき独楽 (FXB): 金の火花の輪
+defSVG("fx/awk_topflick", FXB, () => `<defs>${SV.radBox("c", [[0, "#fff6c8", 0.9], [0.45, "#ffd84a", 0.45], [1, "#6a4008", 0]])}</defs>
+  <circle r="12" fill="url(#$c)"/><circle r="5" fill="none" stroke="#ffffff" stroke-width="1"/>${[0, 1, 2, 3, 4, 5, 6, 7].map(j => { const a = j * Math.PI / 4; return `<path d="M${nf(Math.cos(a) * 6)} ${nf(Math.sin(a) * 6)}L${nf(Math.cos(a) * 10)} ${nf(Math.sin(a) * 10)}" stroke="#ffd84a" stroke-width=".9"/>`; }).join("")}`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (機織りの杼砲・鋼の独楽) ---------- */
+const awiWeave = (y, c, dir) => `<path d="M3 ${y}${[0, 1, 2, 3].map(j => `L${5 + j * 4.5} ${y + (j & 1 ? 2 : -2) * dir}`).join("")}" fill="none" stroke="${c}" stroke-width="1.3"/>`;
+const awiTop = (x, y, s, c) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-3 -2H3L2 1L0 4L-2 1Z" fill="${c}" stroke="#0c1018" stroke-width=".5"/><path d="M0 -2V-4" stroke="#c9d6e2" stroke-width="1"/></g>`;
+awi("gun_loom", 1, `${awiWeave(12, "#8ff0dc", 1)}<path d="M15 6L18 3M15 6L19 7M15 6L13 2" stroke="#ffffff" stroke-width="1"/>`);
+awi("gun_loom", 2, `${awiWeave(8, "#8ff0dc", 1)}${awiWeave(16, "#5fc9b4", -1)}`);
+awi("gun_loom", 3, `${awiWeave(5, "#ffd84a", 1)}${awiWeave(11, "#ffd84a", -1)}${awiWeave(17, "#ffd84a", 1)}`);
+awi("top_steel", 1, `${awiTop(10, 13, 1.4, "#8a929e")}<path d="M17 8L21 5M17 12L22 12M16 16L20 20" stroke="#ffd84a" stroke-width="1.1"/>`);
+awi("top_steel", 2, `${awiTop(7, 12, 1.1, "#8a929e")}${awiTop(17, 12, 1.1, "#5fc9b4")}<path d="M3 19H11M21 19H13" stroke="#8ff0dc" stroke-width="1" stroke-dasharray="1.4 1"/>`);
+awi("top_steel", 3, `${awiTop(12, 11, 2.2, "#ffd84a")}<path d="M3 20Q12 23 21 20" fill="none" stroke="#ffd84a" stroke-width="1.1"/>`);

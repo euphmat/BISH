@@ -1198,6 +1198,38 @@ const EQUIPS = {
     cost: { ashstone: 30, rubble: 20, magistone: 2 },
     up: rampCost(99, { rubble: [2, 8] }),   // 瓦礫だけ
   },
+  /* 機織りの杼砲 (メインウェポン。霧・灰岩・遺物): 撃つたびに機首の前を杼が横切って 1 段織り、その段 (横の半分 loomW) を点ごとに削る (威力 × loomPct %)。
+     段は撃つたびに奥へ進み (LOOM_ROWS 段で手前へ戻る)、杼の向きは段ごとに折り返す (game/neon-arms.js の loomFire)。
+     数字の色は歯車ボットと同じ。覚醒で織る幅が広がる。強化は霧だけ */
+  gun_loom: {
+    slot: "nose", kind: "loom", popKind: "gear", art: "equip/gun_loom",
+    name: "機織りの杼砲",
+    desc: "霧の街の織物工場の織機を小さくした砲。杼が前を何度も横切り、ブロックを一段ずつ平らに削り進む。",
+    dmg: lvTable(9, 150), hz: 2, count: 1,
+    loomAt: 26, loomW: 20, loomPct: 40,   // 手前の段までの長さ / 織る幅の半分 / 威力 (%)
+    shot: { mode: "loom", speed: 900, range: 80, r: 3, snd: "blade/swing" },
+    muzzles: [[14, 0]],
+    awake: { name: "織る幅", key: "loomW", per: 2, pct: true },   // 覚醒 10 で 200%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { fume: 30, ashstone: 20, relic: 2 },
+    up: rampCost(99, { fume: [2, 8] }),   // 霧だけ
+  },
+  /* 鋼の独楽 (サブウェポン。錆鉄・胞子茸・霧晶): 撃つたびに左右の翼が交互に独楽を放つ。独楽は当たったブロックの上に降り、星の表面にそって
+     回りながら進み、1 歩ごとに足もとを削る (topSpin 歩。威力 × topPct %: game/neon-arms.js の topFire・topsStep)。
+     数字の色はチェーンソーと同じ。覚醒で長く回る。強化は錆鉄だけ */
+  top_steel: {
+    slot: "wing", kind: "top", popKind: "saw", art: "equip/top_steel", icon: "equip/top_steel_one",
+    name: "鋼の独楽",
+    desc: "霧の街の大道芸人の鋼の独楽。地面に降りると回りながら表面を進み、通った所を溝のように削る。",
+    dmg: lvTable(9, 140), hz: 1, count: 1,
+    topSpin: 12, topPct: 35,   // 回る歩数 / 1 歩の威力 (%)
+    shot: { mode: "top", speed: 900, range: 80, r: 2, spread: 0, jit: 0, snd: "blade/swing" },
+    muzzles: [[10, -12], [10, 12]],
+    awake: { name: "回る長さ", key: "topSpin", per: 2 },   // 覚醒 10 で 32 歩
+    neon: 1,   // ネオンの星の装備の印
+    cost: { rust: 30, spore: 20, mistcrystal: 2 },
+    up: rampCost(99, { rust: [2, 8] }),   // 錆鉄だけ
+  },
   /* 鉛玉の壺 (ボム。石畳・黒鉄鉱・遺物): はじけると、星の外側へ扇 (±fan rad) に pellets 粒の鉛玉を速さ lift で打ち上げる。
      鉛玉は重さで星へ落ちて当たる (覚醒の飛ぶもの awkShotAdd の grav。威力 × leadPct %: game/neon-arms.js の leadBoom)。数字の色は錆の瓶と同じ。覚醒で粒が増える。強化は煉瓦だけ */
   bomb_lead: {
@@ -1824,6 +1856,12 @@ const AWK = {
   bot_knight: [{ name: "駒取り", desc: "跳んだ先がはじける", p: 0.3, r: 8, mul: 0.8 },                                // 跳ぶたびに確率 p で、着いた所を半径 r
     { name: "両取り", desc: "二か所を同時に突く", k: 1, mul: 0.6 },                                                    // 着いた所から跳べるもう 1 か所を半径 KNIGHT_HIT × k
     { name: "八方跳び", desc: "跳び先を八つ同時に突く", cd: 5, r: 6, mul: 0.8 }],                                     // cd 秒ごとに、跳べる 8 か所を半径 r
+  gun_loom: [{ name: "ほつれ", desc: "ほつれた糸が弾ける", p: 0.4, r: 8, mul: 0.8 },                                   // 織るたびに確率 p で、段のどこかを半径 r
+    { name: "二丁杼", desc: "二本の杼で二段織る", k: 1, mul: 0.6 },                                                      // 1 段奥を逆向きに、幅 × k
+    { name: "大織機", desc: "何段も一度に織る", cd: 6, n: 4, k: 1.4, mul: 0.8 }],                                       // cd 秒ごとに、手前から n 段を幅 × k
+  top_steel: [{ name: "はじき独楽", desc: "止まる時に弾ける", p: 0.4, r: 9, mul: 1 },                                  // 放つたびに確率 p で、止まるときに半径 r
+    { name: "二つ独楽", desc: "もう一方からも独楽を放つ", k: 1, mul: 0.6 },                                            // もう一方の翼から、歩数 × k
+    { name: "大独楽", desc: "大きな独楽が広く削る", cd: 5, r: 10, k: 1.5, mul: 1 }],                                   // cd 秒ごとに、半径 r の独楽 (歩数 × k)
   bot_spider: [{ name: "毒牙", desc: "かんだ所に毒が回る", p: 0.35, r: 10, mul: 0.6 },                                  // かむたびに 確率 p ではじける
     { name: "八つ脚", desc: "となりのブロックもかむ", mul: 0.6 },                                                   // となりのむき出しのブロックも (威力 × mul)
     { name: "蜘蛛の巣", desc: "まわりに巣を張って締める", cd: 5, r: 26, mul: 1.6 }],                                // cd 秒ごとに、蜘蛛のまわり r に巣 (威力 × mul)
@@ -1936,6 +1974,8 @@ const AWK_GROW = {
   stone_skip: [{ p: 0.8, r: 12, mul: 1 }, { k: 2.2, mul: 0.9 }],             // よく波打って・大きく / もっと長く跳ねる
   bomb_fuse: [{ p: 0.9, r: 14, mul: 1.2 }, { k: 1.6, mul: 0.9 }],            // よく爆ぜて・大きく / 枝を長く
   bot_knight: [{ p: 0.7, r: 12, mul: 1 }, { k: 1.6, mul: 0.9 }],             // よくはじけて・大きく / もう 1 か所を大きく
+  gun_loom: [{ p: 0.8, r: 12, mul: 1.2 }, { k: 1.6, mul: 0.9 }],             // よくほつれて・大きく / 二段目を広く
+  top_steel: [{ p: 0.8, r: 13, mul: 1.4 }, { k: 1.8, mul: 0.9 }],            // よく弾けて・大きく / もう一つを長く
   gun_helix: [{ p: 0.3, r: 11, mul: 0.7 }, { mul: 0.9 }],                  // よく弾けて・大きく / まん中も強く
   pinch_iron: [{ p: 0.6, r: 11, mul: 0.8 }, { mul: 1 }],                   // よくむしり・大きく / もう一方も強く
   gun_rail: [{ p: 0.25, r: 11, mul: 0.6 }, { mul: 0.9 }],                  // よく弾けて・大きく / 二本目も強く

@@ -5100,7 +5100,7 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     for (let r = 0; ; r++){ const s = Object.values(bySlot).map(l => l[r]).filter(Boolean); if (!s.length) break; sets.push(s); }
     let t = 230000, worst = 0, mostT = 0, mostS = 0, mostW = 0, mostG = 0, mostR = 0, mostSh = 0, mostTl = 0, mostTb = 0, mostMc = 0, mostHt = 0, mostWd = 0, mostPl = 0, mostBo = 0, mostBu = 0, mostCk = 0, mostOg = 0, mostDm = 0, dnMax = 0, dworst = 0;
     for (let r = 0; r < sets.length; r++){
-      { const x = [300, -300, 560, -560, 130, -130, 430, -1000, 1100, 1400, -1700, 2200, -2200, 1800, -1400, -1900][r % 16]; let y = 6000; while (G.locationAt(x, y).depth < depthAt) y -= 12; p.x = x; p.y = y; p.angle = -Math.PI / 2; }
+      { const x = [300, -300, 560, -560, 130, -130, 430, -1000, 1100, 1400, -1700, 2200, -2200, 1800, -1400, -1900, 1600][r % 17]; let y = 6000; while (G.locationAt(x, y).depth < depthAt) y -= 12; p.x = x; p.y = y; p.angle = -Math.PI / 2; }
       for (const q of G.SLOT_KEYS) G.unequipSlot(q);
       for (const k of sets[r]){ G.state.owned[k] = true; G.state.wlv[k] = G.weaponMaxLv(G.EQUIPS[k]); G.equipItem(k); }
       key("w", true);
@@ -5169,6 +5169,8 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     if (has("stone_skip") && !(d("skips") > 0 && d("skipHops") > 0 && d("skipHits") > 0 && d("skipRipples") > 0 && d("skipTwins") > 0 && d("bigSkips") > 0 && d("bigSkipHits") > 0)) bad.push("灰岩の水切り石");
     if (has("bomb_fuse") && !(d("fuseBooms") > 0 && d("fusePops") > 0 && d("fuseHits") > 0 && d("fuseEnds") > 0 && d("fuseForks") > 0 && d("bigFuses") > 0 && d("bigFuseHits") > 0)) bad.push("導火線の玉");
     if (has("bot_knight") && !(d("knightJumps") > 0 && d("knightHits") > 0 && d("knightCaps") > 0 && d("knightForks") > 0 && d("bigKnights") > 0 && d("bigKnightHits") > 0)) bad.push("鉄の騎士駒");
+    if (has("gun_loom") && !(d("loomShots") > 0 && d("loomHits") > 0 && d("loomFrays") > 0 && d("loomTwins") > 0 && d("bigLooms") > 0 && d("bigLoomHits") > 0)) bad.push("機織りの杼砲");
+    if (has("top_steel") && !(d("topThrows") > 0 && d("topSpins") > 0 && d("topHits") > 0 && d("topFlicks") > 0 && d("topTwins") > 0 && d("bigTops") > 0 && d("bigTopHits") > 0)) bad.push("鋼の独楽");
     if (has("bomb_cross") && !(d("crossBooms") > 0 && d("crossHits") > 0 && d("crossEnds") > 0 && d("crossDiags") > 0 && d("bigCrosses") > 0 && d("bigCrossHits") > 0)) bad.push("十字路の信号玉");
     if (has("bot_pigeon") && !(d("pigeonDrops") > 0 && d("pigeonHits") > 0 && d("pigeonHomes") > 0 && d("pigeonSeals") > 0 && d("pigeonPairs") > 0 && d("bigPigeons") > 0 && d("bigPigeonHits") > 0)) bad.push("伝書鳩");
     if (has("gun_warp") && !(d("warps") > 0 && d("warpHits") > 0 && d("warpRifts") > 0 && d("warpTwins") > 0 && d("bigWarps") > 0 && d("bigWarpHits") > 0)) bad.push("転送砲");
@@ -5229,6 +5231,8 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
       + `水切り石 ${d("skips")} 投 (跳ねた ${d("skipHops")}・当たり ${d("skipHits")}・波紋 ${d("skipRipples")}・二枚投げ ${d("skipTwins")}・百段跳び ${d("bigSkips")} (${d("bigSkipHits")})) / `
       + `導火線 ${d("fuseBooms")} 回 (爆ぜた ${d("fusePops")}・当たり ${d("fuseHits")}・口火 ${d("fuseEnds")}・枝火 ${d("fuseForks")}・大導火線 ${d("bigFuses")} (${d("bigFuseHits")})) / `
       + `騎士駒 ${d("knightJumps")} 跳び (当たり ${d("knightHits")}・駒取り ${d("knightCaps")}・両取り ${d("knightForks")}・八方跳び ${d("bigKnights")} (${d("bigKnightHits")})) / `
+      + `杼砲 ${d("loomShots")} 段 (当たり ${d("loomHits")}・ほつれ ${d("loomFrays")}・二丁杼 ${d("loomTwins")}・大織機 ${d("bigLooms")} (${d("bigLoomHits")})) / `
+      + `独楽 ${d("topThrows")} 個 (歩 ${d("topSpins")}・当たり ${d("topHits")}・はじき ${d("topFlicks")}・二つ独楽 ${d("topTwins")}・大独楽 ${d("bigTops")} (${d("bigTopHits")})) / `
       + `十字路 ${d("crossBooms")} 回 (当たり ${d("crossHits")}・赤信号 ${d("crossEnds")}・斜め ${d("crossDiags")}・大交差点 ${d("bigCrosses")} (${d("bigCrossHits")})) / `
       + `鳩 ${d("pigeonDrops")} 通 (当たり ${d("pigeonHits")}・帰った ${d("pigeonHomes")}・封蝋 ${d("pigeonSeals")}・二羽 ${d("pigeonPairs")}・群れ ${d("bigPigeons")} (${d("bigPigeonHits")})) / `
       + `転送 ${d("warps")} 回 (当たり ${d("warpHits")}・空間の傷 ${d("warpRifts")}・二段 ${d("warpTwins")}・大転移 ${d("bigWarps")} (${d("bigWarpHits")})) / `
