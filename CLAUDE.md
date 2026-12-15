@@ -139,8 +139,8 @@ tools/      check.js (点検) / gallery.html (アセット図鑑。ブラウザ�
 
 | 種類 | スロット | 枠 | いまある装備 | 効果のファイル |
 |---|---|---|---|---|
-| メインウェポン | `nose` (機首) | main | スターター・ドリル / 水鉄砲 (水 120) / フロストレイ (氷 220) / 導線ドリル (銅鉱石 180) / プリズム砲 (水晶 160) / 蒸気ドリル (5 つの素材) / パイルバンカー / 溶岩砲 / 時限砲・霧笛砲・白亜の臼砲・ネオン管砲 (ネオンの星) | game/drill.js / game/gun.js / game/frost.js / game/volt.js / game/prism.js / game/steam.js / game/delve.js / game/neon-arms.js |
-| サブウェポン | `wing` (両翼) | sub | リーフブレード (葉 250) / サンドガン (砂 150) / コーラルブーメラン (珊瑚 300) / スノーボール (雪 260) / 岩盤ハンマー (岩盤 400) / 火炎放射器 / チェーンソー / ステンドグラス砲・鎖の鉤・霧の大鎌・霧傘 (ネオンの星) | game/blade.js / game/gun.js / game/throw.js / game/hammer.js / game/delve.js / game/neon-arms.js |
+| メインウェポン | `nose` (機首) | main | スターター・ドリル / 水鉄砲 (水 120) / フロストレイ (氷 220) / 導線ドリル (銅鉱石 180) / プリズム砲 (水晶 160) / 蒸気ドリル (5 つの素材) / パイルバンカー / 溶岩砲 / 時限砲・霧笛砲・白亜の臼砲・ネオン管砲・灼熱灯 (ネオンの星) | game/drill.js / game/gun.js / game/frost.js / game/volt.js / game/prism.js / game/steam.js / game/delve.js / game/neon-arms.js |
+| サブウェポン | `wing` (両翼) | sub | リーフブレード (葉 250) / サンドガン (砂 150) / コーラルブーメラン (珊瑚 300) / スノーボール (雪 260) / 岩盤ハンマー (岩盤 400) / 火炎放射器 / チェーンソー / ステンドグラス砲・鎖の鉤・霧の大鎌・霧傘・鋼糸の鋸 (ネオンの星) | game/blade.js / game/gun.js / game/throw.js / game/hammer.js / game/delve.js / game/neon-arms.js |
 | ボット | `bot` `bot2` `bot3` (随伴 × 3。機体には付かず飛び回る。ユーザーの指示: 最大3体) | bot | クラウドボット (雲 60) / フラワーボット (花 200) / ワームボット (腐葉土 240) / 化石ボット 4 つ (化石) / 砲台ボット / 土鈴ボット / からくり梟・歯車ボット・煤こうもり・ぜんまい鼠 (ネオンの星) | game/bot.js / game/worm.js / game/fossil-bot.js / game/delve-bot.js / game/neon-arms.js |
 | ボム | `bomb` (機体の後ろ・2つのエンジンの間。ユーザーの指示) | bomb | 土爆弾 (土 50) / マッシュルームボム (キノコ 130) / フルーツボム (果実 270) / 苔の灯 (苔石 200) / 連続発破 / ドリル爆弾 / ガス爆弾・錆の瓶・黒曜の鐘・打ち上げ花火 (ネオンの星) | game/bomb.js / game/moss.js / game/delve-bot.js / game/neon-arms.js |
 
@@ -713,7 +713,9 @@ EQUIPS の `slot` はスロットの **種類** (nose / wing / bomb / bot)。SLO
     - 打ち上げ花火 `bomb_fire` (ボム。`sparks`): はじけると星が `sparks` 個輪に飛ぶ (覚醒の飛ぶもの `awkShotAdd` を grav 付きで使い、当たると `sparkR` ではじける)。二段咲き・スターマインは `fireLater` のリング。覚醒: 枝垂れ柳 / 二段咲き / スターマイン
     - 霧傘 `umb_mist` (両翼。`shot.mode: "umbrella"`): 傘が船のまわり `orbitR` を `spin` で回る (位置は `umbAt` の式。描くのも同じ式)。撃つたびに傘のいる所で半径 `umbR`。覚醒: 雨粒 / 風車 (傘が 4 本) / 霧の嵐
     - ぜんまい鼠 `bot_mouse` (ボット。`mouse: 1`): 巣箱から 1 秒に hz 匹、むき出しのブロックへ鼠 (`mice`。`MOUSE_MAX` のリング) を放ち、鼠はブロックに入るとまっすぐ `burrow` マス掘り進む。覚醒: かじり跡 / 子だくさん / 大行進
-    - 数字の色 (`EQUIP_KINDS`) は 32 種で上限なので、臼砲は時限砲の色 (`popKind: "tick"`)、こうもりは鎖の鉤の色 (`popKind: "hook"`) を使う。ネオンの星の装備は、ネオンの星に着くまで装備の画面の「まだ持っていない」に並べない
+    - 灼熱灯 `gun_heat` (機首。`shot.mode: "heat"`): 前の最初のブロックに熱い光を当てる。熱は「熱い所」(`heats`。`HEAT_MAX` のリング) にたまり、当てた所から `HEAT_NEAR` 以内の自分の熱い所が熱くなる。熱 1 ごとに 威力 + `heatMul`%、`heatMax` で噴き出して半径 `heatR`。`HEAT_SEC` 秒当てないと冷める。覚醒: 余熱 (噴いたあとも熱が残る) / 溶け落ち (中心へ溶けた鉄) / 白熱 (熱い所がいっせいに噴く)
+    - 鋼糸の鋸 `wire_saw` (両翼。`shot.mode: "wire"`): 弾を飛ばさず、翼の前 `ahead` の所に `span` の長さの糸を張って、線のそば (`WIRE_NEAR`) のブロックを一度に切る。線の当たりはネオン管砲と同じ `neonLine`。覚醒: 二重の糸 / 火花 / 切り払い
+    - 数字の色 (`EQUIP_KINDS`) は 32 種で上限なので、臼砲は時限砲の色 (`popKind: "tick"`)、こうもりと鋼糸の鋸は鎖の鉤の色 (`popKind: "hook"`)、灼熱灯はガス爆弾の色 (`popKind: "gas"`) を使う。ネオンの星の装備は、ネオンの星に着くまで装備の画面の「まだ持っていない」に並べない
   - 倉庫の区画・優先採掘の素材・積み荷の画面の「見つけた素材」は `STAR_MATS` だけ。素材の音もいまの星の分だけ登録する (音のメモリの目安 32MB。ネオンの星は壊す音を 2 種類に: `MAT_BRK_VARS`)
 - 次の星を足すときは `STARS` に足し (シード・地方の名前・見た目・素材・流れるもの・`gen`)、`SUB_STAGE_MAX` にも足す。check.js の「6. 遊び」の「星核砲と次の星」が、旅立ちと次の星の起動
   (ブロック数・洞窟の霧・基地のすきま・素材がどれも出る・ほかの星の素材は出ない・テクスチャ・素材の音・惑星のセーブの名前) を見る

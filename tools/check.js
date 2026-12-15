@@ -247,7 +247,7 @@ function boot(){
     FRAG_KEY, AWAKE_FRAG, upgradeTargets, layerDug, rampCost, costHave, SLOT_KEYS, grabRange, grabSuck, dropCol, dropColSet, dropFlowerCol, dropNearestFor, flowerFly,
     hitstop, hitKill, hitPunch, hitstopStep, hitstopCommit, hitCam, drawHitFx, HITSTOP_SHARE, HITSTOP_TANK, HITSTOP_MAX, setHitOwn: n => { hitOwn = n; }, hitOwnNow: () => hitOwn, hitCamNow: () => [camX, camY],
     frost, FROZEN, FROST_MAX, frostClear, freezeCell, updateFrost, rang, RANG_MAX, snowB, SNOWB_MAX, throwsClear, updateThrows, gunRange, WORM_MAX, COAT, coatLv, coatPct, coatStage, coatUpgrade, coatApply, navMulBuild,
-    neonArm, ticks, shards, waves, gas, rust, hooks, shells, bats, sweeps, tolls, tubes, fireLater, mice, updateNeonArms, TICK_MAX, SHARD_MAX, WAVE_MAX, GAS_MAX, RUST_MAX, SHELL_MAX, TOLL_MAX, TUBE_MAX, MOUSE_MAX,
+    neonArm, ticks, shards, waves, gas, rust, hooks, shells, bats, sweeps, tolls, tubes, fireLater, mice, heats, wires, updateNeonArms, TICK_MAX, SHARD_MAX, WAVE_MAX, GAS_MAX, RUST_MAX, SHELL_MAX, TOLL_MAX, TUBE_MAX, MOUSE_MAX, HEAT_MAX,
     shots, guns, updateGun, updateShots, shotsClear, SHOT_MAX, spores, SPORE_MAX, poisonDmg, weaponShots, weaponHitHz, GUN_KEYS, BOMB_KEYS,
     ck, ckVerify, CK, CK_PMAX, CK_MEM, CK_BUDGET_CELLS, ckE, drawPlanet, planetVer: () => planetVer, frameGap, rafMs: () => rafMs, FPS_CAP, whWing, mmBg, drawMinimap, DPR: () => DPR,
     trackFrameRate, setDprCap, dprCap: () => dprCap, dprTop: () => dprTop, applyPowerSave,
@@ -5098,9 +5098,9 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     const N0 = Object.assign({}, G.neonArm), all = Object.keys(G.EQUIPS).filter(k => G.EQUIPS[k].neon), bySlot = {}, sets = [];
     for (const k of all) (bySlot[G.EQUIPS[k].slot] = bySlot[G.EQUIPS[k].slot] || []).push(k);
     for (let r = 0; ; r++){ const s = Object.values(bySlot).map(l => l[r]).filter(Boolean); if (!s.length) break; sets.push(s); }
-    let t = 230000, worst = 0, mostT = 0, mostS = 0, mostW = 0, mostG = 0, mostR = 0, mostSh = 0, mostTl = 0, mostTb = 0, mostMc = 0, dnMax = 0, dworst = 0;
+    let t = 230000, worst = 0, mostT = 0, mostS = 0, mostW = 0, mostG = 0, mostR = 0, mostSh = 0, mostTl = 0, mostTb = 0, mostMc = 0, mostHt = 0, dnMax = 0, dworst = 0;
     for (let r = 0; r < sets.length; r++){
-      { const x = r % 2 ? -300 : 300; let y = 6000; while (G.locationAt(x, y).depth < depthAt) y -= 12; p.x = x; p.y = y; p.angle = -Math.PI / 2; }
+      { const x = [300, -300, 560, -560, 130, -130][r % 6]; let y = 6000; while (G.locationAt(x, y).depth < depthAt) y -= 12; p.x = x; p.y = y; p.angle = -Math.PI / 2; }
       for (const q of G.SLOT_KEYS) G.unequipSlot(q);
       for (const k of sets[r]){ G.state.owned[k] = true; G.state.wlv[k] = G.weaponMaxLv(G.EQUIPS[k]); G.equipItem(k); }
       key("w", true);
@@ -5110,7 +5110,7 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
         G.updateNeonArms(1 / 60, t); G.updateDrops(1 / 60, t); G.state.hp = 1e6;
         if (i % 150 === 149) p.angle += 2.4;
         if (i === 600) key("w", false);
-        mostT = Math.max(mostT, G.ticks.n); mostS = Math.max(mostS, G.shards.n); mostW = Math.max(mostW, G.waves.n); mostG = Math.max(mostG, G.gas.n); mostR = Math.max(mostR, G.rust.n); mostSh = Math.max(mostSh, G.shells.n); mostTl = Math.max(mostTl, G.tolls.n); mostTb = Math.max(mostTb, G.tubes.n); mostMc = Math.max(mostMc, G.mice.n);
+        mostT = Math.max(mostT, G.ticks.n); mostS = Math.max(mostS, G.shards.n); mostW = Math.max(mostW, G.waves.n); mostG = Math.max(mostG, G.gas.n); mostR = Math.max(mostR, G.rust.n); mostSh = Math.max(mostSh, G.shells.n); mostTl = Math.max(mostTl, G.tolls.n); mostTb = Math.max(mostTb, G.tubes.n); mostMc = Math.max(mostMc, G.mice.n); mostHt = Math.max(mostHt, G.heats.n);
       }
       key("w", false);
       worst = Math.max(worst, (performance.now() - t1) / 900);
@@ -5135,7 +5135,9 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     if (has("bomb_fire") && !(d("fireworks") > 0 && d("fireStars") >= d("fireworks") * 6 && d("willows") > 0 && d("doubleBlooms") > 0 && d("starmines") > 0 && d("blooms") > d("fireworks"))) bad.push("打ち上げ花火");
     if (has("umb_mist") && !(d("umbSpins") > 0 && d("umbHits") > 0 && d("umbDrops") > 0 && d("umbExtra") > 0 && d("umbStorms") > 0)) bad.push("霧傘");
     if (has("bot_mouse") && !(d("mice") > 0 && d("mouseDigs") > d("mice") && d("mouseGnaws") > 0 && d("mouseKids") > 0 && d("mouseMarches") > 0)) bad.push("ぜんまい鼠");
-    check(!bad.length && worst < BUDGET.updateMs && mostT <= G.TICK_MAX && mostS <= G.SHARD_MAX && mostW <= G.WAVE_MAX && mostG <= G.GAS_MAX && mostR <= G.RUST_MAX && mostSh <= G.SHELL_MAX && mostTl <= G.TOLL_MAX && mostTb <= G.TUBE_MAX && mostMc <= G.MOUSE_MAX && dnMax < BUDGET.drawCallsDetail && dworst < 8 && !B.calls.bad.length,
+    if (has("gun_heat") && !(d("heatShots") > 0 && d("heatHits") > 0 && d("erupts") > 0 && d("heatSpread") > 0 && d("melts") > 0 && d("glows") > 0)) bad.push("灼熱灯");
+    if (has("wire_saw") && !(d("wires") > 0 && d("wireHits") > d("wires") && d("wireDoubles") > 0 && d("wireSparks") > 0 && d("wireSweeps") > 0)) bad.push("鋼糸の鋸");
+    check(!bad.length && worst < BUDGET.updateMs && mostT <= G.TICK_MAX && mostS <= G.SHARD_MAX && mostW <= G.WAVE_MAX && mostG <= G.GAS_MAX && mostR <= G.RUST_MAX && mostSh <= G.SHELL_MAX && mostTl <= G.TOLL_MAX && mostTb <= G.TUBE_MAX && mostMc <= G.MOUSE_MAX && mostHt <= G.HEAT_MAX && dnMax < BUDGET.drawCallsDetail && dworst < 8 && !B.calls.bad.length,
       `ネオンの星の装備 ${all.length} 種 (最大の段・${sets.length} 組: 時限弾 ${d("ticks")} 発・重ね ${d("stacks")}・はじけた ${d("booms")}・鐘 ${d("bells")} / かけら ${d("shards").toLocaleString()} 枚 (当たり ${d("shardHits").toLocaleString()}) / `
       + `霧笛の波 ${d("waves")} (反響 ${d("echoes")}・当たり ${d("waveHits").toLocaleString()}) / ガス ${d("gas")} 回 ${d("gasCells")} マス (燃えて当たった ${d("gasHits")}) / `
       + `梟 ${d("owlPecks")} 回つつく (奥 ${d("owlDeep")}・羽ばたき ${d("flaps")}・羽根 ${d("feathers")}) / 錆 ${d("rusts")} マス (かじる ${d("rustBites")}・うつる ${d("rustSpread")}・錆び落ち ${d("rustFalls")}・朽ちる日 ${d("decays")}) / `
@@ -5149,7 +5151,9 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
       + `花火 ${d("fireworks")} 発 ${d("blooms")} 回咲く (星 ${d("fireStars")}・枝垂れ柳 ${d("willows")}・二段咲き ${d("doubleBlooms")}・スターマイン ${d("starmines")}) / `
       + `霧傘 ${d("umbSpins")} 回 (当たり ${d("umbHits")}・雨粒 ${d("umbDrops")}・風車 ${d("umbExtra")}・霧の嵐 ${d("umbStorms")}) / `
       + `鼠 ${d("mice")} 匹 (掘る ${d("mouseDigs")}・かじり跡 ${d("mouseGnaws")}・子だくさん ${d("mouseKids")}・大行進 ${d("mouseMarches")}) / `
-      + `同時に 弾 ${mostT}・かけら ${mostS}・波 ${mostW}・ガス ${mostG}・錆 ${mostR}・砲弾 ${mostSh}・鐘 ${mostTl}・管 ${mostTb}・鼠 ${mostMc}) `
+      + `灼熱灯 ${d("heatShots")} 回 (当たり ${d("heatHits")}・噴き出す ${d("erupts")}・余熱 ${d("heatSpread")}・溶け落ち ${d("melts")}・白熱 ${d("glows")}) / `
+      + `鋼糸 ${d("wires")} 回 (当たり ${d("wireHits")}・二重の糸 ${d("wireDoubles")}・火花 ${d("wireSparks")}・切り払い ${d("wireSweeps")}) / `
+      + `同時に 弾 ${mostT}・かけら ${mostS}・波 ${mostW}・ガス ${mostG}・錆 ${mostR}・砲弾 ${mostSh}・鐘 ${mostTl}・管 ${mostTb}・鼠 ${mostMc}・熱 ${mostHt}) `
       + `${worst.toFixed(3)}ms / フレーム・描画命令 ${dnMax.toLocaleString()} 回・JS ${dworst.toFixed(2)}ms` + (bad.length ? ` (動かない: ${bad.join("・")})` : ""));
     G.state.wlv = wlvKeep; for (const q of G.SLOT_KEYS) G.unequipSlot(q); Object.assign(G.state.equip, eqKeep); for (const k in G.state.owned) if (!(k in ownKeep)) delete G.state.owned[k];
     p.x = px; p.y = py; p.angle = pa; G.shotsClear(); G.awkClear(); G.bombsClear();

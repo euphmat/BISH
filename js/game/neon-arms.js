@@ -19,7 +19,7 @@ const SHARD_MAX = 192;        // 飛んでいるかけらの数の上限
 const SHARD_FAN = 0.75;       // かけらが飛び散る扇の半分の開き (rad)
 const SHARD_SPEED = 330;      // かけらの速さ
 const SHARD_R = 3;            // かけらの当たりの半径
-const NQ = { bell: 2, horn: 2, rose: 3, nave: 4, swing: 5, blaze: 6, volley: 2, ring: 5, city: 2, mine: 6, storm: 5 };   // 船の c.awk の番号 (機首 0〜2・両翼 3〜5: game/awake.js の AWK_Q と同じ分け方)
+const NQ = { bell: 2, horn: 2, rose: 3, nave: 4, swing: 5, blaze: 6, volley: 2, ring: 5, city: 2, mine: 6, storm: 5, glow: 2, cut: 5 };   // 船の c.awk の番号 (機首 0〜2・両翼 3〜5: game/awake.js の AWK_Q と同じ分け方)
 const WAVE_MAX = 32;          // 広がっている霧笛の波の数の上限
 const WAVE_STEP = BS * 0.9;   // 波がブロックに当たる輪の間かく (この幅ごとに 1 回)
 const WAVE_PT = BS * 0.8;     // 輪の上で当てる点の間かく
@@ -50,7 +50,14 @@ const TUBE_NEAR = BS * 1.6;   // つないだ線から、中心がこの距離�
 const FIRE_LATER = 32;        // 少しあとに咲く花火の数の上限 (リング)
 const MOUSE_MAX = 96;         // 走っている・掘っている ぜんまい鼠の数の上限 (リング)
 const MOUSE_POP = { kind: "rust" };   // 鼠の数字の色
-const neonArm = { ticks: 0, stacks: 0, booms: 0, shards: 0, shardHits: 0, bells: 0, waves: 0, waveHits: 0, echoes: 0, gas: 0, gasCells: 0, burns: 0, gasHits: 0, owlPecks: 0, owlPerches: 0, owlDeep: 0, flaps: 0, feathers: 0, rusts: 0, rustBites: 0, rustSpread: 0, rustFalls: 0, decays: 0, hooks: 0, hookLatches: 0, hookYanks: 0, hookHops: 0, hookRips: 0, chainHits: 0, swings: 0, gearGrinds: 0, gearSparks: 0, gearBites: 0, bigGears: 0, shells: 0, shellDigs: 0, shellBooms: 0, shraps: 0, reBooms: 0, volleys: 0, bats: 0, batBites: 0, batSonics: 0, batCalls: 0, nightfalls: 0, reaps: 0, reapHits: 0, mistBlades: 0, backReaps: 0, reapRings: 0, bellsLeft: 0, tolls: 0, tollHits: 0, tollEchoes: 0, bellShards: 0, vespers: 0, tubes: 0, tubeLinks: 0, tubeZaps: 0, tubeHits: 0, tubeBursts: 0, tubeBranches: 0, neonCities: 0, fireworks: 0, blooms: 0, fireStars: 0, willows: 0, doubleBlooms: 0, starmines: 0, umbSpins: 0, umbHits: 0, umbDrops: 0, umbExtra: 0, umbStorms: 0, mice: 0, mouseDigs: 0, mouseGnaws: 0, mouseKids: 0, mouseMarches: 0 };   // 点検用の数
+const HEAT_MAX = 32;          // 熱い所の数の上限 (リング)
+const HEAT_NEAR = BS * 1.5;   // 光を当てた所から この距離までの熱い所が熱くなる
+const HEAT_SEC = 2.5;         // この秒数 当てないと冷める
+const HEAT_BEAM = 8;          // 灼熱灯の光線の絵の数 (リング)
+const HEAT_POP = { kind: "gas" };   // 噴き出した所の数字の色
+const WIRE_FX = 16;           // 鋼糸の鋸の糸の絵の数 (リング)
+const WIRE_NEAR = BS * 0.75;  // 糸の線から、中心がこの距離までのブロックに当たる
+const neonArm = { ticks: 0, stacks: 0, booms: 0, shards: 0, shardHits: 0, bells: 0, waves: 0, waveHits: 0, echoes: 0, gas: 0, gasCells: 0, burns: 0, gasHits: 0, owlPecks: 0, owlPerches: 0, owlDeep: 0, flaps: 0, feathers: 0, rusts: 0, rustBites: 0, rustSpread: 0, rustFalls: 0, decays: 0, hooks: 0, hookLatches: 0, hookYanks: 0, hookHops: 0, hookRips: 0, chainHits: 0, swings: 0, gearGrinds: 0, gearSparks: 0, gearBites: 0, bigGears: 0, shells: 0, shellDigs: 0, shellBooms: 0, shraps: 0, reBooms: 0, volleys: 0, bats: 0, batBites: 0, batSonics: 0, batCalls: 0, nightfalls: 0, reaps: 0, reapHits: 0, mistBlades: 0, backReaps: 0, reapRings: 0, bellsLeft: 0, tolls: 0, tollHits: 0, tollEchoes: 0, bellShards: 0, vespers: 0, tubes: 0, tubeLinks: 0, tubeZaps: 0, tubeHits: 0, tubeBursts: 0, tubeBranches: 0, neonCities: 0, fireworks: 0, blooms: 0, fireStars: 0, willows: 0, doubleBlooms: 0, starmines: 0, umbSpins: 0, umbHits: 0, umbDrops: 0, umbExtra: 0, umbStorms: 0, mice: 0, mouseDigs: 0, mouseGnaws: 0, mouseKids: 0, mouseMarches: 0, heatShots: 0, heatHits: 0, erupts: 0, heatSpread: 0, melts: 0, glows: 0, wires: 0, wireHits: 0, wireDoubles: 0, wireSparks: 0, wireSweeps: 0 };   // 点検用の数
 
 /* ---------- 時限砲 ---------- */
 const ticks = {
@@ -945,8 +952,8 @@ const tubes = {
   last: new Int16Array(8).fill(-1), lastId: new Uint32Array(8),   // 船ごとの、いちばん新しい管
 };
 const tubeOk = (k, id) => k >= 0 && tubes.live[k] === 1 && tubes.id[k] === id;
-// (x0, y0) → (x1, y1) の線の上のブロックに 1 回ずつ当てる (同じ線で同じブロックに 2 度当てない)。当てた数を返す
-function tubeLine(c, e, x0, y0, x1, y1, dmg, now){
+// (x0, y0) → (x1, y1) の線のそば (中心が near 以内) のブロックに 1 回ずつ当てる (同じ線で同じブロックに 2 度当てない)。当てた数を返す (ネオン管砲・鋼糸の鋸)
+function neonLine(c, e, x0, y0, x1, y1, dmg, near, now){
   if (!sweepSeen) sweepSeen = new Uint32Array(NCELL);
   sweepId++;
   const L = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(L / (BS * 0.5)));
@@ -954,16 +961,16 @@ function tubeLine(c, e, x0, y0, x1, y1, dmg, now){
   hitOwn = c.id;
   for (let j = 0; j <= n; j++){
     const px = x0 + (x1 - x0) * j / n, py = y0 + (y1 - y0) * j / n, cx = w2g(px), cy = w2g(py);
-    for (let gy = cy - 2; gy <= cy + 2; gy++) for (let gx = cx - 2; gx <= cx + 2; gx++){   // 線のそばのブロック (中心が TUBE_NEAR 以内)
+    for (let gy = cy - 2; gy <= cy + 2; gy++) for (let gx = cx - 2; gx <= cx + 2; gx++){   // 線のそばのブロック (中心が near 以内)
       if (!blockAlive(gx, gy)) continue;
       const bx = g2w(gx) + BS / 2, by = g2w(gy) + BS / 2, i = gy * D + gx;
-      if (sweepSeen[i] === sweepId || (bx - px) * (bx - px) + (by - py) * (by - py) > TUBE_NEAR * TUBE_NEAR) continue;
+      if (sweepSeen[i] === sweepId || (bx - px) * (bx - px) + (by - py) * (by - py) > near * near) continue;
       sweepSeen[i] = sweepId;
       if (cutCircle(bx, by, BS * 0.3, 1, dmg, now, awkHitO, x0, y0, e)) hits++;
     }
   }
   hitOwn = 0;
-  if (hits){ c.work(); neonArm.tubeHits += hits; }
+  if (hits) c.work();
   return hits;
 }
 // 撃つ (game/gun.js の gunFire から): 前へまっすぐ調べ、最初のブロックの手前に管を刺す
@@ -1000,11 +1007,11 @@ function tubeFire(c, e, now){
 function tubeZap(k, c, e, mul, now){
   const T = tubes, d = Math.max(1, Math.round(T.dmg[k] * e.linkPct / 100 * mul));
   let n = 0;
-  if (tubeOk(T.prev[k], T.prevId[k])){ const p = T.prev[k]; tubeLine(c, e, T.x[p], T.y[p], T.x[k], T.y[k], d, now); n++; }
+  if (tubeOk(T.prev[k], T.prevId[k])){ const p = T.prev[k]; neonArm.tubeHits += neonLine(c, e, T.x[p], T.y[p], T.x[k], T.y[k], d, TUBE_NEAR, now); n++; }
   const B = c.docked() ? null : awkOf(e, 2);
   if (B && tubeOk(T.prev2[k], T.prev2Id[k])){   // 枝分かれ
     const q = T.prev2[k];
-    tubeLine(c, e, T.x[q], T.y[q], T.x[k], T.y[k], Math.max(1, Math.round(d * B.mul)), now);
+    neonArm.tubeHits += neonLine(c, e, T.x[q], T.y[q], T.x[k], T.y[k], Math.max(1, Math.round(d * B.mul)), TUBE_NEAR, now);
     neonArm.tubeBranches++; awkCount(e, 2); n++;
   }
   if (n){ T.zap[k] = now; neonArm.tubeZaps++; }
@@ -1209,6 +1216,122 @@ function miceStep(dt, now){
   }
 }
 
+/* ---------- 灼熱灯 ---------- */
+// 熱は「熱い所」のリング (HEAT_MAX)。光を当てた所から HEAT_NEAR 以内に自分の熱い所があれば、そこが熱くなる (無ければ新しく)。
+// HEAT_SEC 秒当てないと冷める。熱が heatMax になると噴き出す
+const heats = {
+  x: new Float32Array(HEAT_MAX), y: new Float32Array(HEAT_MAX), lv: new Uint8Array(HEAT_MAX), own: new Uint8Array(HEAT_MAX), dmg: new Int32Array(HEAT_MAX), at: new Float64Array(HEAT_MAX),
+  live: new Uint8Array(HEAT_MAX), n: 0, head: 0,
+  bx: new Float32Array(HEAT_BEAM), by: new Float32Array(HEAT_BEAM), ex: new Float32Array(HEAT_BEAM), ey: new Float32Array(HEAT_BEAM), bt: new Float64Array(HEAT_BEAM), bHead: 0,   // 光線の絵
+};
+// (x, y) に光を当てた: 熱い所の番号を返す (熱が 1 上がる)
+function heatAdd(c, x, y, dmg, now){
+  const H = heats, R2 = HEAT_NEAR * HEAT_NEAR;
+  let k = -1;
+  for (let j = 0; j < HEAT_MAX && k < 0; j++) if (H.live[j] && H.own[j] === c.id && (H.x[j] - x) * (H.x[j] - x) + (H.y[j] - y) * (H.y[j] - y) <= R2) k = j;
+  if (k < 0){
+    k = H.head; H.head = (k + 1) % HEAT_MAX;
+    if (!H.live[k]) H.n++;
+    H.live[k] = 1; H.lv[k] = 0; H.own[k] = c.id;
+  }
+  H.x[k] = x; H.y[k] = y; H.lv[k] = Math.min(255, H.lv[k] + 1); H.dmg[k] = dmg; H.at[k] = now;
+  return k;
+}
+// 熱い所 k が噴き出す (熱は 0 に戻る。余熱があれば少し残る)
+function heatErupt(k, c, e, mul, now){
+  const H = heats, x = H.x[k], y = H.y[k], d = Math.max(1, Math.round(H.dmg[k] * weaponStat(e, "eruptPct") / 100 * mul));
+  H.lv[k] = 0;
+  hitOwn = c.id;
+  if (cutCircle(x, y, e.heatR, 1, d, now, awkHitO, x, y, HEAT_POP)) c.work();
+  hitOwn = 0;
+  awkFxAdd(AWK_FX.heatburst, x, y, e.heatR, now, 360, e);
+  neonArm.erupts++;
+  if (!c.id) sfxAt("bomb/boom", x, y, 0.25, 1.5);
+  if (c.docked()) return;
+  const A = awkOf(e, 1), B = awkOf(e, 2);
+  if (A){ H.lv[k] = Math.min(e.heatMax - 1, Math.round(A.lv)); neonArm.heatSpread++; awkCount(e, 1); }   // 余熱
+  if (B){   // 溶け落ち
+    const n = Math.round(B.n), down = Math.atan2(-y, -x), dd = awkDmg(H.dmg[k], B.mul);
+    for (let j = 0; j < n; j++) awkShotAdd(c, e, x, y, down + (j - (n - 1) / 2) * 0.4, B.speed, B.range, B.r, dd, B.pierce, AWK_FX.melt, true, AWK_END.none, 0, 0, AWK_FX.melt);
+    neonArm.melts += n; awkCount(e, 2);
+  }
+}
+// 撃つ (game/gun.js の gunFire から): 前へまっすぐ光を当て、最初のブロックを熱くする (熱いほど強い)。heatMax で噴き出す
+function heatFire(c, e, now){
+  const o = gunMuzzle(c, e.muzzles[0]), a = c.body.angle, ux = Math.cos(a), uy = Math.sin(a), R = e.shot.range, H = heats;
+  let gx = -1, gy = -1, ex = o.x + ux * R, ey = o.y + uy * R;
+  for (let d = 0; d <= R; d += 5){
+    const x = o.x + ux * d, y = o.y + uy * d;
+    if (blockAlive(w2g(x), w2g(y))){ gx = w2g(x); gy = w2g(y); ex = x; ey = y; break; }
+    if (crystalTouch(x, y, 0)){ ex = x; ey = y; break; }
+  }
+  const b = H.bHead; H.bHead = (b + 1) % HEAT_BEAM;
+  H.bx[b] = o.x; H.by[b] = o.y; H.ex[b] = ex; H.ey[b] = ey; H.bt[b] = now;
+  if (gx < 0) return;
+  const base = weaponDmg(e), k = heatAdd(c, ex, ey, base, now), dmg = Math.round(base * (1 + (H.lv[k] - 1) * e.heatMul / 100));
+  hitOwn = c.id;
+  if (cutCircle(g2w(gx) + BS / 2, g2w(gy) + BS / 2, BS * 0.3, 1, dmg, now, awkHitO, o.x, o.y, e)){ c.work(); neonArm.heatHits++; }
+  hitOwn = 0;
+  neonArm.heatShots++;
+  if (H.lv[k] >= e.heatMax) heatErupt(k, c, e, 1, now);
+}
+function heatsStep(now){
+  const H = heats;
+  if (!H.n) return;
+  for (let k = 0; k < HEAT_MAX; k++) if (H.live[k] && now - H.at[k] > HEAT_SEC * 1000){ H.live[k] = 0; H.n--; }
+}
+// 白熱 (撃ったときに: neonGunFire から): 自分の熱い所がいっせいに噴き出す
+function heatGlow(c, e, now){
+  const C = awkOf(e, 3), q = c.awk;
+  if (!C || now < q[NQ.glow] || c.docked()) return;
+  const H = heats;
+  let n = 0;
+  for (let k = 0; k < HEAT_MAX; k++) if (H.live[k] && H.own[k] === c.id && H.lv[k] >= 1){ heatErupt(k, c, e, C.mul, now); n++; }
+  if (!n) return;
+  q[NQ.glow] = now + C.cd * 1000;
+  neonArm.glows++; awkCount(e, 3);
+}
+
+/* ---------- 鋼糸の鋸 ---------- */
+// 両翼の先を結んだ鋼の糸が、船の前 ahead を横切る。撃つたびに糸の線のそばのブロックに当てる
+const wires = { x0: new Float32Array(WIRE_FX), y0: new Float32Array(WIRE_FX), x1: new Float32Array(WIRE_FX), y1: new Float32Array(WIRE_FX), at: new Float64Array(WIRE_FX), w: new Float32Array(WIRE_FX), head: 0 };
+function wireCut(c, e, ahead, span, dmg, w, now){
+  const b = c.body, ux = Math.cos(b.angle), uy = Math.sin(b.angle), cx = b.x + ux * ahead, cy = b.y + uy * ahead, h = span / 2;
+  const x0 = cx - uy * h, y0 = cy + ux * h, x1 = cx + uy * h, y1 = cy - ux * h;
+  const W = wires, k = W.head; W.head = (k + 1) % WIRE_FX;
+  W.x0[k] = x0; W.y0[k] = y0; W.x1[k] = x1; W.y1[k] = y1; W.at[k] = now; W.w[k] = w;
+  const hits = neonLine(c, e, x0, y0, x1, y1, dmg, WIRE_NEAR, now);
+  neonArm.wireHits += hits;
+  return hits;
+}
+// 撃つ (game/gun.js の gunFire から)
+function wireFire(c, e, now){
+  const dmg = weaponDmg(e), span = weaponStat(e, "span");
+  wireCut(c, e, e.ahead, span, dmg, 1, now);
+  neonArm.wires++;
+  if (c.docked()) return;
+  const A = awkOf(e, 1), B = awkOf(e, 2);
+  if (A){ wireCut(c, e, e.ahead + A.d, span * A.k, awkDmg(dmg, A.mul), 0.7, now); neonArm.wireDoubles++; awkCount(e, 1); }   // 二重の糸
+  if (B && Math.random() < B.p){   // 火花: 糸の両端から外へ
+    const a = c.body.angle;
+    for (let s = -1; s <= 1; s += 2){
+      const o = gunMuzzle(c, e.muzzles[s < 0 ? 0 : 1]);
+      awkShotAdd(c, e, o.x, o.y, a + s * 0.6, B.speed, B.range, B.r, awkDmg(dmg, B.mul), 1, AWK_FX.cogspark, false, AWK_END.none, 0, 0, AWK_FX.cogspark);
+    }
+    neonArm.wireSparks += 2; awkCount(e, 2);
+  }
+}
+// 切り払い (撃ったときに: neonGunFire から)
+function wireSweep(c, e, now){
+  const C = awkOf(e, 3), q = c.awk;
+  if (!C || now < q[NQ.cut] || c.docked()) return;
+  q[NQ.cut] = now + C.cd * 1000;
+  const span = weaponStat(e, "span") * C.k, dmg = awkDmg(weaponDmg(e), C.mul);
+  for (let j = 0; j < C.n; j++) wireCut(c, e, e.ahead + j * BS * 0.9, span, dmg, 1.4, now);
+  neonArm.wireSweeps++; awkCount(e, 3);
+  sfxAt("blade/slice", c.body.x, c.body.y, c.id ? 0.35 : 0.7, 0.7);
+}
+
 /* ---------- まとめ ---------- */
 // 飛び道具を撃った (game/gun.js の gunStep から。前にブロックがあるときだけ)
 function neonGunFire(c, e, now){
@@ -1219,6 +1342,8 @@ function neonGunFire(c, e, now){
   else if (e.key === "scythe_mist") scytheRing(c, e, now);
   else if (e.key === "gun_tube") tubeCity(c, e, now);
   else if (e.key === "umb_mist") umbStorm(c, e, now);
+  else if (e.key === "gun_heat") heatGlow(c, e, now);
+  else if (e.key === "wire_saw") wireSweep(c, e, now);
 }
 // 弾が当たった (game/gun.js の shotHit から。当たって耐久が残っているときだけ)
 function neonShotHit(c, e, i, x, y, a, dmg, now){
@@ -1241,6 +1366,8 @@ function neonArmsClear(){
   tubes.live.fill(0); tubes.n = 0; tubes.last.fill(-1);
   fireLater.live.fill(0); fireLater.cnt = 0;
   mice.live.fill(0); mice.n = 0;
+  heats.live.fill(0); heats.n = 0; heats.bt.fill(-1e9);
+  wires.at.fill(-1e9);
 }
 // 毎フレーム (game/loop.js)
 function updateNeonArms(dt, now){
@@ -1256,4 +1383,5 @@ function updateNeonArms(dt, now){
   tubesStep(now);
   fireLaterStep(now);
   miceStep(dt, now);
+  heatsStep(now);
 }

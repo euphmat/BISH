@@ -93,6 +93,8 @@ function gunFire(c, e, now){
   if (mode === "scythe") return scytheFire(c, e, now); // 霧の大鎌 (game/neon-arms.js)
   if (mode === "tube") return tubeFire(c, e, now);     // ネオン管砲 (game/neon-arms.js)
   if (mode === "umbrella") return umbFire(c, e, now); // 霧傘 (game/neon-arms.js)
+  if (mode === "heat") return heatFire(c, e, now);     // 灼熱灯 (game/neon-arms.js)
+  if (mode === "wire") return wireFire(c, e, now);     // 鋼糸の鋸 (game/neon-arms.js)
   const n = weaponStat(e, "count"), fan = e.shot.spread, jit = e.shot.jit, a0 = c.body.angle;
   for (let k = 0; k < e.muzzles.length; k++){
     const o = gunMuzzle(c, e.muzzles[k]), x = o.x, y = o.y;

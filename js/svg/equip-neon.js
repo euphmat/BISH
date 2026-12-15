@@ -17,6 +17,8 @@
      ボム: 打ち上げ花火 equip/bomb_fire (玉 equip/fire_ball・割れ fx/fire_burst。星は覚醒の飛ぶものと同じ仕組み)
      両翼: 霧傘 equip/umb_mist (付け根 equip/umb_mist_one。回る傘 fx/umbrella)
      ボット: ぜんまい鼠 equip/bot_mouse (巣箱。鼠 fx/mouse)
+     機首: 灼熱灯 equip/gun_heat (熱いブロックの光 fx/heat_glow。光線はキャンバスの線)
+     両翼: 鋼糸の鋸 equip/wire_saw (糸巻き equip/wire_saw_one。糸はキャンバスの線)
    色はネオンの星と同じ: 霧の青緑 #5fc9b4 / ガス灯の琥珀 #ffb347 / 緋 #c23a4c / 真鍮 #c99a45 / 錆 #a35a2c。鉄は青みの黒
    どの絵も 1 つの関数 (段 t = 0〜3) から作り、覚醒の段の絵 (_a1〜_a3) は defAwake で同じ関数から作る。
    覚醒の追加効果の絵 fx/awk_cog … (render/awake-fx.js の AWK_FX_ART) とバッジのアイコン awk/<装備>_<段> (24x24) もここ。
@@ -738,3 +740,66 @@ awi("umb_mist", 3, `<g transform="translate(12 12)"><path d="${avSpiral(1, 10, 1
 awi("bot_mouse", 1, `${awiMouse(8, 9, 1.6, 30)}<path d="M12 13L19 20" stroke="#a04a38" stroke-width="3" stroke-linecap="round" opacity=".6"/>${avRing(5, 3, (x, y) => `<circle cx="${nf(19 + x)}" cy="${nf(20 + y)}" r="1" fill="#e8c27a"/>`, 0)}`);
 awi("bot_mouse", 2, `${awiMouse(7, 8, 1.3, 0)}${awiMouse(16, 10, 1.1, 20)}${awiMouse(10, 17, 1.2, -10)}`);
 awi("bot_mouse", 3, `${[0, 60, 120, 180, 240, 300].map(a => awiMouse(nf(12 + Math.cos(a * Math.PI / 180) * 7), nf(12 + Math.sin(a * Math.PI / 180) * 7), 0.9, a)).join("")}<rect x="9.6" y="9.6" width="4.8" height="4.8" rx=".6" fill="#a04a38" stroke="#2a0e08" stroke-width=".4"/>`);
+
+/* ---------- 灼熱灯 (機首) ----------
+   鋳鉄の筒の先に、ガス灯の炎と凹面鏡 (原点 = 付け根、+x が前)。段 1 = 真鍮の冷やし環 / 段 2 = 2 枚目の鏡 / 段 3 = 金の筒と白い炎 */
+const HEAT_TIP = 15;
+function neHeatGun(p, t){
+  let s = `<defs>${DP_HB()}${SV.lin(p + "i", 0, -3.6, 0, 3.6, t === 3 ? NE_GOLD : NE_IRON)}${SV.lin(p + "b", 0, -4, 0, 4, NE_BRASS)}
+    ${SV.lin(p + "m", 0, -4, 0, 4, [[0, "#ffffff"], [0.3, "#e8eef4"], [0.7, "#9aa6b4"], [1, "#4a5260"]])}${SV.rad(p + "f", HEAT_TIP - 3, 0, 3, t === 3 ? [[0, "#ffffff"], [0.5, "#fff2c0"], [1, "#ffb347", 0]] : [[0, "#fff2c0"], [0.45, "#ffb347"], [1, "#ff5a1a", 0]])}</defs>
+    ${dpHub()}`;
+  s += `<path d="M1.6 -2.6H${HEAT_TIP - 4}L${HEAT_TIP - 3} -1.8V1.8L${HEAT_TIP - 4} 2.6H1.6Z" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".35"/>
+    <path d="M2.6 -1.8H${HEAT_TIP - 4.6}" stroke="#ffffff" stroke-width=".35" opacity=".5" stroke-linecap="round"/>`;
+  if (t >= 1) s += `${[5, 7, 9].map(x => `<rect x="${x}" y="-3" width=".7" height="6" rx=".3" fill="url(#$${p}b)" stroke="#3a2408" stroke-width=".2"/>`).join("")}`;
+  s += `<path d="M${HEAT_TIP - 3.4} -4.2C${HEAT_TIP} -3.2 ${HEAT_TIP} 3.2 ${HEAT_TIP - 3.4} 4.2" stroke="url(#$${p}m)" stroke-width="1.1" fill="none" stroke-linecap="round"/>`;
+  if (t >= 2) s += `<path d="M${HEAT_TIP - 1.6} -2.6C${HEAT_TIP + 0.8} -1.8 ${HEAT_TIP + 0.8} 1.8 ${HEAT_TIP - 1.6} 2.6" stroke="url(#$${p}m)" stroke-width=".7" fill="none"/>`;
+  s += `<ellipse cx="${HEAT_TIP - 2.6}" cy="0" rx="2" ry="1.6" fill="url(#$${p}f)"/>`;
+  return s;
+}
+defSVG("equip/gun_heat", [-1, -4.8, 18, 9.6], () => neHeatGun("h", 0), { canvas: true, dom: true });
+defAwake("equip/gun_heat", [[-1, -4.8, 18, 9.6], [-1, -4.8, 18, 9.6], [-1, -4.8, 18, 9.6]], (a, t) => neHeatGun("h", t), { canvas: true, dom: true });
+// (弾としぶきの決まりの絵。光線は drawNeonHeat がキャンバスの線で描く)
+defSVG("fx/heat_shot", [-3, -3, 6, 6], `<circle r="1.6" fill="#ffb347" opacity=".7"/>`, { canvas: true });
+defSVG("fx/heat_hit", [-12, -12, 24, 24], () => `<defs>${SV.radBox("g", [[0.2, "#fff2c0", 0.8], [0.6, "#ffb347", 0.45], [1, "#ff5a1a", 0]])}</defs><circle r="9" fill="url(#$g)"/>`, { canvas: true });
+// 熱い所の光 (原点 = 熱い所。熱いほど明るく)
+defSVG("fx/heat_glow", [-14, -14, 28, 28], () => `<defs>${SV.radBox("g", [[0, "#fff2c0", 0.7], [0.4, "#ff8a2a", 0.5], [1, "#ff3a10", 0]])}</defs><rect x="-12" y="-12" width="24" height="24" rx="3" fill="url(#$g)"/>`, { canvas: true });
+
+/* ---------- 鋼糸の鋸 (両翼) ----------
+   翼の糸巻き equip/wire_saw_one (原点 = 付け根、+x が前、-y が外側)。糸そのものはキャンバスの線 (drawNeonWires)。
+   段 1 = 真鍮の歯 / 段 2 = 2 つ目の糸巻き / 段 3 = 金の糸巻きと光 */
+function neWireOne(p, t, lo){
+  let s = `<defs>${dvG(p + "mt", -1.6, 1.6, DV_MOUNT, lo)}${neG(p + "i", -1, 1, t === 3 ? NE_GOLD : NE_IRON, lo)}${neG(p + "b", -1.4, 1.4, NE_BRASS, lo)}</defs>`;
+  s += `<rect x="1.6" y="-.6" width="6" height="1.2" rx=".4" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".3"/>`;
+  s += `<circle cx="8.4" cy="0" r="2" fill="url(#$${p}b)" stroke="#3a2408" stroke-width=".3"/><circle cx="8.4" cy="0" r="1.1" fill="none" stroke="#e8eef4" stroke-width=".35"/><circle cx="8.4" cy="0" r=".4" fill="#3a2408"/>`;
+  if (t >= 1) s += avRing(8, 2.3, (x, y) => `<circle cx="${nf(8.4 + x)}" cy="${nf(y)}" r=".35" fill="url(#$${p}b)"/>`, 0);
+  if (t >= 2) s += `<circle cx="4.6" cy="0" r="1.2" fill="url(#$${p}b)" stroke="#3a2408" stroke-width=".25"/>`;
+  if (t === 3) s += avAura(p + "a", 8.4, 0, 3.4, 3.4, "#ffd84a", 0.35);
+  s += `<rect x="-1.5" y="-1.5" width="3.8" height="3" rx=".8" fill="url(#$${p}mt)" stroke="#c9d6e2" stroke-width=".35"/><circle cx=".2" cy="0" r=".45" fill="#e8eef4"/>`;
+  return s;
+}
+const WIRE_VB = [-2, -3, 14.2, 6];
+defSVG("equip/wire_saw_one", WIRE_VB, (a) => neWireOne("s", 0, !!a.lo), { canvas: true, dom: true });
+defAwake("equip/wire_saw_one", [WIRE_VB, WIRE_VB, [-2, -3.6, 14.4, 7.2]], (a, t) => neWireOne("s", t, !!a.lo), { canvas: true, dom: true });
+const neWirePair = t => `<g transform="translate(0 ${-GUN_SAND_ROOT_Y})">${neWireOne("u", t, false)}</g><g transform="translate(0 ${GUN_SAND_ROOT_Y}) scale(1 -1)">${neWireOne("l", t, true)}</g>
+  <path d="M8.4 ${-GUN_SAND_ROOT_Y}L16 ${nf(-GUN_SAND_ROOT_Y * 0.5)}V${nf(GUN_SAND_ROOT_Y * 0.5)}L8.4 ${GUN_SAND_ROOT_Y}" stroke="#e8eef4" stroke-width=".4" fill="none"/>`;
+defSVG("equip/wire_saw", [-2, -21, 19, 42], () => neWirePair(0), { dom: true });
+defAwake("equip/wire_saw", [[-2, -21, 19, 42], [-2, -21, 19, 42], [-2, -21, 19, 42]], (a, t) => neWirePair(t), { dom: true });
+defSVG("fx/wire_shot", [-3, -3, 6, 6], `<circle r="1.4" fill="#e8eef4" opacity=".6"/>`, { canvas: true });
+defSVG("fx/wire_hit", [-12, -12, 24, 24], () => `<defs>${SV.radBox("g", [[0.3, "#ffffff", 0], [0.75, "#e8eef4", 0.45], [1, "#4a5260", 0]])}</defs><circle r="9" fill="url(#$g)"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果の絵 (灼熱灯) ---------- */
+// 噴き出した (FXB): 白熱の炎の輪
+defSVG("fx/awk_heatburst", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.95], [0.35, "#fff2c0", 0.8], [0.7, "#ff8a2a", 0.5], [1, "#ff3a10", 0]])}</defs>
+  <circle r="14" fill="url(#$c)"/>${avRing(8, 12, (x, y, k, a) => `<path transform="translate(${nf(x)} ${nf(y)}) rotate(${nf(a)})" d="M-2 -1.4C1 -1 3 0 4 0C3 0 1 1 -2 1.4Z" fill="#ffd27a" opacity=".85"/>`, 0)}`, { canvas: true });
+// 溶けた鉄のしずく (弾。右向き)
+defSVG("fx/awk_melt", [-3.4, -1.6, 5.6, 3.2], () => `<defs>${SV.lin("t", -3.4, 0, 2, 0, [[0, "#ff3a10", 0], [1, "#ffd27a"]])}</defs><path d="M-3.4 0C-1 -1.2 1.6 -1.4 2.2 0C1.6 1.4 -1 1.2 -3.4 0Z" fill="url(#$t)"/><circle cx="1.2" cy="-.2" r=".45" fill="#ffffff"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (灼熱灯・鋼糸の鋸) ---------- */
+const awiHot = (x, y, k) => `<rect x="${x - 3}" y="${y - 3}" width="6" height="6" rx="1" fill="${["#5a3a2a", "#a04a20", "#ff8a2a", "#ffd27a"][k]}" stroke="#2a0e08" stroke-width=".5"/>`;
+const awiWire = (y, col) => `<path d="M3 ${y}H21" stroke="${col}" stroke-width="1.4"/><circle cx="3" cy="${y}" r="1.8" fill="#c99a45"/><circle cx="21" cy="${y}" r="1.8" fill="#c99a45"/>`;
+awi("gun_heat", 1, `${awiHot(12, 14, 2)}<path d="M8 8C9 5 11 6 10 3M12 8C13 5 15 6 14 3M16 8C17 5 19 6 18 3" stroke="#ff8a2a" stroke-width="1" fill="none"/>`);
+awi("gun_heat", 2, `${awiHot(12, 6, 3)}${[[9, 14], [12, 17], [15, 13]].map(([x, y]) => `<path d="M${x} ${y - 3}C${x - 1.6} ${y} ${x + 1.6} ${y} ${x} ${y - 3}Z" fill="#ff8a2a" stroke="#ffd27a" stroke-width=".8"/>`).join("")}`);
+awi("gun_heat", 3, `${[[6, 6], [18, 6], [6, 18], [18, 18], [12, 12]].map(([x, y]) => awiHot(x, y, 3)).join("")}<circle cx="12" cy="12" r="10" fill="none" stroke="#ffd27a" stroke-width="1" opacity=".8"/>`);
+awi("wire_saw", 1, `${awiWire(9, "#e8eef4")}${awiWire(16, "#aab4c4")}`);
+awi("wire_saw", 2, `${awiWire(12, "#e8eef4")}${[[3, 12, 200], [21, 12, -20]].map(([x, y, a]) => avRing(3, 3, (dx, dy) => `<circle cx="${nf(x + dx)}" cy="${nf(y + dy)}" r=".9" fill="#ffd27a"/>`, a)).join("")}`);
+awi("wire_saw", 3, `${awiWire(6, "#e8eef4")}${awiWire(12, "#e8eef4")}${awiWire(18, "#e8eef4")}<path d="M12 2V22" stroke="#ffd84a" stroke-width=".8" stroke-dasharray="1.4 1"/>`);

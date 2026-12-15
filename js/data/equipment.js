@@ -802,6 +802,37 @@ const EQUIPS = {
     cost: { brick: 60, pipe: 40, relic: 4 },
     up: rampCost(99, { slate: [2, 8] }),   // スレートだけ
   },
+  /* 灼熱灯 (メインウェポン。スラグ・鋳鉄・黒鉄鉱): 前の最初のブロックに 1 秒に hz 回、熱い光を当てる。当てるたびにその所 (HEAT_NEAR 以内) が熱くなり
+     (熱 1 ごとに 威力 + heatMul %)、熱が heatMax になると噴き出して半径 heatR に 威力 × eruptPct % (game/neon-arms.js の heats)。
+     HEAT_SEC 秒当てないと冷める。数字の色はガス爆弾と同じ。覚醒で噴き出す強さが増える。強化は煤煙だけ */
+  gun_heat: {
+    slot: "nose", kind: "heat", popKind: "gas", art: "equip/gun_heat",
+    name: "灼熱灯",
+    desc: "ガス灯の炎を鏡で一点に集めた灯。当て続けたブロックはだんだん熱くなり、最後は噴き出して崩れる。",
+    dmg: lvTable(9, 150), hz: 3, count: 1,
+    heatMax: 4, heatMul: 40, eruptPct: 120, heatR: 16,   // 噴き出す熱 / 熱 1 ごとの威力 (+%) / 噴き出す威力 (%) / 噴き出す半径
+    shot: { mode: "heat", speed: 900, range: 130, r: 3, snd: "gun/prism" },
+    muzzles: [[24, 0]],
+    awake: { name: "噴き出す強さ", key: "eruptPct", per: 10, unit: "%" },   // 覚醒 10 で 220%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { slag: 30, ironwork: 40, blackiron: 10 },
+    up: rampCost(99, { smog: [1, 4] }),   // 煤煙だけ
+  },
+  /* 鋼糸の鋸 (サブウェポン。鉄骨・スレート・黒鉄鉱): 両翼の先を結んだ鋼の糸が、船の前 ahead を横に span の長さで横切る。
+     1 秒に hz 回、糸の線のそばのブロックに 1 回ずつ当てる (game/neon-arms.js の wires)。数字の色は鎖の鉤と同じ。覚醒で糸が長くなる。強化は胞子茸だけ */
+  wire_saw: {
+    slot: "wing", kind: "wire", popKind: "hook", art: "equip/wire_saw", icon: "equip/wire_saw_one",
+    name: "鋼糸の鋸",
+    desc: "工場の鋼の糸を両翼に張った鋸。前を横切る糸が細かく震え、触れたブロックを一直線に切り裂く。",
+    dmg: lvTable(9, 150), hz: 3, count: 1,
+    ahead: 26, span: 40,   // 糸が船の前のどこを横切るか / 糸の長さ
+    shot: { mode: "wire", speed: 600, range: 36, r: 4, spread: 0, jit: 0, snd: "blade/slice" },
+    muzzles: [[8, -12], [8, 12]],
+    awake: { name: "糸の長さ", key: "span", per: 4, pct: true },   // 覚醒 10 で 200%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { girder: 40, slate: 40, blackiron: 10 },
+    up: rampCost(99, { spore: [1, 4] }),   // 胞子茸だけ
+  },
 };
 for (const k in EQUIPS) EQUIPS[k].key = k;
 
@@ -994,6 +1025,12 @@ const AWK = {
   bot_mouse: [{ name: "かじり跡", desc: "掘った跡のまわりも崩れる", r: 10, mul: 0.35 },                                  // 掘ったマスのいくつかで、まわり半径 r も
     { name: "子だくさん", desc: "一度に何匹も飛び出す", n: 1, mul: 0.7 },                                              // 放つたびに、ほかのブロックへ n 匹多く (威力 × mul)
     { name: "大行進", desc: "鼠がいっせいに散っていく", cd: 6, n: 8, mul: 1 }],                                       // cd 秒ごとに、巣箱からまわり全部へ n 匹
+  gun_heat: [{ name: "余熱", desc: "噴いたあとも熱が残る", lv: 1 },                                                   // 噴き出したあとも、熱が lv 残る (次が早い)
+    { name: "溶け落ち", desc: "溶けた鉄が垂れ落ちる", n: 2, speed: 120, range: 90, r: 3, pierce: 3, mul: 0.5 },          // 噴き出すと、星の奥へ溶けた鉄が n 滴
+    { name: "白熱", desc: "熱がいっせいに噴き出す", cd: 5, mul: 1.2 }],                                              // cd 秒ごとに、自分の熱い所が全部噴き出す
+  wire_saw: [{ name: "二重の糸", desc: "前にもう一本の糸が張る", d: 22, k: 0.8, mul: 0.6 },                             // 糸の d 前に、長さ × k の糸がもう一本
+    { name: "火花", desc: "糸の端から火花が散る", p: 0.5, speed: 260, range: 70, r: 2, mul: 0.4 },                      // 切るたびに 確率 p で、糸の両端から火花
+    { name: "切り払い", desc: "長い糸で前をなぎ払う", cd: 5, k: 2, n: 3, mul: 1.2 }],                                  // cd 秒ごとに、長さ × k の糸で前を n 列
   // 化石ボットの進化 (game/fossil-bot.js。威力は fosFx = 進化の追加効果の威力の表 fxDmg × 太古の目覚め。ティラノはかむ力)。ボットなので耐久は使わない
   bot_trilo: [{ name: "共鳴音波", desc: "削った列の奥まで響く", depth: 2, mul: 0.7 },                                   // 削った列から音波が岩の奥へ響き、奥 depth 列のブロックも揺さぶる (装甲を無視)
     { name: "弱点看破", desc: "まわりの装甲が消える", r: 4, max: 28, sec: 20 },                                         // 削った所のまわり r ブロックは、sec 秒のあいだ装甲が消える (どの船のどの武器でも)
@@ -1059,6 +1096,8 @@ const AWK_GROW = {
   bomb_fire: [{ n: 6, mul: 0.5 }, { k: 1, mul: 1 }],                        // 火の粉が増え・強く / 二段目が満開に・強く
   umb_mist: [{ pierce: 4, mul: 0.5 }, { mul: 0.9 }],                       // 雨粒が深く・強く / 増えた傘が強く
   bot_mouse: [{ r: 14, mul: 0.55 }, { n: 3, mul: 0.9 }],                   // かじり跡が大きく・強く / もっと何匹も・強く
+  gun_heat: [{ lv: 2 }, { n: 4, mul: 0.8 }],                                // 余熱が多く / 溶けた鉄が増え・強く
+  wire_saw: [{ k: 1, mul: 0.85 }, { p: 0.9, mul: 0.6 }],                   // 二本目の糸が長く・強く / 火花がよく散り・強く
   bot_trilo: [{ depth: 4, mul: 0.9 }, { max: 40 }],                         // 音波が奥まで / 装甲の消える所が増える
   bot_ammo: [{ n: 5, endR: 18 }, { cd: 2.3, max: 46 }],                     // 泡が増える / 早く・たくさん飲む
   bot_ptera: [{ cd: 0.8, mul: 1.9 }, { mul: 1.4 }],                         // つかみ取りが早く・強く / 追い風が強く

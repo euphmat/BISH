@@ -3,7 +3,7 @@
    render/art-neon.js - ネオンの星の装備をキャンバスに描く (ユーザーの指示: ネオンの星の武器の開発)
 
    きまりは render/art.js と同じ: 絵 (svg/equip-neon.js) は焼いておき、毎フレームは drawImage だけ。毎フレーム配列やオブジェクトを作らない
-     EQUIP_ART.gun_tick / gun_glass / gun_horn (機体に付く部分。弾としぶきは drawShots の GUN_ART) / bomb_gas・bomb_rust (背中の台と玉) / umb_mist (両翼の留め具。回る傘は drawNeonUmbs) / bot_mouse (巣箱。鼠は drawNeonMice) / gun_tube (機首。刺さった管は drawNeonTubes) / bomb_fire (背中の台と玉) / bomb_toll (背中の台と玉。残った鐘は drawNeonTolls) / scythe_mist (両翼の鎌。薙いだ扇は drawNeonSweeps) / bot_owl・bot_gear・bot_bat (飛ぶボット) / gun_mortar (砲弾は drawNeonShells) / hook_chain (両翼の腕。鉤と鎖は drawNeonHooks)
+     EQUIP_ART.gun_tick / gun_glass / gun_horn (機体に付く部分。弾としぶきは drawShots の GUN_ART) / bomb_gas・bomb_rust (背中の台と玉) / gun_heat (機首。光線と熱いブロックは drawNeonHeat) / wire_saw (両翼の糸巻き。糸は drawNeonWires) / umb_mist (両翼の留め具。回る傘は drawNeonUmbs) / bot_mouse (巣箱。鼠は drawNeonMice) / gun_tube (機首。刺さった管は drawNeonTubes) / bomb_fire (背中の台と玉) / bomb_toll (背中の台と玉。残った鐘は drawNeonTolls) / scythe_mist (両翼の鎌。薙いだ扇は drawNeonSweeps) / bot_owl・bot_gear・bot_bat (飛ぶボット) / gun_mortar (砲弾は drawNeonShells) / hook_chain (両翼の腕。鉤と鎖は drawNeonHooks)
      drawNeonArms = 仕掛けた時限弾 (針が回り、はじける前に赤く点滅)・はじけた所・色ガラスのかけら・霧笛の波・広がったガスと炎 (game/neon-arms.js)
    drawNeonArms は render/draw.js の drawEquipWorld から 1 回だけ呼ぶ (自機とサブ機の分をまとめて)
    ========================================================= */
@@ -194,6 +194,35 @@ Object.assign(EQUIP_ART, {
       uaEnd();
     },
   },
+  /* 灼熱灯: 撃つと炎がふくらむ (光線と熱いブロックは drawNeonHeat) */
+  gun_heat: {
+    body: svgBake("equip/gun_heat", 4.5),
+    tb: [null, null, null, null],   // 覚醒の段ごと (冷やし環 → 2 枚目の鏡 → 金の筒)
+    flash: svgBake("fx/heat_hit", 2),
+    shot: svgBake("fx/heat_shot", 7),
+    hit: svgBake("fx/heat_hit", 3),
+    draw(slot, S, now, c){
+      const g = c.guns.nose, t = awakeTier(EQUIPS.gun_heat);
+      uaImg(t ? tierArt(this.tb, t, "equip/gun_heat", 4.5) : this.body, slot.x * S, slot.y * S, S);
+      if (g.flash > 0.05){
+        ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = g.flash * 0.8;
+        uaImg(this.flash, (slot.x + HEAT_TIP - 2.6) * S, 0, S * (0.25 + 0.2 * g.flash));
+        ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+      }
+    },
+  },
+  /* 鋼糸の鋸: 両翼の糸巻き (前を横切る糸は drawNeonWires) */
+  wire_saw: {
+    up: svgBake("equip/wire_saw_one", 4.5, { lo: false }, "u"), lo: svgBake("equip/wire_saw_one", 4.5, { lo: true }, "l"),
+    tu: [null, null, null, null], tl: [null, null, null, null],   // 覚醒の段ごと (真鍮の歯 → 2 つ目の糸巻き → 金の糸巻き)
+    shot: svgBake("fx/wire_shot", 7),
+    hit: svgBake("fx/wire_hit", 3),
+    draw(slot, S, now, c){
+      const x = slot.x * S, y = GUN_SAND_ROOT_Y * S, t = awakeTier(EQUIPS.wire_saw);
+      uaImg(t ? tierArt(this.tu, t, "equip/wire_saw_one", 4.5, { lo: false }, "u") : this.up, x, -y, S);
+      uaImg(t ? tierArt(this.tl, t, "equip/wire_saw_one", 4.5, { lo: true }, "l") : this.lo, x, y, S);
+    },
+  },
   /* 煤こうもり: 籠は揺れながら飛ぶ (こうもりは drawNeonBats) */
   bot_bat: {
     body: svgBake("equip/bot_bat", 6),
@@ -244,7 +273,7 @@ const neArtGet = () => neArt || (neArt = {
   bomb: svgBake("fx/tick_bomb", 4), hand: svgBake("fx/tick_hand", 6), boom: svgBake("fx/tick_boom", 3),
   shard: [0, 1, 2, 3].map(h => svgBake("fx/glass_shard", 7, { h }, "h" + h)),
   puff: svgBake("fx/gas_puff", 3), fire: svgBake("fx/gas_fire", 3), coat: svgBake("fx/rust_coat", 3), head: svgBake("fx/hook_head", 6), link: svgBake("fx/hook_link", 6),
-  shell: svgBake("fx/mortar_shell", 7), mboom: svgBake("fx/mortar_boom", 3), bat: [0, 1].map(f => svgBake("fx/bat", 7, { f }, "f" + f)), toll: svgBake("fx/toll_bell", 6), tring: svgBake("fx/toll_ring", 3), tube: svgBake("fx/neon_tube", 6), umb: [0, 1, 2, 3].map(t => svgBake("fx/umbrella", 6, { t }, "t" + t)), mouse: [0, 1].map(f => svgBake("fx/mouse", 7, { f }, "f" + f)),
+  shell: svgBake("fx/mortar_shell", 7), mboom: svgBake("fx/mortar_boom", 3), bat: [0, 1].map(f => svgBake("fx/bat", 7, { f }, "f" + f)), toll: svgBake("fx/toll_bell", 6), tring: svgBake("fx/toll_ring", 3), tube: svgBake("fx/neon_tube", 6), umb: [0, 1, 2, 3].map(t => svgBake("fx/umbrella", 6, { t }, "t" + t)), mouse: [0, 1].map(f => svgBake("fx/mouse", 7, { f }, "f" + f)), hglow: svgBake("fx/heat_glow", 3),
 });
 // 仕掛けた時限弾・はじけた所・色ガラスのかけら (render/draw.js の drawEquipWorld から)
 function drawNeonArms(now){
@@ -261,6 +290,8 @@ function drawNeonArms(now){
   if (tubes.n) drawNeonTubes(now);
   drawNeonUmbs(now);
   if (mice.n) drawNeonMice(now);
+  drawNeonHeat(now);
+  drawNeonWires(now);
   if (!T.n && !H.n && !boomOn) return;
   const A = neArtGet();
   if (T.n){   // 仕掛けた時限弾: 針が回り、はじける前の 0.4 秒は赤く点滅。重ねた数だけ大きく
@@ -523,4 +554,48 @@ function drawNeonMice(now){
     drew = true;
   }
   if (drew) uaEnd();
+}
+const NE_BEAM_MS = 140;   // 灼熱灯の光線が消えるまで
+const NE_WIRE_MS = 160;   // 鋼糸の鋸の糸が消えるまで
+// 灼熱灯: 熱い所の光 (熱いほど明るい) と、光線
+function drawNeonHeat(now){
+  const H = heats, A = neArtGet(), z = zoom, m = 30, mx = EQUIPS.gun_heat.heatMax;
+  ctx.globalCompositeOperation = "lighter";
+  if (H.n){
+    let drew = false;
+    for (let k = 0; k < HEAT_MAX; k++){
+      if (!H.live[k]) continue;
+      const x = toScreenX(H.x[k]), y = toScreenY(H.y[k]);
+      if (x < -m || y < -m || x > CW + m || y > CH + m) continue;
+      ctx.globalAlpha = Math.min(1, (H.lv[k] + 0.5) / mx) * (0.75 + 0.25 * Math.sin(now / 90 + k));
+      uaXf(x, y, 0); uaImg(A.hglow, 0, 0, z * 3);
+      drew = true;
+    }
+    if (drew) uaEnd();
+  }
+  ctx.lineCap = "round";
+  for (let b = 0; b < HEAT_BEAM; b++){
+    const age = (now - H.bt[b]) / NE_BEAM_MS;
+    if (age < 0 || age >= 1) continue;
+    const x0 = toScreenX(H.bx[b]), y0 = toScreenY(H.by[b]), x1 = toScreenX(H.ex[b]), y1 = toScreenY(H.ey[b]);
+    ctx.globalAlpha = (1 - age) * 0.5; ctx.strokeStyle = "#ff8a2a"; ctx.lineWidth = Math.max(1, 3.2 * z);
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    ctx.globalAlpha = 1 - age; ctx.strokeStyle = "#fff2c0"; ctx.lineWidth = Math.max(0.6, 1.1 * z);
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  }
+  ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1; ctx.lineCap = "butt";
+}
+// 鋼糸の鋸: 前を横切る糸 (切った直後は白く震え、消えていく)
+function drawNeonWires(now){
+  const W = wires, z = zoom;
+  ctx.lineCap = "round";
+  for (let k = 0; k < WIRE_FX; k++){
+    const age = (now - W.at[k]) / NE_WIRE_MS;
+    if (age < 0 || age >= 1) continue;
+    const x0 = toScreenX(W.x0[k]), y0 = toScreenY(W.y0[k]), x1 = toScreenX(W.x1[k]), y1 = toScreenY(W.y1[k]), sh = Math.sin(now / 12 + k) * 1.2 * z * (1 - age);
+    const mx = (x0 + x1) / 2 + sh, my = (y0 + y1) / 2 - sh;
+    ctx.globalAlpha = (1 - age) * 0.9; ctx.strokeStyle = "#e8eef4"; ctx.lineWidth = Math.max(0.7, 0.9 * z * W.w[k]);
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(mx, my, x1, y1); ctx.stroke();
+  }
+  ctx.globalAlpha = 1; ctx.lineCap = "butt";
 }
