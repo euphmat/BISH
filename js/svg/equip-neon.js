@@ -53,6 +53,8 @@
      両翼: ゼンマイ羽根 equip/wind_spring (ゼンマイ equip/wind_spring_one・ほどけた光 fx/wind_snap)
      ボム: 鉄格子の玉 equip/bomb_grate (玉 equip/grate_ball・はじけた所 fx/grate_burst)
      ボット: 測量の望遠鏡 equip/bot_scope (撃ち抜いた所 fx/scope_hit)
+     機首: 震源砲 equip/gun_quake (震源の光 fx/quake_hit)
+     両翼: 活字の判 equip/stamp_type (判 equip/stamp_type_one・押した跡 fx/stamp_press)
      ボム: 十字路の信号玉 equip/bomb_cross (玉 equip/cross_ball・はじけた所 fx/cross_burst)
      ボット: 伝書鳩 equip/bot_pigeon (手紙 fx/pigeon_letter)
      ボム: 蒸気釜 equip/bomb_boil (玉 equip/boil_ball・割れ fx/boil_burst・残った釜 fx/boiler。蒸気はキャンバスの線)
@@ -2010,3 +2012,70 @@ awi("bomb_grate", 3, `${awiGrid(10, "#ffd84a", 2.6)}${awiGrid(10, "#ffffff", .9)
 awi("bot_scope", 1, `${awiLens(8, 8, 1.2, "#e2c27a")}<path d="M12 10L21 20" stroke="#7df9ff" stroke-width="1.6" stroke-dasharray="2 1.4"/><circle cx="20" cy="19" r="2.4" fill="none" stroke="#ff6a2a" stroke-width="1"/>`);
 awi("bot_scope", 2, `${awiLens(7, 12, 1, "#e2c27a")}<circle cx="18" cy="6" r="3" fill="none" stroke="#ff6a2a" stroke-width="1"/><circle cx="18" cy="18" r="3" fill="none" stroke="#ff6a2a" stroke-width="1"/>`);
 awi("bot_scope", 3, `${avRing(5, 8, (x, y) => `<path d="M${nf(12 + x)} ${nf(12 + y - 2)}L${nf(12 + x + .6)} ${nf(12 + y - .6)}L${nf(12 + x + 2)} ${nf(12 + y)}L${nf(12 + x + .6)} ${nf(12 + y + .6)}L${nf(12 + x)} ${nf(12 + y + 2)}L${nf(12 + x - .6)} ${nf(12 + y + .6)}L${nf(12 + x - 2)} ${nf(12 + y)}L${nf(12 + x - .6)} ${nf(12 + y - .6)}Z" fill="#ffd84a"/>`, 0)}${awiLens(12, 12, .9, "#fff0a0")}`);
+
+/* ---------- 震源砲 (機首) ----------
+   equip/gun_quake (原点 = スロット、+x が前)。鋳鉄の太い筒の上に地震計の紙の巻き胴と針、先に重い打ち槌。
+   段 1 = 巻き胴の針が赤く光る / 段 2 = 打ち槌が 2 段に / 段 3 = 金の胴と光 */
+const QUAKE_TIP = 15;
+function neQuakeGun(p, t){
+  let s = `<defs>${DP_HB()}${SV.lin(p + "k", 0, -2.4, 0, 2.4, t === 3 ? NE_GOLD : [[0, "#8a8478"], [0.5, "#3e3a34"], [1, "#14120e"]])}${SV.lin(p + "d", 0, -1.2, 0, 1.2, [[0, "#f6ead0"], [1, "#b8a888"]])}</defs>
+    ${dpHub()}`;
+  s += `<rect x="1.6" y="-2.2" width="9.4" height="4.4" rx="1" fill="url(#$${p}k)" stroke="#0c0a08" stroke-width=".3"/>`;
+  s += `<path d="M3.2 -2.4V2.4M9.4 -2.4V2.4" stroke="#a35a2c" stroke-width=".7"/>`;
+  s += `<rect x="4.4" y="-3.6" width="4" height="2.2" rx="1" fill="url(#$${p}d)" stroke="#5a4a30" stroke-width=".25"/>`;   // 巻き胴
+  s += `<path d="M4.8 -2.5L5.6 -3.1L6.2 -2.1L6.8 -3.2L7.4 -2.4L8 -2.6" fill="none" stroke="${t >= 1 ? "#ff3a3a" : "#3a3020"}" stroke-width=".22"/>`;   // 揺れの線
+  s += `<path d="M6.4 -1.4L7.6 -4.2" stroke="#c99a45" stroke-width=".3"/>`;   // 針
+  const heads = t >= 2 ? [QUAKE_TIP - 3.6, QUAKE_TIP - 1] : [QUAKE_TIP - 1];
+  s += `<rect x="10.8" y="-.7" width="${nf(QUAKE_TIP - 11.6)}" height="1.4" fill="#4a4438" stroke="#0c0a08" stroke-width=".2"/>`;
+  heads.forEach(x => { s += `<rect x="${nf(x - 1)}" y="-2.6" width="2" height="5.2" rx=".4" fill="url(#$${p}k)" stroke="#0c0a08" stroke-width=".25"/><path d="M${nf(x + 1)} -2.2V2.2" stroke="#c99a45" stroke-width=".35"/>`; });
+  if (t === 3) s += avAura(p + "a", QUAKE_TIP - 2, 0, 5, 4.6, "#ffd84a", 0.35);
+  return s;
+}
+defSVG("equip/gun_quake", [-1, -5, 18, 10], () => neQuakeGun("q", 0), { canvas: true, dom: true });
+defAwake("equip/gun_quake", [[-1, -5, 18, 10], [-1, -5, 18, 10], [-1, -5.6, 19, 11.2]], (a, t) => neQuakeGun("q", t), { canvas: true, dom: true });
+// 震源の光: 土色の輪が重なって広がる
+defSVG("fx/quake_hit", [-10, -10, 20, 20], (a) => `<defs>${SV.radBox("g", [[0, "#fff4e0", 0.9], [0.45, a.big ? "#ffd84a" : "#e8a060", 0.5], [1, "#4a2a10", 0]])}</defs>
+  <circle r="8" fill="url(#$g)"/><circle r="5" fill="none" stroke="#fff0d0" stroke-width=".7"/><circle r="7.4" fill="none" stroke="${a.big ? "#ffd84a" : "#e8a060"}" stroke-width=".5" opacity=".8"/>`, { canvas: true });
+
+/* ---------- 活字の判 (両翼) ----------
+   翼の判 equip/stamp_type_one (原点 = 付け根、+x が前、-y が外側)。真鍮の押し棒の先に、活字を並べた四角い鉛の判。
+   押した所の光は fx/stamp_press。段 1 = 判に赤い朱肉 / 段 2 = 押し棒が 2 本に / 段 3 = 金の判と光 */
+function neStampOne(p, t, lo){
+  let s = `<defs>${dvG(p + "mt", -1.6, 1.6, DV_MOUNT, lo)}${neG(p + "b", -1, 1, t === 3 ? [[0, "#fff6c8"], [0.5, "#ffd84a"], [1, "#8a5a08"]] : [[0, "#f0d08a"], [0.5, "#c99a45"], [1, "#5a3a10"]], lo)}${neG(p + "l", -2.6, 2.6, t === 3 ? [[0, "#fff0a0"], [1, "#a8781c"]] : [[0, "#b0b6c0"], [0.5, "#6a707c"], [1, "#2a2e36"]], lo)}</defs>`;
+  const rods = t >= 2 ? [-1.1, 1.1] : [0];
+  rods.forEach(y => { s += `<rect x="2" y="${nf(y - 0.45)}" width="7.4" height=".9" rx=".4" fill="url(#$${p}b)" stroke="#2a1a08" stroke-width=".2"/>`; });
+  s += `<rect x="9.2" y="-2.8" width="3.6" height="5.6" rx=".4" fill="url(#$${p}l)" stroke="#0c1018" stroke-width=".3"/>`;   // 判
+  for (let j = 0; j < 3; j++) s += `<rect x="12.8" y="${nf(-2.4 + j * 1.7)}" width=".8" height="1.3" fill="${t >= 1 ? "#c23a4c" : "#3a3e48"}" stroke="#0c1018" stroke-width=".12"/>`;   // 活字
+  s += `<path d="M9.8 -2.2H12.2" stroke="#ffffff" stroke-width=".3" opacity=".4"/>`;
+  if (t === 3) s += avAura(p + "a", 10, 0, 5, 4.4, "#ffd84a", 0.35);
+  s += `<rect x="-1.5" y="-1.5" width="3.8" height="3" rx=".8" fill="url(#$${p}mt)" stroke="#c9d6e2" stroke-width=".35"/><circle cx=".2" cy="0" r=".45" fill="#e8eef4"/>`;
+  return s;
+}
+const STAMP_VB = [-2, -4, 16.6, 8];
+defSVG("equip/stamp_type_one", STAMP_VB, (a) => neStampOne("s", 0, !!a.lo), { canvas: true, dom: true });
+defAwake("equip/stamp_type_one", [STAMP_VB, STAMP_VB, [-2, -5, 17.6, 10]], (a, t) => neStampOne("s", t, !!a.lo), { canvas: true, dom: true });
+const neStampPair = t => `<g transform="translate(0 ${-GUN_SAND_ROOT_Y})">${neStampOne("u", t, false)}</g><g transform="translate(0 ${GUN_SAND_ROOT_Y}) scale(1 -1)">${neStampOne("l", t, true)}</g>`;
+defSVG("equip/stamp_type", [-2, -24, 16.6, 48], () => neStampPair(0), { dom: true });
+defAwake("equip/stamp_type", [[-2, -24, 16.6, 48], [-2, -24, 16.6, 48], [-2, -25, 17.6, 50]], (a, t) => neStampPair(t), { dom: true });
+// 押した所の光: 四角い判の跡 (+x = 前)
+defSVG("fx/stamp_press", [-10, -10, 20, 20], (a) => `<defs>${SV.radBox("g", [[0, "#fff4e0", 0.8], [0.5, a.big ? "#ffd84a" : "#ff8a6a", 0.4], [1, "#5a1a10", 0]])}</defs>
+  <rect x="-8" y="-8" width="16" height="16" fill="url(#$g)"/><rect x="-6" y="-6" width="12" height="12" fill="none" stroke="${a.big ? "#fff3b0" : "#ffd0c0"}" stroke-width=".8"/>
+  <path d="M-3 -3H3M-3 0H3M-3 3H1" stroke="#ffffff" stroke-width=".8" opacity=".7"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果の絵 (震源砲・活字の判) ---------- */
+// 揺り返し (FXB): 土色の光と、割れの線
+defSVG("fx/awk_tremor", FXB, () => `<defs>${SV.radBox("c", [[0, "#fff4e0", 0.85], [0.45, "#e8a060", 0.55], [1, "#4a2a10", 0]])}</defs>
+  <circle r="12" fill="url(#$c)"/>${avRing(5, 10, (x, y) => `<path d="M0 0L${nf(x * 0.5 + y * 0.15)} ${nf(y * 0.5 - x * 0.15)}L${nf(x)} ${nf(y)}" stroke="#4a2a10" stroke-width="1" fill="none"/>`, 20)}`, { canvas: true });
+// 朱肉 (FXB): 赤くにじむ四角
+defSVG("fx/awk_inkpad", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffe0e0", 0.85], [0.45, "#c23a4c", 0.6], [1, "#3a0a10", 0]])}</defs>
+  <circle r="12" fill="url(#$c)"/><rect x="-5" y="-5" width="10" height="10" fill="#c23a4c" stroke="#ffd0d0" stroke-width=".8"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (震源砲・活字の判) ---------- */
+const awiQuakeW = (y, c, w) => `<path d="M3 ${y}L6 ${y - 3}L9 ${y + 3}L12 ${y - 3}L15 ${y + 3}L18 ${y - 3}L21 ${y}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`;
+const awiType = (x, y, s, c) => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-4" y="-4" width="8" height="8" rx=".6" fill="${c}" stroke="#2a1a08" stroke-width=".5"/><path d="M-2 -2H2M-2 0H2M-2 2H1" stroke="#2a1a08" stroke-width=".7"/></g>`;
+awi("gun_quake", 1, `${awiQuakeW(14, "#e8a060", 1.4)}<circle cx="4" cy="14" r="2.6" fill="#ff6a2a"/><circle cx="20" cy="14" r="2.6" fill="#ff6a2a"/>`);
+awi("gun_quake", 2, `${awiQuakeW(9, "#e8a060", 1.2)}${awiQuakeW(17, "#a35a2c", 1.2)}`);
+awi("gun_quake", 3, `${awiQuakeW(12, "#ffd84a", 3)}${awiQuakeW(12, "#ffffff", 1)}`);
+awi("stamp_type", 1, `${awiType(11, 11, 1.4, "#c99a45")}<circle cx="18" cy="18" r="3.4" fill="#c23a4c"/>`);
+awi("stamp_type", 2, `${awiType(9, 9, 1.1, "#c99a45")}${awiType(15, 15, 1.1, "#e2c27a")}`);
+awi("stamp_type", 3, `${awiType(6, 12, .9, "#ffd84a")}${awiType(12, 12, .9, "#ffd84a")}${awiType(18, 12, .9, "#ffd84a")}<path d="M3 19H21" stroke="#ffd84a" stroke-width="1.6"/>`);

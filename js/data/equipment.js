@@ -1135,6 +1135,37 @@ const EQUIPS = {
     cost: { ashsoil: 30, spore: 20, blackiron: 2 },
     up: rampCost(99, { rust: [2, 8] }),   // 錆鉄だけ
   },
+  /* 震源砲 (メインウェポン。瓦礫・鋳鉄・遺物): 前の shot.range 以内で最初に当たるブロックを撃ち、そこを震源に
+     星の丸みにそって左右へ長さ quakeL の揺れを走らせる (同じ深さを横にまとめて削る。威力 × quakePct %: game/neon-arms.js の quakeFire)。
+     数字の色はパイルバンカーと同じ。覚醒で揺れが長くなる。強化は鋳鉄だけ */
+  gun_quake: {
+    slot: "nose", kind: "quake", popKind: "pile", art: "equip/gun_quake",
+    name: "震源砲",
+    desc: "工場街の地震計をそのまま砲にしたもの。撃ち込んだ所を震源に、同じ深さの地層を横へ揺らして崩す。",
+    dmg: lvTable(9, 150), hz: 2, count: 1,
+    quakeL: 40, quakePct: 50,   // 揺れの片側の長さ / 揺れの威力 (%)
+    shot: { mode: "quake", speed: 900, range: 120, r: 3, snd: "bomb/boom" },
+    muzzles: [[14, 0]],
+    awake: { name: "揺れの長さ", key: "quakeL", per: 4, pct: true },   // 覚醒 10 で 200%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { rubble: 30, ironwork: 20, relic: 2 },
+    up: rampCost(99, { ironwork: [2, 8] }),   // 鋳鉄だけ
+  },
+  /* 活字の判 (サブウェポン。灰土・鋳鉄・魔石): 撃つたびに左右の翼が交互に、翼の前 reach へ四角い判 (横の半分 stampW) を押しつけ、
+     判の中をまとめて平らに削る (威力 × stampPct %: game/neon-arms.js の stampFire)。数字の色はチェーンソーと同じ。覚醒で判が広がる。強化は灰土だけ */
+  stamp_type: {
+    slot: "wing", kind: "stamp", popKind: "saw", art: "equip/stamp_type", icon: "equip/stamp_type_one",
+    name: "活字の判",
+    desc: "印刷所の鉛の活字を組んだ大きな判。翼の前のブロックへ四角く押しつけ、平らに削りとる。",
+    dmg: lvTable(9, 140), hz: 2, count: 1,
+    reach: 18, stampW: 8, stampPct: 60,   // 前へ届く長さ / 判の横の半分 / 威力 (%)
+    shot: { mode: "stamp", speed: 900, range: 40, r: 2, spread: 0, jit: 0, snd: "blade/swing" },
+    muzzles: [[10, -12], [10, 12]],
+    awake: { name: "判の広さ", key: "stampW", per: 1, pct: true },   // 覚醒 10 で 225%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { ashsoil: 30, ironwork: 10, magistone: 2 },
+    up: rampCost(99, { ashsoil: [2, 8] }),   // 灰土だけ
+  },
   /* 鉛玉の壺 (ボム。石畳・黒鉄鉱・遺物): はじけると、星の外側へ扇 (±fan rad) に pellets 粒の鉛玉を速さ lift で打ち上げる。
      鉛玉は重さで星へ落ちて当たる (覚醒の飛ぶもの awkShotAdd の grav。威力 × leadPct %: game/neon-arms.js の leadBoom)。数字の色は錆の瓶と同じ。覚醒で粒が増える。強化は煉瓦だけ */
   bomb_lead: {
@@ -1683,6 +1714,12 @@ const AWK = {
   bot_scope: [{ name: "照準線", desc: "狙った線の上も撃ち抜く", p: 0.5, mul: 0.5 },                                       // 撃つたびに確率 p で、望遠鏡から的までの線を削る
     { name: "二つ目の的", desc: "次に硬い所も撃つ", k: 0.8, mul: 0.6 },                                                   // 次に硬いブロックも (半径 × k・威力 × mul)
     { name: "星図", desc: "広く硬い所を一斉に撃つ", cd: 6, n: 5, k: 1.4, r: 8, mul: 1.2 }],                              // cd 秒ごとに、range × k の中の硬いブロック n か所
+  gun_quake: [{ name: "揺り返し", desc: "揺れの両端が弾ける", p: 0.5, r: 8, mul: 0.8 },                                  // 撃つたびに確率 p ずつ、揺れの両端を半径 r
+    { name: "深い揺れ", desc: "一段深い所も揺れる", d: 16, mul: 0.6 },                                                 // 震源より d 深い所にも同じ長さの揺れ
+    { name: "大地震", desc: "長く太い揺れが走る", cd: 6, k: 2, r: 6, mul: 1 }],                                       // cd 秒ごとに、長さ × k・半径 r の揺れ
+  stamp_type: [{ name: "朱肉", desc: "判のまんなかがにじむ", p: 0.4, r: 7, mul: 0.8 },                                // 押すたびに確率 p で、判の奥を半径 r
+    { name: "刷り重ね", desc: "奥へもう一枚押す", k: 1, mul: 0.6 },                                                    // 奥へ STAMP_D × 2 × k ずらしてもう一枚
+    { name: "輪転機", desc: "大きな判を次々押す", cd: 5, k: 1.6, n: 3, mul: 1 }],                                    // cd 秒ごとに、両翼から 横 × k の判を n 枚奥へ順に
   bot_spider: [{ name: "毒牙", desc: "かんだ所に毒が回る", p: 0.35, r: 10, mul: 0.6 },                                  // かむたびに 確率 p ではじける
     { name: "八つ脚", desc: "となりのブロックもかむ", mul: 0.6 },                                                   // となりのむき出しのブロックも (威力 × mul)
     { name: "蜘蛛の巣", desc: "まわりに巣を張って締める", cd: 5, r: 26, mul: 1.6 }],                                // cd 秒ごとに、蜘蛛のまわり r に巣 (威力 × mul)
@@ -1787,6 +1824,8 @@ const AWK_GROW = {
   wind_spring: [{ p: 0.95, d: 20, r: 12, mul: 0.9 }, { k: 0.9, mul: 0.9 }],  // よく跳んで・遠く大きく / 二つ目も遠く
   bomb_grate: [{ p: 0.7, r: 12, mul: 1 }, { k: 1.2, mul: 0.9 }],             // よく弾けて・大きく / 二枚目も大きく
   bot_scope: [{ p: 0.9, mul: 0.8 }, { k: 1.3, mul: 0.9 }],                   // よく撃ち抜いて / 二つ目も大きく
+  gun_quake: [{ p: 0.9, r: 12, mul: 1 }, { d: 24, mul: 0.9 }],               // よく弾けて・大きく / もっと深く
+  stamp_type: [{ p: 0.8, r: 10, mul: 1 }, { k: 1.4, mul: 0.9 }],             // よくにじんで・大きく / もっと奥へ
   gun_helix: [{ p: 0.3, r: 11, mul: 0.7 }, { mul: 0.9 }],                  // よく弾けて・大きく / まん中も強く
   pinch_iron: [{ p: 0.6, r: 11, mul: 0.8 }, { mul: 1 }],                   // よくむしり・大きく / もう一方も強く
   gun_rail: [{ p: 0.25, r: 11, mul: 0.6 }, { mul: 0.9 }],                  // よく弾けて・大きく / 二本目も強く
