@@ -953,6 +953,36 @@ const EQUIPS = {
     cost: { spore: 40, lamp: 20, mistcrystal: 4 },
     up: rampCost(99, { slate: [1, 4] }),   // スレートだけ
   },
+  /* ネオン看板砲 (メインウェポン。煤煙・胞子茸・魔石): 前の最初のブロックに、ネオン看板の形 (星・ハート・矢印・輪を順に。5 × 5 の点) を押しつける。
+     形の点ごとに削る (点の間かく stamp: game/neon-arms.js の signFire)。数字の色はネオン管砲と同じ。覚醒で看板が大きくなる。強化は緋木だけ */
+  gun_sign: {
+    slot: "nose", kind: "sign", popKind: "glass", art: "equip/gun_sign",
+    name: "ネオン看板砲",
+    desc: "裏通りの看板屋が作ったネオンの型押し。星やハートの形に、ブロックを光らせながらくり抜く。",
+    dmg: lvTable(9, 150), hz: 2, count: 1,
+    stamp: 14,   // 形の点の間かく
+    shot: { mode: "sign", speed: 900, range: 120, r: 3, snd: "gun/prism" },
+    muzzles: [[24, 0]],
+    awake: { name: "看板の大きさ", key: "stamp", per: 14, pct: true },   // 覚醒 10 で 240%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { smog: 40, spore: 20, magistone: 4 },
+    up: rampCost(99, { redwood: [1, 4] }),   // 緋木だけ
+  },
+  /* 鋼のヨーヨー (サブウェポン。灰土・錆鉄・遺物): 両翼から交互にヨーヨーを投げる。ヨーヨーは前へ reach まで (ブロックに当たればそこで) 伸び、
+     spinT 秒その場で回って YOYO_TICK ごとに半径 yoR を削り、手もとへ戻る (game/neon-arms.js の yoyos)。数字の色はチェーンソーと同じ。覚醒で糸が伸びる。強化は緋葉だけ */
+  yoyo_steel: {
+    slot: "wing", kind: "yoyo", popKind: "saw", art: "equip/yoyo_steel", icon: "equip/yoyo_steel_one",
+    name: "鋼のヨーヨー",
+    desc: "工場街の子どもが削り出した鋼のヨーヨー。ブロックの前で唸りを上げて回り、その場を削り取って戻ってくる。",
+    dmg: lvTable(9, 150), hz: 2, count: 1,
+    reach: 70, spinT: 0.6, yoR: 9,   // 糸の長さ / 回る秒 / 削る半径
+    shot: { mode: "yoyo", speed: 600, range: 140, r: 4, spread: 0, jit: 0, snd: "blade/slice" },
+    muzzles: [[4, -12], [4, 12]],
+    awake: { name: "ヨーヨーの糸", key: "reach", per: 14, pct: true },   // 覚醒 10 で 240%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { ashsoil: 40, rust: 20, relic: 4 },
+    up: rampCost(99, { redleaf: [1, 4] }),   // 緋葉だけ
+  },
   /* 鉛玉の壺 (ボム。石畳・黒鉄鉱・遺物): はじけると、星の外側へ扇 (±fan rad) に pellets 粒の鉛玉を速さ lift で打ち上げる。
      鉛玉は重さで星へ落ちて当たる (覚醒の飛ぶもの awkShotAdd の grav。威力 × leadPct %: game/neon-arms.js の leadBoom)。数字の色は錆の瓶と同じ。覚醒で粒が増える。強化は煉瓦だけ */
   bomb_lead: {
@@ -1269,6 +1299,12 @@ const AWK = {
   bot_organ: [{ name: "低音", desc: "低い音で奥まで崩す", p: 0.15, r: 10, mul: 0.6 },                                // 輪が当たるたびに 確率 p で、半径 r ではじける
     { name: "残響", desc: "音の輪がもう一度来る", sec: 0.4, mul: 0.7 },                                              // sec 秒あとに、同じ輪がもう 1 つ (威力 × mul)
     { name: "大音響", desc: "大きな音の輪が広がる", cd: 5, k: 2.2, mul: 1.5 }],                                       // cd 秒ごとに、広さ × k の輪 (威力 × mul)
+  gun_sign: [{ name: "点滅", desc: "光った所が弾ける", p: 0.06, r: 8, mul: 0.5 },                                     // 形の点ごとに 確率 p ではじける
+    { name: "二枚看板", desc: "奥にもう一枚かかげる", d: 5, mul: 0.7 },                                               // 看板の d 点ぶん奥に、もう 1 枚 (威力 × mul)
+    { name: "大看板", desc: "大きな看板を押しつける", cd: 6, k: 2.2, mul: 1.2 }],                                     // cd 秒ごとに、大きさ × k の看板
+  yoyo_steel: [{ name: "摩擦熱", desc: "回る所が熱く弾ける", p: 0.25, r: 9, mul: 0.6 },                                // 回って削るたびに 確率 p ではじける
+    { name: "往復", desc: "戻りながらも削る", mul: 0.7 },                                                            // 戻る途中も YOYO_TICK ごとに削る (威力 × mul)
+    { name: "世界一周", desc: "ぐるりと大きく振り回す", cd: 5, k: 1.4, r: 10, mul: 1.2 }],                            // cd 秒ごとに、船のまわり 糸 × k を 1 周 (半径 r)
   bot_spider: [{ name: "毒牙", desc: "かんだ所に毒が回る", p: 0.35, r: 10, mul: 0.6 },                                  // かむたびに 確率 p ではじける
     { name: "八つ脚", desc: "となりのブロックもかむ", mul: 0.6 },                                                   // となりのむき出しのブロックも (威力 × mul)
     { name: "蜘蛛の巣", desc: "まわりに巣を張って締める", cd: 5, r: 26, mul: 1.6 }],                                // cd 秒ごとに、蜘蛛のまわり r に巣 (威力 × mul)
@@ -1352,7 +1388,9 @@ const AWK_GROW = {
   bubble_soap: [{ p: 0.45, k: 2.2, mul: 1.8 }, { reach: 64 }],            // よく出て・大きく / 遠くの泡も
   bot_spider: [{ p: 0.6, r: 13, mul: 0.7 }, { mul: 0.9 }],
   bomb_cracker: [{ p: 0.35, r: 15, mul: 1.2 }, { k: 0.9, mul: 1 }],          // よく爆ぜて・大きく / 二本目も長く・強く
-  bot_organ: [{ p: 0.3, r: 13, mul: 0.7 }, { mul: 0.9 }],                  // よく弾けて・大きく / 残響が強く                 // よく毒が回って・大きく / となりも強く
+  bot_organ: [{ p: 0.3, r: 13, mul: 0.7 }, { mul: 0.9 }],
+  gun_sign: [{ p: 0.12, r: 10, mul: 0.6 }, { mul: 0.9 }],                  // よく弾けて・大きく / 二枚目も強く
+  yoyo_steel: [{ p: 0.45, r: 12, mul: 0.7 }, { mul: 0.9 }],                // よく弾けて・大きく / 戻りも強く                  // よく弾けて・大きく / 残響が強く                 // よく毒が回って・大きく / となりも強く
   bot_trilo: [{ depth: 4, mul: 0.9 }, { max: 40 }],                         // 音波が奥まで / 装甲の消える所が増える
   bot_ammo: [{ n: 5, endR: 18 }, { cd: 2.3, max: 46 }],                     // 泡が増える / 早く・たくさん飲む
   bot_ptera: [{ cd: 0.8, mul: 1.9 }, { mul: 1.4 }],                         // つかみ取りが早く・強く / 追い風が強く

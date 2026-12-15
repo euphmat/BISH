@@ -101,6 +101,8 @@ function gunFire(c, e, now){
   if (mode === "fist") return fistFire(c, e, now);    // ばね仕掛けの拳 (game/neon-arms.js)
   if (mode === "fork") return forkFire(c, e, now);    // 音叉砲 (game/neon-arms.js)
   if (mode === "bubble") return bubbleFire(c, e, now); // シャボン玉 (game/neon-arms.js)
+  if (mode === "sign") return signFire(c, e, now);     // ネオン看板砲 (game/neon-arms.js)
+  if (mode === "yoyo") return yoyoFire(c, e, now);     // 鋼のヨーヨー (game/neon-arms.js)
   const n = weaponStat(e, "count"), fan = e.shot.spread, jit = e.shot.jit, a0 = c.body.angle;
   for (let k = 0; k < e.muzzles.length; k++){
     const o = gunMuzzle(c, e.muzzles[k]), x = o.x, y = o.y;

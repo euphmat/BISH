@@ -5150,6 +5150,8 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     if (has("bomb_boil") && !(d("boilers") > 0 && d("jets") > d("boilers") && d("jetHits") > d("boilers") && d("scalds") > 0 && d("boilEights") > 0 && d("boilRoars") > 0)) bad.push("蒸気釜");
     if (has("bomb_cracker") && !(d("crackers") > 0 && d("crackPops") > d("crackers") && d("crackHits") > 0 && d("tantrums") > 0 && d("crackForks") > 0 && d("crackRains") > 0)) bad.push("爆竹");
     if (has("bot_organ") && !(d("organRings") > 0 && d("organHits") > d("organRings") && d("basses") > 0 && d("organEchoes") > 0 && d("organBlasts") > 0)) bad.push("パイプオルガン");
+    if (has("gun_sign") && !(d("signs") > 0 && d("signHits") > d("signs") && d("signBlinks") > 0 && d("signTwins") > 0 && d("bigSigns") > 0)) bad.push("ネオン看板砲");
+    if (has("yoyo_steel") && !(d("yoyos") > 0 && d("yoyoHits") > d("yoyos") && d("frictions") > 0 && d("yoyoBacks") > 0 && d("yoyoWorlds") > 0 && d("yoyoWorldHits") > 0)) bad.push("鋼のヨーヨー");
     if (has("bot_pend") && !(d("pends") > 0 && d("pendHits") > 0 && d("pendSmashes") > 0 && d("pendTwins") > 0 && d("pendSpins") > 0)) bad.push("鉄球ボット");
     check(!bad.length && worst < BUDGET.updateMs && mostT <= G.TICK_MAX && mostS <= G.SHARD_MAX && mostW <= G.WAVE_MAX && mostG <= G.GAS_MAX && mostR <= G.RUST_MAX && mostSh <= G.SHELL_MAX && mostTl <= G.TOLL_MAX && mostTb <= G.TUBE_MAX && mostMc <= G.MOUSE_MAX && mostHt <= G.HEAT_MAX && mostWd <= G.WEDGE_MAX && mostPl <= G.PLANE_MAX && mostBo <= G.BOIL_MAX && mostBu <= G.BUBBLE_MAX && mostCk <= G.CRACK_MAX && mostOg <= G.ORGAN_MAX && dnMax < BUDGET.drawCallsDetail && dworst < 8 && !B.calls.bad.length,
       `ネオンの星の装備 ${all.length} 種 (最大の段・${sets.length} 組: 時限弾 ${d("ticks")} 発・重ね ${d("stacks")}・はじけた ${d("booms")}・鐘 ${d("bells")} / かけら ${d("shards").toLocaleString()} 枚 (当たり ${d("shardHits").toLocaleString()}) / `
@@ -5178,6 +5180,8 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
       + `音叉 ${d("forkShots")} 回 (共鳴 ${d("forkHits")}・倍音 ${d("overtones")}・和音 ${d("chords")}・大共鳴 ${d("grands")}) / `
       + `泡 ${d("bubbles")} 個 (はじけた ${d("bubblePops")}・当たり ${d("bubbleHits")}・大玉 ${d("bigBubbles")}・泡つなぎ ${d("bubbleChains")}・泡の嵐 ${d("foams")}) / `
       + `爆竹 ${d("crackers")} 本 ${d("crackPops")} 回鳴る (当たり ${d("crackHits")}・癇癪玉 ${d("tantrums")}・ふた筋 ${d("crackForks")}・爆竹の雨 ${d("crackRains")}) / `
+      + `看板 ${d("signs")} 回 (当たり ${d("signHits")}・点滅 ${d("signBlinks")}・二枚看板 ${d("signTwins")}・大看板 ${d("bigSigns")}) / `
+      + `ヨーヨー ${d("yoyos")} 回 (当たり ${d("yoyoHits")}・摩擦熱 ${d("frictions")}・往復 ${d("yoyoBacks")}・世界一周 ${d("yoyoWorlds")} (${d("yoyoWorldHits")})) / `
       + `オルガン ${d("organRings")} 回 (当たり ${d("organHits")}・低音 ${d("basses")}・残響 ${d("organEchoes")}・大音響 ${d("organBlasts")}) / `
       + `蒸気釜 ${d("boilers")} 個 (蒸気 ${d("jets")}・当たり ${d("jetHits")}・熱湯 ${d("scalds")}・八方 ${d("boilEights")}・釜鳴り ${d("boilRoars")}) / `
       + `鉄球 ${d("pends")} 回 (当たり ${d("pendHits")}・打ち砕き ${d("pendSmashes")}・二連球 ${d("pendTwins")}・大回転 ${d("pendSpins")}) / `

@@ -31,6 +31,8 @@
      両翼: シャボン玉 equip/bubble_soap (吹き口 equip/bubble_soap_one・漂う泡 fx/bubble・はじけた輪 fx/bubble_pop)
      ボム: 爆竹 equip/bomb_cracker (束 equip/cracker_ball・割れ fx/crack_burst・鳴っている爆竹 fx/cracker・はじけた火花 fx/crack_pop)
      ボット: パイプオルガン equip/bot_organ (音の輪はキャンバスの線)
+     機首: ネオン看板砲 equip/gun_sign (押した看板の光はキャンバスの点)
+     両翼: 鋼のヨーヨー equip/yoyo_steel (持ち手 equip/yoyo_steel_one・飛んでいるヨーヨー fx/yoyo。糸はキャンバスの線)
      ボム: 蒸気釜 equip/bomb_boil (玉 equip/boil_ball・割れ fx/boil_burst・残った釜 fx/boiler。蒸気はキャンバスの線)
      ボット: 鉄球ボット equip/bot_pend (滑車。鉄球 fx/pend_ball・鎖はキャンバスの線)
    色はネオンの星と同じ: 霧の青緑 #5fc9b4 / ガス灯の琥珀 #ffb347 / 緋 #c23a4c / 真鍮 #c99a45 / 錆 #a35a2c。鉄は青みの黒
@@ -1228,3 +1230,62 @@ awi("bomb_cracker", 3, `${[[5, 6, -20], [12, 4, 10], [19, 7, 30], [7, 15, 15], [
 awi("bot_organ", 1, `${awiPipes(9, 13, 1)}<circle cx="18" cy="9" r="4.4" fill="#c9a0ff" opacity=".8"/><circle cx="18" cy="9" r="2" fill="#ffffff"/>`);
 awi("bot_organ", 2, `${awiPipes(8, 14, 0.9)}<path d="M14 6Q19 12 14 18" stroke="#e8d8ff" stroke-width="1" fill="none"/><path d="M17 4Q23 12 17 20" stroke="#e8d8ff" stroke-width=".8" fill="none" opacity=".6"/>`);
 awi("bot_organ", 3, `${[5, 8, 11].map(r => `<circle cx="12" cy="12" r="${r}" fill="none" stroke="#e8d8ff" stroke-width=".8" opacity="${1 - r / 14}"/>`).join("")}${awiPipes(12, 12, 0.6)}`);
+
+/* ---------- ネオン看板砲 (機首) ----------
+   equip/gun_sign (原点 = スロット、+x が前)。筒の先にネオン管の星の看板。押した看板の光はキャンバスの点。段 1 = 真鍮の枠 / 段 2 = 看板が 2 枚 / 段 3 = 金の枠と光 */
+const SIGN_TIP = 15;
+function neSignGun(p, t){
+  let s = `<defs>${DP_HB()}${SV.lin(p + "k", 0, -2.2, 0, 2.2, t === 3 ? NE_GOLD : NE_IRON)}${SV.lin(p + "f", 0, -4, 0, 4, t >= 1 ? NE_BRASS : [[0, "#5a6478"], [1, "#2a3040"]])}</defs>
+    ${dpHub()}`;
+  s += `<rect x="1.6" y="-1.6" width="6.4" height="3.2" rx=".6" fill="url(#$${p}k)" stroke="#0c1018" stroke-width=".3"/>`;
+  if (t >= 2) s += `<rect x="4" y="-3.6" width="3.4" height="2.4" rx=".4" fill="#1a0c2a" stroke="#c99a45" stroke-width=".3"/><path d="M5 -2.4H6.4" stroke="#7df9ff" stroke-width=".5"/>`;
+  s += `<rect x="8" y="-3.6" width="${SIGN_TIP - 8}" height="7.2" rx=".8" fill="#1a0c2a" stroke="url(#$${p}f)" stroke-width=".6"/>`;
+  s += `<path d="M${nf(SIGN_TIP - 1.4)} 0L${nf(SIGN_TIP - 3.4)} -.8L${nf(SIGN_TIP - 3.6)} -2.6L${nf(SIGN_TIP - 4.8)} -1L${nf(SIGN_TIP - 6.4)} -1.6L${nf(SIGN_TIP - 5.6)} 0L${nf(SIGN_TIP - 6.4)} 1.6L${nf(SIGN_TIP - 4.8)} 1L${nf(SIGN_TIP - 3.6)} 2.6L${nf(SIGN_TIP - 3.4)} .8Z" fill="none" stroke="#ff5ad8" stroke-width=".5"/>`;
+  if (t === 3) s += avAura(p + "a", SIGN_TIP - 3.5, 0, 4.4, 4.4, "#ff9ae0", 0.35);
+  return s;
+}
+defSVG("equip/gun_sign", [-1, -4.4, 17.4, 8.8], () => neSignGun("g", 0), { canvas: true, dom: true });
+defAwake("equip/gun_sign", [[-1, -4.4, 17.4, 8.8], [-1, -4.4, 17.4, 8.8], [-1, -5.4, 19, 10.8]], (a, t) => neSignGun("g", t), { canvas: true, dom: true });
+defSVG("fx/sign_flash", [-12, -12, 24, 24], () => `<defs>${SV.radBox("g", [[0, "#ffffff", 0.9], [0.4, "#ff9ae0", 0.5], [1, "#a02a8a", 0]])}</defs><circle r="8" fill="url(#$g)"/>`, { canvas: true });
+
+/* ---------- 鋼のヨーヨー (両翼) ----------
+   翼の持ち手 equip/yoyo_steel_one (原点 = 付け根、+x が前、-y が外側)・飛んでいるヨーヨー fx/yoyo。糸はキャンバスの線。段 1 = 真鍮の縁 / 段 2 = 刃が付く / 段 3 = 金のヨーヨーと光 */
+function neYoyoDisk(p, t){
+  let s = `<defs>${SV.rad(p + "d", -.8, -.8, 3.4, t === 3 ? [[0, "#fff2c0"], [0.6, "#e0b040"], [1, "#6a4a10"]] : [[0, "#e8eef4"], [0.6, "#8a96a8"], [1, "#2a3040"]])}</defs>`;
+  if (t >= 2) s += avRing(2.9, 6, (x, y, k, a) => `<path transform="translate(${nf(x)} ${nf(y)}) rotate(${nf(a)})" d="M0 -.6L1 0L0 .6Z" fill="#e8eef4" stroke="#2a3040" stroke-width=".12"/>`, 0);
+  s += `<circle r="2.6" fill="url(#$${p}d)" stroke="${t >= 1 ? "#c99a45" : "#0c1018"}" stroke-width="${t >= 1 ? ".45" : ".3"}"/><circle r=".8" fill="#2a3040"/><path d="M-1.8 0H1.8" stroke="#0c1018" stroke-width=".25" opacity=".6"/>`;
+  return s;
+}
+function neYoyoOne(p, t, lo){
+  let s = `<defs>${dvG(p + "mt", -1.6, 1.6, DV_MOUNT, lo)}${neG(p + "i", -1, 1, NE_IRON, lo)}</defs>`;
+  s += `<rect x="1.6" y="-.7" width="5" height="1.4" rx=".5" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".3"/>`;
+  s += `<g transform="translate(9 0) scale(.8)">${neYoyoDisk(p + "y", t)}</g>`;
+  if (t === 3) s += avAura(p + "a", 9, 0, 3.4, 3, "#ffd84a", 0.35);
+  s += `<rect x="-1.5" y="-1.5" width="3.8" height="3" rx=".8" fill="url(#$${p}mt)" stroke="#c9d6e2" stroke-width=".35"/><circle cx=".2" cy="0" r=".45" fill="#e8eef4"/>`;
+  return s;
+}
+const YOYO_VB = [-2, -3.2, 14, 6.4];
+defSVG("equip/yoyo_steel_one", YOYO_VB, (a) => neYoyoOne("s", 0, !!a.lo), { canvas: true, dom: true });
+defAwake("equip/yoyo_steel_one", [YOYO_VB, [-2, -3.6, 14.4, 7.2], [-2, -3.8, 14.6, 7.6]], (a, t) => neYoyoOne("s", t, !!a.lo), { canvas: true, dom: true });
+const neYoyoPair = t => `<g transform="translate(0 ${-GUN_SAND_ROOT_Y})">${neYoyoOne("u", t, false)}</g><g transform="translate(0 ${GUN_SAND_ROOT_Y}) scale(1 -1)">${neYoyoOne("l", t, true)}</g>`;
+defSVG("equip/yoyo_steel", [-2, -21, 16.4, 42], () => neYoyoPair(0), { dom: true });
+defAwake("equip/yoyo_steel", [[-2, -21, 16.4, 42], [-2, -21, 16.4, 42], [-2, -21, 16.4, 42]], (a, t) => neYoyoPair(t), { dom: true });
+defSVG("fx/yoyo", [-4, -4, 8, 8], (a) => neYoyoDisk("f", a.t | 0), { canvas: true });
+
+/* ---------- 覚醒の追加効果の絵 (ネオン看板砲・鋼のヨーヨー) ---------- */
+// 点滅 (FXB): 桃色のネオンのきらめき
+defSVG("fx/awk_blink", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.95], [0.4, "#ff9ae0", 0.6], [1, "#a02a8a", 0]])}</defs>
+  <circle r="9" fill="url(#$c)"/>${avRing(9, 6, (x, y, k, a) => `<path transform="translate(${nf(x)} ${nf(y)}) rotate(${nf(a)})" d="M-2 0L0 -.5L2 0L0 .5Z" fill="#ffffff"/>`, 0)}`, { canvas: true });
+// 摩擦熱 (FXB): 赤い火の輪
+defSVG("fx/awk_friction", FXB, () => `<defs>${SV.radBox("c", [[0.2, "#ffffff", 0.8], [0.55, "#ffb04a", 0.55], [1, "#c23a1a", 0]])}</defs>
+  <circle r="9" fill="url(#$c)"/><circle r="5.5" fill="none" stroke="#ffd27a" stroke-width=".7" stroke-dasharray="2 1.4"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (ネオン看板砲・鋼のヨーヨー) ---------- */
+const awiYoyo = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><circle r="4" fill="#aab4c4" stroke="#2a3040" stroke-width=".7"/><circle r="1.3" fill="#2a3040"/></g>`;
+const awiSign = (x, y, s, c) => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-5" y="-4" width="10" height="8" rx="1" fill="#1a0c2a" stroke="#c99a45" stroke-width=".7"/><path d="M0 -2.6L.8 -.6L2.8 -.6L1.2 .6L1.8 2.6L0 1.4L-1.8 2.6L-1.2 .6L-2.8 -.6L-.8 -.6Z" fill="none" stroke="${c}" stroke-width=".7"/></g>`;
+awi("gun_sign", 1, `${awiSign(10, 11, 1.2, "#ff5ad8")}<circle cx="18" cy="6" r="4.4" fill="#ff9ae0" opacity=".8"/><circle cx="18" cy="6" r="2" fill="#ffffff"/>`);
+awi("gun_sign", 2, `${awiSign(8, 14, 1, "#ff5ad8")}${awiSign(16, 9, 1, "#7df9ff")}`);
+awi("gun_sign", 3, `${awiSign(12, 12, 2, "#ff5ad8")}`);
+awi("yoyo_steel", 1, `<path d="M3 4L12 13" stroke="#f4efe2" stroke-width=".6"/>${awiYoyo(13, 14, 1)}<circle cx="13" cy="14" r="7" fill="none" stroke="#ffb04a" stroke-width="1.2" stroke-dasharray="2 1.6"/>`);
+awi("yoyo_steel", 2, `<path d="M3 12H18" stroke="#f4efe2" stroke-width=".6"/><path d="M8 8H17M17 8L15 6.4M17 8L15 9.6M16 16H7M7 16L9 14.4M7 16L9 17.6" stroke="#ffd27a" stroke-width=".8" fill="none"/>${awiYoyo(19, 12, 0.8)}`);
+awi("yoyo_steel", 3, `<circle cx="12" cy="12" r="8" fill="none" stroke="#f4efe2" stroke-width=".6" stroke-dasharray="1.6 1.2"/>${awiYoyo(20, 12, 0.8)}<circle cx="12" cy="12" r="2" fill="#5a6478"/>`);
