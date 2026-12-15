@@ -35,6 +35,8 @@
      両翼: 鋼のヨーヨー equip/yoyo_steel (持ち手 equip/yoyo_steel_one・飛んでいるヨーヨー fx/yoyo。糸はキャンバスの線)
      ボム: ドミノの箱 equip/bomb_domino (箱 equip/domino_ball・割れ fx/domino_burst・倒れる札 fx/domino)
      ボット: 鬼火のランタン equip/bot_wisp (鬼火 fx/wisp。百鬼夜行の飛ぶ鬼火は覚醒の飛ぶもの fx/awk_wispfly)
+     機首: レールガン equip/gun_rail (線の光はキャンバスの線)
+     両翼: 鋼の投網 equip/net_iron (筒 equip/net_iron_one。飛んでいる網と削った跡はキャンバスの線)
      ボム: 蒸気釜 equip/bomb_boil (玉 equip/boil_ball・割れ fx/boil_burst・残った釜 fx/boiler。蒸気はキャンバスの線)
      ボット: 鉄球ボット equip/bot_pend (滑車。鉄球 fx/pend_ball・鎖はキャンバスの線)
    色はネオンの星と同じ: 霧の青緑 #5fc9b4 / ガス灯の琥珀 #ffb347 / 緋 #c23a4c / 真鍮 #c99a45 / 錆 #a35a2c。鉄は青みの黒
@@ -1350,3 +1352,60 @@ awi("bomb_domino", 3, `${[0, 1, 2, 3, 4].map(j => awiDomino(4 + j * 4, 13, j * 1
 awi("bot_wisp", 1, `${awiWisp(9, 13, 1.1)}<circle cx="17" cy="9" r="4.6" fill="#3a8ac8" opacity=".6"/><circle cx="17" cy="9" r="2.2" fill="#ffffff"/>`);
 awi("bot_wisp", 2, `${awiWisp(8, 12, 0.9)}${awiWisp(16, 12, 0.9)}`);
 awi("bot_wisp", 3, `${avRing(8, 6, (x, y) => awiWisp(nf(12 + x), nf(12 + y), 0.45), 0)}`);
+
+/* ---------- レールガン (機首) ----------
+   equip/gun_rail (原点 = スロット、+x が前)。2 本のレールのあいだに青い光。線の光はキャンバスの線。段 1 = 真鍮のコイル / 段 2 = レールが 2 組 / 段 3 = 金のレールと光 */
+const RAIL_TIP = 17;
+function neRailGun(p, t){
+  let s = `<defs>${DP_HB()}${SV.lin(p + "k", 0, -2.2, 0, 2.2, t === 3 ? NE_GOLD : NE_IRON)}${SV.lin(p + "c", 0, -3, 0, 3, t >= 1 ? NE_BRASS : [[0, "#5a6478"], [1, "#2a3040"]])}</defs>
+    ${dpHub()}`;
+  s += `<rect x="1.6" y="-1.8" width="5" height="3.6" rx=".6" fill="url(#$${p}k)" stroke="#0c1018" stroke-width=".3"/>`;
+  s += `<path d="M6.6 0H${RAIL_TIP - .6}" stroke="#7df9ff" stroke-width=".9" opacity=".75"/>`;
+  s += `<rect x="6" y="-2.6" width="${RAIL_TIP - 6}" height="1.1" rx=".3" fill="url(#$${p}k)" stroke="#0c1018" stroke-width=".25"/><rect x="6" y="1.5" width="${RAIL_TIP - 6}" height="1.1" rx=".3" fill="url(#$${p}k)" stroke="#0c1018" stroke-width=".25"/>`;
+  if (t >= 2) s += `<rect x="9" y="-3.8" width="${RAIL_TIP - 10}" height=".8" rx=".3" fill="url(#$${p}k)" stroke="#0c1018" stroke-width=".2"/><rect x="9" y="3" width="${RAIL_TIP - 10}" height=".8" rx=".3" fill="url(#$${p}k)" stroke="#0c1018" stroke-width=".2"/>`;
+  for (let j = 0; j < 3; j++) s += `<rect x="${nf(7.4 + j * 3)}" y="-3" width="1.2" height="6" rx=".4" fill="url(#$${p}c)" stroke="#0c1018" stroke-width=".2"/>`;
+  if (t === 3) s += avAura(p + "a", RAIL_TIP - 3, 0, 5, 3.6, "#9af4ff", 0.35);
+  return s;
+}
+defSVG("equip/gun_rail", [-1, -3.4, 19.4, 6.8], () => neRailGun("g", 0), { canvas: true, dom: true });
+defAwake("equip/gun_rail", [[-1, -3.4, 19.4, 6.8], [-1, -4.2, 19.4, 8.4], [-1, -4.6, 20, 9.2]], (a, t) => neRailGun("g", t), { canvas: true, dom: true });
+defSVG("fx/rail_flash", [-12, -12, 24, 24], () => `<defs>${SV.radBox("g", [[0, "#ffffff", 0.95], [0.4, "#7df9ff", 0.55], [1, "#1a5aa0", 0]])}</defs><circle r="8" fill="url(#$g)"/>`, { canvas: true });
+
+/* ---------- 鋼の投網 (両翼) ----------
+   翼の筒 equip/net_iron_one (原点 = 付け根、+x が前、-y が外側)。飛んでいる網と削った跡はキャンバスの線。段 1 = 真鍮の口 / 段 2 = 網が 2 重 / 段 3 = 金の網と光 */
+function neNetOne(p, t, lo){
+  let s = `<defs>${dvG(p + "mt", -1.6, 1.6, DV_MOUNT, lo)}${neG(p + "i", -1.2, 1.2, t === 3 ? NE_GOLD : NE_IRON, lo)}</defs>`;
+  s += `<rect x="1.6" y="-1.2" width="7" height="2.4" rx=".6" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".3"/>`;
+  s += `<path d="M8.6 -1.6L11.8 -2.6V2.6L8.6 1.6Z" fill="${t >= 1 ? "#c99a45" : "#5a6478"}" stroke="#0c1018" stroke-width=".3"/>`;
+  const col = t === 3 ? "#ffd84a" : "#c9d6e2";
+  s += `<path d="M9.6 -2.2L11.6 2.2M10.6 -2.4L9.6 2M11.6 -2.2L9.8 2.4" stroke="${col}" stroke-width=".25" fill="none"/>`;
+  if (t >= 2) s += `<path d="M4 -1.2V1.2M6 -1.2V1.2" stroke="${col}" stroke-width=".3"/>`;
+  if (t === 3) s += avAura(p + "a", 10.6, 0, 3.2, 3.4, "#ffd84a", 0.35);
+  s += `<rect x="-1.5" y="-1.5" width="3.8" height="3" rx=".8" fill="url(#$${p}mt)" stroke="#c9d6e2" stroke-width=".35"/><circle cx=".2" cy="0" r=".45" fill="#e8eef4"/>`;
+  return s;
+}
+const NET_VB = [-2, -3.2, 14.4, 6.4];
+defSVG("equip/net_iron_one", NET_VB, (a) => neNetOne("s", 0, !!a.lo), { canvas: true, dom: true });
+defAwake("equip/net_iron_one", [NET_VB, NET_VB, [-2, -3.8, 14.8, 7.6]], (a, t) => neNetOne("s", t, !!a.lo), { canvas: true, dom: true });
+const neNetPair = t => `<g transform="translate(0 ${-GUN_SAND_ROOT_Y})">${neNetOne("u", t, false)}</g><g transform="translate(0 ${GUN_SAND_ROOT_Y}) scale(1 -1)">${neNetOne("l", t, true)}</g>`;
+defSVG("equip/net_iron", [-2, -21, 16.4, 42], () => neNetPair(0), { dom: true });
+defAwake("equip/net_iron", [[-2, -21, 16.4, 42], [-2, -21, 16.4, 42], [-2, -21, 16.4, 42]], (a, t) => neNetPair(t), { dom: true });
+defSVG("fx/net", [-6, -6, 12, 12], () => `<path d="M-5 -5L5 5M-5 5L5 -5M-5 0H5M0 -5V5" stroke="#c9d6e2" stroke-width=".7"/><rect x="-5" y="-5" width="10" height="10" fill="none" stroke="#e8eef4" stroke-width=".9"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果の絵 (レールガン・鋼の投網) ---------- */
+// 焼け溝 (FXB): 青白い火花
+defSVG("fx/awk_groove", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.95], [0.4, "#7df9ff", 0.6], [1, "#1a5aa0", 0]])}</defs>
+  <circle r="9" fill="url(#$c)"/><path d="M-7 0H7" stroke="#ffffff" stroke-width="1.2" opacity=".8"/>`, { canvas: true });
+// 網の目 (FXB): 白い網目のはじけ
+defSVG("fx/awk_knot", FXB, () => `<defs>${SV.radBox("c", [[0.2, "#ffffff", 0.8], [0.55, "#c9d6e2", 0.5], [1, "#5a6478", 0]])}</defs>
+  <circle r="9" fill="url(#$c)"/><path d="M-5 -5L5 5M-5 5L5 -5M-6 0H6M0 -6V6" stroke="#ffffff" stroke-width=".6" opacity=".85"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (レールガン・鋼の投網) ---------- */
+const awiRail = (y, c) => `<path d="M3 ${y - 1.6}H21M3 ${y + 1.6}H21" stroke="#8a96a8" stroke-width="1"/><path d="M3 ${y}H21" stroke="${c}" stroke-width="1.2"/>`;
+const awiNet = (x, y, s, c) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-5 -5L5 5M-5 5L5 -5M-5 0H5M0 -5V5" stroke="${c}" stroke-width=".7"/><rect x="-5" y="-5" width="10" height="10" fill="none" stroke="${c}" stroke-width=".9"/></g>`;
+awi("gun_rail", 1, `${awiRail(12, "#7df9ff")}<circle cx="9" cy="12" r="3.4" fill="#9af4ff" opacity=".8"/><circle cx="16" cy="12" r="2.4" fill="#ffffff" opacity=".8"/>`);
+awi("gun_rail", 2, `${awiRail(8, "#7df9ff")}${awiRail(16, "#7df9ff")}`);
+awi("gun_rail", 3, `<circle cx="14" cy="12" r="7" fill="#5a3a20" stroke="#2a1a10" stroke-width=".7"/><path d="M1 12H23" stroke="#ffffff" stroke-width="3"/><path d="M1 12H23" stroke="#7df9ff" stroke-width="1.4"/>`);
+awi("net_iron", 1, `${awiNet(12, 12, 1.4, "#c9d6e2")}<circle cx="17" cy="7" r="3.4" fill="#ffffff" opacity=".8"/>`);
+awi("net_iron", 2, `${awiNet(9, 12, 1, "#c9d6e2")}${awiNet(16, 12, 1, "#e8eef4")}`);
+awi("net_iron", 3, `${awiNet(12, 12, 2, "#ffd84a")}`);

@@ -5151,6 +5151,8 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     if (has("bomb_cracker") && !(d("crackers") > 0 && d("crackPops") > d("crackers") && d("crackHits") > 0 && d("tantrums") > 0 && d("crackForks") > 0 && d("crackRains") > 0)) bad.push("爆竹");
     if (has("bot_organ") && !(d("organRings") > 0 && d("organHits") > d("organRings") && d("basses") > 0 && d("organEchoes") > 0 && d("organBlasts") > 0)) bad.push("パイプオルガン");
     if (has("gun_sign") && !(d("signs") > 0 && d("signHits") > d("signs") && d("signBlinks") > 0 && d("signTwins") > 0 && d("bigSigns") > 0)) bad.push("ネオン看板砲");
+    if (has("gun_rail") && !(d("rails") > 0 && d("railHits") > d("rails") && d("railBurns") > 0 && d("railTwins") > 0 && d("bigRails") > 0 && d("bigRailHits") > 0)) bad.push("レールガン");
+    if (has("net_iron") && !(d("nets") > 0 && d("netHits") > 0 && d("netKnots") > 0 && d("netTwins") > 0 && d("bigNets") > 0 && d("bigNetHits") > 0)) bad.push("鋼の投網");
     if (has("yoyo_steel") && !(d("yoyos") > 0 && d("yoyoHits") > d("yoyos") && d("frictions") > 0 && d("yoyoBacks") > 0 && d("yoyoWorlds") > 0 && d("yoyoWorldHits") > 0)) bad.push("鋼のヨーヨー");
     if (has("bomb_domino") && !(d("dominoBooms") > 0 && d("dominos") > d("dominoBooms") && d("dominoHits") > 0 && d("dominoPushes") > 0 && d("dominoStacks") > 0 && d("bigDominos") > 0)) bad.push("ドミノの箱");
     if (has("bot_wisp") && !(d("wispBurns") > 0 && d("wispHits") > 0 && d("foxfires") > 0 && d("wispTwins") > 0 && d("wispParades") > 0)) bad.push("鬼火のランタン");
@@ -5183,6 +5185,8 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
       + `泡 ${d("bubbles")} 個 (はじけた ${d("bubblePops")}・当たり ${d("bubbleHits")}・大玉 ${d("bigBubbles")}・泡つなぎ ${d("bubbleChains")}・泡の嵐 ${d("foams")}) / `
       + `爆竹 ${d("crackers")} 本 ${d("crackPops")} 回鳴る (当たり ${d("crackHits")}・癇癪玉 ${d("tantrums")}・ふた筋 ${d("crackForks")}・爆竹の雨 ${d("crackRains")}) / `
       + `看板 ${d("signs")} 回 (当たり ${d("signHits")}・点滅 ${d("signBlinks")}・二枚看板 ${d("signTwins")}・大看板 ${d("bigSigns")}) / `
+      + `レール ${d("rails")} 回 (当たり ${d("railHits")}・焼け溝 ${d("railBurns")}・二条 ${d("railTwins")}・惑星貫通 ${d("bigRails")} (${d("bigRailHits")})) / `
+      + `投網 ${d("nets")} 回 (当たり ${d("netHits")}・網の目 ${d("netKnots")}・二重網 ${d("netTwins")}・大漁網 ${d("bigNets")} (${d("bigNetHits")})) / `
       + `ヨーヨー ${d("yoyos")} 回 (当たり ${d("yoyoHits")}・摩擦熱 ${d("frictions")}・往復 ${d("yoyoBacks")}・世界一周 ${d("yoyoWorlds")} (${d("yoyoWorldHits")})) / `
       + `ドミノ ${d("dominoBooms")} 回 ${d("dominos")} 枚 (当たり ${d("dominoHits")}・勢い ${d("dominoPushes")}・二段積み ${d("dominoStacks")}・大ドミノ ${d("bigDominos")}) / `
       + `鬼火 ${d("wispBurns")} 回 (当たり ${d("wispHits")}・狐火 ${d("foxfires")}・二つ火 ${d("wispTwins")}・百鬼夜行 ${d("wispParades")}) / `

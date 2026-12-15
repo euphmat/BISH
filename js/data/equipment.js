@@ -983,6 +983,36 @@ const EQUIPS = {
     cost: { ashsoil: 40, rust: 20, relic: 4 },
     up: rampCost(99, { redleaf: [1, 4] }),   // 緋葉だけ
   },
+  /* レールガン (メインウェポン。煤煙・灰岩・遺物): 機首から、まっすぐな光の線を長さ rail まで一瞬で撃つ。線はブロックを貫き、
+     RAIL_STEP ごとに半径 railR を削る (game/neon-arms.js の railFire)。数字の色はプリズム砲と同じ。覚醒で線が伸びる。強化は緋葉だけ */
+  gun_rail: {
+    slot: "nose", kind: "rail", popKind: "prism", art: "equip/gun_rail",
+    name: "レールガン",
+    desc: "発電所の技師が組んだ電磁の砲。2 本のレールのあいだから光の線を撃ち出し、並んだブロックをまとめて貫く。",
+    dmg: lvTable(9, 150), hz: 1, count: 1,
+    rail: 90, railR: 6,   // 線の長さ / 削る半径
+    shot: { mode: "rail", speed: 900, range: 120, r: 3, snd: "gun/prism" },
+    muzzles: [[18, 0]],
+    awake: { name: "レールの長さ", key: "rail", per: 14, pct: true },   // 覚醒 10 で 240%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { smog: 40, ashstone: 20, relic: 4 },
+    up: rampCost(99, { redleaf: [1, 4] }),   // 緋葉だけ
+  },
+  /* 鋼の投網 (サブウェポン。灰土・石畳・霧核): 両翼から交互に網を投げる。網は前へ飛びながら幅 netW まで広がり、ブロックに触れたら
+     網の幅いっぱいに NET_STEP ごとに半径 netR を削る (game/neon-arms.js の nets)。数字の色はコーラルブーメランと同じ。覚醒で網が広がる。強化は灰だけ */
+  net_iron: {
+    slot: "wing", kind: "net", popKind: "coral", art: "equip/net_iron", icon: "equip/net_iron_one",
+    name: "鋼の投網",
+    desc: "港の漁師が鋼の糸で編んだ投網。広がりながら飛んで、触れた壁を網の幅ごとごっそり削り取る。",
+    dmg: lvTable(9, 150), hz: 2, count: 1,
+    netW: 40, netR: 6,   // 網の幅 / 削る半径
+    shot: { mode: "net", speed: 260, range: 150, r: 4, spread: 0, jit: 0, snd: "blade/slice" },
+    muzzles: [[4, -12], [4, 12]],
+    awake: { name: "網の幅", key: "netW", per: 14, pct: true },   // 覚醒 10 で 240%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { ashsoil: 40, cobble: 20, mistcore: 2 },
+    up: rampCost(99, { ash: [1, 4] }),   // 灰だけ
+  },
   /* 鉛玉の壺 (ボム。石畳・黒鉄鉱・遺物): はじけると、星の外側へ扇 (±fan rad) に pellets 粒の鉛玉を速さ lift で打ち上げる。
      鉛玉は重さで星へ落ちて当たる (覚醒の飛ぶもの awkShotAdd の grav。威力 × leadPct %: game/neon-arms.js の leadBoom)。数字の色は錆の瓶と同じ。覚醒で粒が増える。強化は煉瓦だけ */
   bomb_lead: {
@@ -1338,6 +1368,12 @@ const AWK = {
   bot_wisp: [{ name: "狐火", desc: "鬼火がときどき燃え上がる", p: 0.2, r: 12, mul: 0.7 },                               // 焼くたびに 確率 p ではじける
     { name: "二つ火", desc: "鬼火がもう一つ飛ぶ", mul: 0.7 },                                                        // 8 の字の反対側にもう 1 つ (威力 × mul)
     { name: "百鬼夜行", desc: "鬼火が四方へ飛び散る", cd: 5, n: 8, speed: 160, range: 140, r: 5, pierce: 4, mul: 1 }],   // cd 秒ごとに、まわりへ n 個 (地面をすり抜けて pierce 個まで)
+  gun_rail: [{ name: "焼け溝", desc: "溝のあちこちが弾ける", p: 0.15, r: 9, mul: 0.5 },                                   // 削れた点ごとに 確率 p ではじける
+    { name: "二条", desc: "となりにもう一筋撃つ", d: 2.2, mul: 0.7 },                                                // 半径 × d 横にずらして、もう 1 本 (威力 × mul)
+    { name: "惑星貫通", desc: "太い光が星を貫く", cd: 6, k: 2.5, r: 11, mul: 1.2 }],                                  // cd 秒ごとに、長さ × k・半径 r の線
+  net_iron: [{ name: "網の目", desc: "網の目が弾ける", p: 0.15, r: 9, mul: 0.5 },                                      // 削れた点ごとに 確率 p ではじける
+    { name: "二重網", desc: "少し奥でもう一度削る", d: 10, mul: 0.7 },                                               // d 奥でもう一度 (威力 × mul)
+    { name: "大漁網", desc: "大きな網で根こそぎ", cd: 5, k: 2.2, d: 30, mul: 1.2 }],                                  // cd 秒ごとに、船の d 前に 幅 × k の網
   bot_spider: [{ name: "毒牙", desc: "かんだ所に毒が回る", p: 0.35, r: 10, mul: 0.6 },                                  // かむたびに 確率 p ではじける
     { name: "八つ脚", desc: "となりのブロックもかむ", mul: 0.6 },                                                   // となりのむき出しのブロックも (威力 × mul)
     { name: "蜘蛛の巣", desc: "まわりに巣を張って締める", cd: 5, r: 26, mul: 1.6 }],                                // cd 秒ごとに、蜘蛛のまわり r に巣 (威力 × mul)
@@ -1425,7 +1461,9 @@ const AWK_GROW = {
   gun_sign: [{ p: 0.12, r: 10, mul: 0.6 }, { mul: 0.9 }],                  // よく弾けて・大きく / 二枚目も強く
   yoyo_steel: [{ p: 0.45, r: 12, mul: 0.7 }, { mul: 0.9 }],
   bomb_domino: [{ p: 0.3, r: 14, mul: 1 }, { mul: 0.9 }],                  // よく弾けて・大きく / 一段下も強く
-  bot_wisp: [{ p: 0.35, r: 14, mul: 0.8 }, { mul: 0.9 }],                  // よく燃えて・大きく / 二つ目も強く                // よく弾けて・大きく / 戻りも強く                  // よく弾けて・大きく / 残響が強く                 // よく毒が回って・大きく / となりも強く
+  bot_wisp: [{ p: 0.35, r: 14, mul: 0.8 }, { mul: 0.9 }],                  // よく燃えて・大きく / 二つ目も強く
+  gun_rail: [{ p: 0.25, r: 11, mul: 0.6 }, { mul: 0.9 }],                  // よく弾けて・大きく / 二本目も強く
+  net_iron: [{ p: 0.28, r: 11, mul: 0.6 }, { mul: 0.9 }],                   // よく弾けて・大きく / 二度目も強く
   bot_trilo: [{ depth: 4, mul: 0.9 }, { max: 40 }],                         // 音波が奥まで / 装甲の消える所が増える
   bot_ammo: [{ n: 5, endR: 18 }, { cd: 2.3, max: 46 }],                     // 泡が増える / 早く・たくさん飲む
   bot_ptera: [{ cd: 0.8, mul: 1.9 }, { mul: 1.4 }],                         // つかみ取りが早く・強く / 追い風が強く

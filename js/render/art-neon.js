@@ -3,7 +3,7 @@
    render/art-neon.js - ネオンの星の装備をキャンバスに描く (ユーザーの指示: ネオンの星の武器の開発)
 
    きまりは render/art.js と同じ: 絵 (svg/equip-neon.js) は焼いておき、毎フレームは drawImage だけ。毎フレーム配列やオブジェクトを作らない
-     EQUIP_ART.gun_tick / gun_glass / gun_horn (機体に付く部分。弾としぶきは drawShots の GUN_ART) / bomb_gas・bomb_rust (背中の台と玉) / gun_heat (機首。光線と熱いブロックは drawNeonHeat) / wire_saw (両翼の糸巻き。糸は drawNeonWires) / bomb_wedge (背中の台と楔。打ち込まれている楔は drawNeonWedges) / bot_lamp (飛ぶ灯。光は drawNeonLamps) / gun_arc (機首。電気は drawNeonArcs) / plane_paper (両翼の発射台。紙飛行機は drawNeonPlanes) / gun_gatling (機首。弾は覚醒の飛ぶもの) / fist_spring (両翼の箱。伸びた拳は drawNeonFists) / bomb_boil (背中の台と釜。残った釜と蒸気は drawNeonBoilers) / bot_pend (滑車と鎖と鉄球) / bomb_lead (背中の台と壺。鉛玉は覚醒の飛ぶもの) / bot_spider (糸巻きと糸と蜘蛛) / gun_fork (機首。共鳴の輪は drawNeonForks) / bubble_soap (両翼の吹き口。泡は drawNeonBubbles) / bomb_cracker (背中の台と束。鳴っている爆竹は drawNeonCrackers) / bot_organ (パイプ。音の輪は drawNeonOrgans) / gun_sign (機首。押した看板は drawNeonSigns) / yoyo_steel (両翼の持ち手。ヨーヨーと糸は drawNeonYoyos) / bomb_domino (背中の台と箱。倒れていく札は drawNeonDominos) / bot_wisp (ランタンと鬼火) / umb_mist (両翼の留め具。回る傘は drawNeonUmbs) / bot_mouse (巣箱。鼠は drawNeonMice) / gun_tube (機首。刺さった管は drawNeonTubes) / bomb_fire (背中の台と玉) / bomb_toll (背中の台と玉。残った鐘は drawNeonTolls) / scythe_mist (両翼の鎌。薙いだ扇は drawNeonSweeps) / bot_owl・bot_gear・bot_bat (飛ぶボット) / gun_mortar (砲弾は drawNeonShells) / hook_chain (両翼の腕。鉤と鎖は drawNeonHooks)
+     EQUIP_ART.gun_tick / gun_glass / gun_horn (機体に付く部分。弾としぶきは drawShots の GUN_ART) / bomb_gas・bomb_rust (背中の台と玉) / gun_heat (機首。光線と熱いブロックは drawNeonHeat) / wire_saw (両翼の糸巻き。糸は drawNeonWires) / bomb_wedge (背中の台と楔。打ち込まれている楔は drawNeonWedges) / bot_lamp (飛ぶ灯。光は drawNeonLamps) / gun_arc (機首。電気は drawNeonArcs) / plane_paper (両翼の発射台。紙飛行機は drawNeonPlanes) / gun_gatling (機首。弾は覚醒の飛ぶもの) / fist_spring (両翼の箱。伸びた拳は drawNeonFists) / bomb_boil (背中の台と釜。残った釜と蒸気は drawNeonBoilers) / bot_pend (滑車と鎖と鉄球) / bomb_lead (背中の台と壺。鉛玉は覚醒の飛ぶもの) / bot_spider (糸巻きと糸と蜘蛛) / gun_fork (機首。共鳴の輪は drawNeonForks) / bubble_soap (両翼の吹き口。泡は drawNeonBubbles) / bomb_cracker (背中の台と束。鳴っている爆竹は drawNeonCrackers) / bot_organ (パイプ。音の輪は drawNeonOrgans) / gun_sign (機首。押した看板は drawNeonSigns) / yoyo_steel (両翼の持ち手。ヨーヨーと糸は drawNeonYoyos) / bomb_domino (背中の台と箱。倒れていく札は drawNeonDominos) / bot_wisp (ランタンと鬼火) / gun_rail (機首のレール。線の光は drawNeonRails) / net_iron (両翼の筒。網は drawNeonNets) / umb_mist (両翼の留め具。回る傘は drawNeonUmbs) / bot_mouse (巣箱。鼠は drawNeonMice) / gun_tube (機首。刺さった管は drawNeonTubes) / bomb_fire (背中の台と玉) / bomb_toll (背中の台と玉。残った鐘は drawNeonTolls) / scythe_mist (両翼の鎌。薙いだ扇は drawNeonSweeps) / bot_owl・bot_gear・bot_bat (飛ぶボット) / gun_mortar (砲弾は drawNeonShells) / hook_chain (両翼の腕。鉤と鎖は drawNeonHooks)
      drawNeonArms = 仕掛けた時限弾 (針が回り、はじける前に赤く点滅)・はじけた所・色ガラスのかけら・霧笛の波・広がったガスと炎 (game/neon-arms.js)
    drawNeonArms は render/draw.js の drawEquipWorld から 1 回だけ呼ぶ (自機とサブ機の分をまとめて)
    ========================================================= */
@@ -392,6 +392,35 @@ Object.assign(EQUIP_ART, {
       uaEnd();
     },
   },
+  /* レールガン: 機首のレール (線の光は drawNeonRails) */
+  gun_rail: {
+    body: svgBake("equip/gun_rail", 4.5),
+    tb: [null, null, null, null],   // 覚醒の段ごと (真鍮のコイル → レールが 2 組 → 金のレール)
+    flash: svgBake("fx/rail_flash", 2),
+    shot: svgBake("fx/rail_flash", 7),
+    hit: svgBake("fx/rail_flash", 3),
+    draw(slot, S, now, c){
+      const g = c.guns.nose, t = awakeTier(EQUIPS.gun_rail);
+      uaImg(t ? tierArt(this.tb, t, "equip/gun_rail", 4.5) : this.body, slot.x * S, slot.y * S, S);
+      if (g.flash > 0.05){
+        ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = g.flash * 0.7;
+        uaImg(this.flash, (slot.x + RAIL_TIP) * S, 0, S * (0.25 + 0.2 * g.flash));
+        ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+      }
+    },
+  },
+  /* 鋼の投網: 両翼の筒 (飛んでいる網と削った跡は drawNeonNets) */
+  net_iron: {
+    up: svgBake("equip/net_iron_one", 4.5, { lo: false }, "u"), lo: svgBake("equip/net_iron_one", 4.5, { lo: true }, "l"),
+    tu: [null, null, null, null], tl: [null, null, null, null],   // 覚醒の段ごと (真鍮の口 → 網が 2 重 → 金の網)
+    shot: svgBake("fx/net", 7),
+    hit: svgBake("fx/net", 3),
+    draw(slot, S, now, c){
+      const x = slot.x * S, y = GUN_SAND_ROOT_Y * S, t = awakeTier(EQUIPS.net_iron);
+      uaImg(t ? tierArt(this.tu, t, "equip/net_iron_one", 4.5, { lo: false }, "u") : this.up, x, -y, S);
+      uaImg(t ? tierArt(this.tl, t, "equip/net_iron_one", 4.5, { lo: true }, "l") : this.lo, x, y, S);
+    },
+  },
   /* 鉄球ボット: 滑車から鎖が下り、鉄球が振れる (鎖と鉄球もここで描く: 位置は pendAt と同じ式) */
   bot_pend: {
     body: svgBake("equip/bot_pend", 6),
@@ -547,6 +576,8 @@ function drawNeonArms(now){
   drawNeonSigns(now);
   drawNeonYoyos(now);
   drawNeonDominos(now);
+  drawNeonRails(now);
+  drawNeonNets(now);
   drawNeonBoilers(now);
   if (!T.n && !H.n && !boomOn) return;
   const A = neArtGet();
@@ -1113,4 +1144,52 @@ function drawNeonDominos(now){
     uaImg(A.domino, 0, 0, z * T.s[k]); drew = true;
   }
   if (drew){ uaEnd(); ctx.globalAlpha = 1; }
+}
+const NE_RAIL_MS = 220;   // レールガンの線の光が消えるまで
+const NE_NET_MS = 300;    // 投網で削った跡の光が消えるまで
+// レールガン: 撃った線の光 (青白い太い線と白い芯)
+function drawNeonRails(now){
+  const L = rails, z = zoom;
+  let on = false;
+  for (let k = 0; k < RAIL_FX; k++){
+    const age = (now - L.at[k]) / (L.big[k] ? NE_RAIL_MS * 2 : NE_RAIL_MS);
+    if (age < 0 || age >= 1) continue;
+    if (!on){ on = true; ctx.globalCompositeOperation = "lighter"; ctx.lineCap = "round"; }
+    const x0 = toScreenX(L.x0[k]), y0 = toScreenY(L.y0[k]), x1 = toScreenX(L.x1[k]), y1 = toScreenY(L.y1[k]), w = L.w[k] * z;
+    ctx.globalAlpha = (1 - age) * 0.6; ctx.strokeStyle = "#7df9ff"; ctx.lineWidth = Math.max(1, w * 2 * (1 - age * 0.5));
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    ctx.globalAlpha = 1 - age; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = Math.max(0.8, w * 0.6);
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  }
+  if (on){ ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; ctx.lineCap = "butt"; }
+}
+// 鋼の投網: 飛んでいる網 (幅いっぱいの網目) と、削った跡の光
+function drawNeonNets(now){
+  const L = nets, z = zoom;
+  if (L.n){
+    ctx.strokeStyle = "#c9d6e2"; ctx.globalAlpha = 0.85; ctx.lineWidth = Math.max(0.6, 0.6 * z);
+    ctx.beginPath();
+    for (let k = 0; k < NET_MAX; k++){
+      if (!L.live[k]) continue;
+      const a = L.a[k], ux = Math.cos(a), uy = Math.sin(a), px = -uy, py = ux, h = L.w[k] * 0.5, dp = 6;
+      const cx = L.x[k] + ux * L.d[k], cy = L.y[k] + uy * L.d[k];
+      for (let j = -2; j <= 2; j++){   // 網目: 前の縁・後ろの縁と斜めの糸
+        const s = j / 2, ax = cx + px * h * s, ay = cy + py * h * s;
+        ctx.moveTo(toScreenX(ax), toScreenY(ay)); ctx.lineTo(toScreenX(ax - ux * dp + px * h * 0.25), toScreenY(ay - uy * dp + py * h * 0.25));
+        ctx.moveTo(toScreenX(ax), toScreenY(ay)); ctx.lineTo(toScreenX(ax - ux * dp - px * h * 0.25), toScreenY(ay - uy * dp - py * h * 0.25));
+      }
+      ctx.moveTo(toScreenX(cx - px * h), toScreenY(cy - py * h)); ctx.lineTo(toScreenX(cx + px * h), toScreenY(cy + py * h));
+      ctx.moveTo(toScreenX(cx - ux * dp - px * h), toScreenY(cy - uy * dp - py * h)); ctx.lineTo(toScreenX(cx - ux * dp + px * h), toScreenY(cy - uy * dp + py * h));
+    }
+    ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  const F = netfx;
+  for (let k = 0; k < NETFX_MAX; k++){
+    const age = (now - F.at[k]) / NE_NET_MS;
+    if (age < 0 || age >= 1) continue;
+    const px = -Math.sin(F.a[k]), py = Math.cos(F.a[k]), h = F.w[k] * 0.5;
+    ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = (1 - age) * 0.7; ctx.strokeStyle = "#e8eef4"; ctx.lineWidth = Math.max(1, 3 * z * (1 - age));
+    ctx.beginPath(); ctx.moveTo(toScreenX(F.x[k] - px * h), toScreenY(F.y[k] - py * h)); ctx.lineTo(toScreenX(F.x[k] + px * h), toScreenY(F.y[k] + py * h)); ctx.stroke();
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+  }
 }
