@@ -17,8 +17,10 @@
      ボム: 打ち上げ花火 equip/bomb_fire (玉 equip/fire_ball・割れ fx/fire_burst。星は覚醒の飛ぶものと同じ仕組み)
      両翼: 霧傘 equip/umb_mist (付け根 equip/umb_mist_one。回る傘 fx/umbrella)
      ボット: ぜんまい鼠 equip/bot_mouse (巣箱。鼠 fx/mouse)
-     機首: 灼熱灯 equip/gun_heat (熱いブロックの光 fx/heat_glow。光線はキャンバスの線)
+     機首: 灼熱灯 equip/gun_heat (熱い所の光 fx/heat_glow。光線はキャンバスの線)
      両翼: 鋼糸の鋸 equip/wire_saw (糸巻き equip/wire_saw_one。糸はキャンバスの線)
+     ボム: 鉄の楔 equip/bomb_wedge (玉 equip/wedge_ball・割れ fx/wedge_burst・打ち込まれている楔 fx/wedge)
+     ボット: 探照灯ボット equip/bot_lamp (光はキャンバスの線)
    色はネオンの星と同じ: 霧の青緑 #5fc9b4 / ガス灯の琥珀 #ffb347 / 緋 #c23a4c / 真鍮 #c99a45 / 錆 #a35a2c。鉄は青みの黒
    どの絵も 1 つの関数 (段 t = 0〜3) から作り、覚醒の段の絵 (_a1〜_a3) は defAwake で同じ関数から作る。
    覚醒の追加効果の絵 fx/awk_cog … (render/awake-fx.js の AWK_FX_ART) とバッジのアイコン awk/<装備>_<段> (24x24) もここ。
@@ -803,3 +805,61 @@ awi("gun_heat", 3, `${[[6, 6], [18, 6], [6, 18], [18, 18], [12, 12]].map(([x, y]
 awi("wire_saw", 1, `${awiWire(9, "#e8eef4")}${awiWire(16, "#aab4c4")}`);
 awi("wire_saw", 2, `${awiWire(12, "#e8eef4")}${[[3, 12, 200], [21, 12, -20]].map(([x, y, a]) => avRing(3, 3, (dx, dy) => `<circle cx="${nf(x + dx)}" cy="${nf(y + dy)}" r=".9" fill="#ffd27a"/>`, a)).join("")}`);
 awi("wire_saw", 3, `${awiWire(6, "#e8eef4")}${awiWire(12, "#e8eef4")}${awiWire(18, "#e8eef4")}<path d="M12 2V22" stroke="#ffd84a" stroke-width=".8" stroke-dasharray="1.4 1"/>`);
+
+/* ---------- 鉄の楔 (ボム) ----------
+   楔 equip/wedge_ball (原点 = 楔の中心。先が下)。段 1 = 鋲 / 段 2 = 赤く焼けた刃 / 段 3 = 金の楔と光 */
+function neWedgeBall(p, t){
+  let s = `<defs>${SV.lin(p + "i", -2.6, 0, 2.6, 0, t === 3 ? NE_GOLD : NE_IRON)}${SV.lin(p + "b", 0, -1, 0, 1, NE_BRASS)}</defs>`;
+  if (t === 3) s += avAura(p + "a", 0, 0, 4.6, 4.6, "#ffd84a", 0.35);
+  s += `<path d="M-2.6 -4.2H2.6L1.1 3.4L0 4.6L-1.1 3.4Z" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".3"/><path d="M-1.6 -3.6L-.4 3.6" stroke="#c9d6e2" stroke-width=".3" opacity=".6"/>`;
+  s += `<rect x="-2.8" y="-3.2" width="5.6" height="1.2" rx=".3" fill="url(#$${p}b)" stroke="#3a2408" stroke-width=".25"/>`;
+  if (t >= 1) s += `<circle cx="-1.6" cy="-2.6" r=".35" fill="#3a2408"/><circle cx="1.6" cy="-2.6" r=".35" fill="#3a2408"/>`;
+  if (t >= 2) s += `<path d="M-1.1 3.4L0 4.6L1.1 3.4" stroke="#ff8a2a" stroke-width=".6" fill="none"/><circle cx="0" cy="4.2" r=".5" fill="#ffd27a"/>`;
+  return s;
+}
+const neWedgeIn = (p, x, t) => `<g transform="translate(${x} 0) scale(${BOMB_IN_RACK})">${neWedgeBall(p, t)}</g>`;
+defSVG("equip/wedge_ball", [-3.6, -5.2, 7.2, 10.4], () => neWedgeBall("x", 0), { canvas: true, dom: true });
+defAwake("equip/wedge_ball", [[-3.6, -5.2, 7.2, 10.4], [-3.6, -5.2, 7.2, 10.4], [-5, -5.6, 10, 11.2]], (a, t) => neWedgeBall("x", t), { canvas: true, dom: true });
+defSVG("equip/bomb_wedge", [-5.6, -5.4, 11.6, 10.8], () => bombRack("r") + neWedgeIn("a", -BOMB_RACK_X, 0) + neWedgeIn("b", BOMB_RACK_X, 0), { canvas: true, dom: true });
+defAwake("equip/bomb_wedge", AV_RACK_VB, (a, t) => avRack("r", t) + neWedgeIn("a", -BOMB_RACK_X, t) + neWedgeIn("b", BOMB_RACK_X, t), { canvas: true, dom: true });
+// はじけた所 (FXB): 砂ぼこりと鉄のかけら
+defSVG("fx/wedge_burst", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.9], [0.4, "#c9d6e2", 0.6], [1, "#4a5468", 0]])}</defs>
+  <circle r="10" fill="url(#$c)"/>${avRing(8, 10, (x, y, k, a) => `<path transform="translate(${nf(x)} ${nf(y)}) rotate(${nf(a)})" d="M-1.6 -.8L1.8 0L-1.6 .8Z" fill="#9aa6b8"/>`, 0)}`, { canvas: true });
+// 打ち込まれている楔 (右向き = 進む向き)
+defSVG("fx/wedge", [-5, -2.2, 9, 4.4], () => `<defs>${SV.lin("i", 0, -2, 0, 2, NE_IRON)}</defs>
+  <path d="M-4.6 -1.8H1.4L4 0L1.4 1.8H-4.6Z" fill="url(#$i)" stroke="#0c1018" stroke-width=".3"/><path d="M1.4 -1.8L4 0L1.4 1.8" stroke="#ff8a2a" stroke-width=".5" fill="none"/><rect x="-4.8" y="-2" width="1.2" height="4" fill="#c99a45"/>`, { canvas: true });
+
+/* ---------- 探照灯ボット ----------
+   灯 equip/bot_lamp (原点 = 灯の中心。+x がレンズ)。段 1 = 真鍮のひさし / 段 2 = 後ろにもうひとつのレンズ / 段 3 = 金の灯と光 */
+function neLampBot(p, t){
+  let s = `<defs>${SV.lin(p + "i", 0, -4, 0, 4, t === 3 ? NE_GOLD : NE_IRON)}${SV.lin(p + "b", 0, -1, 0, 1, NE_BRASS)}${SV.rad(p + "l", 0, 0, 2.4, [[0, "#ffffff"], [0.4, "#fff2c0"], [1, "#ffb347"]])}</defs>`;
+  if (t === 3) s += avAura(p + "a", 0, 0, 8, 8, "#ffd84a", 0.3);
+  s += `<rect x="-4.4" y="-3.4" width="7.4" height="6.8" rx="1.6" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".35"/>`;
+  s += `<path d="M-2.4 -3.4V-4.8H.8V-3.4" fill="none" stroke="url(#$${p}b)" stroke-width=".7"/><path d="M-3.4 -1H2M-3.4 1H2" stroke="#9aa6b8" stroke-width=".3" opacity=".6"/>`;
+  s += `<ellipse cx="3.2" cy="0" rx="1.3" ry="2.6" fill="url(#$${p}l)" stroke="url(#$${p}b)" stroke-width=".5"/>`;
+  if (t >= 1) s += `<path d="M3 -2.8L5.4 -3.6M3 2.8L5.4 3.6" stroke="url(#$${p}b)" stroke-width=".6"/>`;
+  if (t >= 2) s += `<ellipse cx="-4.4" cy="0" rx=".8" ry="1.8" fill="url(#$${p}l)" stroke="url(#$${p}b)" stroke-width=".4"/>`;
+  return s;
+}
+defSVG("equip/bot_lamp", [-6, -6, 12, 12], () => neLampBot("m", 0), { canvas: true, dom: true });
+defAwake("equip/bot_lamp", [[-6, -6, 12, 12], [-6, -6, 12, 12], [-8.6, -8.6, 17.2, 17.2]], (a, t) => neLampBot("m", t), { canvas: true, dom: true });
+
+/* ---------- 覚醒の追加効果の絵 (鉄の楔・探照灯ボット) ---------- */
+// 楔が割った (FXB): 鉄色の割れ
+defSVG("fx/awk_wedgehit", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.85], [0.4, "#c9d6e2", 0.55], [1, "#4a5468", 0]])}</defs>
+  <circle r="9" fill="url(#$c)"/><path d="M0 -10L1.4 -4L-1 0L1.2 4L0 10M-10 0L-4 -1.2L0 0L4 1L10 0" stroke="#e8eef4" stroke-width=".8" fill="none" opacity=".8"/>`, { canvas: true });
+// 割れ目 (FXB): 細い割れ線
+defSVG("fx/awk_wsplit", FXB, () => `<path d="M-11 -2L-6 1L-2 -1.6L2 1.4L6 -1L11 2M-2 -1.6L-1 -6M2 1.4L1 6" stroke="#c9d6e2" stroke-width="1" fill="none" stroke-linecap="round"/><circle r="4" fill="#9aa6b8" opacity=".4"/>`, { canvas: true });
+// 焼き付け (FXB): 琥珀の焦げ
+defSVG("fx/awk_scorch", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.95], [0.35, "#fff2c0", 0.75], [0.7, "#ffb347", 0.45], [1, "#a04a20", 0]])}</defs>
+  <circle r="12" fill="url(#$c)"/>${avRing(6, 9, (x, y, k, a) => `<circle cx="${nf(x)}" cy="${nf(y)}" r="1.1" fill="#ffd27a"/>`, 0)}`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (鉄の楔・探照灯ボット) ---------- */
+const awiWedge = (x, y, a, col) => `<path transform="translate(${x} ${y}) rotate(${a})" d="M-2.4 -4H2.4L0 4Z" fill="${col}" stroke="#0c1018" stroke-width=".6"/>`;
+const awiBeam = (a, col) => `<path transform="translate(12 6) rotate(${a})" d="M0 -1.2L15 -4V4L0 1.2Z" fill="${col}" opacity=".75"/>`;
+awi("bomb_wedge", 1, `${awiWedge(12, 9, 0, "#9aa6b8")}<path d="M3 15L8 13L12 15L16 13L21 15" stroke="#e8eef4" stroke-width="1.2" fill="none"/>`);
+awi("bomb_wedge", 2, `${awiWedge(12, 12, 0, "#9aa6b8")}${awiWedge(6, 12, -28, "#c9d6e2")}${awiWedge(18, 12, 28, "#c9d6e2")}`);
+awi("bomb_wedge", 3, `${avRing(6, 7, (x, y, k, a) => awiWedge(nf(12 + x), nf(12 + y), nf(a - 90), "#9aa6b8"), 0)}<circle cx="12" cy="12" r="2.4" fill="#ffd84a"/>`);
+awi("bot_lamp", 1, `${awiBeam(60, "#fff2c0")}${awiBeam(120, "#ffd27a")}<circle cx="12" cy="6" r="3" fill="#4a5468" stroke="#c99a45" stroke-width=".8"/>`);
+awi("bot_lamp", 2, `${awiBeam(90, "#fff2c0")}<circle cx="12" cy="20" r="3.4" fill="#ff8a2a"/><circle cx="12" cy="20" r="1.6" fill="#ffffff"/><circle cx="12" cy="6" r="3" fill="#4a5468" stroke="#c99a45" stroke-width=".8"/>`);
+awi("bot_lamp", 3, `${avRing(8, 8, (x, y, k, a) => `<path d="M12 12L${nf(12 + x * 1.3)} ${nf(12 + y * 1.3)}" stroke="#fff2c0" stroke-width="1.6" opacity=".8"/>`, 0)}<circle cx="12" cy="12" r="3.4" fill="#ffd84a" stroke="#c48a10" stroke-width=".8"/>`);

@@ -3,7 +3,7 @@
    render/art-neon.js - ネオンの星の装備をキャンバスに描く (ユーザーの指示: ネオンの星の武器の開発)
 
    きまりは render/art.js と同じ: 絵 (svg/equip-neon.js) は焼いておき、毎フレームは drawImage だけ。毎フレーム配列やオブジェクトを作らない
-     EQUIP_ART.gun_tick / gun_glass / gun_horn (機体に付く部分。弾としぶきは drawShots の GUN_ART) / bomb_gas・bomb_rust (背中の台と玉) / gun_heat (機首。光線と熱いブロックは drawNeonHeat) / wire_saw (両翼の糸巻き。糸は drawNeonWires) / umb_mist (両翼の留め具。回る傘は drawNeonUmbs) / bot_mouse (巣箱。鼠は drawNeonMice) / gun_tube (機首。刺さった管は drawNeonTubes) / bomb_fire (背中の台と玉) / bomb_toll (背中の台と玉。残った鐘は drawNeonTolls) / scythe_mist (両翼の鎌。薙いだ扇は drawNeonSweeps) / bot_owl・bot_gear・bot_bat (飛ぶボット) / gun_mortar (砲弾は drawNeonShells) / hook_chain (両翼の腕。鉤と鎖は drawNeonHooks)
+     EQUIP_ART.gun_tick / gun_glass / gun_horn (機体に付く部分。弾としぶきは drawShots の GUN_ART) / bomb_gas・bomb_rust (背中の台と玉) / gun_heat (機首。光線と熱いブロックは drawNeonHeat) / wire_saw (両翼の糸巻き。糸は drawNeonWires) / bomb_wedge (背中の台と楔。打ち込まれている楔は drawNeonWedges) / bot_lamp (飛ぶ灯。光は drawNeonLamps) / umb_mist (両翼の留め具。回る傘は drawNeonUmbs) / bot_mouse (巣箱。鼠は drawNeonMice) / gun_tube (機首。刺さった管は drawNeonTubes) / bomb_fire (背中の台と玉) / bomb_toll (背中の台と玉。残った鐘は drawNeonTolls) / scythe_mist (両翼の鎌。薙いだ扇は drawNeonSweeps) / bot_owl・bot_gear・bot_bat (飛ぶボット) / gun_mortar (砲弾は drawNeonShells) / hook_chain (両翼の腕。鉤と鎖は drawNeonHooks)
      drawNeonArms = 仕掛けた時限弾 (針が回り、はじける前に赤く点滅)・はじけた所・色ガラスのかけら・霧笛の波・広がったガスと炎 (game/neon-arms.js)
    drawNeonArms は render/draw.js の drawEquipWorld から 1 回だけ呼ぶ (自機とサブ機の分をまとめて)
    ========================================================= */
@@ -170,6 +170,26 @@ Object.assign(EQUIP_ART, {
     burst: svgBake("fx/fire_burst", 3),
     draw(slot, S, now, c){ drawBombRack(this, slot, S, c); },
   },
+  /* 鉄の楔: 土爆弾と同じ台に、楔が 2 本 (打ち込まれている楔は drawNeonWedges) */
+  bomb_wedge: {
+    key: "bomb_wedge", ballName: "equip/wedge_ball", tb: [null, null, null, null],   // 覚醒の段ごとの玉 (鋲 → 焼けた刃 → 金の楔)
+    rack: svgBake("equip/bomb_rack", 4.5),
+    ball: svgBake("equip/wedge_ball", 5),
+    burst: svgBake("fx/wedge_burst", 3),
+    draw(slot, S, now, c){ drawBombRack(this, slot, S, c); },
+  },
+  /* 探照灯ボット: 灯は照らしている向きを向く (光は drawNeonLamps) */
+  bot_lamp: {
+    body: svgBake("equip/bot_lamp", 6),
+    tb: [null, null, null, null],   // 覚醒の段ごと (真鍮のひさし → 後ろのレンズ → 金の灯)
+    drawBot(now, b){
+      if (!b.active) return;
+      const S = shipPx(), t = awakeTier(EQUIPS.bot_lamp), kick = Math.max(0, 1 - (now - b.zapAt) / 140);
+      uaXf(toScreenX(b.x), toScreenY(b.y), b.aw[3], 1 + kick * 0.08, 1 + kick * 0.08);
+      uaImg(t ? tierArt(this.tb, t, "equip/bot_lamp", 6) : this.body, 0, 0, S);
+      uaEnd();
+    },
+  },
   /* 霧傘: 両翼の付け根の留め具だけ (回る傘は drawNeonUmbs) */
   umb_mist: {
     up: svgBake("equip/umb_mist_one", 4.5, { lo: false }, "u"), lo: svgBake("equip/umb_mist_one", 4.5, { lo: true }, "l"),
@@ -273,7 +293,7 @@ const neArtGet = () => neArt || (neArt = {
   bomb: svgBake("fx/tick_bomb", 4), hand: svgBake("fx/tick_hand", 6), boom: svgBake("fx/tick_boom", 3),
   shard: [0, 1, 2, 3].map(h => svgBake("fx/glass_shard", 7, { h }, "h" + h)),
   puff: svgBake("fx/gas_puff", 3), fire: svgBake("fx/gas_fire", 3), coat: svgBake("fx/rust_coat", 3), head: svgBake("fx/hook_head", 6), link: svgBake("fx/hook_link", 6),
-  shell: svgBake("fx/mortar_shell", 7), mboom: svgBake("fx/mortar_boom", 3), bat: [0, 1].map(f => svgBake("fx/bat", 7, { f }, "f" + f)), toll: svgBake("fx/toll_bell", 6), tring: svgBake("fx/toll_ring", 3), tube: svgBake("fx/neon_tube", 6), umb: [0, 1, 2, 3].map(t => svgBake("fx/umbrella", 6, { t }, "t" + t)), mouse: [0, 1].map(f => svgBake("fx/mouse", 7, { f }, "f" + f)), hglow: svgBake("fx/heat_glow", 3),
+  shell: svgBake("fx/mortar_shell", 7), mboom: svgBake("fx/mortar_boom", 3), bat: [0, 1].map(f => svgBake("fx/bat", 7, { f }, "f" + f)), toll: svgBake("fx/toll_bell", 6), tring: svgBake("fx/toll_ring", 3), tube: svgBake("fx/neon_tube", 6), umb: [0, 1, 2, 3].map(t => svgBake("fx/umbrella", 6, { t }, "t" + t)), mouse: [0, 1].map(f => svgBake("fx/mouse", 7, { f }, "f" + f)), hglow: svgBake("fx/heat_glow", 3), wedge: svgBake("fx/wedge", 6),
 });
 // 仕掛けた時限弾・はじけた所・色ガラスのかけら (render/draw.js の drawEquipWorld から)
 function drawNeonArms(now){
@@ -292,6 +312,8 @@ function drawNeonArms(now){
   if (mice.n) drawNeonMice(now);
   drawNeonHeat(now);
   drawNeonWires(now);
+  if (wedges.n) drawNeonWedges(now);
+  drawNeonLamps(now);
   if (!T.n && !H.n && !boomOn) return;
   const A = neArtGet();
   if (T.n){   // 仕掛けた時限弾: 針が回り、はじける前の 0.4 秒は赤く点滅。重ねた数だけ大きく
@@ -557,6 +579,7 @@ function drawNeonMice(now){
 }
 const NE_BEAM_MS = 140;   // 灼熱灯の光線が消えるまで
 const NE_WIRE_MS = 160;   // 鋼糸の鋸の糸が消えるまで
+const NE_LAMP_MS = 380;   // 探照灯の光が消えるまで (1 秒に 3 回照らすので、少し重なって続いて見える)
 // 灼熱灯: 熱い所の光 (熱いほど明るい) と、光線
 function drawNeonHeat(now){
   const H = heats, A = neArtGet(), z = zoom, m = 30, mx = EQUIPS.gun_heat.heatMax;
@@ -598,4 +621,33 @@ function drawNeonWires(now){
     ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(mx, my, x1, y1); ctx.stroke();
   }
   ctx.globalAlpha = 1; ctx.lineCap = "butt";
+}
+// 鉄の楔: 打ち込まれている楔 (進む向きを向き、少し震える)
+function drawNeonWedges(now){
+  const W = wedges, A = neArtGet(), z = zoom, m = 20;
+  let drew = false;
+  for (let k = 0; k < WEDGE_MAX; k++){
+    if (!W.live[k]) continue;
+    const x = toScreenX(W.x[k]), y = toScreenY(W.y[k]);
+    if (x < -m || y < -m || x > CW + m || y > CH + m) continue;
+    uaXf(x, y, Math.atan2(W.uy[k], W.ux[k]) + Math.sin(now / 20 + k) * 0.06);
+    uaImg(A.wedge, 0, 0, z);
+    drew = true;
+  }
+  if (drew) uaEnd();
+}
+// 探照灯ボット: 光 (根もとが明るく、先へ広がって薄くなる三角)
+function drawNeonLamps(now){
+  const L = lamps, z = zoom;
+  let on = false;
+  for (let k = 0; k < LAMP_FX; k++){
+    const age = (now - L.at[k]) / NE_LAMP_MS;
+    if (age < 0 || age >= 1) continue;
+    if (!on){ on = true; ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = "#ffd890"; }
+    const x0 = toScreenX(L.x0[k]), y0 = toScreenY(L.y0[k]), x1 = toScreenX(L.x1[k]), y1 = toScreenY(L.y1[k]);
+    const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, w = 5 * z * L.w[k], nx = -dy / l * w, ny = dx / l * w;
+    ctx.globalAlpha = (1 - age) * 0.28 * Math.min(1, L.w[k]);
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1 + nx, y1 + ny); ctx.lineTo(x1 - nx, y1 - ny); ctx.closePath(); ctx.fill();
+  }
+  if (on){ ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
 }

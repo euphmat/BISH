@@ -833,6 +833,33 @@ const EQUIPS = {
     cost: { girder: 40, slate: 40, blackiron: 10 },
     up: rampCost(99, { spore: [1, 4] }),   // 胞子茸だけ
   },
+  /* 鉄の楔 (ボム。錆鉄・灰岩・黒曜石): はじけると、星の中心へ向けて楔を wedges 本ぶん打ち込む。WEDGE_GAP 秒ごとに wedgeStep 進んで
+     半径 wedgeR に 威力 × wedgePct % (game/neon-arms.js の wedges)。数字の色はドリル爆弾と同じ。覚醒で深く打ち込む。強化は灰土だけ */
+  bomb_wedge: {
+    slot: "bomb", kind: "bomb", popKind: "auger", art: "equip/bomb_wedge",
+    name: "鉄の楔",
+    desc: "霧の街の石工が岩を割るのに使う鉄の楔。はじけると楔が星の奥へまっすぐ打ち込まれ、通り道を割っていく。",
+    dmg: lvTable(9, 160), hz: 1, radius: 10, throwV: 90, range: 420, count: 1,
+    wedges: 4, wedgeStep: 16, wedgeR: 11, wedgePct: 70,   // 打ち込む回数 / 1 回に進む長さ / 割る半径 / 威力 (%)
+    awake: { name: "打ち込む深さ", key: "wedges", per: 1, unit: "回" },   // 覚醒 10 で 14 回
+    neon: 1,   // ネオンの星の装備の印
+    cost: { rust: 40, ashstone: 40, obsidian: 4 },
+    up: rampCost(99, { ashsoil: [2, 8] }),   // 灰土だけ
+  },
+  /* 探照灯ボット (ボット。霧・鋳鉄・霧晶): 灯は持ち主のそばを回り、星の中心のほうを左右に振りながら長さ beamLen の光を当てる。
+     1 秒に hz 回、光の線のそば (LAMP_NEAR) のブロックに 1 回ずつ (game/neon-arms.js の lampStep)。ボットなので耐久は使わない。
+     数字の色はネオン管砲と同じ。覚醒で光が長くなる。強化は瓦礫だけ */
+  bot_lamp: {
+    slot: "bot", kind: "bot", popKind: "glass", art: "equip/bot_lamp",
+    name: "探照灯ボット",
+    desc: "霧の港の灯台の灯を小さくして飛ばした。足もとを照らす強い光が、当たったブロックを焼き崩す。",
+    dmg: lvTable(8, 130), hz: 3, beamLen: 70, swing: 0.9, turn: 1.6, speed: 220,   // 光の長さ / 振れ幅 (rad) / 振る速さ (rad/秒)
+    lamp: 1,
+    awake: { name: "光の長さ", key: "beamLen", per: 7, pct: true },   // 覚醒 10 で 200%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { fume: 40, ironwork: 40, mistcrystal: 4 },
+    up: rampCost(99, { rubble: [2, 8] }),   // 瓦礫だけ
+  },
 };
 for (const k in EQUIPS) EQUIPS[k].key = k;
 
@@ -1031,6 +1058,12 @@ const AWK = {
   wire_saw: [{ name: "二重の糸", desc: "前にもう一本の糸が張る", d: 22, k: 0.8, mul: 0.6 },                             // 糸の d 前に、長さ × k の糸がもう一本
     { name: "火花", desc: "糸の端から火花が散る", p: 0.5, speed: 260, range: 70, r: 2, mul: 0.4 },                      // 切るたびに 確率 p で、糸の両端から火花
     { name: "切り払い", desc: "長い糸で前をなぎ払う", cd: 5, k: 2, n: 3, mul: 1.2 }],                                  // cd 秒ごとに、長さ × k の糸で前を n 列
+  bomb_wedge: [{ name: "割れ目", desc: "楔の左右に割れ目が走る", d: 14, r: 8, mul: 0.5 },                                 // 打ち込むたびに、左右 d の所も半径 r で割る
+    { name: "二本楔", desc: "ななめにも楔が刺さる", a: 0.45, mul: 0.7 },                                              // はじけると、左右ななめ a (rad) にも楔 (威力 × mul)
+    { name: "地割れ", desc: "楔がまわり全部へ走る", cd: 6, n: 6, mul: 1.1 }],                                           // cd 秒ごとに、まわり全部へ n 本の楔
+  bot_lamp: [{ name: "二筋", desc: "光がもう一筋のびる", mul: 0.6 },                                                   // 反対へ振れる光がもう一筋 (威力 × mul)
+    { name: "焼き付け", desc: "光の先が焼けて弾ける", p: 0.35, r: 9, mul: 0.6 },                                         // 当たった光の先が 確率 p ではじける
+    { name: "全灯", desc: "光がまわり全部を照らす", cd: 6, n: 8, mul: 1.1 }],                                          // cd 秒ごとに、まわり全部へ n 筋の光
   // 化石ボットの進化 (game/fossil-bot.js。威力は fosFx = 進化の追加効果の威力の表 fxDmg × 太古の目覚め。ティラノはかむ力)。ボットなので耐久は使わない
   bot_trilo: [{ name: "共鳴音波", desc: "削った列の奥まで響く", depth: 2, mul: 0.7 },                                   // 削った列から音波が岩の奥へ響き、奥 depth 列のブロックも揺さぶる (装甲を無視)
     { name: "弱点看破", desc: "まわりの装甲が消える", r: 4, max: 28, sec: 20 },                                         // 削った所のまわり r ブロックは、sec 秒のあいだ装甲が消える (どの船のどの武器でも)
@@ -1098,6 +1131,8 @@ const AWK_GROW = {
   bot_mouse: [{ r: 14, mul: 0.55 }, { n: 3, mul: 0.9 }],                   // かじり跡が大きく・強く / もっと何匹も・強く
   gun_heat: [{ lv: 2 }, { n: 4, mul: 0.8 }],                                // 余熱が多く / 溶けた鉄が増え・強く
   wire_saw: [{ k: 1, mul: 0.85 }, { p: 0.9, mul: 0.6 }],                   // 二本目の糸が長く・強く / 火花がよく散り・強く
+  bomb_wedge: [{ d: 18, r: 11, mul: 0.65 }, { a: 0.35, mul: 0.95 }],       // 割れ目が大きく・強く / ななめの楔が強く
+  bot_lamp: [{ mul: 0.9 }, { p: 0.6, r: 12, mul: 0.8 }],                   // 二筋目が強く / よく焼けて・大きく
   bot_trilo: [{ depth: 4, mul: 0.9 }, { max: 40 }],                         // 音波が奥まで / 装甲の消える所が増える
   bot_ammo: [{ n: 5, endR: 18 }, { cd: 2.3, max: 46 }],                     // 泡が増える / 早く・たくさん飲む
   bot_ptera: [{ cd: 0.8, mul: 1.9 }, { mul: 1.4 }],                         // つかみ取りが早く・強く / 追い風が強く
