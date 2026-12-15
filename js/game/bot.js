@@ -135,6 +135,7 @@ function updateOneBot(b, c, dt, now){
   if (e.worm){ wormStep(b, c, e, o, live, dp, dt, now); return; }   // ワームボット (game/worm.js)
   if (e.turret){ turretStep(b, c, e, o, live, dt, now); return; }   // 砲台ボット (game/delve-bot.js)
   if (e.bell){ bellStep(b, c, e, o, live, dt, now); return; }       // 土鈴ボット (game/delve-bot.js)
+  if (e.owl){ owlStep(b, c, e, o, live, dt, now); return; }         // からくり梟 (game/neon-arms.js)
 
   // 大水晶 (ユーザーの指示: ボットも大水晶を攻撃する): 持ち主が宇宙基地に入港していて共鳴があれば、ブロックの代わりに大水晶へ雷を落とす (game/crystal.js)
   const cry = live && shipAtCrystal(c);

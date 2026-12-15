@@ -247,7 +247,7 @@ function boot(){
     FRAG_KEY, AWAKE_FRAG, upgradeTargets, layerDug, rampCost, costHave, SLOT_KEYS, grabRange, grabSuck, dropCol, dropColSet, dropFlowerCol, dropNearestFor, flowerFly,
     hitstop, hitKill, hitPunch, hitstopStep, hitstopCommit, hitCam, drawHitFx, HITSTOP_SHARE, HITSTOP_TANK, HITSTOP_MAX, setHitOwn: n => { hitOwn = n; }, hitOwnNow: () => hitOwn, hitCamNow: () => [camX, camY],
     frost, FROZEN, FROST_MAX, frostClear, freezeCell, updateFrost, rang, RANG_MAX, snowB, SNOWB_MAX, throwsClear, updateThrows, gunRange, WORM_MAX, COAT, coatLv, coatPct, coatStage, coatUpgrade, coatApply, navMulBuild,
-    neonArm, ticks, shards, waves, gas, updateNeonArms, TICK_MAX, SHARD_MAX, WAVE_MAX, GAS_MAX,
+    neonArm, ticks, shards, waves, gas, rust, updateNeonArms, TICK_MAX, SHARD_MAX, WAVE_MAX, GAS_MAX, RUST_MAX,
     shots, guns, updateGun, updateShots, shotsClear, SHOT_MAX, spores, SPORE_MAX, poisonDmg, weaponShots, weaponHitHz, GUN_KEYS, BOMB_KEYS,
     ck, ckVerify, CK, CK_PMAX, CK_MEM, CK_BUDGET_CELLS, ckE, drawPlanet, planetVer: () => planetVer, frameGap, rafMs: () => rafMs, FPS_CAP, whWing, mmBg, drawMinimap, DPR: () => DPR,
     trackFrameRate, setDprCap, dprCap: () => dprCap, dprTop: () => dprTop, applyPowerSave,
@@ -5098,7 +5098,7 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     const N0 = Object.assign({}, G.neonArm), all = Object.keys(G.EQUIPS).filter(k => G.EQUIPS[k].neon), bySlot = {}, sets = [];
     for (const k of all) (bySlot[G.EQUIPS[k].slot] = bySlot[G.EQUIPS[k].slot] || []).push(k);
     for (let r = 0; ; r++){ const s = Object.values(bySlot).map(l => l[r]).filter(Boolean); if (!s.length) break; sets.push(s); }
-    let t = 230000, worst = 0, mostT = 0, mostS = 0, mostW = 0, mostG = 0, dnMax = 0, dworst = 0;
+    let t = 230000, worst = 0, mostT = 0, mostS = 0, mostW = 0, mostG = 0, mostR = 0, dnMax = 0, dworst = 0;
     for (let r = 0; r < sets.length; r++){
       { const x = r % 2 ? -300 : 300; let y = 6000; while (G.locationAt(x, y).depth < depthAt) y -= 12; p.x = x; p.y = y; p.angle = -Math.PI / 2; }
       for (const q of G.SLOT_KEYS) G.unequipSlot(q);
@@ -5110,7 +5110,7 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
         G.updateNeonArms(1 / 60, t); G.updateDrops(1 / 60, t); G.state.hp = 1e6;
         if (i % 150 === 149) p.angle += 2.4;
         if (i === 600) key("w", false);
-        mostT = Math.max(mostT, G.ticks.n); mostS = Math.max(mostS, G.shards.n); mostW = Math.max(mostW, G.waves.n); mostG = Math.max(mostG, G.gas.n);
+        mostT = Math.max(mostT, G.ticks.n); mostS = Math.max(mostS, G.shards.n); mostW = Math.max(mostW, G.waves.n); mostG = Math.max(mostG, G.gas.n); mostR = Math.max(mostR, G.rust.n);
       }
       key("w", false);
       worst = Math.max(worst, (performance.now() - t1) / 900);
@@ -5123,9 +5123,13 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     if (has("gun_glass") && !(d("shards") > 0 && d("shardHits") > 0)) bad.push("ステンドグラス砲");
     if (has("gun_horn") && !(d("waves") > 0 && d("waveHits") > 0 && d("echoes") > 0)) bad.push("霧笛砲");
     if (has("bomb_gas") && !(d("gas") > 0 && d("gasCells") > d("gas") && d("burns") > 0 && d("gasHits") > 0)) bad.push("ガス爆弾");
-    check(!bad.length && worst < BUDGET.updateMs && mostT <= G.TICK_MAX && mostS <= G.SHARD_MAX && mostW <= G.WAVE_MAX && mostG <= G.GAS_MAX && dnMax < BUDGET.drawCallsDetail && dworst < 8 && !B.calls.bad.length,
+    if (has("bot_owl") && !(d("owlPerches") > 0 && d("owlPecks") > 0 && d("owlDeep") > 0 && d("flaps") > 0 && d("feathers") > 0)) bad.push("からくり梟");
+    if (has("bomb_rust") && !(d("rusts") > 0 && d("rustBites") > 0 && d("rustSpread") > 0 && d("rustFalls") > 0 && d("decays") > 0)) bad.push("錆の瓶");
+    check(!bad.length && worst < BUDGET.updateMs && mostT <= G.TICK_MAX && mostS <= G.SHARD_MAX && mostW <= G.WAVE_MAX && mostG <= G.GAS_MAX && mostR <= G.RUST_MAX && dnMax < BUDGET.drawCallsDetail && dworst < 8 && !B.calls.bad.length,
       `ネオンの星の装備 ${all.length} 種 (最大の段・${sets.length} 組: 時限弾 ${d("ticks")} 発・重ね ${d("stacks")}・はじけた ${d("booms")}・鐘 ${d("bells")} / かけら ${d("shards").toLocaleString()} 枚 (当たり ${d("shardHits").toLocaleString()}) / `
-      + `霧笛の波 ${d("waves")} (反響 ${d("echoes")}・当たり ${d("waveHits").toLocaleString()}) / ガス ${d("gas")} 回 ${d("gasCells")} マス (燃えて当たった ${d("gasHits")}) / 同時に 弾 ${mostT}・かけら ${mostS}・波 ${mostW}・ガス ${mostG}) `
+      + `霧笛の波 ${d("waves")} (反響 ${d("echoes")}・当たり ${d("waveHits").toLocaleString()}) / ガス ${d("gas")} 回 ${d("gasCells")} マス (燃えて当たった ${d("gasHits")}) / `
+      + `梟 ${d("owlPecks")} 回つつく (奥 ${d("owlDeep")}・羽ばたき ${d("flaps")}・羽根 ${d("feathers")}) / 錆 ${d("rusts")} マス (かじる ${d("rustBites")}・うつる ${d("rustSpread")}・錆び落ち ${d("rustFalls")}・朽ちる日 ${d("decays")}) / `
+      + `同時に 弾 ${mostT}・かけら ${mostS}・波 ${mostW}・ガス ${mostG}・錆 ${mostR}) `
       + `${worst.toFixed(3)}ms / フレーム・描画命令 ${dnMax.toLocaleString()} 回・JS ${dworst.toFixed(2)}ms` + (bad.length ? ` (動かない: ${bad.join("・")})` : ""));
     G.state.wlv = wlvKeep; for (const q of G.SLOT_KEYS) G.unequipSlot(q); Object.assign(G.state.equip, eqKeep); for (const k in G.state.owned) if (!(k in ownKeep)) delete G.state.owned[k];
     p.x = px; p.y = py; p.angle = pa; G.shotsClear(); G.awkClear(); G.bombsClear();

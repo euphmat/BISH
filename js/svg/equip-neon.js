@@ -5,6 +5,8 @@
      機首: 霧笛砲 equip/gun_horn (口の光 fx/horn_flash。波はキャンバスの弧)
      両翼: ステンドグラス砲 equip/gun_glass (1 本 equip/gun_glass_one・弾 fx/glass_ball・しぶき fx/glass_hit・口の光 fx/glass_flash・かけら fx/glass_shard)
      ボム: ガス爆弾 equip/bomb_gas (玉 equip/gas_ball・割れ fx/gas_burst・広がったガス fx/gas_puff・燃えた所 fx/gas_fire)
+     ボット: からくり梟 equip/bot_owl (つついた火花 fx/owl_peck)
+     ボム: 錆の瓶 equip/bomb_rust (玉 equip/rust_ball・割れ fx/rust_burst・錆びたブロック fx/rust_coat)
    色はネオンの星と同じ: 霧の青緑 #5fc9b4 / ガス灯の琥珀 #ffb347 / 緋 #c23a4c / 真鍮 #c99a45 / 錆 #a35a2c。鉄は青みの黒
    どの絵も 1 つの関数 (段 t = 0〜3) から作り、覚醒の段の絵 (_a1〜_a3) は defAwake で同じ関数から作る。
    覚醒の追加効果の絵 fx/awk_cog … (render/awake-fx.js の AWK_FX_ART) とバッジのアイコン awk/<装備>_<段> (24x24) もここ。
@@ -250,3 +252,90 @@ const awiFlame = (x, y, s, c) => `<path transform="translate(${x} ${y}) scale(${
 awi("bomb_gas", 1, `${awiFlame(6, 16, 1.1, "#ffb347")}${awiFlame(12, 13, 1.4, "#ffe07a")}${awiFlame(18, 16, 1.1, "#ffb347")}<path d="M2 20.6H22" stroke="#5a4a40" stroke-width="1.6" stroke-linecap="round"/>`);
 awi("bomb_gas", 2, `${awiFlask(6, 15, 1.2)}<path d="M9 13C12 11 14 10 16 9" stroke="#b8e04a" stroke-width="1.2" stroke-dasharray="1.4 1.2" fill="none"/>${awiFlame(18, 8, 1.6, "#ff8a2a")}`);
 awi("bomb_gas", 3, `${avRing(8, 7, (x, y) => `<circle cx="${nf(12 + x)}" cy="${nf(12 + y)}" r="3.2" fill="#b8e04a" opacity=".6"/>`, 0)}${awiFlame(12, 13, 2, "#ffe07a")}`);
+
+/* ---------- からくり梟 (ボット) ----------
+   原点 = 胴の中心。右を向いた横顔 (左向きは描くときに反転)。くちばしは右 (+x)。
+   段 1 = 真鍮のくちばしが長く / 段 2 = 大きな羽 / 段 3 = 金の羽と青い目、光の輪 */
+function neOwl(p, t){
+  const wing = t >= 2 ? 1.35 : 1;
+  let s = `<defs>${SV.lin(p + "b", 0, -6, 0, 6, t === 3 ? NE_GOLD : NE_BRASS)}${SV.lin(p + "i", 0, -5, 0, 5, NE_IRON)}
+    ${SV.rad(p + "e", 0, 0, 1.6, t === 3 ? [[0, "#ffffff"], [0.5, "#8fe8ff"], [1, "#1a6a9a"]] : [[0, "#ffffff"], [0.5, "#ffe07a"], [1, "#c25a10"]])}</defs>`;
+  if (t === 3) s += avAura(p + "a", 0, 0, 8.4, 8.4, SHIP_CYAN, 0.3);
+  // 羽 (後ろ)・胴・頭の耳
+  s += `<path d="M-1 -1.6C-5 -2.6 ${nf(-7.4 * wing)} ${nf(-1 * wing)} ${nf(-7.6 * wing)} ${nf(2.4 * wing)}C-5.4 3 -3 3.4 -1 2.4Z" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".35" stroke-linejoin="round"/>
+    <path d="M-2.6 0L${nf(-6.6 * wing)} ${nf(1.6 * wing)}M-2.4 1.2L${nf(-5.8 * wing)} ${nf(2.6 * wing)}" stroke="#9aa6b8" stroke-width=".3"/>
+    <path d="M-3.8 -1.6C-3.8 -5.4 3.6 -5.4 3.6 -1.6L3.2 3.4C2.4 5.4 -2.4 5.4 -3.2 3.4Z" fill="url(#$${p}b)" stroke="#3a2408" stroke-width=".4" stroke-linejoin="round"/>
+    <path d="M-3.2 -3.6L-3.8 -6.2L-1.6 -4.4M3 -3.6L3.6 -6.2L1.4 -4.4" fill="url(#$${p}b)" stroke="#3a2408" stroke-width=".35" stroke-linejoin="round"/>
+    <path d="M-1.6 1.6L-.6 2.6L.4 1.6L1.4 2.6M-1.4 3.2L-.4 4.2L.6 3.2" stroke="#7a5a2a" stroke-width=".3" fill="none"/>`;
+  // 目 (歯車のふち) とくちばし
+  for (const x of [-1.4, 1.6]) s += `<circle cx="${x}" cy="-1.8" r="1.5" fill="#232a36" stroke="#e8c070" stroke-width=".35" stroke-dasharray=".5 .3"/><circle cx="${x}" cy="-1.8" r=".95" fill="url(#$${p}e)"/>`;
+  const bl = t >= 1 ? 3.4 : 2.2;
+  s += `<path d="M3 -1.4L${nf(3 + bl)} -.4L3 .6Z" fill="${t >= 1 ? `url(#$${p}b)` : "#7a5a3a"}" stroke="#3a2408" stroke-width=".3" stroke-linejoin="round"/>`;
+  // 足 (止まり木をつかむ爪)
+  s += `<path d="M-1.2 4.6V6M1 4.6V6M-2 6.2H-.4M.2 6.2H1.8" stroke="#3a2408" stroke-width=".45" stroke-linecap="round"/>`;
+  if (t === 3) s += `<circle cx="0" cy="-6.6" r="1" fill="#ffd84a" stroke="#5e3c02" stroke-width=".25"/>`;
+  return s;
+}
+defSVG("equip/bot_owl", [-8.2, -7, 16, 13.8], () => neOwl("o", 0), { canvas: true, dom: true });
+defAwake("equip/bot_owl", [[-8.2, -7, 17.2, 13.8], [-10.6, -7, 20.6, 13.8], [-10.6, -9, 21, 18]], (a, t) => neOwl("o", t), { canvas: true, dom: true });
+// つついた所の火花 (原点 = くちばしの先)
+defSVG("fx/owl_peck", [-5, -5, 10, 10], () => `<defs>${SV.rad("f", 0, 0, 5, [[0, "#ffffff"], [0.4, "#ffe07a", 0.8], [1, "#c25a10", 0]])}</defs>
+  <circle r="3" fill="url(#$f)"/>${avRing(5, 3.2, (x, y, k, a) => `<path transform="translate(${nf(x)} ${nf(y)}) rotate(${nf(a)})" d="M0 0H1.8" stroke="#fff4cf" stroke-width=".5" stroke-linecap="round"/>`, 10)}`, { canvas: true });
+
+/* ---------- 錆の瓶 (ボム) ----------
+   玉 = 赤錆色の液の入った鉄の瓶 (原点 = 中心)。段 1 = 真鍮の栓 / 段 2 = 酸のしずく / 段 3 = 金の帯と光る錆 */
+function neRustBall(p, t){
+  let s = `<defs>${SV.rad(p + "g", -0.8, 0.6, 3.6, t === 3 ? [[0, "#ffe0b0"], [0.5, "#f08a3a"], [1, "#5a1a04"]] : [[0, "#f4c090"], [0.5, "#c8642a"], [1, "#3a1404"]])}
+    ${SV.lin(p + "b", -1.4, 0, 1.4, 0, t === 3 ? NE_GOLD : NE_BRASS)}</defs>`;
+  if (t === 3) s += avAura(p + "a", 0, 0.4, 4.6, 4.6, "#f08a3a", 0.35);
+  s += `<path d="M-1.2 -2.4V-3.4H1.2V-2.4C2.8 -1.8 3.2 -.4 3.2 1C3.2 2.8 2 3.6 0 3.6S-3.2 2.8 -3.2 1C-3.2 -.4 -2.8 -1.8 -1.2 -2.4Z" fill="url(#$${p}g)" stroke="#2a0e02" stroke-width=".3"/>
+    <path d="M-2.2 -.4C-1.4 .2 -.6 -.6 .4 0S2 .6 2.4 -.2" stroke="#7a2a06" stroke-width=".4" fill="none" opacity=".8"/>
+    <circle cx="-1.2" cy="1.8" r=".5" fill="#7a2a06" opacity=".8"/><circle cx="1.2" cy="2.4" r=".4" fill="#7a2a06" opacity=".7"/>`;
+  s += t >= 1 ? `<rect x="-1.4" y="-4.2" width="2.8" height="1.2" rx=".3" fill="url(#$${p}b)" stroke="#3a2408" stroke-width=".2"/>`
+    : `<rect x="-1.2" y="-4" width="2.4" height="1" rx=".3" fill="#4a5468" stroke="#0c1018" stroke-width=".2"/>`;
+  if (t >= 2) s += `<path d="M2.6 2.6C2.9 3.2 2.9 3.6 2.6 3.9C2.3 3.6 2.3 3.2 2.6 2.6Z" fill="#c8f05a" stroke="#2e4a08" stroke-width=".15"/>`;
+  if (t === 3) s += `<path d="M-3.1 .4H3.1" stroke="url(#$${p}b)" stroke-width=".6"/>`;
+  return s;
+}
+const neRustIn = (p, x, t) => `<g transform="translate(${x} 0) scale(${BOMB_IN_RACK})">${neRustBall(p, t)}</g>`;
+defSVG("equip/rust_ball", [-3.8, -4.8, 7.6, 9], () => neRustBall("x", 0), { canvas: true, dom: true });
+defAwake("equip/rust_ball", [[-3.8, -4.8, 7.6, 9], [-3.8, -4.8, 7.6, 9], [-5, -5, 10, 10.4]], (a, t) => neRustBall("x", t), { canvas: true, dom: true });
+defSVG("equip/bomb_rust", [-5.6, -5.4, 11.6, 10.8], () => bombRack("r") + neRustIn("a", -BOMB_RACK_X, 0) + neRustIn("b", BOMB_RACK_X, 0), { canvas: true, dom: true });
+defAwake("equip/bomb_rust", AV_RACK_VB, (a, t) => avRack("r", t) + neRustIn("a", -BOMB_RACK_X, t) + neRustIn("b", BOMB_RACK_X, t), { canvas: true, dom: true });
+// 瓶が割れた所 (FXB): 赤錆色のしぶき
+defSVG("fx/rust_burst", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffe0b0", 0.9], [0.45, "#d8743a", 0.65], [1, "#3a1404", 0]])}</defs>
+  ${avRing(8, 9, (x, y, k, a) => `<ellipse transform="translate(${nf(x)} ${nf(y)}) rotate(${nf(a)})" rx="${nf(3.6 + (k % 3))}" ry="2" fill="url(#$c)"/>`, 10)}<circle r="7" fill="url(#$c)"/>`, { canvas: true });
+// 錆びたブロックに重ねる錆 (1 マス。原点 = マスの中心・半径 12 = 1 マス)
+defSVG("fx/rust_coat", [-12, -12, 24, 24], () => `<g fill="#b8521e">
+  <path d="M-10 -8C-6 -11 -2 -9 1 -11S8 -9 10 -6C8 -3 11 0 9 3S10 8 6 10C2 8 -1 11 -4 9S-10 9 -10 5C-8 2 -11 -1 -9 -3Z" opacity=".55"/></g>
+  <g fill="#e8843a" opacity=".7"><circle cx="-5" cy="-4" r="2.2"/><circle cx="4" cy="-2" r="1.6"/><circle cx="-1" cy="5" r="2"/><circle cx="6" cy="6" r="1.2"/></g>
+  <g fill="#5a1a04" opacity=".6"><circle cx="-3" cy="2" r="1"/><circle cx="2" cy="-6" r=".8"/><circle cx="7" cy="1" r=".7"/></g>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果の絵 (からくり梟・錆の瓶) ---------- */
+// 羽ばたき: 白い羽根が輪に舞う
+defSVG("fx/awk_flap", FXB, () => `<defs>${SV.radBox("g", [[0.3, "#fff8e8", 0], [0.75, "#e8c070", 0.45], [0.92, "#fff8e8", 0.85], [1, "#ffffff", 0]])}</defs>
+  <circle r="16" fill="url(#$g)"/>${avRing(8, 11, (x, y, k, a) => `<path transform="translate(${nf(x)} ${nf(y)}) rotate(${nf(a + 90)})" d="M0 -3C1.4 -1 1.4 1 0 3C-1.4 1 -1.4 -1 0 -3Z" fill="#fff8e8" opacity=".85"/>`, 0)}`, { canvas: true });
+// 鋼の羽根 (弾。右向き)
+defSVG("fx/awk_feather", [-4, -2, 8, 4], () => `<defs>${SV.lin("f", 0, -1.4, 0, 1.4, NE_IRON)}</defs>
+  <path d="M-3.6 0C-2 -1.4 1.6 -1.4 3.6 0C1.6 1.4 -2 1.4 -3.6 0Z" fill="url(#$f)" stroke="#e8c070" stroke-width=".25"/><path d="M-3.6 0H3.2" stroke="#fff4cf" stroke-width=".25"/>`, { canvas: true });
+// 錆び落ち: 錆色の崩れ
+defSVG("fx/awk_rustfall", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffe0b0", 0.9], [0.4, "#d8743a", 0.7], [1, "#3a1404", 0]])}</defs>
+  <circle r="12" fill="url(#$c)"/>${avRing(7, 10, (x, y, k, a) => `<rect transform="translate(${nf(x)} ${nf(y)}) rotate(${nf(a * 1.3)})" x="-1.6" y="-1.2" width="3.2" height="2.4" fill="#8a3a12" opacity=".85"/>`, 15)}`, { canvas: true });
+// 朽ちる日: 錆びたブロックがいっせいに朽ちる
+defSVG("fx/awk_decay", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.8], [0.3, "#f08a3a", 0.75], [0.75, "#8a3a12", 0.4], [1, "#2a0e02", 0]])}</defs>
+  <rect x="-13" y="-13" width="26" height="26" rx="3" fill="url(#$c)"/><path d="M-9 -9L-2 -2L-6 4M9 -6L3 0L8 7M-4 9L0 3" stroke="#2a0e02" stroke-width="1.2" fill="none" opacity=".7"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (からくり梟・錆の瓶) ---------- */
+const awiBlock = (x, y, c) => `<rect x="${x}" y="${y}" width="7" height="7" rx="1" fill="${c || "#6a5a50"}" stroke="#2a1e18" stroke-width=".6"/>`;
+const awiFeather = (x, y, a, c) => `<path transform="translate(${x} ${y}) rotate(${a})" d="M-4 0C-2 -1.8 2 -1.8 4 0C2 1.8 -2 1.8 -4 0Z" fill="${c || "#9aa6b8"}" stroke="#2a323a" stroke-width=".5"/>`;
+awi("bot_owl", 1, `<defs>${AWI_NE_BRASS}</defs>${awiBlock(9, 8.5)}${awiBlock(16, 8.5)}<path d="M2 12L9 10.4V13.6Z" fill="url(#$b)" stroke="#3a2408" stroke-width=".6"/>
+  <path d="M10 9.5L14 14M17 10L21 14" stroke="#ffe07a" stroke-width="1.1" stroke-linecap="round"/>`);
+awi("bot_owl", 2, `${[0, 60, 120, 180, 240, 300].map(a => awiFeather(nf(12 + 7 * Math.cos(a * Math.PI / 180)), nf(12 + 7 * Math.sin(a * Math.PI / 180)), a + 90, "#fff8e8")).join("")}<circle cx="12" cy="12" r="3" fill="#e8c070" stroke="#3a2408" stroke-width=".6"/>`);
+awi("bot_owl", 3, `${[-40, -20, 0, 20, 40].map(a => awiFeather(nf(12 + 7 * Math.cos(a * Math.PI / 180)), nf(14 + 7 * Math.sin(a * Math.PI / 180)), a, "#9aa6b8")).join("")}
+  <circle cx="5" cy="14" r="3" fill="#232a36" stroke="#ffd84a" stroke-width=".8"/><circle cx="5" cy="14" r="1.4" fill="#8fe8ff"/>`);
+awi("bomb_rust", 1, `${awiBlock(8.5, 11, "#b8521e")}<path d="M6 10L4 6M12 9V4M18 10L20 6" stroke="#d8743a" stroke-width="1.4" stroke-linecap="round"/>
+  <path d="M3 20.6H21" stroke="#5a4a40" stroke-width="1.6" stroke-linecap="round"/>`);
+awi("bomb_rust", 2, `${[[7, 6], [12, 9], [17, 6]].map(([x, y]) => `<path transform="translate(${x} ${y}) rotate(90) scale(1.3)" d="M-2.6 0C-1.4 -1.4 1.6 -1.2 2.6 0C1.6 1.2 -1.4 1.4 -2.6 0Z" fill="#c8f05a" stroke="#2e4a08" stroke-width=".4"/>`).join("")}
+  ${awiBlock(4, 15, "#b8521e")}${awiBlock(13, 15, "#b8521e")}`);
+awi("bomb_rust", 3, `${awiBlock(3, 3, "#b8521e")}${awiBlock(14, 3, "#b8521e")}${awiBlock(3, 14, "#b8521e")}${awiBlock(14, 14, "#b8521e")}
+  <path d="M6 6L9 10L7 12M17 5L15 9M7 17L10 20M18 17L16 20" stroke="#2a0e02" stroke-width=".9" fill="none"/><circle cx="12" cy="12" r="2.6" fill="#f08a3a" stroke="#5a1a04" stroke-width=".6"/>`);

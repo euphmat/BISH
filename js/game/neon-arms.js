@@ -27,7 +27,13 @@ const WAVE_HIT_R = BS * 0.42; // 1 つの点の当たりの半径 (ブロック 
 const GAS_MAX = 768;          // ガスのマスの数の上限 (リング)
 const GAS_SPAN = 9;           // ガスが広がるのは、はじけた所から このマス数まで
 const GAS_POP = { kind: "gas" };   // 燃えたガスの与ダメージの数字の色
-const neonArm = { ticks: 0, stacks: 0, booms: 0, shards: 0, shardHits: 0, bells: 0, waves: 0, waveHits: 0, echoes: 0, gas: 0, gasCells: 0, burns: 0, gasHits: 0 };   // 点検用の数
+const OWL_HOVER = 15;         // からくり梟が、狙ったブロックの中心からこのくらい手前にとまる
+const OWL_POP = { kind: "owl", pierce: true };   // 梟のくちばしの数字の色と、装甲を無視する印 (cutCircle)
+const RUST_MAX = 512;         // 錆びているブロックの数の上限 (リング)
+const RUST_GAP = 0.5;         // 錆がかじる間かく (秒)
+const RUST_GEN = 3;           // 錆がうつる代の上限 (はじけた所が 0 代)
+const RUST_POP = { kind: "rust" };   // 錆の数字の色
+const neonArm = { ticks: 0, stacks: 0, booms: 0, shards: 0, shardHits: 0, bells: 0, waves: 0, waveHits: 0, echoes: 0, gas: 0, gasCells: 0, burns: 0, gasHits: 0, owlPecks: 0, owlPerches: 0, owlDeep: 0, flaps: 0, feathers: 0, rusts: 0, rustBites: 0, rustSpread: 0, rustFalls: 0, decays: 0 };   // 点検用の数
 
 /* ---------- 時限砲 ---------- */
 const ticks = {
@@ -323,6 +329,168 @@ function gasStep(now){
   if (snd){ const i = G.cell[snd - 1]; sfxAt("bomb/boom", g2w(i % D), g2w((i / D) | 0), 0.35, 1.3); }
 }
 
+/* ---------- からくり梟 ---------- */
+// 持ち主 o のまわり R で、いちばん硬いむき出しのブロック (装甲 → 耐久の多い順。同じなら近い方)。ほかのボットが狙っているものは除く
+function owlFind(b, o, R){
+  const r = Math.ceil(R / BS), cgx = w2g(o.x), cgy = w2g(o.y), R2 = R * R;
+  let best = -1, bs = -1;
+  for (let gy = cgy - r; gy <= cgy + r; gy++) for (let gx = cgx - r; gx <= cgx + r; gx++){
+    if (!blockAlive(gx, gy)) continue;
+    const i = gy * D + gx;
+    if (LIGHT[i] !== 1) continue;
+    const dx = g2w(gx) + BS / 2 - o.x, dy = g2w(gy) + BS / 2 - o.y, d = dx * dx + dy * dy;
+    if (d > R2 || botTaken(b, i)) continue;
+    const sc = cellAr(i) * 1e7 + MAXHP[i] * 10 - d / R2;
+    if (sc > bs){ bs = sc; best = i; }
+  }
+  return best;
+}
+// 船 c の からくり梟 b (game/bot.js の updateOneBot から)
+function owlStep(b, c, e, o, live, dt, now){
+  const docked = c.docked(), dp = Math.hypot(b.x - o.x, b.y - o.y), R = weaponStat(e, "eyeR");
+  if (b.target >= 0 && (!cellAlive(b.target) || !live || docked)){ b.target = -1; b.tur = 0; b.seekT = 0.1; }
+  if (b.target >= 0){   // 持ち主から離れすぎた: 探し直す
+    const cx = g2w(b.target % D) + BS / 2 - o.x, cy = g2w((b.target / D) | 0) + BS / 2 - o.y, lim = R * 1.5;
+    if (cx * cx + cy * cy > lim * lim){ b.target = -1; b.tur = 0; }
+  }
+  b.seekT -= dt;
+  if (b.target < 0 && b.seekT <= 0){ b.seekT = 0.3; b.target = live && !docked ? owlFind(b, o, R) : -1; }
+  let tx, ty;
+  if (b.target >= 0){
+    const cx = g2w(b.target % D) + BS / 2, cy = g2w((b.target / D) | 0) + BS / 2, dx = o.x - cx, dy = o.y - cy, l = Math.hypot(dx, dy) || 1;
+    tx = cx + dx / l * OWL_HOVER; ty = cy + dy / l * OWL_HOVER;
+    b.aimA = Math.atan2(cy - b.y, cx - b.x);
+  } else {
+    b.orbit = (b.orbit + dt * 1.1) % (Math.PI * 2);
+    tx = o.x + Math.cos(b.orbit + b.k * 2.1) * BOT_ORBIT_R; ty = o.y + Math.sin(b.orbit + b.k * 2.1) * BOT_ORBIT_R * 0.7 - 14;
+  }
+  const dx = tx - b.x, dy = ty - b.y, l = Math.hypot(dx, dy), sp = e.speed * (1 + Math.min(2, dp / 300));
+  if (l > 1){ const k = Math.min(1, sp * dt / l); b.vx = dx * k / dt; b.vy = dy * k / dt; b.x += dx * k; b.y += dy * k; } else { b.vx = b.vy = 0; }
+  if (Math.abs(b.vx) > 4) b.face = b.vx > 0 ? 1 : -1;
+  const perched = b.target >= 0 && l < 4;
+  if (perched && !b.tur){ b.tur = 1; b.turT = 0; b.hitT = 0; neonArm.owlPerches++; }
+  if (!perched) b.tur = 0;
+  const hz = weaponStat(e, "hz"), n = hitCount(b, hz, dt);
+  if (n <= 0) return;
+  if (!perched){ hitSpend(b, hz, 0, false); return; }
+  b.turT += dt;
+  const i = b.target, cx = g2w(i % D) + BS / 2, cy = g2w((i / D) | 0) + BS / 2, dmg = weaponDmg(e), A = awkOf(e, 1), B = awkOf(e, 2), C = awkOf(e, 3);
+  for (let v = 0; v < n; v++){
+    cutCircle(cx, cy, 4, 1, dmg, now, awkHitO, b.x, b.y, OWL_POP);
+    neonArm.owlPecks++;
+    if (A){   // 貫くくちばし: つついた奥へ
+      const ux = cx - b.x, uy = cy - b.y, ul = Math.hypot(ux, uy) || 1, dd = awkDmg(dmg, A.mul), dn = Math.round(A.depth);
+      let got = 0;
+      for (let k = 1; k <= dn; k++){
+        const x = cx + ux / ul * BS * k, y = cy + uy / ul * BS * k;
+        if (!blockAlive(w2g(x), w2g(y))) continue;
+        cutCircle(x, y, 4, 1, dd, now, awkHitO, cx, cy, OWL_POP); got++;
+      }
+      if (got){ neonArm.owlDeep += got; awkCount(e, 1); }
+    }
+    if (!cellAlive(i)) break;
+  }
+  if (B && now >= b.aw[1]){   // 羽ばたき
+    b.aw[1] = now + B.cd * 1000;
+    awkBlast(c, e, b.x, b.y, B.r, awkDmg(dmg, B.mul), now, AWK_FX.flap, 360);
+    neonArm.flaps++; awkCount(e, 2);
+  }
+  if (C && now >= b.aw[2]){   // 真夜中の鐘: 鋼の羽根を扇に
+    b.aw[2] = now + C.cd * 1000;
+    const dd = awkDmg(dmg, C.mul);
+    for (let k = 0; k < C.n; k++) awkShotAdd(c, e, b.x, b.y, b.aimA + (k / Math.max(1, C.n - 1) - 0.5) * 1.4, C.speed, C.range, C.r, dd, C.pierce, AWK_FX.feather, false, AWK_END.none, 0, 0, AWK_FX.flap);
+    neonArm.feathers += C.n; awkCount(e, 3);
+    sfxAt("blade/swing", b.x, b.y, c.id ? 0.3 : 0.55, 0.7);
+  }
+  hitSpend(b, hz, n, true);
+  b.zapAt = now;
+  sfxAt("hammer/hit", b.x, b.y, c.id ? 0.12 : 0.22, 1.6);
+}
+
+/* ---------- 錆の瓶 ---------- */
+const rust = {
+  cell: new Int32Array(RUST_MAX), dmg: new Int32Array(RUST_MAX), base: new Int32Array(RUST_MAX), next: new Float64Array(RUST_MAX), born: new Float64Array(RUST_MAX),
+  left: new Uint8Array(RUST_MAX), gen: new Uint8Array(RUST_MAX), own: new Uint8Array(RUST_MAX), live: new Uint8Array(RUST_MAX), n: 0, head: 0,
+};
+let rustOn = null;   // セルごと: 1 = 錆びている (同じブロックを重ねて錆びさせない。初めて使うときに作る)
+// セル i を錆びさせる (dmg = 1 回の威力・base = ボムの威力)
+function rustAdd(own, i, dmg, base, ticks, gen, now){
+  if (rustOn[i] || !cellAlive(i)) return false;
+  const R = rust, k = R.head;
+  R.head = (k + 1) % RUST_MAX;
+  if (R.live[k]){ rustOn[R.cell[k]] = 0; R.n--; }   // (あふれた: いちばん古い錆を消す)
+  R.cell[k] = i; R.dmg[k] = dmg; R.base[k] = base; R.next[k] = now + RUST_GAP * 1000 * (0.6 + 0.4 * Math.random()); R.born[k] = now;
+  R.left[k] = ticks; R.gen[k] = gen; R.own[k] = own; R.live[k] = 1; R.n++;
+  rustOn[i] = 1; neonArm.rusts++;
+  return true;
+}
+// ボムがはじけた (game/bomb.js の bombBoom から。入港中は呼ばない): 半径 rad のブロックを錆びさせる
+function rustRelease(c, e, x, y, dmg, rad, now){
+  if (!rustOn) rustOn = new Uint8Array(NCELL);
+  const r = Math.ceil(rad / BS), cgx = w2g(x), cgy = w2g(y), R2 = (rad + BS * 0.5) * (rad + BS * 0.5), d = awkDmg(dmg, e.rustPct / 100), ticks = Math.round(weaponStat(e, "rustTicks"));
+  for (let gy = cgy - r; gy <= cgy + r; gy++) for (let gx = cgx - r; gx <= cgx + r; gx++){
+    if (!blockAlive(gx, gy)) continue;
+    const dx = g2w(gx) + BS / 2 - x, dy = g2w(gy) + BS / 2 - y;
+    if (dx * dx + dy * dy <= R2) rustAdd(c.id, gy * D + gx, d, dmg, ticks, 0, now);
+  }
+  const B = awkOf(e, 2), C = awkOf(e, 3), q = c.awk;
+  if (B){   // 酸の雨: 星の奥へしずく
+    const down = awkUp(x, y) + Math.PI, dd = awkDmg(dmg, B.mul);
+    for (let k = 0; k < B.n; k++) awkShotAdd(c, e, x, y, down + (Math.random() - 0.5) * 1.6, B.speed, B.range, B.r, dd, 1, AWK_FX.acid, false, AWK_END.blast, B.endR, dd, AWK_FX.acidhit);
+    awkCount(e, 2);
+  }
+  if (C && now >= q[NQ.blaze]){   // 朽ちる日: 錆びているブロック全部に
+    const R = rust;
+    let n = 0;
+    hitOwn = c.id;
+    for (let k = 0; k < RUST_MAX; k++){
+      if (!R.live[k] || R.own[k] !== c.id) continue;
+      const i = R.cell[k], cx = g2w(i % D) + BS / 2, cy = g2w((i / D) | 0) + BS / 2;
+      cutCircle(cx, cy, BS * 0.3, 1, awkDmg(R.base[k], C.mul), now, awkHitO, cx, cy, RUST_POP);
+      if (n < 24) awkFxAdd(AWK_FX.decay, cx, cy, BS * 0.6, now, 420, e);
+      n++;
+    }
+    hitOwn = 0;
+    if (n){ q[NQ.blaze] = now + C.cd * 1000; neonArm.decays++; awkCount(e, 3); }
+  }
+}
+// 錆 k が終わった (かじり終えた・ブロックが壊れた): となりの 2 つへうつる
+function rustEnd(k, now){
+  const R = rust, i = R.cell[k];
+  R.live[k] = 0; R.n--; rustOn[i] = 0;
+  if (R.gen[k] >= RUST_GEN || !SHIPS[R.own[k]].live()) return;
+  const s0 = (Math.random() * 4) | 0;
+  let got = 0;
+  for (let q = 0; q < 4 && got < 2; q++){
+    const s = (s0 + q) & 3, j = s === 0 ? i - 1 : s === 1 ? i + 1 : s === 2 ? i - D : i + D;
+    if (j < 0 || j >= NCELL) continue;
+    if (rustAdd(R.own[k], j, R.dmg[k], R.base[k], Math.max(2, Math.round(weaponStat(EQUIPS.bomb_rust, "rustTicks")) - 1 - R.gen[k]), R.gen[k] + 1, now)){ got++; neonArm.rustSpread++; }
+  }
+}
+function rustStep(now){
+  const R = rust;
+  if (!R.n) return;
+  for (let k = 0; k < RUST_MAX; k++){
+    if (!R.live[k]) continue;
+    const i = R.cell[k];
+    if (!cellAlive(i)){ rustEnd(k, now); continue; }
+    if (now < R.next[k]) continue;
+    R.next[k] = now + RUST_GAP * 1000; R.left[k]--;
+    const c = SHIPS[R.own[k]], e = EQUIPS.bomb_rust;
+    if (c.live()){
+      const cx = g2w(i % D) + BS / 2, cy = g2w((i / D) | 0) + BS / 2;
+      hitOwn = R.own[k];
+      if (cutCircle(cx, cy, BS * 0.3, 1, R.dmg[k], now, awkHitO, cx, cy, RUST_POP)){ c.work(); neonArm.rustBites++; }
+      hitOwn = 0;
+      if (!cellAlive(i)){
+        const A = c.docked() ? null : awkOf(e, 1);
+        if (A){ awkBlast(c, e, cx, cy, A.r, awkDmg(R.base[k], A.mul), now, AWK_FX.rustfall, 380); neonArm.rustFalls++; awkCount(e, 1); }   // 錆び落ち
+      }
+    }
+    if (!cellAlive(i) || R.left[k] === 0) rustEnd(k, now);
+  }
+}
+
 /* ---------- まとめ ---------- */
 // 飛び道具を撃った (game/gun.js の gunStep から。前にブロックがあるときだけ)
 function neonGunFire(c, e, now){
@@ -342,6 +510,7 @@ function neonArmsClear(){
   shards.live.fill(0); shards.n = 0;
   waves.live.fill(0); waves.n = 0;
   gas.live.fill(0); gas.n = 0; gas.fx.fill(-1e9); gas.lastFx = -1e9;
+  rust.live.fill(0); rust.n = 0; if (rustOn) rustOn.fill(0);
 }
 // 毎フレーム (game/loop.js)
 function updateNeonArms(dt, now){
@@ -349,4 +518,5 @@ function updateNeonArms(dt, now){
   shardsStep(dt, now);
   wavesStep(dt, now);
   gasStep(now);
+  rustStep(now);
 }

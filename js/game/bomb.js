@@ -177,6 +177,7 @@ function bombBoom(i, now){
   const poi = bomb.poi[i], e = EQUIPS[BOMB_KEYS[bomb.typ[i]]], drift = poi && bomb.tier[i] >= 2 ? awkNow(e, 2).v / (Math.hypot(x, y) || 1) : 0;
   if (poi) sporeAdd(x, y, bomb.rad[i], poi, bomb.own[i], e, -x * drift, -y * drift);   // (覚醒の漂う毒霧: 星の奥へ漂う)
   if (n && !bomb.aim[i] && !bomb.seed[i] && e.gasCells && !c.docked()) gasRelease(c, e, x, y, bomb.dmg[i], now);   // ガス爆弾 (game/neon-arms.js)
+  if (n && !bomb.aim[i] && !bomb.seed[i] && e.rustTicks && !c.docked()) rustRelease(c, e, x, y, bomb.dmg[i], bomb.rad[i], now);   // 錆の瓶 (game/neon-arms.js)
   if (n && !bomb.aim[i] && !bomb.seed[i] && (e.pulses || e.auger)) delveBoom(c, e, x, y, bomb.dmg[i], bomb.rad[i], bomb.tier[i], now);   // 連続発破・ドリル爆弾 (game/delve-bot.js)
   if (n) awkBoom(i, c, e, x, y, now);   // 覚醒: 破片・余震・大地割り / 胞子増殖・キノコの森 / 果汁・二度はじけ・黄金の実 (game/awake.js)
   const vol = (hit ? 1 : 0.6) * (c.id ? 0.6 : 1) * (cry ? 0.4 : 1);   // (大水晶を削る音はうるさすぎないように、小さく)

@@ -3,7 +3,7 @@
    render/art-neon.js - ネオンの星の装備をキャンバスに描く (ユーザーの指示: ネオンの星の武器の開発)
 
    きまりは render/art.js と同じ: 絵 (svg/equip-neon.js) は焼いておき、毎フレームは drawImage だけ。毎フレーム配列やオブジェクトを作らない
-     EQUIP_ART.gun_tick / gun_glass / gun_horn (機体に付く部分。弾としぶきは drawShots の GUN_ART) / bomb_gas (背中の台と玉)
+     EQUIP_ART.gun_tick / gun_glass / gun_horn (機体に付く部分。弾としぶきは drawShots の GUN_ART) / bomb_gas・bomb_rust (背中の台と玉) / bot_owl (飛ぶボット)
      drawNeonArms = 仕掛けた時限弾 (針が回り、はじける前に赤く点滅)・はじけた所・色ガラスのかけら・霧笛の波・広がったガスと炎 (game/neon-arms.js)
    drawNeonArms は render/draw.js の drawEquipWorld から 1 回だけ呼ぶ (自機とサブ機の分をまとめて)
    ========================================================= */
@@ -74,6 +74,33 @@ Object.assign(EQUIP_ART, {
     burst: svgBake("fx/gas_burst", 3),
     draw(slot, S, now, c){ drawBombRack(this, slot, S, c); },
   },
+  /* からくり梟: 狙ったブロックの手前にとまって、つつくたびに頭を突き出す (b.zapAt)。とまっていないときは羽ばたいて飛ぶ */
+  bot_owl: {
+    body: svgBake("equip/bot_owl", 6), peck: svgBake("fx/owl_peck", 5),
+    tb: [null, null, null, null],   // 覚醒の段ごと (長いくちばし → 大きな羽 → 金の羽)
+    drawBot(now, b){
+      if (!b.active) return;
+      const S = shipPx(), t = awakeTier(EQUIPS.bot_owl), x = toScreenX(b.x), y = toScreenY(b.y), age = (now - b.zapAt) / 160;
+      const lean = b.tur && age >= 0 && age < 1 ? Math.sin(age * 3.14) * 2.4 * S : 0, bob = b.tur ? 0 : Math.sin(now / 90 + b.k * 2) * 1.2 * S;
+      const a = b.tur ? b.aimA : 0, f = b.tur ? 1 : b.face;
+      uaXf(x + Math.cos(a) * lean, y + Math.sin(a) * lean + bob, b.tur ? a : 0, f, 1);
+      uaImg(t ? tierArt(this.tb, t, "equip/bot_owl", 6) : this.body, 0, 0, S);
+      uaEnd();
+      if (b.tur && age >= 0 && age < 1){
+        ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 1 - age;
+        uaXf(x + Math.cos(a) * (6.5 * S + lean), y + Math.sin(a) * (6.5 * S + lean), 0); uaImg(this.peck, 0, 0, S * (0.6 + 0.6 * age)); uaEnd();
+        ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+      }
+    },
+  },
+  /* 錆の瓶: 土爆弾と同じ台に、錆の瓶が 2 つ */
+  bomb_rust: {
+    key: "bomb_rust", ballName: "equip/rust_ball", tb: [null, null, null, null],   // 覚醒の段ごとの玉 (真鍮の栓 → 酸のしずく → 金の帯)
+    rack: svgBake("equip/bomb_rack", 4.5),
+    ball: svgBake("equip/rust_ball", 5),
+    burst: svgBake("fx/rust_burst", 3),
+    draw(slot, S, now, c){ drawBombRack(this, slot, S, c); },
+  },
 });
 // render/art.js が先に作った番号の並びに、ここで足した分を入れる
 for (const k of GUN_KEYS) GUN_ART[EQUIPS[k].shotI] = EQUIP_ART[k];
@@ -83,7 +110,7 @@ let neArt = null;
 const neArtGet = () => neArt || (neArt = {
   bomb: svgBake("fx/tick_bomb", 4), hand: svgBake("fx/tick_hand", 6), boom: svgBake("fx/tick_boom", 3),
   shard: [0, 1, 2, 3].map(h => svgBake("fx/glass_shard", 7, { h }, "h" + h)),
-  puff: svgBake("fx/gas_puff", 3), fire: svgBake("fx/gas_fire", 3),
+  puff: svgBake("fx/gas_puff", 3), fire: svgBake("fx/gas_fire", 3), coat: svgBake("fx/rust_coat", 3),
 });
 // 仕掛けた時限弾・はじけた所・色ガラスのかけら (render/draw.js の drawEquipWorld から)
 function drawNeonArms(now){
@@ -91,6 +118,7 @@ function drawNeonArms(now){
   const boomOn = now - T.fx[(T.fxHead + TICK_MAX - 1) % TICK_MAX] < NE_BOOM_MS;
   if (waves.n) drawNeonWaves(now);
   if (gas.n || now - gas.lastFx < NE_FIRE_MS) drawNeonGas(now);
+  if (rust.n) drawNeonRust(now);
   if (!T.n && !H.n && !boomOn) return;
   const A = neArtGet();
   if (T.n){   // 仕掛けた時限弾: 針が回り、はじける前の 0.4 秒は赤く点滅。重ねた数だけ大きく
@@ -182,5 +210,20 @@ function drawNeonGas(now){
     }
     ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
   }
+  uaEnd();
+}
+// 錆びたブロック (錆が広がってから、かじるたびに少し脈打つ)
+function drawNeonRust(now){
+  const R = rust, A = neArtGet(), z = zoom, m = 30;
+  for (let k = 0; k < RUST_MAX; k++){
+    if (!R.live[k]) continue;
+    const i = R.cell[k], x = toScreenX(g2w(i % D) + BS / 2), y = toScreenY(g2w((i / D) | 0) + BS / 2);
+    if (x < -m || y < -m || x > CW + m || y > CH + m) continue;
+    const grow = Math.min(1, (now - R.born[k]) / 300), pulse = Math.max(0, 1 - (R.next[k] - now) / 160);
+    ctx.globalAlpha = (0.55 + 0.3 * pulse) * grow;
+    uaXf(x, y, k * 1.3);
+    uaImg(A.coat, 0, 0, z * BS / 24 * (0.6 + 0.4 * grow));
+  }
+  ctx.globalAlpha = 1;
   uaEnd();
 }
