@@ -21,6 +21,8 @@
      両翼: 鋼糸の鋸 equip/wire_saw (糸巻き equip/wire_saw_one。糸はキャンバスの線)
      ボム: 鉄の楔 equip/bomb_wedge (玉 equip/wedge_ball・割れ fx/wedge_burst・打ち込まれている楔 fx/wedge)
      ボット: 探照灯ボット equip/bot_lamp (光はキャンバスの線)
+     機首: 電弧砲 equip/gun_arc (電気の道すじはキャンバスの線)
+     両翼: 紙飛行機 equip/plane_paper (発射台 equip/plane_paper_one・飛んでいる紙飛行機 fx/paper_plane)
    色はネオンの星と同じ: 霧の青緑 #5fc9b4 / ガス灯の琥珀 #ffb347 / 緋 #c23a4c / 真鍮 #c99a45 / 錆 #a35a2c。鉄は青みの黒
    どの絵も 1 つの関数 (段 t = 0〜3) から作り、覚醒の段の絵 (_a1〜_a3) は defAwake で同じ関数から作る。
    覚醒の追加効果の絵 fx/awk_cog … (render/awake-fx.js の AWK_FX_ART) とバッジのアイコン awk/<装備>_<段> (24x24) もここ。
@@ -863,3 +865,64 @@ awi("bomb_wedge", 3, `${avRing(6, 7, (x, y, k, a) => awiWedge(nf(12 + x), nf(12 
 awi("bot_lamp", 1, `${awiBeam(60, "#fff2c0")}${awiBeam(120, "#ffd27a")}<circle cx="12" cy="6" r="3" fill="#4a5468" stroke="#c99a45" stroke-width=".8"/>`);
 awi("bot_lamp", 2, `${awiBeam(90, "#fff2c0")}<circle cx="12" cy="20" r="3.4" fill="#ff8a2a"/><circle cx="12" cy="20" r="1.6" fill="#ffffff"/><circle cx="12" cy="6" r="3" fill="#4a5468" stroke="#c99a45" stroke-width=".8"/>`);
 awi("bot_lamp", 3, `${avRing(8, 8, (x, y, k, a) => `<path d="M12 12L${nf(12 + x * 1.3)} ${nf(12 + y * 1.3)}" stroke="#fff2c0" stroke-width="1.6" opacity=".8"/>`, 0)}<circle cx="12" cy="12" r="3.4" fill="#ffd84a" stroke="#c48a10" stroke-width=".8"/>`);
+
+/* ---------- 電弧砲 (機首) ----------
+   equip/gun_arc (原点 = スロット、+x が前)。電極の球から電気が飛ぶ。段 1 = 真鍮の巻き線 / 段 2 = 2 つ目の電極 / 段 3 = 金の筒と光 */
+const ARC_TIP = 15;
+function neArcGun(p, t){
+  let s = `<defs>${DP_HB()}${SV.lin(p + "i", 0, -3.6, 0, 3.6, t === 3 ? NE_GOLD : NE_IRON)}${SV.lin(p + "b", 0, -4, 0, 4, NE_BRASS)}
+    ${SV.rad(p + "o", ARC_TIP - 1.4, -0.6, 2.4, [[0, "#ffffff"], [0.45, "#aaffef"], [1, "#3fbfae"]])}</defs>
+    ${dpHub()}`;
+  s += `<path d="M1.6 -2.2H${ARC_TIP - 4}L${ARC_TIP - 3} -1.2V1.2L${ARC_TIP - 4} 2.2H1.6Z" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".35"/>`;
+  s += `${[3.6, 5, 6.4, 7.8].map(x => `<ellipse cx="${x}" cy="0" rx=".45" ry="2.8" fill="none" stroke="${t >= 1 ? `url(#$${p}b)` : "#c99a45"}" stroke-width="${t >= 1 ? ".55" : ".35"}"/>`).join("")}`;
+  if (t >= 2) s += `<circle cx="${ARC_TIP - 6}" cy="-3.2" r="1" fill="url(#$${p}o)" stroke="#0c1018" stroke-width=".2"/><circle cx="${ARC_TIP - 6}" cy="3.2" r="1" fill="url(#$${p}o)" stroke="#0c1018" stroke-width=".2"/>`;
+  if (t === 3) s += avAura(p + "a", ARC_TIP - 1.4, 0, 4, 4, "#aaffef", 0.35);
+  s += `<circle cx="${ARC_TIP - 1.4}" cy="0" r="2.2" fill="url(#$${p}o)" stroke="#0c1018" stroke-width=".3"/>`;
+  return s;
+}
+defSVG("equip/gun_arc", [-1, -4.8, 18.4, 9.6], () => neArcGun("h", 0), { canvas: true, dom: true });
+defAwake("equip/gun_arc", [[-1, -4.8, 18.4, 9.6], [-1, -4.8, 18.4, 9.6], [-1, -5.6, 20, 11.2]], (a, t) => neArcGun("h", t), { canvas: true, dom: true });
+// (弾としぶきの決まりの絵。電気の道すじは drawNeonArcs がキャンバスの線で描く)
+defSVG("fx/arc_shot", [-3, -3, 6, 6], `<circle r="1.4" fill="#aaffef" opacity=".7"/>`, { canvas: true });
+defSVG("fx/arc_hit", [-12, -12, 24, 24], () => `<defs>${SV.radBox("g", [[0.2, "#ffffff", 0.8], [0.6, "#aaffef", 0.45], [1, "#3fbfae", 0]])}</defs><circle r="9" fill="url(#$g)"/>`, { canvas: true });
+
+/* ---------- 紙飛行機 (両翼) ----------
+   翼の発射台 equip/plane_paper_one (原点 = 付け根、+x が前、-y が外側)。段 1 = 真鍮の留め金 / 段 2 = 2 機目 / 段 3 = 金の発射台と光 */
+function nePlaneOne(p, t, lo){
+  let s = `<defs>${dvG(p + "mt", -1.6, 1.6, DV_MOUNT, lo)}${neG(p + "i", -1, 1, t === 3 ? NE_GOLD : NE_IRON, lo)}${neG(p + "b", -1.4, 1.4, NE_BRASS, lo)}</defs>`;
+  s += `<rect x="1.6" y="-.9" width="7.4" height="1.8" rx=".5" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".3"/>`;
+  s += `<path d="M3.4 -.6L10 -.1L3.4 1.6L4.4 .2Z" fill="#f4efe2" stroke="#8a7a5a" stroke-width=".25"/><path d="M4.4 .2L10 -.1" stroke="#8a7a5a" stroke-width=".2"/>`;
+  if (t >= 1) s += `<rect x="2.4" y="-1.3" width="1.2" height="2.6" rx=".3" fill="url(#$${p}b)" stroke="#3a2408" stroke-width=".2"/>`;
+  if (t >= 2) s += `<path d="M5 -1.6L9.4 -1.3L5 -.4L5.6 -1.2Z" fill="#e8f4f0" stroke="#6a8a80" stroke-width=".2"/>`;
+  if (t === 3) s += avAura(p + "a", 7, 0, 3.6, 3, "#ffd84a", 0.35);
+  s += `<rect x="-1.5" y="-1.5" width="3.8" height="3" rx=".8" fill="url(#$${p}mt)" stroke="#c9d6e2" stroke-width=".35"/><circle cx=".2" cy="0" r=".45" fill="#e8eef4"/>`;
+  return s;
+}
+const PLANE_VB = [-2, -3, 13.4, 6];
+defSVG("equip/plane_paper_one", PLANE_VB, (a) => nePlaneOne("s", 0, !!a.lo), { canvas: true, dom: true });
+defAwake("equip/plane_paper_one", [PLANE_VB, PLANE_VB, [-2, -3.6, 13.4, 7.2]], (a, t) => nePlaneOne("s", t, !!a.lo), { canvas: true, dom: true });
+const nePlanePair = t => `<g transform="translate(0 ${-GUN_SAND_ROOT_Y})">${nePlaneOne("u", t, false)}</g><g transform="translate(0 ${GUN_SAND_ROOT_Y}) scale(1 -1)">${nePlaneOne("l", t, true)}</g>`;
+defSVG("equip/plane_paper", [-2, -21, 13.4, 42], () => nePlanePair(0), { dom: true });
+defAwake("equip/plane_paper", [[-2, -21, 13.4, 42], [-2, -21, 13.4, 42], [-2, -21, 13.4, 42]], (a, t) => nePlanePair(t), { dom: true });
+defSVG("fx/plane_shot", [-3, -3, 6, 6], `<circle r="1.2" fill="#f4efe2" opacity=".6"/>`, { canvas: true });
+defSVG("fx/plane_hit", [-12, -12, 24, 24], () => `<defs>${SV.radBox("g", [[0.3, "#ffffff", 0], [0.75, "#f4efe2", 0.45], [1, "#8a7a5a", 0]])}</defs><circle r="9" fill="url(#$g)"/>`, { canvas: true });
+// 飛んでいる紙飛行機 (右向き)。f = 羽ばたきの向き (0 / 1)
+defSVG("fx/paper_plane", [-4.4, -3, 9, 6], (a) => `<path d="M-4 ${a.f ? "-2.6" : "-2"}L4.4 0L-4 ${a.f ? "2" : "2.6"}L-2.6 0Z" fill="#f4efe2" stroke="#6a5a3a" stroke-width=".3"/><path d="M-2.6 0L4.4 0" stroke="#8a7a5a" stroke-width=".3"/><path d="M-3.6 -.4L-1 0L-3.6 .4" fill="#c23a4c"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果の絵 (電弧砲・紙飛行機) ---------- */
+// 帯電 (FXB): 青緑の火花の玉
+defSVG("fx/awk_charge", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.95], [0.4, "#aaffef", 0.6], [1, "#3fbfae", 0]])}</defs>
+  <circle r="10" fill="url(#$c)"/>${avRing(5, 9, (x, y, k, a) => `<path transform="translate(${nf(x)} ${nf(y)}) rotate(${nf(a)})" d="M-2 -1L0 .6L.6 -.8L2 1" stroke="#ffffff" stroke-width=".6" fill="none"/>`, 0)}`, { canvas: true });
+// 紙吹雪 (FXB): 色紙のかけら
+defSVG("fx/awk_confetti", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.7], [1, "#f4efe2", 0]])}</defs><circle r="8" fill="url(#$c)"/>
+  ${avRing(10, 10, (x, y, k, a) => `<rect transform="translate(${nf(x)} ${nf(y)}) rotate(${nf(a * 2)})" x="-1.2" y="-.6" width="2.4" height="1.2" fill="${["#ff5ad8", "#5af0d4", "#ffd84a", "#f4efe2", "#c23a4c"][k % 5]}"/>`, 0)}`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (電弧砲・紙飛行機) ---------- */
+const awiBolt = (d, col, w) => `<path d="${d}" stroke="${col}" stroke-width="${w}" fill="none" stroke-linejoin="round"/>`;
+const awiPlane = (x, y, a, s) => `<path transform="translate(${x} ${y}) rotate(${a}) scale(${s})" d="M-4 -3L5 0L-4 3L-2.4 0Z" fill="#f4efe2" stroke="#6a5a3a" stroke-width=".6"/>`;
+awi("gun_arc", 1, `${awiBolt("M3 6L9 10L7 13L13 17", "#aaffef", 1.4)}<circle cx="16" cy="16" r="4" fill="#3fbfae"/><circle cx="16" cy="16" r="2" fill="#ffffff"/>`);
+awi("gun_arc", 2, `${awiBolt("M3 12L8 10L11 13", "#aaffef", 1.4)}${awiBolt("M11 13L16 7L21 6", "#aaffef", 1.2)}${awiBolt("M11 13L16 17L21 19", "#5af0d4", 1.2)}`);
+awi("gun_arc", 3, `<ellipse cx="12" cy="6" rx="9" ry="3.6" fill="#4a5468"/>${awiBolt("M7 8L5 13L8 14L6 21", "#ffffff", 1.2)}${awiBolt("M13 9L12 14L15 15L13 21", "#aaffef", 1.2)}${awiBolt("M18 8L19 12L17 13L19 18", "#ffffff", 1.2)}`);
+awi("plane_paper", 1, `${awiPlane(9, 10, -20, 1)}${[[16, 15, "#ff5ad8"], [19, 11, "#5af0d4"], [14, 19, "#ffd84a"], [20, 18, "#c23a4c"]].map(([x, y, c]) => `<rect x="${x}" y="${y}" width="2.4" height="1.4" fill="${c}" transform="rotate(25 ${x} ${y})"/>`).join("")}`);
+awi("plane_paper", 2, `<path d="M4 18C10 18 18 14 18 8C18 4 14 4 13 7" stroke="#aab4c4" stroke-width="1" fill="none" stroke-dasharray="1.6 1.2"/>${awiPlane(11, 8, 200, 0.9)}`);
+awi("plane_paper", 3, `${avRing(6, 7.5, (x, y, k, a) => awiPlane(nf(12 + x), nf(12 + y), nf(a), 0.6), 0)}<circle cx="12" cy="12" r="2" fill="#ffd84a"/>`);

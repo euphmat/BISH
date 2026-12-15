@@ -19,7 +19,7 @@ const SHARD_MAX = 192;        // 飛んでいるかけらの数の上限
 const SHARD_FAN = 0.75;       // かけらが飛び散る扇の半分の開き (rad)
 const SHARD_SPEED = 330;      // かけらの速さ
 const SHARD_R = 3;            // かけらの当たりの半径
-const NQ = { bell: 2, horn: 2, rose: 3, nave: 4, swing: 5, blaze: 6, volley: 2, ring: 5, city: 2, mine: 6, storm: 5, glow: 2, cut: 5, quake: 7 };   // 船の c.awk の番号 (機首 0〜2・両翼 3〜5: game/awake.js の AWK_Q と同じ分け方)
+const NQ = { bell: 2, horn: 2, rose: 3, nave: 4, swing: 5, blaze: 6, volley: 2, ring: 5, city: 2, mine: 6, storm: 5, glow: 2, cut: 5, quake: 7, cloud: 2, fleet: 5 };   // 船の c.awk の番号 (機首 0〜2・両翼 3〜5: game/awake.js の AWK_Q と同じ分け方)
 const WAVE_MAX = 32;          // 広がっている霧笛の波の数の上限
 const WAVE_STEP = BS * 0.9;   // 波がブロックに当たる輪の間かく (この幅ごとに 1 回)
 const WAVE_PT = BS * 0.8;     // 輪の上で当てる点の間かく
@@ -62,7 +62,12 @@ const WEDGE_GAP = 0.1;        // 楔が 1 回進む間かく (秒)
 const WEDGE_POP = { kind: "auger" };   // 楔の数字の色
 const LAMP_FX = 24;           // 探照灯の光の絵の数 (リング)
 const LAMP_NEAR = BS * 0.6;   // 光の線から、中心がこの距離までのブロックに当たる
-const neonArm = { ticks: 0, stacks: 0, booms: 0, shards: 0, shardHits: 0, bells: 0, waves: 0, waveHits: 0, echoes: 0, gas: 0, gasCells: 0, burns: 0, gasHits: 0, owlPecks: 0, owlPerches: 0, owlDeep: 0, flaps: 0, feathers: 0, rusts: 0, rustBites: 0, rustSpread: 0, rustFalls: 0, decays: 0, hooks: 0, hookLatches: 0, hookYanks: 0, hookHops: 0, hookRips: 0, chainHits: 0, swings: 0, gearGrinds: 0, gearSparks: 0, gearBites: 0, bigGears: 0, shells: 0, shellDigs: 0, shellBooms: 0, shraps: 0, reBooms: 0, volleys: 0, bats: 0, batBites: 0, batSonics: 0, batCalls: 0, nightfalls: 0, reaps: 0, reapHits: 0, mistBlades: 0, backReaps: 0, reapRings: 0, bellsLeft: 0, tolls: 0, tollHits: 0, tollEchoes: 0, bellShards: 0, vespers: 0, tubes: 0, tubeLinks: 0, tubeZaps: 0, tubeHits: 0, tubeBursts: 0, tubeBranches: 0, neonCities: 0, fireworks: 0, blooms: 0, fireStars: 0, willows: 0, doubleBlooms: 0, starmines: 0, umbSpins: 0, umbHits: 0, umbDrops: 0, umbExtra: 0, umbStorms: 0, mice: 0, mouseDigs: 0, mouseGnaws: 0, mouseKids: 0, mouseMarches: 0, heatShots: 0, heatHits: 0, erupts: 0, heatSpread: 0, melts: 0, glows: 0, wires: 0, wireHits: 0, wireDoubles: 0, wireSparks: 0, wireSweeps: 0, wedges: 0, wedgeBooms: 0, wedgeHits: 0, wedgeCracks: 0, wedgeTwins: 0, quakes: 0, lamps: 0, lampHits: 0, lampTwins: 0, lampScorches: 0, lampFloods: 0 };   // 点検用の数
+const ARC_FX = 48;            // 電弧砲の電気の道すじの絵の数 (リング)
+const ARC_REACH = 2;          // 電気が飛び移る遠さ (マス)
+const ARC_POP = { kind: "glass" };   // 電気の数字の色
+const PLANE_MAX = 64;         // 飛んでいる紙飛行機の数の上限 (リング)
+const PLANE_POP = { kind: "horn" };  // 紙飛行機の数字の色
+const neonArm = { ticks: 0, stacks: 0, booms: 0, shards: 0, shardHits: 0, bells: 0, waves: 0, waveHits: 0, echoes: 0, gas: 0, gasCells: 0, burns: 0, gasHits: 0, owlPecks: 0, owlPerches: 0, owlDeep: 0, flaps: 0, feathers: 0, rusts: 0, rustBites: 0, rustSpread: 0, rustFalls: 0, decays: 0, hooks: 0, hookLatches: 0, hookYanks: 0, hookHops: 0, hookRips: 0, chainHits: 0, swings: 0, gearGrinds: 0, gearSparks: 0, gearBites: 0, bigGears: 0, shells: 0, shellDigs: 0, shellBooms: 0, shraps: 0, reBooms: 0, volleys: 0, bats: 0, batBites: 0, batSonics: 0, batCalls: 0, nightfalls: 0, reaps: 0, reapHits: 0, mistBlades: 0, backReaps: 0, reapRings: 0, bellsLeft: 0, tolls: 0, tollHits: 0, tollEchoes: 0, bellShards: 0, vespers: 0, tubes: 0, tubeLinks: 0, tubeZaps: 0, tubeHits: 0, tubeBursts: 0, tubeBranches: 0, neonCities: 0, fireworks: 0, blooms: 0, fireStars: 0, willows: 0, doubleBlooms: 0, starmines: 0, umbSpins: 0, umbHits: 0, umbDrops: 0, umbExtra: 0, umbStorms: 0, mice: 0, mouseDigs: 0, mouseGnaws: 0, mouseKids: 0, mouseMarches: 0, heatShots: 0, heatHits: 0, erupts: 0, heatSpread: 0, melts: 0, glows: 0, wires: 0, wireHits: 0, wireDoubles: 0, wireSparks: 0, wireSweeps: 0, wedges: 0, wedgeBooms: 0, wedgeHits: 0, wedgeCracks: 0, wedgeTwins: 0, quakes: 0, lamps: 0, lampHits: 0, lampTwins: 0, lampScorches: 0, lampFloods: 0, arcShots: 0, arcHits: 0, arcJumps: 0, arcCharges: 0, arcForks: 0, arcClouds: 0, planes: 0, planeHits: 0, confetti: 0, planeTurns: 0, fleets: 0 };   // 点検用の数
 
 /* ---------- 時限砲 ---------- */
 const ticks = {
@@ -1434,6 +1439,158 @@ function lampStep(b, c, e, o, live, dt, now){
   }
 }
 
+/* ---------- 電弧砲 ---------- */
+// 前の最初のブロックに電気を当て、そこから近くのむき出しでなくてもよい生きたブロックへ jumps 回まで飛び移る (同じ 1 回で同じブロックへは戻らない: sweepSeen)
+// 道すじの絵は arcs のリング (ARC_FX)
+const arcs = { x0: new Float32Array(ARC_FX), y0: new Float32Array(ARC_FX), x1: new Float32Array(ARC_FX), y1: new Float32Array(ARC_FX), at: new Float64Array(ARC_FX).fill(-1e9), w: new Float32Array(ARC_FX), head: 0 };
+function arcFxAdd(x0, y0, x1, y1, w, now){
+  const A = arcs, k = A.head; A.head = (k + 1) % ARC_FX;
+  A.x0[k] = x0; A.y0[k] = y0; A.x1[k] = x1; A.y1[k] = y1; A.at[k] = now; A.w[k] = w;
+}
+// セル i から ARC_REACH マス以内の、まだ当てていない生きたブロックのうち いちばん近いもの (無ければ -1)
+function arcNext(i){
+  const gx = i % D, gy = (i / D) | 0;
+  let best = -1, bd = 1e9;
+  for (let y = gy - ARC_REACH; y <= gy + ARC_REACH; y++) for (let x = gx - ARC_REACH; x <= gx + ARC_REACH; x++){
+    if (!blockAlive(x, y)) continue;
+    const j = y * D + x;
+    if (sweepSeen[j] === sweepId) continue;
+    const d = (x - gx) * (x - gx) + (y - gy) * (y - gy) + Math.random() * 0.5;   // (同じ近さなら ばらつかせる)
+    if (d < bd){ bd = d; best = j; }
+  }
+  return best;
+}
+// (x0, y0) からセル i へ電気が走り、そこから n 回飛び移る。威力は飛ぶたびに arcPct %
+function arcChain(c, e, x0, y0, i, dmg, n, w, now){
+  const A = awkOf(e, 1);
+  let px = x0, py = y0, d = dmg;
+  for (let s = 0; s <= n && i >= 0; s++){
+    sweepSeen[i] = sweepId;
+    const bx = g2w(i % D) + BS / 2, by = g2w((i / D) | 0) + BS / 2;
+    arcFxAdd(px, py, bx, by, w, now);
+    hitOwn = c.id;
+    if (cutCircle(bx, by, BS * 0.3, 1, d, now, awkHitO, px, py, ARC_POP)){ c.work(); neonArm.arcHits++; }
+    hitOwn = 0;
+    if (s) neonArm.arcJumps++;
+    if (A && !c.docked() && Math.random() < A.p){ awkBlast(c, e, bx, by, A.r, awkDmg(d, A.mul), now, AWK_FX.charge, 260); neonArm.arcCharges++; awkCount(e, 1); }   // 帯電
+    px = bx; py = by; d = Math.max(1, Math.round(d * e.arcPct / 100));
+    if (s < n) i = arcNext(i);
+  }
+}
+// 撃つ (game/gun.js の gunFire から)
+function arcFire(c, e, now){
+  const o = gunMuzzle(c, e.muzzles[0]), a = c.body.angle, ux = Math.cos(a), uy = Math.sin(a), R = e.shot.range;
+  let i = -1;
+  for (let d = 0; d <= R; d += 5){
+    const x = o.x + ux * d, y = o.y + uy * d;
+    if (blockAlive(w2g(x), w2g(y))){ i = w2g(y) * D + w2g(x); break; }
+    if (crystalTouch(x, y, 0)) break;
+  }
+  if (i < 0) return;
+  if (!sweepSeen) sweepSeen = new Uint32Array(NCELL);
+  sweepId++;
+  const dmg = weaponDmg(e), n = Math.round(weaponStat(e, "jumps"));
+  arcChain(c, e, o.x, o.y, i, dmg, n, 1, now);
+  neonArm.arcShots++;
+  if (!c.id) sfxAt("gun/prism", o.x, o.y, 0.35, 1.8);
+  const B = awkOf(e, 2);
+  if (B && !c.docked()){   // 二股: 最初のブロックから、もう一筋
+    const j = arcNext(i);
+    if (j >= 0){ arcChain(c, e, g2w(i % D) + BS / 2, g2w((i / D) | 0) + BS / 2, j, awkDmg(dmg, B.mul), Math.max(1, Math.round(n * B.k)), 0.7, now); neonArm.arcForks++; awkCount(e, 2); }
+  }
+}
+// 雷雲 (撃ったときに: neonGunFire から): 船のまわりのむき出しのブロックへ、空から雷が n 本落ちて飛び移る
+function arcCloud(c, e, now){
+  const C = awkOf(e, 3), q = c.awk;
+  if (!C || now < q[NQ.cloud] || c.docked()) return;
+  q[NQ.cloud] = now + C.cd * 1000;
+  if (!sweepSeen) sweepSeen = new Uint32Array(NCELL);
+  sweepId++;
+  const b = c.body, dmg = awkDmg(weaponDmg(e), C.mul), n = Math.round(C.n);
+  for (let j = 0; j < n; j++){
+    const i = mouseFind(b, C.range);
+    if (i < 0 || sweepSeen[i] === sweepId) continue;
+    const bx = g2w(i % D) + BS / 2, by = g2w((i / D) | 0) + BS / 2, l = Math.hypot(bx, by) || 1;
+    arcChain(c, e, bx + bx / l * 90, by + by / l * 90, i, dmg, Math.round(C.j), 1.4, now);
+  }
+  neonArm.arcClouds++; awkCount(e, 3);
+  sfxAt("bomb/boom", b.x, b.y, c.id ? 0.3 : 0.6, 1.2);
+}
+
+/* ---------- 紙飛行機 ---------- */
+// 飛んでいる紙飛行機のリング (PLANE_MAX)。目当てのブロック (むき出し) へ向きを変えながら飛び、当たると切る
+const planes = {
+  x: new Float32Array(PLANE_MAX), y: new Float32Array(PLANE_MAX), a: new Float32Array(PLANE_MAX), tgt: new Int32Array(PLANE_MAX),
+  dmg: new Int32Array(PLANE_MAX), own: new Uint8Array(PLANE_MAX), left: new Uint8Array(PLANE_MAX), fly: new Float32Array(PLANE_MAX), in: new Int32Array(PLANE_MAX),
+  live: new Uint8Array(PLANE_MAX), n: 0, head: 0,
+};
+const planeAt = { x: 0, y: 0 };
+function planeAdd(c, e, x, y, a, dmg){
+  const P = planes, k = P.head, B = awkOf(e, 2);
+  P.head = (k + 1) % PLANE_MAX;
+  if (!P.live[k]) P.n++;
+  planeAt.x = x; planeAt.y = y;
+  P.x[k] = x; P.y[k] = y; P.a[k] = a; P.tgt[k] = mouseFind(planeAt, weaponStat(e, "seek")); P.dmg[k] = dmg;
+  P.own[k] = c.id; P.left[k] = 1 + (B && !c.docked() ? Math.round(B.k) : 0); P.fly[k] = 0; P.in[k] = -1; P.live[k] = 1;
+  neonArm.planes++;
+}
+// 撃つ (game/gun.js の gunFire から): 両翼から 1 機ずつ
+function planeFire(c, e, now){
+  const a = c.body.angle, dmg = weaponDmg(e);
+  for (let s = 0; s < e.muzzles.length; s++){
+    const o = gunMuzzle(c, e.muzzles[s]);
+    planeAdd(c, e, o.x, o.y, a + (s ? 0.35 : -0.35), dmg);
+  }
+  if (!c.id) sfxAt("blade/slice", c.body.x, c.body.y, 0.3, 1.6);
+}
+function planesStep(dt, now){
+  const P = planes;
+  if (!P.n) return;
+  const e = EQUIPS.plane_paper, sp = e.speed * dt, A = awkOf(e, 1), B = awkOf(e, 2), seek = weaponStat(e, "seek");
+  for (let k = 0; k < PLANE_MAX; k++){
+    if (!P.live[k]) continue;
+    const c = SHIPS[P.own[k]];
+    if (!c.live() || c.docked()){ P.live[k] = 0; P.n--; continue; }
+    let t = P.tgt[k];
+    if (t >= 0 && !blockAlive(t % D, (t / D) | 0)){ planeAt.x = P.x[k]; planeAt.y = P.y[k]; t = P.tgt[k] = mouseFind(planeAt, seek); }
+    if (t >= 0){   // 目当てへ向きを変える
+      const want = Math.atan2(g2w((t / D) | 0) + BS / 2 - P.y[k], g2w(t % D) + BS / 2 - P.x[k]);
+      let da = want - P.a[k];
+      da -= Math.round(da / 6.283) * 6.283;
+      P.a[k] += Math.max(-e.turn * dt, Math.min(e.turn * dt, da));
+    }
+    const ux = Math.cos(P.a[k]), uy = Math.sin(P.a[k]);
+    for (let m = 0; m < sp && P.live[k]; m += 4){
+      const s = Math.min(4, sp - m);
+      P.x[k] += ux * s; P.y[k] += uy * s; P.fly[k] += s;
+      const gx = w2g(P.x[k]), gy = w2g(P.y[k]), j = gy * D + gx;
+      if (blockAlive(gx, gy)){
+        if (P.in[k] === j) continue;
+        P.in[k] = j;
+        hitOwn = P.own[k];
+        if (cutCircle(g2w(gx) + BS / 2, g2w(gy) + BS / 2, BS * 0.3, 1, P.dmg[k], now, awkHitO, P.x[k] - ux * 6, P.y[k] - uy * 6, PLANE_POP)){ c.work(); neonArm.planeHits++; }
+        hitOwn = 0;
+        if (A && Math.random() < A.p){ awkBlast(c, e, P.x[k], P.y[k], A.r, awkDmg(P.dmg[k], A.mul), now, AWK_FX.confetti, 300); neonArm.confetti++; awkCount(e, 1); }   // 紙吹雪
+        if (--P.left[k] <= 0){ P.live[k] = 0; P.n--; break; }
+        if (B){ P.dmg[k] = awkDmg(P.dmg[k], B.mul); neonArm.planeTurns++; awkCount(e, 2); }   // 折り返し: 向きを返して次へ
+        P.a[k] += Math.PI * 0.85; planeAt.x = P.x[k]; planeAt.y = P.y[k]; P.tgt[k] = mouseFind(planeAt, seek);
+        break;
+      }
+      P.in[k] = -1;
+      if (crystalTouch(P.x[k], P.y[k], 0) || P.fly[k] > e.life){ P.live[k] = 0; P.n--; }
+    }
+  }
+}
+// 編隊 (撃ったときに: neonGunFire から): 船のまわり全部へ n 機
+function planeFleet(c, e, now){
+  const C = awkOf(e, 3), q = c.awk;
+  if (!C || now < q[NQ.fleet] || c.docked()) return;
+  q[NQ.fleet] = now + C.cd * 1000;
+  const b = c.body, n = Math.round(C.n), dmg = awkDmg(weaponDmg(e), C.mul);
+  for (let j = 0; j < n; j++) planeAdd(c, e, b.x, b.y, b.angle + j / n * 6.283, dmg);
+  neonArm.fleets++; awkCount(e, 3);
+}
+
 /* ---------- まとめ ---------- */
 // 飛び道具を撃った (game/gun.js の gunStep から。前にブロックがあるときだけ)
 function neonGunFire(c, e, now){
@@ -1446,6 +1603,8 @@ function neonGunFire(c, e, now){
   else if (e.key === "umb_mist") umbStorm(c, e, now);
   else if (e.key === "gun_heat") heatGlow(c, e, now);
   else if (e.key === "wire_saw") wireSweep(c, e, now);
+  else if (e.key === "gun_arc") arcCloud(c, e, now);
+  else if (e.key === "plane_paper") planeFleet(c, e, now);
 }
 // 弾が当たった (game/gun.js の shotHit から。当たって耐久が残っているときだけ)
 function neonShotHit(c, e, i, x, y, a, dmg, now){
@@ -1472,6 +1631,8 @@ function neonArmsClear(){
   wires.at.fill(-1e9);
   wedges.live.fill(0); wedges.n = 0;
   lamps.at.fill(-1e9);
+  arcs.at.fill(-1e9);
+  planes.live.fill(0); planes.n = 0;
 }
 // 毎フレーム (game/loop.js)
 function updateNeonArms(dt, now){
@@ -1489,4 +1650,5 @@ function updateNeonArms(dt, now){
   miceStep(dt, now);
   heatsStep(now);
   wedgesStep(now);
+  planesStep(dt, now);
 }

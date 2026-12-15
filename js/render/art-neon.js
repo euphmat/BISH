@@ -3,7 +3,7 @@
    render/art-neon.js - ネオンの星の装備をキャンバスに描く (ユーザーの指示: ネオンの星の武器の開発)
 
    きまりは render/art.js と同じ: 絵 (svg/equip-neon.js) は焼いておき、毎フレームは drawImage だけ。毎フレーム配列やオブジェクトを作らない
-     EQUIP_ART.gun_tick / gun_glass / gun_horn (機体に付く部分。弾としぶきは drawShots の GUN_ART) / bomb_gas・bomb_rust (背中の台と玉) / gun_heat (機首。光線と熱いブロックは drawNeonHeat) / wire_saw (両翼の糸巻き。糸は drawNeonWires) / bomb_wedge (背中の台と楔。打ち込まれている楔は drawNeonWedges) / bot_lamp (飛ぶ灯。光は drawNeonLamps) / umb_mist (両翼の留め具。回る傘は drawNeonUmbs) / bot_mouse (巣箱。鼠は drawNeonMice) / gun_tube (機首。刺さった管は drawNeonTubes) / bomb_fire (背中の台と玉) / bomb_toll (背中の台と玉。残った鐘は drawNeonTolls) / scythe_mist (両翼の鎌。薙いだ扇は drawNeonSweeps) / bot_owl・bot_gear・bot_bat (飛ぶボット) / gun_mortar (砲弾は drawNeonShells) / hook_chain (両翼の腕。鉤と鎖は drawNeonHooks)
+     EQUIP_ART.gun_tick / gun_glass / gun_horn (機体に付く部分。弾としぶきは drawShots の GUN_ART) / bomb_gas・bomb_rust (背中の台と玉) / gun_heat (機首。光線と熱いブロックは drawNeonHeat) / wire_saw (両翼の糸巻き。糸は drawNeonWires) / bomb_wedge (背中の台と楔。打ち込まれている楔は drawNeonWedges) / bot_lamp (飛ぶ灯。光は drawNeonLamps) / gun_arc (機首。電気は drawNeonArcs) / plane_paper (両翼の発射台。紙飛行機は drawNeonPlanes) / umb_mist (両翼の留め具。回る傘は drawNeonUmbs) / bot_mouse (巣箱。鼠は drawNeonMice) / gun_tube (機首。刺さった管は drawNeonTubes) / bomb_fire (背中の台と玉) / bomb_toll (背中の台と玉。残った鐘は drawNeonTolls) / scythe_mist (両翼の鎌。薙いだ扇は drawNeonSweeps) / bot_owl・bot_gear・bot_bat (飛ぶボット) / gun_mortar (砲弾は drawNeonShells) / hook_chain (両翼の腕。鉤と鎖は drawNeonHooks)
      drawNeonArms = 仕掛けた時限弾 (針が回り、はじける前に赤く点滅)・はじけた所・色ガラスのかけら・霧笛の波・広がったガスと炎 (game/neon-arms.js)
    drawNeonArms は render/draw.js の drawEquipWorld から 1 回だけ呼ぶ (自機とサブ機の分をまとめて)
    ========================================================= */
@@ -190,6 +190,35 @@ Object.assign(EQUIP_ART, {
       uaEnd();
     },
   },
+  /* 電弧砲: 撃つと電極の球が光る (電気の道すじは drawNeonArcs) */
+  gun_arc: {
+    body: svgBake("equip/gun_arc", 4.5),
+    tb: [null, null, null, null],   // 覚醒の段ごと (真鍮の巻き線 → 2 つ目の電極 → 金の筒)
+    flash: svgBake("fx/arc_hit", 2),
+    shot: svgBake("fx/arc_shot", 7),
+    hit: svgBake("fx/arc_hit", 3),
+    draw(slot, S, now, c){
+      const g = c.guns.nose, t = awakeTier(EQUIPS.gun_arc);
+      uaImg(t ? tierArt(this.tb, t, "equip/gun_arc", 4.5) : this.body, slot.x * S, slot.y * S, S);
+      if (g.flash > 0.05){
+        ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = g.flash * 0.8;
+        uaImg(this.flash, (slot.x + ARC_TIP - 1.4) * S, 0, S * (0.25 + 0.2 * g.flash));
+        ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+      }
+    },
+  },
+  /* 紙飛行機: 両翼の発射台 (飛んでいる紙飛行機は drawNeonPlanes) */
+  plane_paper: {
+    up: svgBake("equip/plane_paper_one", 4.5, { lo: false }, "u"), lo: svgBake("equip/plane_paper_one", 4.5, { lo: true }, "l"),
+    tu: [null, null, null, null], tl: [null, null, null, null],   // 覚醒の段ごと (真鍮の留め金 → 2 機目 → 金の発射台)
+    shot: svgBake("fx/plane_shot", 7),
+    hit: svgBake("fx/plane_hit", 3),
+    draw(slot, S, now, c){
+      const x = slot.x * S, y = GUN_SAND_ROOT_Y * S, t = awakeTier(EQUIPS.plane_paper);
+      uaImg(t ? tierArt(this.tu, t, "equip/plane_paper_one", 4.5, { lo: false }, "u") : this.up, x, -y, S);
+      uaImg(t ? tierArt(this.tl, t, "equip/plane_paper_one", 4.5, { lo: true }, "l") : this.lo, x, y, S);
+    },
+  },
   /* 霧傘: 両翼の付け根の留め具だけ (回る傘は drawNeonUmbs) */
   umb_mist: {
     up: svgBake("equip/umb_mist_one", 4.5, { lo: false }, "u"), lo: svgBake("equip/umb_mist_one", 4.5, { lo: true }, "l"),
@@ -293,7 +322,7 @@ const neArtGet = () => neArt || (neArt = {
   bomb: svgBake("fx/tick_bomb", 4), hand: svgBake("fx/tick_hand", 6), boom: svgBake("fx/tick_boom", 3),
   shard: [0, 1, 2, 3].map(h => svgBake("fx/glass_shard", 7, { h }, "h" + h)),
   puff: svgBake("fx/gas_puff", 3), fire: svgBake("fx/gas_fire", 3), coat: svgBake("fx/rust_coat", 3), head: svgBake("fx/hook_head", 6), link: svgBake("fx/hook_link", 6),
-  shell: svgBake("fx/mortar_shell", 7), mboom: svgBake("fx/mortar_boom", 3), bat: [0, 1].map(f => svgBake("fx/bat", 7, { f }, "f" + f)), toll: svgBake("fx/toll_bell", 6), tring: svgBake("fx/toll_ring", 3), tube: svgBake("fx/neon_tube", 6), umb: [0, 1, 2, 3].map(t => svgBake("fx/umbrella", 6, { t }, "t" + t)), mouse: [0, 1].map(f => svgBake("fx/mouse", 7, { f }, "f" + f)), hglow: svgBake("fx/heat_glow", 3), wedge: svgBake("fx/wedge", 6),
+  shell: svgBake("fx/mortar_shell", 7), mboom: svgBake("fx/mortar_boom", 3), bat: [0, 1].map(f => svgBake("fx/bat", 7, { f }, "f" + f)), toll: svgBake("fx/toll_bell", 6), tring: svgBake("fx/toll_ring", 3), tube: svgBake("fx/neon_tube", 6), umb: [0, 1, 2, 3].map(t => svgBake("fx/umbrella", 6, { t }, "t" + t)), mouse: [0, 1].map(f => svgBake("fx/mouse", 7, { f }, "f" + f)), hglow: svgBake("fx/heat_glow", 3), wedge: svgBake("fx/wedge", 6), plane: [0, 1].map(f => svgBake("fx/paper_plane", 7, { f }, "f" + f)),
 });
 // 仕掛けた時限弾・はじけた所・色ガラスのかけら (render/draw.js の drawEquipWorld から)
 function drawNeonArms(now){
@@ -314,6 +343,8 @@ function drawNeonArms(now){
   drawNeonWires(now);
   if (wedges.n) drawNeonWedges(now);
   drawNeonLamps(now);
+  drawNeonArcs(now);
+  if (planes.n) drawNeonPlanes(now);
   if (!T.n && !H.n && !boomOn) return;
   const A = neArtGet();
   if (T.n){   // 仕掛けた時限弾: 針が回り、はじける前の 0.4 秒は赤く点滅。重ねた数だけ大きく
@@ -579,6 +610,7 @@ function drawNeonMice(now){
 }
 const NE_BEAM_MS = 140;   // 灼熱灯の光線が消えるまで
 const NE_WIRE_MS = 160;   // 鋼糸の鋸の糸が消えるまで
+const NE_ARC_MS = 180;    // 電弧砲の電気の道すじが消えるまで
 const NE_LAMP_MS = 380;   // 探照灯の光が消えるまで (1 秒に 3 回照らすので、少し重なって続いて見える)
 // 灼熱灯: 熱い所の光 (熱いほど明るい) と、光線
 function drawNeonHeat(now){
@@ -650,4 +682,36 @@ function drawNeonLamps(now){
     ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1 + nx, y1 + ny); ctx.lineTo(x1 - nx, y1 - ny); ctx.closePath(); ctx.fill();
   }
   if (on){ ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
+}
+// 電弧砲: 電気の道すじ (2 つの折れ目を毎フレームずらしてギザギザに)
+function drawNeonArcs(now){
+  const A = arcs, z = zoom;
+  let on = false;
+  for (let k = 0; k < ARC_FX; k++){
+    const age = (now - A.at[k]) / NE_ARC_MS;
+    if (age < 0 || age >= 1) continue;
+    if (!on){ on = true; ctx.globalCompositeOperation = "lighter"; ctx.lineJoin = "round"; }
+    const x0 = toScreenX(A.x0[k]), y0 = toScreenY(A.y0[k]), x1 = toScreenX(A.x1[k]), y1 = toScreenY(A.y1[k]);
+    const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, j = 3.5 * z;
+    const o1 = (Math.random() - 0.5) * 2 * j, o2 = (Math.random() - 0.5) * 2 * j;
+    ctx.beginPath(); ctx.moveTo(x0, y0);
+    ctx.lineTo(x0 + dx / 3 + nx * o1, y0 + dy / 3 + ny * o1); ctx.lineTo(x0 + dx * 2 / 3 + nx * o2, y0 + dy * 2 / 3 + ny * o2); ctx.lineTo(x1, y1);
+    ctx.globalAlpha = (1 - age) * 0.5; ctx.strokeStyle = "#3fbfae"; ctx.lineWidth = Math.max(1, 2.6 * z * A.w[k]); ctx.stroke();
+    ctx.globalAlpha = 1 - age; ctx.strokeStyle = "#e8fffa"; ctx.lineWidth = Math.max(0.6, 0.8 * z * A.w[k]); ctx.stroke();
+  }
+  if (on){ ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; ctx.lineJoin = "miter"; }
+}
+// 紙飛行機: 飛んでいる紙飛行機 (向きのとおり。羽がぱたぱた)
+function drawNeonPlanes(now){
+  const P = planes, A = neArtGet(), z = zoom, m = 20;
+  let drew = false;
+  for (let k = 0; k < PLANE_MAX; k++){
+    if (!P.live[k]) continue;
+    const x = toScreenX(P.x[k]), y = toScreenY(P.y[k]);
+    if (x < -m || y < -m || x > CW + m || y > CH + m) continue;
+    uaXf(x, y, P.a[k]);
+    uaImg(A.plane[((now / 90 + k) | 0) & 1], 0, 0, z * 0.8);
+    drew = true;
+  }
+  if (drew) uaEnd();
 }

@@ -95,6 +95,8 @@ function gunFire(c, e, now){
   if (mode === "umbrella") return umbFire(c, e, now); // 霧傘 (game/neon-arms.js)
   if (mode === "heat") return heatFire(c, e, now);     // 灼熱灯 (game/neon-arms.js)
   if (mode === "wire") return wireFire(c, e, now);     // 鋼糸の鋸 (game/neon-arms.js)
+  if (mode === "arc") return arcFire(c, e, now);       // 電弧砲 (game/neon-arms.js)
+  if (mode === "plane") return planeFire(c, e, now);   // 紙飛行機 (game/neon-arms.js)
   const n = weaponStat(e, "count"), fan = e.shot.spread, jit = e.shot.jit, a0 = c.body.angle;
   for (let k = 0; k < e.muzzles.length; k++){
     const o = gunMuzzle(c, e.muzzles[k]), x = o.x, y = o.y;

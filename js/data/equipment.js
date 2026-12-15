@@ -860,6 +860,37 @@ const EQUIPS = {
     cost: { fume: 40, ironwork: 40, mistcrystal: 4 },
     up: rampCost(99, { rubble: [2, 8] }),   // 瓦礫だけ
   },
+  /* 電弧砲 (メインウェポン。真鍮管・煉瓦・魔石): 前の最初のブロックに電気を当て、そこから ARC_REACH マス以内の近いブロックへ jumps 回まで飛び移る。
+     飛ぶたびに威力は arcPct % (game/neon-arms.js の arcChain)。数字の色はネオン管砲と同じ。覚醒で飛び移る数が増える。強化は緋木だけ */
+  gun_arc: {
+    slot: "nose", kind: "arc", popKind: "glass", art: "equip/gun_arc",
+    name: "電弧砲",
+    desc: "発電所の放電の玉を機首に付けた。当てたブロックから近くのブロックへ、電気が次々に飛び移る。",
+    dmg: lvTable(9, 150), hz: 2, count: 1,
+    jumps: 3, arcPct: 80,   // 飛び移る数 / 飛ぶたびの威力 (%)
+    shot: { mode: "arc", speed: 900, range: 120, r: 3, snd: "gun/prism" },
+    muzzles: [[24, 0]],
+    awake: { name: "飛び移る数", key: "jumps", per: 1, unit: "回" },   // 覚醒 10 で 13 回
+    neon: 1,   // ネオンの星の装備の印
+    cost: { pipe: 40, brick: 40, magistone: 6 },
+    up: rampCost(99, { redwood: [1, 4] }),   // 緋木だけ
+  },
+  /* 紙飛行機 (サブウェポン。緋葉・灰土・霧晶): 1 秒に hz 回、両翼から紙飛行機を 1 機ずつ飛ばす。飛行機はまわり seek のむき出しのブロックを
+     目当てに向きを変え (1 秒に turn rad まで)、当たると切って落ちる。life 飛ぶと落ちる (game/neon-arms.js の planes)。
+     数字の色は霧笛砲と同じ。覚醒で目当てを見つける範囲が広がる。強化は灰だけ */
+  plane_paper: {
+    slot: "wing", kind: "plane", popKind: "horn", art: "equip/plane_paper", icon: "equip/plane_paper_one",
+    name: "紙飛行機",
+    desc: "霧の街の子どもが屋根から飛ばす紙飛行機に、鋼の縁を付けた。ひとりでに向きを変え、ブロックへ切り込む。",
+    dmg: lvTable(9, 150), hz: 2, count: 1,
+    speed: 240, turn: 5, seek: 140, life: 360,   // 飛ぶ速さ / 向きを変える速さ (rad/秒) / 目当てを探す範囲 / 飛ぶ長さ
+    shot: { mode: "plane", speed: 600, range: 140, r: 4, spread: 0, jit: 0, snd: "blade/slice" },
+    muzzles: [[4, -12], [4, 12]],
+    awake: { name: "見つける広さ", key: "seek", per: 14, pct: true },   // 覚醒 10 で 200%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { redleaf: 40, ashsoil: 40, mistcrystal: 4 },
+    up: rampCost(99, { ash: [1, 4] }),   // 灰だけ
+  },
 };
 for (const k in EQUIPS) EQUIPS[k].key = k;
 
@@ -1064,6 +1095,12 @@ const AWK = {
   bot_lamp: [{ name: "二筋", desc: "光がもう一筋のびる", mul: 0.6 },                                                   // 反対へ振れる光がもう一筋 (威力 × mul)
     { name: "焼き付け", desc: "光の先が焼けて弾ける", p: 0.35, r: 9, mul: 0.6 },                                         // 当たった光の先が 確率 p ではじける
     { name: "全灯", desc: "光がまわり全部を照らす", cd: 6, n: 8, mul: 1.1 }],                                          // cd 秒ごとに、まわり全部へ n 筋の光
+  gun_arc: [{ name: "帯電", desc: "当たった所が弾ける", p: 0.3, r: 9, mul: 0.5 },                                       // 電気が当たるたびに 確率 p ではじける
+    { name: "二股", desc: "電気が二手に分かれる", k: 0.6, mul: 0.7 },                                               // 最初のブロックから、飛び移る数 × k のもう一筋
+    { name: "雷雲", desc: "空から雷が落ちてくる", cd: 6, n: 4, range: 140, j: 2, mul: 1 }],                          // cd 秒ごとに、まわり range のブロックへ n 本 (j 回飛び移る)
+  plane_paper: [{ name: "紙吹雪", desc: "当たると紙吹雪が弾ける", p: 0.4, r: 9, mul: 0.5 },                              // 当たるたびに 確率 p ではじける
+    { name: "折り返し", desc: "向きを返して次を切る", k: 1, mul: 0.8 },                                             // k 回まで向きを返して次のブロックへ (威力 × mul ずつ)
+    { name: "編隊", desc: "まわり全部へ飛び立つ", cd: 5, n: 8, mul: 1 }],                                            // cd 秒ごとに、まわり全部へ n 機
   // 化石ボットの進化 (game/fossil-bot.js。威力は fosFx = 進化の追加効果の威力の表 fxDmg × 太古の目覚め。ティラノはかむ力)。ボットなので耐久は使わない
   bot_trilo: [{ name: "共鳴音波", desc: "削った列の奥まで響く", depth: 2, mul: 0.7 },                                   // 削った列から音波が岩の奥へ響き、奥 depth 列のブロックも揺さぶる (装甲を無視)
     { name: "弱点看破", desc: "まわりの装甲が消える", r: 4, max: 28, sec: 20 },                                         // 削った所のまわり r ブロックは、sec 秒のあいだ装甲が消える (どの船のどの武器でも)
@@ -1133,6 +1170,8 @@ const AWK_GROW = {
   wire_saw: [{ k: 1, mul: 0.85 }, { p: 0.9, mul: 0.6 }],                   // 二本目の糸が長く・強く / 火花がよく散り・強く
   bomb_wedge: [{ d: 18, r: 11, mul: 0.65 }, { a: 0.35, mul: 0.95 }],       // 割れ目が大きく・強く / ななめの楔が強く
   bot_lamp: [{ mul: 0.9 }, { p: 0.6, r: 12, mul: 0.8 }],                   // 二筋目が強く / よく焼けて・大きく
+  gun_arc: [{ p: 0.5, r: 12, mul: 0.6 }, { k: 1, mul: 0.85 }],             // よく弾けて・大きく / もう一筋が長く・強く
+  plane_paper: [{ p: 0.7, r: 11, mul: 0.6 }, { k: 2, mul: 0.9 }],          // よく弾けて・大きく / 何度も折り返す
   bot_trilo: [{ depth: 4, mul: 0.9 }, { max: 40 }],                         // 音波が奥まで / 装甲の消える所が増える
   bot_ammo: [{ n: 5, endR: 18 }, { cd: 2.3, max: 46 }],                     // 泡が増える / 早く・たくさん飲む
   bot_ptera: [{ cd: 0.8, mul: 1.9 }, { mul: 1.4 }],                         // つかみ取りが早く・強く / 追い風が強く

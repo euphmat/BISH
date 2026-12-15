@@ -247,7 +247,7 @@ function boot(){
     FRAG_KEY, AWAKE_FRAG, upgradeTargets, layerDug, rampCost, costHave, SLOT_KEYS, grabRange, grabSuck, dropCol, dropColSet, dropFlowerCol, dropNearestFor, flowerFly,
     hitstop, hitKill, hitPunch, hitstopStep, hitstopCommit, hitCam, drawHitFx, HITSTOP_SHARE, HITSTOP_TANK, HITSTOP_MAX, setHitOwn: n => { hitOwn = n; }, hitOwnNow: () => hitOwn, hitCamNow: () => [camX, camY],
     frost, FROZEN, FROST_MAX, frostClear, freezeCell, updateFrost, rang, RANG_MAX, snowB, SNOWB_MAX, throwsClear, updateThrows, gunRange, WORM_MAX, COAT, coatLv, coatPct, coatStage, coatUpgrade, coatApply, navMulBuild,
-    neonArm, ticks, shards, waves, gas, rust, hooks, shells, bats, sweeps, tolls, tubes, fireLater, mice, heats, wires, wedges, lamps, updateNeonArms, TICK_MAX, SHARD_MAX, WAVE_MAX, GAS_MAX, RUST_MAX, SHELL_MAX, TOLL_MAX, TUBE_MAX, MOUSE_MAX, HEAT_MAX, WEDGE_MAX,
+    neonArm, ticks, shards, waves, gas, rust, hooks, shells, bats, sweeps, tolls, tubes, fireLater, mice, heats, wires, wedges, lamps, arcs, planes, updateNeonArms, TICK_MAX, SHARD_MAX, WAVE_MAX, GAS_MAX, RUST_MAX, SHELL_MAX, TOLL_MAX, TUBE_MAX, MOUSE_MAX, HEAT_MAX, WEDGE_MAX, PLANE_MAX,
     shots, guns, updateGun, updateShots, shotsClear, SHOT_MAX, spores, SPORE_MAX, poisonDmg, weaponShots, weaponHitHz, GUN_KEYS, BOMB_KEYS,
     ck, ckVerify, CK, CK_PMAX, CK_MEM, CK_BUDGET_CELLS, ckE, drawPlanet, planetVer: () => planetVer, frameGap, rafMs: () => rafMs, FPS_CAP, whWing, mmBg, drawMinimap, DPR: () => DPR,
     trackFrameRate, setDprCap, dprCap: () => dprCap, dprTop: () => dprTop, applyPowerSave,
@@ -5098,7 +5098,7 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     const N0 = Object.assign({}, G.neonArm), all = Object.keys(G.EQUIPS).filter(k => G.EQUIPS[k].neon), bySlot = {}, sets = [];
     for (const k of all) (bySlot[G.EQUIPS[k].slot] = bySlot[G.EQUIPS[k].slot] || []).push(k);
     for (let r = 0; ; r++){ const s = Object.values(bySlot).map(l => l[r]).filter(Boolean); if (!s.length) break; sets.push(s); }
-    let t = 230000, worst = 0, mostT = 0, mostS = 0, mostW = 0, mostG = 0, mostR = 0, mostSh = 0, mostTl = 0, mostTb = 0, mostMc = 0, mostHt = 0, mostWd = 0, dnMax = 0, dworst = 0;
+    let t = 230000, worst = 0, mostT = 0, mostS = 0, mostW = 0, mostG = 0, mostR = 0, mostSh = 0, mostTl = 0, mostTb = 0, mostMc = 0, mostHt = 0, mostWd = 0, mostPl = 0, dnMax = 0, dworst = 0;
     for (let r = 0; r < sets.length; r++){
       { const x = [300, -300, 560, -560, 130, -130][r % 6]; let y = 6000; while (G.locationAt(x, y).depth < depthAt) y -= 12; p.x = x; p.y = y; p.angle = -Math.PI / 2; }
       for (const q of G.SLOT_KEYS) G.unequipSlot(q);
@@ -5110,7 +5110,7 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
         G.updateNeonArms(1 / 60, t); G.updateDrops(1 / 60, t); G.state.hp = 1e6;
         if (i % 150 === 149) p.angle += 2.4;
         if (i === 600) key("w", false);
-        mostT = Math.max(mostT, G.ticks.n); mostS = Math.max(mostS, G.shards.n); mostW = Math.max(mostW, G.waves.n); mostG = Math.max(mostG, G.gas.n); mostR = Math.max(mostR, G.rust.n); mostSh = Math.max(mostSh, G.shells.n); mostTl = Math.max(mostTl, G.tolls.n); mostTb = Math.max(mostTb, G.tubes.n); mostMc = Math.max(mostMc, G.mice.n); mostHt = Math.max(mostHt, G.heats.n); mostWd = Math.max(mostWd, G.wedges.n);
+        mostT = Math.max(mostT, G.ticks.n); mostS = Math.max(mostS, G.shards.n); mostW = Math.max(mostW, G.waves.n); mostG = Math.max(mostG, G.gas.n); mostR = Math.max(mostR, G.rust.n); mostSh = Math.max(mostSh, G.shells.n); mostTl = Math.max(mostTl, G.tolls.n); mostTb = Math.max(mostTb, G.tubes.n); mostMc = Math.max(mostMc, G.mice.n); mostHt = Math.max(mostHt, G.heats.n); mostWd = Math.max(mostWd, G.wedges.n); mostPl = Math.max(mostPl, G.planes.n);
       }
       key("w", false);
       worst = Math.max(worst, (performance.now() - t1) / 900);
@@ -5139,7 +5139,9 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     if (has("wire_saw") && !(d("wires") > 0 && d("wireHits") > d("wires") && d("wireDoubles") > 0 && d("wireSparks") > 0 && d("wireSweeps") > 0)) bad.push("鋼糸の鋸");
     if (has("bomb_wedge") && !(d("wedgeBooms") > 0 && d("wedges") > d("wedgeBooms") && d("wedgeHits") > d("wedgeBooms") && d("wedgeCracks") > 0 && d("wedgeTwins") > 0 && d("quakes") > 0)) bad.push("鉄の楔");
     if (has("bot_lamp") && !(d("lamps") > 0 && d("lampHits") > d("lamps") && d("lampTwins") > 0 && d("lampScorches") > 0 && d("lampFloods") > 0)) bad.push("探照灯ボット");
-    check(!bad.length && worst < BUDGET.updateMs && mostT <= G.TICK_MAX && mostS <= G.SHARD_MAX && mostW <= G.WAVE_MAX && mostG <= G.GAS_MAX && mostR <= G.RUST_MAX && mostSh <= G.SHELL_MAX && mostTl <= G.TOLL_MAX && mostTb <= G.TUBE_MAX && mostMc <= G.MOUSE_MAX && mostHt <= G.HEAT_MAX && mostWd <= G.WEDGE_MAX && dnMax < BUDGET.drawCallsDetail && dworst < 8 && !B.calls.bad.length,
+    if (has("gun_arc") && !(d("arcShots") > 0 && d("arcJumps") > d("arcShots") && d("arcHits") > d("arcShots") && d("arcCharges") > 0 && d("arcForks") > 0 && d("arcClouds") > 0)) bad.push("電弧砲");
+    if (has("plane_paper") && !(d("planes") > 0 && d("planeHits") > 0 && d("confetti") > 0 && d("planeTurns") > 0 && d("fleets") > 0)) bad.push("紙飛行機");
+    check(!bad.length && worst < BUDGET.updateMs && mostT <= G.TICK_MAX && mostS <= G.SHARD_MAX && mostW <= G.WAVE_MAX && mostG <= G.GAS_MAX && mostR <= G.RUST_MAX && mostSh <= G.SHELL_MAX && mostTl <= G.TOLL_MAX && mostTb <= G.TUBE_MAX && mostMc <= G.MOUSE_MAX && mostHt <= G.HEAT_MAX && mostWd <= G.WEDGE_MAX && mostPl <= G.PLANE_MAX && dnMax < BUDGET.drawCallsDetail && dworst < 8 && !B.calls.bad.length,
       `ネオンの星の装備 ${all.length} 種 (最大の段・${sets.length} 組: 時限弾 ${d("ticks")} 発・重ね ${d("stacks")}・はじけた ${d("booms")}・鐘 ${d("bells")} / かけら ${d("shards").toLocaleString()} 枚 (当たり ${d("shardHits").toLocaleString()}) / `
       + `霧笛の波 ${d("waves")} (反響 ${d("echoes")}・当たり ${d("waveHits").toLocaleString()}) / ガス ${d("gas")} 回 ${d("gasCells")} マス (燃えて当たった ${d("gasHits")}) / `
       + `梟 ${d("owlPecks")} 回つつく (奥 ${d("owlDeep")}・羽ばたき ${d("flaps")}・羽根 ${d("feathers")}) / 錆 ${d("rusts")} マス (かじる ${d("rustBites")}・うつる ${d("rustSpread")}・錆び落ち ${d("rustFalls")}・朽ちる日 ${d("decays")}) / `
@@ -5157,7 +5159,9 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
       + `鋼糸 ${d("wires")} 回 (当たり ${d("wireHits")}・二重の糸 ${d("wireDoubles")}・火花 ${d("wireSparks")}・切り払い ${d("wireSweeps")}) / `
       + `楔 ${d("wedgeBooms")} 回 (楔 ${d("wedges")}・割った ${d("wedgeHits")}・割れ目 ${d("wedgeCracks")}・二本楔 ${d("wedgeTwins")}・地割れ ${d("quakes")}) / `
       + `探照灯 ${d("lamps")} 回 (当たり ${d("lampHits")}・二筋 ${d("lampTwins")}・焼き付け ${d("lampScorches")}・全灯 ${d("lampFloods")}) / `
-      + `同時に 弾 ${mostT}・かけら ${mostS}・波 ${mostW}・ガス ${mostG}・錆 ${mostR}・砲弾 ${mostSh}・鐘 ${mostTl}・管 ${mostTb}・鼠 ${mostMc}・熱 ${mostHt}・楔 ${mostWd}) `
+      + `電弧 ${d("arcShots")} 回 (当たり ${d("arcHits")}・飛び移り ${d("arcJumps")}・帯電 ${d("arcCharges")}・二股 ${d("arcForks")}・雷雲 ${d("arcClouds")}) / `
+      + `紙飛行機 ${d("planes")} 機 (当たり ${d("planeHits")}・紙吹雪 ${d("confetti")}・折り返し ${d("planeTurns")}・編隊 ${d("fleets")}) / `
+      + `同時に 弾 ${mostT}・かけら ${mostS}・波 ${mostW}・ガス ${mostG}・錆 ${mostR}・砲弾 ${mostSh}・鐘 ${mostTl}・管 ${mostTb}・鼠 ${mostMc}・熱 ${mostHt}・楔 ${mostWd}・紙飛行機 ${mostPl}) `
       + `${worst.toFixed(3)}ms / フレーム・描画命令 ${dnMax.toLocaleString()} 回・JS ${dworst.toFixed(2)}ms` + (bad.length ? ` (動かない: ${bad.join("・")})` : ""));
     G.state.wlv = wlvKeep; for (const q of G.SLOT_KEYS) G.unequipSlot(q); Object.assign(G.state.equip, eqKeep); for (const k in G.state.owned) if (!(k in ownKeep)) delete G.state.owned[k];
     p.x = px; p.y = py; p.angle = pa; G.shotsClear(); G.awkClear(); G.bombsClear();
@@ -6117,7 +6121,9 @@ head("10. バランス (星核までの道のり)");
   console.log(`    フラグメント (1 回に ${G.LAYERS.map((L, k) => `${L.name} ${Y[k]}`).join("・")}): 星核までに 約 ${frags.toLocaleString()}・星全部で ${all.toLocaleString()} (武器 1 つの覚醒しきり ${perAwk.toLocaleString()}・サブ機 ${G.subStarMax()} 機まで ${G.SUB_COSTS.slice(0, G.subStarMax()).reduce((a, b) => a + b, 0).toLocaleString()})。サブ機は ${est.subAt.map((h, k) => `${k + 1} 機目 ${h.toFixed(1)}h`).join(" / ")}・オプションは ${est.optAt.length ? est.optAt.map((h, k) => `${k + 1} 機目 ${h.toFixed(1)}h`).join(" / ") : "星核までに買わない"}`);
   // フラグメントもフルに活用 (ユーザーの指示): 使い道 (全部の武器の覚醒しきり・化石ボットの進化しきり・この星のサブ機とスキル・オプション) の合計が、星全部のフラグメントの fragUse に収まる
   {
-    const evo = Object.values(G.EQUIPS).filter(e => e.awake).reduce((a, e) => { for (let n = 1; n <= G.weaponMaxAwake(e); n++) a += G.awakeFragAt(e, n); return a; }, 0);
+    // (ネオンの星の装備の覚醒は、ネオンの星で掘って出るフラグメントで払うので、この星の分には入れない。neonEvo は表示だけ)
+    const awkSum = e => { let a = 0; for (let n = 1; n <= G.weaponMaxAwake(e); n++) a += G.awakeFragAt(e, n); return a; };
+    const evo = Object.values(G.EQUIPS).filter(e => e.awake && !e.neon).reduce((a, e) => a + awkSum(e), 0), neonEvo = Object.values(G.EQUIPS).filter(e => e.awake && e.neon).reduce((a, e) => a + awkSum(e), 0);
     const golemEvo = G.GOLEM_EVO_FRAG.reduce((a, b) => a + b, 0);   // 遺跡のゴーレムの進化 3 段 (ユーザーの指示)
     const nSub = G.subStarMax(), subs = G.SUB_COSTS.slice(0, nSub).reduce((a, b) => a + b, 0), skills = Object.values(G.SUB_SKILLS).reduce((a, k) => a + k.cost * nSub, 0);
     const optC = G.OPT_COSTS.reduce((a, b) => a + b, 0);   // オプション 2 機 (ユーザーの指示: 自機にだけ付く随伴機)
@@ -6125,7 +6131,7 @@ head("10. バランス (星核までの道のり)");
     const cxF = G.CX_KEYS.reduce((a, k) => a + G.CX[k].cost.reduce((b, c) => b + (c[G.FRAG_KEY] || 0), 0), 0);   // 四隅の星の専用強化 30 個の Lv5 まで (ユーザーの指示)
     const use = (evo + golemEvo + subs + skills + optC + swLv + cxF) / all;
     check(use >= BUDGET.fragUse[0] && use <= BUDGET.fragUse[1] && Object.values(G.EQUIPS).every(e => e.awake && G.awakeTiers(e).length === 3 && G.weaponMaxAwake(e) >= G.awakeTiers(e)[2]),
-      `フラグメントもフルに活用: 覚醒・進化 ${evo.toLocaleString()} + ゴーレム ${golemEvo.toLocaleString()} + サブ機 ${subs.toLocaleString()} + スキル ${skills.toLocaleString()} + オプション ${optC.toLocaleString()} + 秘宝の強化 ${swLv.toLocaleString()} + 専用強化 ${cxF.toLocaleString()} = 星全部のフラグメント ${all.toLocaleString()} の ${(use * 100).toFixed(0)}% (目安 ${BUDGET.fragUse.map(v => v * 100).join("〜")}%。星核までに ${(frags / all * 100).toFixed(0)}%)・${Object.keys(G.EQUIPS).length} の装備と遺跡のゴーレムはどれも 3 段階に進化する`);
+      `フラグメントもフルに活用: 覚醒・進化 ${evo.toLocaleString()} + ゴーレム ${golemEvo.toLocaleString()} + サブ機 ${subs.toLocaleString()} + スキル ${skills.toLocaleString()} + オプション ${optC.toLocaleString()} + 秘宝の強化 ${swLv.toLocaleString()} + 専用強化 ${cxF.toLocaleString()} = 星全部のフラグメント ${all.toLocaleString()} の ${(use * 100).toFixed(0)}% (目安 ${BUDGET.fragUse.map(v => v * 100).join("〜")}%。星核までに ${(frags / all * 100).toFixed(0)}%。ネオンの星の装備の覚醒 ${neonEvo.toLocaleString()} はネオンの星の分)・${Object.keys(G.EQUIPS).length} の装備と遺跡のゴーレムはどれも 3 段階に進化する`);
   }
   const [slo, shi] = BUDGET.subShare, sh = est.subAt.length ? est.subAt[0] / est.hours : Infinity;
   check(sh >= slo && sh <= shi && all >= G.SUB_COSTS.reduce((a, b) => a + b, 0), `1 機目のサブ機 (${G.SUB_COSTS[0].toLocaleString()}) は 約 ${est.subAt[0]?.toFixed(1)} 時間で買える (星核までの ${(sh * 100).toFixed(0)}%。目安 ${slo * 100}〜${shi * 100}%)・4 機とも星のブロックで買える`);
