@@ -212,7 +212,7 @@ function boot(){
     addEventListener: on("window"), devicePixelRatio: 2, matchMedia: () => ({ matches: false, addEventListener(){} }),
     localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
     requestAnimationFrame: f => rafQ.push(f), setTimeout: f => { timer.fn = f; return 1; }, clearTimeout(){ timer.fn = null; }, setInterval: () => 0, clearInterval(){}, confirm: () => true,
-    navigator: { maxTouchPoints: 0 }, location: { reload(){}, search: "", protocol: "http:" }, btoa, atob, performance,
+    navigator: { maxTouchPoints: 0, audioSession: { type: "auto" } }, location: { reload(){}, search: "", protocol: "http:" }, btoa, atob, performance,
     AudioContext: FakeAudioCtx, Audio: FakeAudio,
     // 焼いた SVG は読み込めたことにする (onload をすぐ呼ぶ)。描画命令の数がブラウザと同じになり、作り置き (倉庫など) も試せる
     Image: class { set src(v){ this._src = v; if (this.onload) this.onload(); } },
@@ -230,7 +230,7 @@ function boot(){
     blockAlive, w2g, g2w, BS, D, PLAYER_R, locationAt, drillStats, isPaused, setZoom: z => { zoom = z; }, updatePlayer, updateDrill, draw, perf,
     equipItem, unequipSlot, setEquipModal, eqmShowItem, eqmSetFocus, renderEquipModal, get equipOpen(){ return equipOpen; }, get eqmFocus(){ return eqmFocus; }, get eqmWho(){ return eqmWho; }, get eqmTab(){ return eqmTab; },
     HP, MAXHP, ORIG, NCELL, cellAlive, weaponDmg, LV_DMG_PCT, lvDmg, get gemAddDmg(){ return gemAddDmg; }, weaponDps, weaponStat, weaponAwake, weaponMaxAwake, awakeText, AWAKE_EVERY, thunder, bombsClear, canCraft, updateBlade, updateBot, blade, bot, updateBomb, bomb, BOMB_MAX,
-    SFX, MAT_SFX, sfxBake, dspLoud, SND_LOUD, SND_SR, SND_MIX, MUSIC_SRC, snd, sndStats, bgm, gsnd, sfx, sndUnlock, sndPump, sndQueue, sndData,
+    SFX, MAT_SFX, sfxBake, dspLoud, SND_LOUD, SND_SR, SND_MIX, MUSIC_SRC, snd, sndStats, bgm, gsnd, sfx, sndUnlock, sndSession, audioSessionType: () => navigator.audioSession.type, sndPump, sndQueue, sndData,
     updateSound, volCurve, MUS_BPM,
     dmgPop, spawnDmgPop, drawDmgPops, popGlyphs, POP_G, POP_GLYPHS, fmt, damageBlock, EQUIP_KINDS,
     base, BASE_X, BASE_Y, insideBase, BASE_HALF_W, BASE_TOP, BASE_BOT, atBase, updateBase, shipMaxHp, HULL, HULL_BASE, HULL_PER_LV, hullLv, xpNeed, addXp,
@@ -5005,6 +5005,13 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     const keep = G.loadState();
     check(G.defaultState().powerSave === false && mig.powerSave === false && mig.ps60 === true && keep.powerSave === true,
       "60fps が既定: 新しいセーブは省電力 OFF・前のセーブの省電力 ON は一度 OFF・ON にし直した分はそのまま");
+    // マナーモードで消音 (ユーザーの声: マナーモードなのにガンガン鳴る): 最初から ON で音の種類が ambient・OFF にすると playback
+    const mm0 = G.state.mannerMute, asT = () => G.audioSessionType();
+    G.state.mannerMute = true; G.sndSession(); const asOn = asT();
+    G.state.mannerMute = false; G.sndSession(); const asOff = asT();
+    G.state.mannerMute = mm0; G.sndSession();
+    check(G.defaultState().mannerMute === true && asOn === "ambient" && asOff === "playback" && fs.readFileSync(path.join(ROOT, "index.html"), "utf8").includes('id="mannerMuteToggle"'),
+      `マナーモードで消音: 最初から ON (音の種類 ${asOn} = 消音スイッチで全部消える)・OFF にすると ${asOff} (マナーモードでも鳴る)`);
     check(top === 2 && down.join() === "2,1.75,1.5,1.25,1" && dprLow === 1 && up.join() === "1,1.25" && back.join() === "1.25,1" && hold.join() === "1" && topLow === 1 && hiccup.join() === "2",
       `解像度の段: 遅いと ${down.join(" → ")} 倍・軽くなると ${up.join(" → ")}・戻してすぐ遅いと ${back.join(" → ")} で止まる (30 秒 ${hold.join()})・裏から戻った 1 回の長いフレームでは下げない`);
     for (const k in store) delete store[k];

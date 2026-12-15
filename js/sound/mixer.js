@@ -94,8 +94,19 @@ function sndBuffer(name, v){
 }
 
 /* ---------- 起動 ---------- */
+/* スマホのマナーモード (iPhone の消音スイッチ) に従うか (ユーザーの声: マナーモードなのにガンガン鳴る)。
+   BGM の <audio> が鳴っていると、ページの音は「再生」扱いになって消音スイッチを無視してしまう。
+   設定「マナーモードで消音」が ON なら音の種類を ambient (まわりの音) にして、消音スイッチで全部消えるようにする。
+   OFF なら playback (今までどおりマナーモードでも鳴る)。対応していないブラウザ (Android・PC) では何もしない */
+function sndSession(){
+  const as = typeof navigator !== "undefined" && navigator.audioSession;
+  if (!as) return;
+  const want = state.mannerMute ? "ambient" : "playback";
+  if (as.type !== want){ try { as.type = want; } catch (e) {} }
+}
 // 最初の操作の中で呼ぶ: AudioContext を作る / 止まっていたら動かす / BGM を流し始める
 function sndUnlock(){
+  sndSession();   // 音を出す前に、マナーモードに従う種類にしておく
   if (!snd.ctx){
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return false;

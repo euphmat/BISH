@@ -53,15 +53,18 @@ function setSettings(open){
 }
 
 (() => {
-  const fx = $("fxLowToggle"), ps = $("powerSaveToggle");
+  const fx = $("fxLowToggle"), ps = $("powerSaveToggle"), mm = $("mannerMuteToggle");
   fx.checked = state.fxLow;
   ps.checked = state.powerSave;
+  mm.checked = state.mannerMute;
   fx.addEventListener("change", () => {
     state.fxLow = fx.checked;
     if (state.fxLow){ boostFxClear(); sparks.length = 0; debris.length = 0; }
     sfx(fx.checked ? "ui/on" : "ui/off");
     saveState();
   });
+  // マナーモードで消音: 音の種類を切り替える (sound/mixer.js の sndSession)
+  mm.addEventListener("change", () => { state.mannerMute = mm.checked; sndSession(); sfx(mm.checked ? "ui/on" : "ui/off"); saveState(); });
   // 省電力モードでは、残響 (重い) も切る
   ps.addEventListener("change", () => { state.powerSave = ps.checked; applyPowerSave(); sndVerb(!state.powerSave); sfx(ps.checked ? "ui/on" : "ui/off"); saveState(); });
 

@@ -74,6 +74,7 @@ function defaultState(){
     musicVol: 0.7,         // 音楽の音量 (0〜1。sound/mixer.js の volCurve で倍率にする)
     sfxVol: 0.8,           // 効果音の音量
     mute: false,           // M キーで全部消す
+    mannerMute: true,      // スマホのマナーモード (消音スイッチ) で全部消す (sound/mixer.js の sndSession。最初から ON)
     newsSeen: "",          // 読んだいちばん新しいアップデート情報 (data/news.js の v。違えばボタンに点)
   };
 }
