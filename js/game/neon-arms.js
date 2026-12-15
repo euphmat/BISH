@@ -19,7 +19,7 @@ const SHARD_MAX = 192;        // 飛んでいるかけらの数の上限
 const SHARD_FAN = 0.75;       // かけらが飛び散る扇の半分の開き (rad)
 const SHARD_SPEED = 330;      // かけらの速さ
 const SHARD_R = 3;            // かけらの当たりの半径
-const NQ = { bell: 2, horn: 2, rose: 3, nave: 4, swing: 5, blaze: 6, volley: 2, ring: 5, city: 2, mine: 6, storm: 5, glow: 2, cut: 5, quake: 7, cloud: 2, fleet: 5 };   // 船の c.awk の番号 (機首 0〜2・両翼 3〜5: game/awake.js の AWK_Q と同じ分け方)
+const NQ = { bell: 2, horn: 2, rose: 3, nave: 4, swing: 5, blaze: 6, volley: 2, ring: 5, city: 2, mine: 6, storm: 5, glow: 2, cut: 5, quake: 7, cloud: 2, fleet: 5, steam: 7 };   // 船の c.awk の番号 (機首 0〜2・両翼 3〜5: game/awake.js の AWK_Q と同じ分け方)
 const WAVE_MAX = 32;          // 広がっている霧笛の波の数の上限
 const WAVE_STEP = BS * 0.9;   // 波がブロックに当たる輪の間かく (この幅ごとに 1 回)
 const WAVE_PT = BS * 0.8;     // 輪の上で当てる点の間かく
@@ -67,7 +67,12 @@ const ARC_REACH = 2;          // 電気が飛び移る遠さ (マス)
 const ARC_POP = { kind: "glass" };   // 電気の数字の色
 const PLANE_MAX = 64;         // 飛んでいる紙飛行機の数の上限 (リング)
 const PLANE_POP = { kind: "horn" };  // 紙飛行機の数字の色
-const neonArm = { ticks: 0, stacks: 0, booms: 0, shards: 0, shardHits: 0, bells: 0, waves: 0, waveHits: 0, echoes: 0, gas: 0, gasCells: 0, burns: 0, gasHits: 0, owlPecks: 0, owlPerches: 0, owlDeep: 0, flaps: 0, feathers: 0, rusts: 0, rustBites: 0, rustSpread: 0, rustFalls: 0, decays: 0, hooks: 0, hookLatches: 0, hookYanks: 0, hookHops: 0, hookRips: 0, chainHits: 0, swings: 0, gearGrinds: 0, gearSparks: 0, gearBites: 0, bigGears: 0, shells: 0, shellDigs: 0, shellBooms: 0, shraps: 0, reBooms: 0, volleys: 0, bats: 0, batBites: 0, batSonics: 0, batCalls: 0, nightfalls: 0, reaps: 0, reapHits: 0, mistBlades: 0, backReaps: 0, reapRings: 0, bellsLeft: 0, tolls: 0, tollHits: 0, tollEchoes: 0, bellShards: 0, vespers: 0, tubes: 0, tubeLinks: 0, tubeZaps: 0, tubeHits: 0, tubeBursts: 0, tubeBranches: 0, neonCities: 0, fireworks: 0, blooms: 0, fireStars: 0, willows: 0, doubleBlooms: 0, starmines: 0, umbSpins: 0, umbHits: 0, umbDrops: 0, umbExtra: 0, umbStorms: 0, mice: 0, mouseDigs: 0, mouseGnaws: 0, mouseKids: 0, mouseMarches: 0, heatShots: 0, heatHits: 0, erupts: 0, heatSpread: 0, melts: 0, glows: 0, wires: 0, wireHits: 0, wireDoubles: 0, wireSparks: 0, wireSweeps: 0, wedges: 0, wedgeBooms: 0, wedgeHits: 0, wedgeCracks: 0, wedgeTwins: 0, quakes: 0, lamps: 0, lampHits: 0, lampTwins: 0, lampScorches: 0, lampFloods: 0, arcShots: 0, arcHits: 0, arcJumps: 0, arcCharges: 0, arcForks: 0, arcClouds: 0, planes: 0, planeHits: 0, confetti: 0, planeTurns: 0, fleets: 0 };   // 点検用の数
+const BOIL_MAX = 24;          // 残った蒸気釜の数の上限 (リング)
+const BOIL_GAP = 0.5;         // 釜が蒸気を噴く間かく (秒)
+const BOIL_NEAR = BS * 0.6;   // 蒸気の線から、中心がこの距離までのブロックに当たる
+const JET_FX = 64;            // 蒸気の絵の数 (リング)
+const PEND_POP = { kind: "bell" };   // 鉄球の数字の色
+const neonArm = { ticks: 0, stacks: 0, booms: 0, shards: 0, shardHits: 0, bells: 0, waves: 0, waveHits: 0, echoes: 0, gas: 0, gasCells: 0, burns: 0, gasHits: 0, owlPecks: 0, owlPerches: 0, owlDeep: 0, flaps: 0, feathers: 0, rusts: 0, rustBites: 0, rustSpread: 0, rustFalls: 0, decays: 0, hooks: 0, hookLatches: 0, hookYanks: 0, hookHops: 0, hookRips: 0, chainHits: 0, swings: 0, gearGrinds: 0, gearSparks: 0, gearBites: 0, bigGears: 0, shells: 0, shellDigs: 0, shellBooms: 0, shraps: 0, reBooms: 0, volleys: 0, bats: 0, batBites: 0, batSonics: 0, batCalls: 0, nightfalls: 0, reaps: 0, reapHits: 0, mistBlades: 0, backReaps: 0, reapRings: 0, bellsLeft: 0, tolls: 0, tollHits: 0, tollEchoes: 0, bellShards: 0, vespers: 0, tubes: 0, tubeLinks: 0, tubeZaps: 0, tubeHits: 0, tubeBursts: 0, tubeBranches: 0, neonCities: 0, fireworks: 0, blooms: 0, fireStars: 0, willows: 0, doubleBlooms: 0, starmines: 0, umbSpins: 0, umbHits: 0, umbDrops: 0, umbExtra: 0, umbStorms: 0, mice: 0, mouseDigs: 0, mouseGnaws: 0, mouseKids: 0, mouseMarches: 0, heatShots: 0, heatHits: 0, erupts: 0, heatSpread: 0, melts: 0, glows: 0, wires: 0, wireHits: 0, wireDoubles: 0, wireSparks: 0, wireSweeps: 0, wedges: 0, wedgeBooms: 0, wedgeHits: 0, wedgeCracks: 0, wedgeTwins: 0, quakes: 0, lamps: 0, lampHits: 0, lampTwins: 0, lampScorches: 0, lampFloods: 0, arcShots: 0, arcHits: 0, arcJumps: 0, arcCharges: 0, arcForks: 0, arcClouds: 0, planes: 0, planeHits: 0, confetti: 0, planeTurns: 0, fleets: 0, boilers: 0, jets: 0, jetHits: 0, scalds: 0, boilEights: 0, boilRoars: 0, pends: 0, pendHits: 0, pendSmashes: 0, pendTwins: 0, pendSpins: 0 };   // 点検用の数
 
 /* ---------- 時限砲 ---------- */
 const ticks = {
@@ -1591,6 +1596,91 @@ function planeFleet(c, e, now){
   neonArm.fleets++; awkCount(e, 3);
 }
 
+/* ---------- 蒸気釜 ---------- */
+// 残った釜のリング (BOIL_MAX)。釜は BOIL_GAP 秒ごとに まわり dirs 方向へ蒸気を噴き (当たりは neonLine)、puffs 回で消える
+const boilers = {
+  x: new Float32Array(BOIL_MAX), y: new Float32Array(BOIL_MAX), a0: new Float32Array(BOIL_MAX), dmg: new Int32Array(BOIL_MAX), own: new Uint8Array(BOIL_MAX),
+  left: new Uint8Array(BOIL_MAX), at: new Float64Array(BOIL_MAX), shake: new Float64Array(BOIL_MAX).fill(-1e9), live: new Uint8Array(BOIL_MAX), n: 0, head: 0,
+};
+// 蒸気の絵のリング (JET_FX)
+const jets = { x0: new Float32Array(JET_FX), y0: new Float32Array(JET_FX), x1: new Float32Array(JET_FX), y1: new Float32Array(JET_FX), at: new Float64Array(JET_FX).fill(-1e9), w: new Float32Array(JET_FX), head: 0 };
+// 釜 k から n 方向へ長さ len の蒸気 (威力 d)
+function boilVent(c, e, k, n, len, d, w, now){
+  const B = boilers, x = B.x[k], y = B.y[k], A = awkOf(e, 1), J = jets;
+  for (let j = 0; j < n; j++){
+    const a = B.a0[k] + j / n * 6.283, x1 = x + Math.cos(a) * len, y1 = y + Math.sin(a) * len, q = J.head;
+    J.head = (q + 1) % JET_FX;
+    J.x0[q] = x; J.y0[q] = y; J.x1[q] = x1; J.y1[q] = y1; J.at[q] = now; J.w[q] = w;
+    const hits = neonLine(c, e, x, y, x1, y1, d, BOIL_NEAR, now);
+    neonArm.jetHits += hits;
+    if (A && hits && Math.random() < A.p){ awkBlast(c, e, x1, y1, A.r, awkDmg(d, A.mul), now, AWK_FX.scald, 300); neonArm.scalds++; awkCount(e, 1); }   // 熱湯: 蒸気の先がはじける
+  }
+  neonArm.jets += n;
+  B.shake[k] = now;
+}
+function boilersStep(now){
+  const B = boilers;
+  if (!B.n) return;
+  const e = EQUIPS.bomb_boil, D2 = awkOf(e, 2), n = D2 ? Math.round(D2.n) : 4;
+  for (let k = 0; k < BOIL_MAX; k++){
+    if (!B.live[k] || now < B.at[k]) continue;
+    const c = SHIPS[B.own[k]];
+    if (!c.live() || c.docked()){ B.live[k] = 0; B.n--; continue; }
+    boilVent(c, e, k, n, e.jetLen, B.dmg[k], 1, now);
+    if (D2){ neonArm.boilEights++; awkCount(e, 2); }   // 八方
+    if (!c.id) sfxAt("bomb/spore", B.x[k], B.y[k], 0.3, 0.8);
+    B.at[k] = now + BOIL_GAP * 1000;
+    if (--B.left[k] <= 0){ B.live[k] = 0; B.n--; }
+  }
+}
+// ボムがはじけた (game/bomb.js の bombBoom から。入港中は呼ばない): その場に釜が残る
+function boilBoom(c, e, x, y, dmg, now){
+  const B = boilers, k = B.head;
+  B.head = (k + 1) % BOIL_MAX;
+  if (!B.live[k]) B.n++;
+  B.x[k] = x; B.y[k] = y; B.a0[k] = Math.random() * 1.57; B.dmg[k] = Math.max(1, Math.round(dmg * e.jetPct / 100)); B.own[k] = c.id;
+  B.left[k] = Math.min(255, Math.round(weaponStat(e, "puffs"))); B.at[k] = now + BOIL_GAP * 1000; B.live[k] = 1;
+  neonArm.boilers++;
+  const C = awkOf(e, 3), q = c.awk;
+  if (C && now >= q[NQ.steam]){   // 釜鳴り: すぐに 8 方向へ長く強く
+    q[NQ.steam] = now + C.cd * 1000;
+    boilVent(c, e, k, 8, e.jetLen * C.k, awkDmg(B.dmg[k], C.mul), 1.6, now);
+    neonArm.boilRoars++; awkCount(e, 3);
+  }
+}
+
+/* ---------- 鉄球ボット ---------- */
+// 鉄球の位置 (描くのと当てるのは同じ式)。s = 0 が 1 つ目、1 が 二連球の 2 つ目
+const pendOut = { x: 0, y: 0 };
+function pendAt(b, e, s, now){
+  const C = awkOf(e, 3), spin = C && now < b.aw[2] - (C.cd - C.sec) * 1000, rope = e.rope * (s ? 1.5 : 1);
+  const down = Math.atan2(-b.y, -b.x), a = spin ? b.aw[1] * 2.2 + s * Math.PI : down + Math.sin(b.aw[1] + s * Math.PI) * e.amp;
+  pendOut.x = b.x + Math.cos(a) * rope; pendOut.y = b.y + Math.sin(a) * rope;
+  return pendOut;
+}
+// 船 c の 鉄球ボット b (game/bot.js の updateOneBot から): 持ち主のそばを回りながら、下に吊った鉄球を振る
+function pendStep(b, c, e, o, live, dt, now){
+  b.orbit = (b.orbit + dt * 0.8) % (Math.PI * 2);
+  const tx = o.x + Math.cos(b.orbit + b.k * 2.1) * BOT_ORBIT_R, ty = o.y + Math.sin(b.orbit + b.k * 2.1) * BOT_ORBIT_R * 0.8 - 14, dx = tx - b.x, dy = ty - b.y, l = Math.hypot(dx, dy);
+  if (l > 1){ const k = Math.min(1, e.speed * 1.5 * dt / l); b.x += dx * k; b.y += dy * k; }
+  b.aw[1] = (b.aw[1] + e.swingHz * dt) % (Math.PI * 200);
+  if (!live || c.docked() || now < b.aw[0]) return;
+  b.aw[0] = now + 1000 / weaponStat(e, "hz");
+  const A = awkOf(e, 1), B = awkOf(e, 2), C = awkOf(e, 3), dmg = weaponDmg(e), r = weaponStat(e, "ballR");
+  if (C && now >= b.aw[2]){ b.aw[2] = now + C.cd * 1000; neonArm.pendSpins++; awkCount(e, 3); sfxAt("blade/slice", b.x, b.y, c.id ? 0.3 : 0.6, 0.5); }   // 大回転
+  const spin = C && now < b.aw[2] - (C.cd - C.sec) * 1000, mul = spin ? C.mul : 1;
+  for (let s = 0; s < (B ? 2 : 1); s++){
+    const p = pendAt(b, e, s, now), x = p.x, y = p.y, d = Math.max(1, Math.round(dmg * mul * (s ? B.mul : 1)));
+    hitOwn = c.id;
+    const hit = cutCircle(x, y, r, 1, d, now, awkHitO, b.x, b.y, PEND_POP);
+    hitOwn = 0;
+    if (hit){ c.work(); neonArm.pendHits++; b.zapAt = now; }
+    if (s){ neonArm.pendTwins++; awkCount(e, 2); }   // 二連球
+    if (A && hit && Math.random() < A.p){ awkBlast(c, e, x, y, A.r, awkDmg(d, A.mul), now, AWK_FX.smash, 280); neonArm.pendSmashes++; awkCount(e, 1); }   // 打ち砕き
+  }
+  neonArm.pends++;
+}
+
 /* ---------- まとめ ---------- */
 // 飛び道具を撃った (game/gun.js の gunStep から。前にブロックがあるときだけ)
 function neonGunFire(c, e, now){
@@ -1633,6 +1723,7 @@ function neonArmsClear(){
   lamps.at.fill(-1e9);
   arcs.at.fill(-1e9);
   planes.live.fill(0); planes.n = 0;
+  boilers.live.fill(0); boilers.n = 0; jets.at.fill(-1e9);
 }
 // 毎フレーム (game/loop.js)
 function updateNeonArms(dt, now){
@@ -1651,4 +1742,5 @@ function updateNeonArms(dt, now){
   heatsStep(now);
   wedgesStep(now);
   planesStep(dt, now);
+  boilersStep(now);
 }

@@ -891,6 +891,33 @@ const EQUIPS = {
     cost: { redleaf: 40, ashsoil: 40, mistcrystal: 4 },
     up: rampCost(99, { ash: [1, 4] }),   // 灰だけ
   },
+  /* 蒸気釜 (ボム。石畳・煤・遺物): はじけた所に釜が残り、BOIL_GAP 秒ごとに まわり 4 方向へ長さ jetLen の蒸気を噴く (puffs 回)。
+     蒸気の線のそば (BOIL_NEAR) のブロックに 威力 × jetPct % (game/neon-arms.js の boilers)。数字の色は連続発破と同じ。覚醒で噴く回数が増える。強化は灰岩だけ */
+  bomb_boil: {
+    slot: "bomb", kind: "bomb", popKind: "blast", art: "equip/bomb_boil",
+    name: "蒸気釜",
+    desc: "工場の小さな圧力釜。はじけた所に釜が残り、まわりへ何度も蒸気を噴き出して、ブロックを吹き飛ばす。",
+    dmg: lvTable(9, 160), hz: 1, radius: 10, throwV: 90, range: 420, count: 1,
+    puffs: 4, jetLen: 40, jetPct: 50,   // 噴く回数 / 蒸気の長さ / 威力 (%)
+    awake: { name: "噴く回数", key: "puffs", per: 1, unit: "回" },   // 覚醒 10 で 14 回
+    neon: 1,   // ネオンの星の装備の印
+    cost: { cobble: 40, soot: 40, relic: 4 },
+    up: rampCost(99, { ashstone: [1, 4] }),   // 灰岩だけ
+  },
+  /* 鉄球ボット (ボット。錆鉄・黒鉄鉱・黒曜石): 滑車は持ち主のそばを回り、長さ rope の鎖で下 (星の中心のほう) に吊った鉄球を、振れ幅 amp で振る。
+     1 秒に hz 回、鉄球のいる所で半径 ballR を削る (game/neon-arms.js の pendStep)。ボットなので耐久は使わない。
+     数字の色は土鈴ボットと同じ。覚醒で鉄球が大きくなる。強化は霧だけ */
+  bot_pend: {
+    slot: "bot", kind: "bot", popKind: "bell", art: "equip/bot_pend",
+    name: "鉄球ボット",
+    desc: "取り壊し屋の鉄球を小さな滑車に吊った。振り子のように揺れる鉄球が、下のブロックを叩き崩す。",
+    dmg: lvTable(8, 130), hz: 3, rope: 40, amp: 1.1, swingHz: 2.6, ballR: 9, speed: 220,   // 鎖の長さ / 振れ幅 (rad) / 振る速さ (rad/秒) / 鉄球の半径
+    pend: 1,
+    awake: { name: "鉄球の大きさ", key: "ballR", per: 1, pct: true },   // 覚醒 10 で 200%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { rust: 40, blackiron: 30, obsidian: 4 },
+    up: rampCost(99, { fume: [2, 8] }),   // 霧だけ
+  },
 };
 for (const k in EQUIPS) EQUIPS[k].key = k;
 
@@ -1101,6 +1128,12 @@ const AWK = {
   plane_paper: [{ name: "紙吹雪", desc: "当たると紙吹雪が弾ける", p: 0.4, r: 9, mul: 0.5 },                              // 当たるたびに 確率 p ではじける
     { name: "折り返し", desc: "向きを返して次を切る", k: 1, mul: 0.8 },                                             // k 回まで向きを返して次のブロックへ (威力 × mul ずつ)
     { name: "編隊", desc: "まわり全部へ飛び立つ", cd: 5, n: 8, mul: 1 }],                                            // cd 秒ごとに、まわり全部へ n 機
+  bomb_boil: [{ name: "熱湯", desc: "蒸気の先が熱く弾ける", p: 0.4, r: 9, mul: 0.5 },                                      // 当たった蒸気の先が 確率 p ではじける
+    { name: "八方", desc: "蒸気がまわり全部に噴く", n: 8 },                                                         // 噴く向きが n 方向に
+    { name: "釜鳴り", desc: "釜がすぐに大きく噴く", cd: 6, k: 2, mul: 1.2 }],                                        // cd 秒ごとに、残ったとたん 8 方向へ 長さ × k の蒸気
+  bot_pend: [{ name: "打ち砕き", desc: "当たった所が砕け散る", p: 0.4, r: 10, mul: 0.6 },                                 // 当たるたびに 確率 p ではじける
+    { name: "二連球", desc: "長い鎖にもう一つの鉄球", mul: 0.7 },                                                    // 鎖 × 1.5 の鉄球がもう 1 つ (逆に振れる)
+    { name: "大回転", desc: "鉄球がぐるりと回る", cd: 6, sec: 1.5, mul: 1.3 }],                                       // cd 秒ごとに、sec 秒だけ鉄球がまわり全部を回る (威力 × mul)
   // 化石ボットの進化 (game/fossil-bot.js。威力は fosFx = 進化の追加効果の威力の表 fxDmg × 太古の目覚め。ティラノはかむ力)。ボットなので耐久は使わない
   bot_trilo: [{ name: "共鳴音波", desc: "削った列の奥まで響く", depth: 2, mul: 0.7 },                                   // 削った列から音波が岩の奥へ響き、奥 depth 列のブロックも揺さぶる (装甲を無視)
     { name: "弱点看破", desc: "まわりの装甲が消える", r: 4, max: 28, sec: 20 },                                         // 削った所のまわり r ブロックは、sec 秒のあいだ装甲が消える (どの船のどの武器でも)
@@ -1172,6 +1205,8 @@ const AWK_GROW = {
   bot_lamp: [{ mul: 0.9 }, { p: 0.6, r: 12, mul: 0.8 }],                   // 二筋目が強く / よく焼けて・大きく
   gun_arc: [{ p: 0.5, r: 12, mul: 0.6 }, { k: 1, mul: 0.85 }],             // よく弾けて・大きく / もう一筋が長く・強く
   plane_paper: [{ p: 0.7, r: 11, mul: 0.6 }, { k: 2, mul: 0.9 }],          // よく弾けて・大きく / 何度も折り返す
+  bomb_boil: [{ p: 0.6, r: 12, mul: 0.6 }, { n: 12 }],                     // よく弾けて・大きく / 12 方向に
+  bot_pend: [{ p: 0.6, r: 13, mul: 0.7 }, { mul: 0.9 }],                   // よく砕けて・大きく / 2 つ目が強く
   bot_trilo: [{ depth: 4, mul: 0.9 }, { max: 40 }],                         // 音波が奥まで / 装甲の消える所が増える
   bot_ammo: [{ n: 5, endR: 18 }, { cd: 2.3, max: 46 }],                     // 泡が増える / 早く・たくさん飲む
   bot_ptera: [{ cd: 0.8, mul: 1.9 }, { mul: 1.4 }],                         // つかみ取りが早く・強く / 追い風が強く

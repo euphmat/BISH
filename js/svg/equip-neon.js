@@ -23,6 +23,8 @@
      ボット: 探照灯ボット equip/bot_lamp (光はキャンバスの線)
      機首: 電弧砲 equip/gun_arc (電気の道すじはキャンバスの線)
      両翼: 紙飛行機 equip/plane_paper (発射台 equip/plane_paper_one・飛んでいる紙飛行機 fx/paper_plane)
+     ボム: 蒸気釜 equip/bomb_boil (玉 equip/boil_ball・割れ fx/boil_burst・残った釜 fx/boiler。蒸気はキャンバスの線)
+     ボット: 鉄球ボット equip/bot_pend (滑車。鉄球 fx/pend_ball・鎖はキャンバスの線)
    色はネオンの星と同じ: 霧の青緑 #5fc9b4 / ガス灯の琥珀 #ffb347 / 緋 #c23a4c / 真鍮 #c99a45 / 錆 #a35a2c。鉄は青みの黒
    どの絵も 1 つの関数 (段 t = 0〜3) から作り、覚醒の段の絵 (_a1〜_a3) は defAwake で同じ関数から作る。
    覚醒の追加効果の絵 fx/awk_cog … (render/awake-fx.js の AWK_FX_ART) とバッジのアイコン awk/<装備>_<段> (24x24) もここ。
@@ -926,3 +928,62 @@ awi("gun_arc", 3, `<ellipse cx="12" cy="6" rx="9" ry="3.6" fill="#4a5468"/>${awi
 awi("plane_paper", 1, `${awiPlane(9, 10, -20, 1)}${[[16, 15, "#ff5ad8"], [19, 11, "#5af0d4"], [14, 19, "#ffd84a"], [20, 18, "#c23a4c"]].map(([x, y, c]) => `<rect x="${x}" y="${y}" width="2.4" height="1.4" fill="${c}" transform="rotate(25 ${x} ${y})"/>`).join("")}`);
 awi("plane_paper", 2, `<path d="M4 18C10 18 18 14 18 8C18 4 14 4 13 7" stroke="#aab4c4" stroke-width="1" fill="none" stroke-dasharray="1.6 1.2"/>${awiPlane(11, 8, 200, 0.9)}`);
 awi("plane_paper", 3, `${avRing(6, 7.5, (x, y, k, a) => awiPlane(nf(12 + x), nf(12 + y), nf(a), 0.6), 0)}<circle cx="12" cy="12" r="2" fill="#ffd84a"/>`);
+
+/* ---------- 蒸気釜 (ボム) ----------
+   釜 equip/boil_ball (原点 = 釜の中心)。段 1 = 鋲 / 段 2 = 圧力計 / 段 3 = 金の釜と光 */
+function neBoilBall(p, t){
+  let s = `<defs>${SV.lin(p + "i", -3, 0, 3, 0, t === 3 ? NE_GOLD : NE_IRON)}${SV.lin(p + "b", 0, -1, 0, 1, NE_BRASS)}</defs>`;
+  if (t === 3) s += avAura(p + "a", 0, 0, 4.6, 4.6, "#ffd84a", 0.35);
+  s += `<path d="M2.4 -1.4L4 -2.4L4.2 -1.8L2.8 -.4Z" fill="url(#$${p}b)" stroke="#3a2408" stroke-width=".25"/>`;
+  s += `<path d="M-3 -1.6C-3 -3.2 3 -3.2 3 -1.6V2.2C3 3.6 -3 3.6 -3 2.2Z" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".3"/>`;
+  s += `<rect x="-3.2" y="-.4" width="6.4" height=".9" fill="url(#$${p}b)"/><rect x="-.5" y="-4" width="1" height="1.2" fill="url(#$${p}b)" stroke="#3a2408" stroke-width=".2"/>`;
+  if (t >= 1) s += `${[-2, 0, 2].map(x => `<circle cx="${x}" cy="1.8" r=".3" fill="#c9d6e2"/>`).join("")}`;
+  if (t >= 2) s += `<circle cx="-1.4" cy="-1.6" r=".9" fill="#f4efe2" stroke="#3a2408" stroke-width=".2"/><path d="M-1.4 -1.6L-.9 -2.1" stroke="#c23a4c" stroke-width=".25"/>`;
+  return s;
+}
+const neBoilIn = (p, x, t) => `<g transform="translate(${x} 0) scale(${BOMB_IN_RACK})">${neBoilBall(p, t)}</g>`;
+defSVG("equip/boil_ball", [-3.8, -4.6, 8.4, 8.8], () => neBoilBall("x", 0), { canvas: true, dom: true });
+defAwake("equip/boil_ball", [[-3.8, -4.6, 8.4, 8.8], [-3.8, -4.6, 8.4, 8.8], [-5, -5.2, 10, 10.4]], (a, t) => neBoilBall("x", t), { canvas: true, dom: true });
+defSVG("equip/bomb_boil", [-5.6, -5.4, 11.6, 10.8], () => bombRack("r") + neBoilIn("a", -BOMB_RACK_X, 0) + neBoilIn("b", BOMB_RACK_X, 0), { canvas: true, dom: true });
+defAwake("equip/bomb_boil", AV_RACK_VB, (a, t) => avRack("r", t) + neBoilIn("a", -BOMB_RACK_X, t) + neBoilIn("b", BOMB_RACK_X, t), { canvas: true, dom: true });
+// はじけた所 (FXB): 白い湯気
+defSVG("fx/boil_burst", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.9], [0.5, "#e8f4f0", 0.6], [1, "#9ac8c0", 0]])}</defs>
+  <circle r="10" fill="url(#$c)"/>${avRing(6, 8, (x, y) => `<circle cx="${nf(x)}" cy="${nf(y)}" r="3" fill="#ffffff" opacity=".5"/>`, 0)}`, { canvas: true });
+// 残った釜 (原点 = 釜の中心)
+defSVG("fx/boiler", [-5.4, -5.6, 11, 11], () => neBoilBall("w", 2), { canvas: true });
+
+/* ---------- 鉄球ボット ----------
+   滑車 equip/bot_pend (原点 = 滑車の中心。鎖と鉄球はキャンバスの線と fx/pend_ball)。段 1 = 真鍮の滑車 / 段 2 = 2 つ目の鉤 / 段 3 = 金の滑車と光 */
+function nePendBot(p, t){
+  let s = `<defs>${SV.lin(p + "i", 0, -4, 0, 4, t === 3 ? NE_GOLD : NE_IRON)}${SV.lin(p + "b", 0, -2, 0, 2, NE_BRASS)}</defs>`;
+  if (t === 3) s += avAura(p + "a", 0, 0, 8, 8, "#ffd84a", 0.3);
+  s += `<path d="M-5 -1.6H5L3.6 2.4H-3.6Z" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".35"/><path d="M-4 -1.6V-3.4H4V-1.6" fill="none" stroke="#9aa6b8" stroke-width=".5"/>`;
+  s += `<circle cx="0" cy="0" r="${t >= 1 ? 2 : 1.6}" fill="url(#$${p}b)" stroke="#3a2408" stroke-width=".3"/><circle cx="0" cy="0" r=".5" fill="#3a2408"/>`;
+  if (t >= 2) s += `<path d="M3 2.4V3.6C3 4.4 4.2 4.4 4.2 3.6" stroke="#9aa6b8" stroke-width=".45" fill="none"/>`;
+  return s;
+}
+defSVG("equip/bot_pend", [-6, -5, 12, 10], () => nePendBot("m", 0), { canvas: true, dom: true });
+defAwake("equip/bot_pend", [[-6, -5, 12, 10], [-6, -5, 12, 10], [-8.6, -8.6, 17.2, 17.2]], (a, t) => nePendBot("m", t), { canvas: true, dom: true });
+// 鉄球 (原点 = 中心。とげ付き)
+defSVG("fx/pend_ball", [-6, -6, 12, 12], () => `<defs>${SV.rad("i", -1.4, -1.4, 5, NE_IRON)}</defs>
+  ${avRing(8, 4.2, (x, y, k, a) => `<path transform="translate(${nf(x)} ${nf(y)}) rotate(${nf(a)})" d="M-.6 -.8L1.4 0L-.6 .8Z" fill="#4a5468" stroke="#0c1018" stroke-width=".2"/>`, 0)}
+  <circle r="4" fill="url(#$i)" stroke="#0c1018" stroke-width=".35"/><circle cx="-1.4" cy="-1.4" r="1" fill="#ffffff" opacity=".35"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果の絵 (蒸気釜・鉄球ボット) ---------- */
+// 熱湯 (FXB): 白い湯気の中に 熱いしずく
+defSVG("fx/awk_scald", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.95], [0.45, "#e8f4f0", 0.65], [1, "#5fc9b4", 0]])}</defs>
+  <circle r="11" fill="url(#$c)"/>${avRing(6, 8, (x, y, k, a) => `<path transform="translate(${nf(x)} ${nf(y)}) rotate(${nf(a + 90)})" d="M0 -2C-1.2 0 -1.2 1.4 0 1.4C1.2 1.4 1.2 0 0 -2Z" fill="#ffb347" opacity=".8"/>`, 0)}`, { canvas: true });
+// 打ち砕き (FXB): 鉄色の砕け
+defSVG("fx/awk_smash", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.85], [0.4, "#c9d6e2", 0.55], [1, "#4a5468", 0]])}</defs>
+  <circle r="10" fill="url(#$c)"/>${avRing(7, 9, (x, y, k, a) => `<path transform="translate(${nf(x)} ${nf(y)}) rotate(${nf(a)})" d="M-1.4 -1L1.6 0L-1.4 1Z" fill="#9aa6b8"/>`, 0)}`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (蒸気釜・鉄球ボット) ---------- */
+const awiPot = (x, y) => `<path d="M${x - 4} ${y - 2}C${x - 4} ${y - 4.4} ${x + 4} ${y - 4.4} ${x + 4} ${y - 2}V${y + 3}C${x + 4} ${y + 5} ${x - 4} ${y + 5} ${x - 4} ${y + 3}Z" fill="#4a5468" stroke="#c99a45" stroke-width=".8"/>`;
+const awiSteam = (x0, y0, x1, y1) => `<path d="M${x0} ${y0}L${x1} ${y1}" stroke="#e8f4f0" stroke-width="2.2" stroke-linecap="round" opacity=".8"/>`;
+const awiBall = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#4a5468" stroke="#0c1018" stroke-width=".8"/><circle cx="${x - r / 3}" cy="${y - r / 3}" r="${r / 4}" fill="#ffffff" opacity=".4"/>`;
+awi("bomb_boil", 1, `${awiPot(12, 14)}${awiSteam(12, 9, 12, 3)}${[[9, 4], [15, 5], [12, 2]].map(([x, y]) => `<path d="M${x} ${y - 1.6}C${x - 1} ${y} ${x - 1} ${y + 1} ${x} ${y + 1}C${x + 1} ${y + 1} ${x + 1} ${y} ${x} ${y - 1.6}Z" fill="#ffb347"/>`).join("")}`);
+awi("bomb_boil", 2, `${avRing(8, 9, (x, y) => awiSteam(12, 12, nf(12 + x), nf(12 + y)), 0)}${awiPot(12, 12)}`);
+awi("bomb_boil", 3, `${avRing(8, 11, (x, y) => awiSteam(12, 12, nf(12 + x), nf(12 + y)), 0)}${awiPot(12, 12)}<circle cx="12" cy="12" r="2" fill="#ffd84a"/>`);
+awi("bot_pend", 1, `<path d="M12 2V12" stroke="#9aa6b8" stroke-width="1"/>${awiBall(12, 15, 5)}${avRing(6, 9, (x, y) => `<circle cx="${nf(12 + x)}" cy="${nf(15 + y * 0.6)}" r=".9" fill="#c9d6e2"/>`, 0)}`);
+awi("bot_pend", 2, `<path d="M12 2L6 14M12 2L19 18" stroke="#9aa6b8" stroke-width="1"/>${awiBall(6, 15, 3.4)}${awiBall(19, 19, 3.4)}`);
+awi("bot_pend", 3, `<circle cx="12" cy="12" r="9" fill="none" stroke="#c9d6e2" stroke-width="1" stroke-dasharray="2 1.4"/><path d="M12 12L19 6" stroke="#9aa6b8" stroke-width="1"/>${awiBall(19, 6, 3.4)}<circle cx="12" cy="12" r="2" fill="#ffd84a"/>`);

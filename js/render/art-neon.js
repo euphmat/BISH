@@ -3,7 +3,7 @@
    render/art-neon.js - ネオンの星の装備をキャンバスに描く (ユーザーの指示: ネオンの星の武器の開発)
 
    きまりは render/art.js と同じ: 絵 (svg/equip-neon.js) は焼いておき、毎フレームは drawImage だけ。毎フレーム配列やオブジェクトを作らない
-     EQUIP_ART.gun_tick / gun_glass / gun_horn (機体に付く部分。弾としぶきは drawShots の GUN_ART) / bomb_gas・bomb_rust (背中の台と玉) / gun_heat (機首。光線と熱いブロックは drawNeonHeat) / wire_saw (両翼の糸巻き。糸は drawNeonWires) / bomb_wedge (背中の台と楔。打ち込まれている楔は drawNeonWedges) / bot_lamp (飛ぶ灯。光は drawNeonLamps) / gun_arc (機首。電気は drawNeonArcs) / plane_paper (両翼の発射台。紙飛行機は drawNeonPlanes) / umb_mist (両翼の留め具。回る傘は drawNeonUmbs) / bot_mouse (巣箱。鼠は drawNeonMice) / gun_tube (機首。刺さった管は drawNeonTubes) / bomb_fire (背中の台と玉) / bomb_toll (背中の台と玉。残った鐘は drawNeonTolls) / scythe_mist (両翼の鎌。薙いだ扇は drawNeonSweeps) / bot_owl・bot_gear・bot_bat (飛ぶボット) / gun_mortar (砲弾は drawNeonShells) / hook_chain (両翼の腕。鉤と鎖は drawNeonHooks)
+     EQUIP_ART.gun_tick / gun_glass / gun_horn (機体に付く部分。弾としぶきは drawShots の GUN_ART) / bomb_gas・bomb_rust (背中の台と玉) / gun_heat (機首。光線と熱いブロックは drawNeonHeat) / wire_saw (両翼の糸巻き。糸は drawNeonWires) / bomb_wedge (背中の台と楔。打ち込まれている楔は drawNeonWedges) / bot_lamp (飛ぶ灯。光は drawNeonLamps) / gun_arc (機首。電気は drawNeonArcs) / plane_paper (両翼の発射台。紙飛行機は drawNeonPlanes) / bomb_boil (背中の台と釜。残った釜と蒸気は drawNeonBoilers) / bot_pend (滑車と鎖と鉄球) / umb_mist (両翼の留め具。回る傘は drawNeonUmbs) / bot_mouse (巣箱。鼠は drawNeonMice) / gun_tube (機首。刺さった管は drawNeonTubes) / bomb_fire (背中の台と玉) / bomb_toll (背中の台と玉。残った鐘は drawNeonTolls) / scythe_mist (両翼の鎌。薙いだ扇は drawNeonSweeps) / bot_owl・bot_gear・bot_bat (飛ぶボット) / gun_mortar (砲弾は drawNeonShells) / hook_chain (両翼の腕。鉤と鎖は drawNeonHooks)
      drawNeonArms = 仕掛けた時限弾 (針が回り、はじける前に赤く点滅)・はじけた所・色ガラスのかけら・霧笛の波・広がったガスと炎 (game/neon-arms.js)
    drawNeonArms は render/draw.js の drawEquipWorld から 1 回だけ呼ぶ (自機とサブ機の分をまとめて)
    ========================================================= */
@@ -219,6 +219,35 @@ Object.assign(EQUIP_ART, {
       uaImg(t ? tierArt(this.tl, t, "equip/plane_paper_one", 4.5, { lo: true }, "l") : this.lo, x, y, S);
     },
   },
+  /* 蒸気釜: 土爆弾と同じ台に、釜が 2 つ (残った釜と蒸気は drawNeonBoilers) */
+  bomb_boil: {
+    key: "bomb_boil", ballName: "equip/boil_ball", tb: [null, null, null, null],   // 覚醒の段ごとの玉 (鋲 → 圧力計 → 金の釜)
+    rack: svgBake("equip/bomb_rack", 4.5),
+    ball: svgBake("equip/boil_ball", 5),
+    burst: svgBake("fx/boil_burst", 3),
+    draw(slot, S, now, c){ drawBombRack(this, slot, S, c); },
+  },
+  /* 鉄球ボット: 滑車から鎖が下り、鉄球が振れる (鎖と鉄球もここで描く: 位置は pendAt と同じ式) */
+  bot_pend: {
+    body: svgBake("equip/bot_pend", 6),
+    ball: svgBake("fx/pend_ball", 6),
+    tb: [null, null, null, null],   // 覚醒の段ごと (真鍮の滑車 → 2 つ目の鉤 → 金の滑車)
+    drawBot(now, b){
+      if (!b.active) return;
+      const e = EQUIPS.bot_pend, S = shipPx(), t = awakeTier(e), bx = toScreenX(b.x), by = toScreenY(b.y), r = weaponStat(e, "ballR") / e.ballR;
+      for (let s = 0; s < (awkOf(e, 2) ? 2 : 1); s++){
+        const p = pendAt(b, e, s, now), x = toScreenX(p.x), y = toScreenY(p.y);
+        ctx.strokeStyle = "#5a6478"; ctx.lineWidth = Math.max(1, 0.9 * zoom);
+        ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(x, y); ctx.stroke();
+        uaXf(x, y, now / 300 + s);
+        uaImg(this.ball, 0, 0, zoom * r);
+        uaEnd();
+      }
+      uaXf(bx, by, 0);
+      uaImg(t ? tierArt(this.tb, t, "equip/bot_pend", 6) : this.body, 0, 0, S);
+      uaEnd();
+    },
+  },
   /* 霧傘: 両翼の付け根の留め具だけ (回る傘は drawNeonUmbs) */
   umb_mist: {
     up: svgBake("equip/umb_mist_one", 4.5, { lo: false }, "u"), lo: svgBake("equip/umb_mist_one", 4.5, { lo: true }, "l"),
@@ -322,7 +351,7 @@ const neArtGet = () => neArt || (neArt = {
   bomb: svgBake("fx/tick_bomb", 4), hand: svgBake("fx/tick_hand", 6), boom: svgBake("fx/tick_boom", 3),
   shard: [0, 1, 2, 3].map(h => svgBake("fx/glass_shard", 7, { h }, "h" + h)),
   puff: svgBake("fx/gas_puff", 3), fire: svgBake("fx/gas_fire", 3), coat: svgBake("fx/rust_coat", 3), head: svgBake("fx/hook_head", 6), link: svgBake("fx/hook_link", 6),
-  shell: svgBake("fx/mortar_shell", 7), mboom: svgBake("fx/mortar_boom", 3), bat: [0, 1].map(f => svgBake("fx/bat", 7, { f }, "f" + f)), toll: svgBake("fx/toll_bell", 6), tring: svgBake("fx/toll_ring", 3), tube: svgBake("fx/neon_tube", 6), umb: [0, 1, 2, 3].map(t => svgBake("fx/umbrella", 6, { t }, "t" + t)), mouse: [0, 1].map(f => svgBake("fx/mouse", 7, { f }, "f" + f)), hglow: svgBake("fx/heat_glow", 3), wedge: svgBake("fx/wedge", 6), plane: [0, 1].map(f => svgBake("fx/paper_plane", 7, { f }, "f" + f)),
+  shell: svgBake("fx/mortar_shell", 7), mboom: svgBake("fx/mortar_boom", 3), bat: [0, 1].map(f => svgBake("fx/bat", 7, { f }, "f" + f)), toll: svgBake("fx/toll_bell", 6), tring: svgBake("fx/toll_ring", 3), tube: svgBake("fx/neon_tube", 6), umb: [0, 1, 2, 3].map(t => svgBake("fx/umbrella", 6, { t }, "t" + t)), mouse: [0, 1].map(f => svgBake("fx/mouse", 7, { f }, "f" + f)), hglow: svgBake("fx/heat_glow", 3), wedge: svgBake("fx/wedge", 6), plane: [0, 1].map(f => svgBake("fx/paper_plane", 7, { f }, "f" + f)), boiler: svgBake("fx/boiler", 6),
 });
 // 仕掛けた時限弾・はじけた所・色ガラスのかけら (render/draw.js の drawEquipWorld から)
 function drawNeonArms(now){
@@ -345,6 +374,7 @@ function drawNeonArms(now){
   drawNeonLamps(now);
   drawNeonArcs(now);
   if (planes.n) drawNeonPlanes(now);
+  drawNeonBoilers(now);
   if (!T.n && !H.n && !boomOn) return;
   const A = neArtGet();
   if (T.n){   // 仕掛けた時限弾: 針が回り、はじける前の 0.4 秒は赤く点滅。重ねた数だけ大きく
@@ -610,6 +640,7 @@ function drawNeonMice(now){
 }
 const NE_BEAM_MS = 140;   // 灼熱灯の光線が消えるまで
 const NE_WIRE_MS = 160;   // 鋼糸の鋸の糸が消えるまで
+const NE_JET_MS = 300;    // 蒸気釜の蒸気が消えるまで
 const NE_ARC_MS = 180;    // 電弧砲の電気の道すじが消えるまで
 const NE_LAMP_MS = 380;   // 探照灯の光が消えるまで (1 秒に 3 回照らすので、少し重なって続いて見える)
 // 灼熱灯: 熱い所の光 (熱いほど明るい) と、光線
@@ -711,6 +742,33 @@ function drawNeonPlanes(now){
     if (x < -m || y < -m || x > CW + m || y > CH + m) continue;
     uaXf(x, y, P.a[k]);
     uaImg(A.plane[((now / 90 + k) | 0) & 1], 0, 0, z * 0.8);
+    drew = true;
+  }
+  if (drew) uaEnd();
+}
+// 蒸気釜: 蒸気 (太い白い線が先へ細く薄く) と、残った釜 (噴いた直後は震える)
+function drawNeonBoilers(now){
+  const J = jets, B = boilers, z = zoom, m = 20;
+  let on = false;
+  for (let k = 0; k < JET_FX; k++){
+    const age = (now - J.at[k]) / NE_JET_MS;
+    if (age < 0 || age >= 1) continue;
+    if (!on){ on = true; ctx.lineCap = "round"; ctx.strokeStyle = "#e8f4f0"; }
+    const x0 = toScreenX(J.x0[k]), y0 = toScreenY(J.y0[k]), x1 = toScreenX(J.x1[k]), y1 = toScreenY(J.y1[k]), g = 0.3 + 0.7 * age;
+    ctx.globalAlpha = (1 - age) * 0.55; ctx.lineWidth = Math.max(1, 5 * z * J.w[k] * (1 - age * 0.5));
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + (x1 - x0) * g, y0 + (y1 - y0) * g); ctx.stroke();
+  }
+  if (on){ ctx.globalAlpha = 1; ctx.lineCap = "butt"; }
+  if (!B.n) return;
+  const A = neArtGet();
+  let drew = false;
+  for (let k = 0; k < BOIL_MAX; k++){
+    if (!B.live[k]) continue;
+    const x = toScreenX(B.x[k]), y = toScreenY(B.y[k]);
+    if (x < -m || y < -m || x > CW + m || y > CH + m) continue;
+    const sh = Math.max(0, 1 - (now - B.shake[k]) / 200);
+    uaXf(x, y, Math.sin(now / 18 + k) * 0.12 * sh);
+    uaImg(A.boiler, 0, 0, z);
     drew = true;
   }
   if (drew) uaEnd();
