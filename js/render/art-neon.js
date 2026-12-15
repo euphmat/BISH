@@ -3,7 +3,7 @@
    render/art-neon.js - ネオンの星の装備をキャンバスに描く (ユーザーの指示: ネオンの星の武器の開発)
 
    きまりは render/art.js と同じ: 絵 (svg/equip-neon.js) は焼いておき、毎フレームは drawImage だけ。毎フレーム配列やオブジェクトを作らない
-     EQUIP_ART.gun_tick / gun_glass / gun_horn (機体に付く部分。弾としぶきは drawShots の GUN_ART) / bomb_gas・bomb_rust (背中の台と玉) / gun_heat (機首。光線と熱いブロックは drawNeonHeat) / wire_saw (両翼の糸巻き。糸は drawNeonWires) / bomb_wedge (背中の台と楔。打ち込まれている楔は drawNeonWedges) / bot_lamp (飛ぶ灯。光は drawNeonLamps) / gun_arc (機首。電気は drawNeonArcs) / plane_paper (両翼の発射台。紙飛行機は drawNeonPlanes) / gun_gatling (機首。弾は覚醒の飛ぶもの) / fist_spring (両翼の箱。伸びた拳は drawNeonFists) / bomb_boil (背中の台と釜。残った釜と蒸気は drawNeonBoilers) / bot_pend (滑車と鎖と鉄球) / bomb_lead (背中の台と壺。鉛玉は覚醒の飛ぶもの) / bot_spider (糸巻きと糸と蜘蛛) / gun_fork (機首。共鳴の輪は drawNeonForks) / bubble_soap (両翼の吹き口。泡は drawNeonBubbles) / umb_mist (両翼の留め具。回る傘は drawNeonUmbs) / bot_mouse (巣箱。鼠は drawNeonMice) / gun_tube (機首。刺さった管は drawNeonTubes) / bomb_fire (背中の台と玉) / bomb_toll (背中の台と玉。残った鐘は drawNeonTolls) / scythe_mist (両翼の鎌。薙いだ扇は drawNeonSweeps) / bot_owl・bot_gear・bot_bat (飛ぶボット) / gun_mortar (砲弾は drawNeonShells) / hook_chain (両翼の腕。鉤と鎖は drawNeonHooks)
+     EQUIP_ART.gun_tick / gun_glass / gun_horn (機体に付く部分。弾としぶきは drawShots の GUN_ART) / bomb_gas・bomb_rust (背中の台と玉) / gun_heat (機首。光線と熱いブロックは drawNeonHeat) / wire_saw (両翼の糸巻き。糸は drawNeonWires) / bomb_wedge (背中の台と楔。打ち込まれている楔は drawNeonWedges) / bot_lamp (飛ぶ灯。光は drawNeonLamps) / gun_arc (機首。電気は drawNeonArcs) / plane_paper (両翼の発射台。紙飛行機は drawNeonPlanes) / gun_gatling (機首。弾は覚醒の飛ぶもの) / fist_spring (両翼の箱。伸びた拳は drawNeonFists) / bomb_boil (背中の台と釜。残った釜と蒸気は drawNeonBoilers) / bot_pend (滑車と鎖と鉄球) / bomb_lead (背中の台と壺。鉛玉は覚醒の飛ぶもの) / bot_spider (糸巻きと糸と蜘蛛) / gun_fork (機首。共鳴の輪は drawNeonForks) / bubble_soap (両翼の吹き口。泡は drawNeonBubbles) / bomb_cracker (背中の台と束。鳴っている爆竹は drawNeonCrackers) / bot_organ (パイプ。音の輪は drawNeonOrgans) / umb_mist (両翼の留め具。回る傘は drawNeonUmbs) / bot_mouse (巣箱。鼠は drawNeonMice) / gun_tube (機首。刺さった管は drawNeonTubes) / bomb_fire (背中の台と玉) / bomb_toll (背中の台と玉。残った鐘は drawNeonTolls) / scythe_mist (両翼の鎌。薙いだ扇は drawNeonSweeps) / bot_owl・bot_gear・bot_bat (飛ぶボット) / gun_mortar (砲弾は drawNeonShells) / hook_chain (両翼の腕。鉤と鎖は drawNeonHooks)
      drawNeonArms = 仕掛けた時限弾 (針が回り、はじける前に赤く点滅)・はじけた所・色ガラスのかけら・霧笛の波・広がったガスと炎 (game/neon-arms.js)
    drawNeonArms は render/draw.js の drawEquipWorld から 1 回だけ呼ぶ (自機とサブ機の分をまとめて)
    ========================================================= */
@@ -314,6 +314,26 @@ Object.assign(EQUIP_ART, {
       uaEnd();
     },
   },
+  /* 爆竹: 土爆弾と同じ台に、爆竹の束が 2 つ (鳴っている爆竹は drawNeonCrackers) */
+  bomb_cracker: {
+    key: "bomb_cracker", ballName: "equip/cracker_ball", tb: [null, null, null, null],   // 覚醒の段ごとの束 (金の帯 → 導火線の火 → 金の束)
+    rack: svgBake("equip/bomb_rack", 4.5),
+    ball: svgBake("equip/cracker_ball", 5),
+    burst: svgBake("fx/crack_burst", 3),
+    draw(slot, S, now, c){ drawBombRack(this, slot, S, c); },
+  },
+  /* パイプオルガン: 持ち主のそばを回るパイプ (音の輪は drawNeonOrgans) */
+  bot_organ: {
+    body: svgBake("equip/bot_organ", 6),
+    tb: [null, null, null, null],   // 覚醒の段ごと (真鍮のパイプ → パイプが増える → 金のパイプ)
+    drawBot(now, b){
+      if (!b.active) return;
+      const e = EQUIPS.bot_organ, S = shipPx(), t = awakeTier(e), bx = toScreenX(b.x), by = toScreenY(b.y), k = now - b.zapAt < 120 ? 1.1 : 1;
+      uaXf(bx, by, 0);
+      uaImg(t ? tierArt(this.tb, t, "equip/bot_organ", 6) : this.body, 0, 0, S * k);
+      uaEnd();
+    },
+  },
   /* 鉄球ボット: 滑車から鎖が下り、鉄球が振れる (鎖と鉄球もここで描く: 位置は pendAt と同じ式) */
   bot_pend: {
     body: svgBake("equip/bot_pend", 6),
@@ -438,7 +458,7 @@ const neArtGet = () => neArt || (neArt = {
   bomb: svgBake("fx/tick_bomb", 4), hand: svgBake("fx/tick_hand", 6), boom: svgBake("fx/tick_boom", 3),
   shard: [0, 1, 2, 3].map(h => svgBake("fx/glass_shard", 7, { h }, "h" + h)),
   puff: svgBake("fx/gas_puff", 3), fire: svgBake("fx/gas_fire", 3), coat: svgBake("fx/rust_coat", 3), head: svgBake("fx/hook_head", 6), link: svgBake("fx/hook_link", 6),
-  shell: svgBake("fx/mortar_shell", 7), mboom: svgBake("fx/mortar_boom", 3), bat: [0, 1].map(f => svgBake("fx/bat", 7, { f }, "f" + f)), toll: svgBake("fx/toll_bell", 6), tring: svgBake("fx/toll_ring", 3), tube: svgBake("fx/neon_tube", 6), umb: [0, 1, 2, 3].map(t => svgBake("fx/umbrella", 6, { t }, "t" + t)), mouse: [0, 1].map(f => svgBake("fx/mouse", 7, { f }, "f" + f)), hglow: svgBake("fx/heat_glow", 3), wedge: svgBake("fx/wedge", 6), plane: [0, 1].map(f => svgBake("fx/paper_plane", 7, { f }, "f" + f)), fist: svgBake("fx/fist", 7), bubble: svgBake("fx/bubble", 6), bpop: svgBake("fx/bubble_pop", 3), boiler: svgBake("fx/boiler", 6),
+  shell: svgBake("fx/mortar_shell", 7), mboom: svgBake("fx/mortar_boom", 3), bat: [0, 1].map(f => svgBake("fx/bat", 7, { f }, "f" + f)), toll: svgBake("fx/toll_bell", 6), tring: svgBake("fx/toll_ring", 3), tube: svgBake("fx/neon_tube", 6), umb: [0, 1, 2, 3].map(t => svgBake("fx/umbrella", 6, { t }, "t" + t)), mouse: [0, 1].map(f => svgBake("fx/mouse", 7, { f }, "f" + f)), hglow: svgBake("fx/heat_glow", 3), wedge: svgBake("fx/wedge", 6), plane: [0, 1].map(f => svgBake("fx/paper_plane", 7, { f }, "f" + f)), fist: svgBake("fx/fist", 7), bubble: svgBake("fx/bubble", 6), bpop: svgBake("fx/bubble_pop", 3), cracker: svgBake("fx/cracker", 6), cpop: svgBake("fx/crack_pop", 3), boiler: svgBake("fx/boiler", 6),
 });
 // 仕掛けた時限弾・はじけた所・色ガラスのかけら (render/draw.js の drawEquipWorld から)
 function drawNeonArms(now){
@@ -464,6 +484,8 @@ function drawNeonArms(now){
   drawNeonFists(now);
   drawNeonForks(now);
   drawNeonBubbles(now);
+  drawNeonCrackers(now);
+  drawNeonOrgans(now);
   drawNeonBoilers(now);
   if (!T.n && !H.n && !boomOn) return;
   const A = neArtGet();
@@ -925,4 +947,38 @@ function drawNeonBubbles(now){
     ctx.globalAlpha = 1; drew = true;
   }
   if (drew) uaEnd();
+}
+const NE_CPOP_MS = 160;   // 爆竹がはじけた火花が消えるまで
+// 鳴っている爆竹: 小刻みに震え、はじけた所に火花
+function drawNeonCrackers(now){
+  const K = crackers, A = neArtGet(), z = zoom, m = 40;
+  let drew = false;
+  for (let k = 0; k < CRACK_MAX; k++){
+    const age = (now - K.fx[k]) / NE_CPOP_MS;
+    if (!K.live[k] && (age < 0 || age >= 1)) continue;
+    const x = toScreenX(K.x[k]), y = toScreenY(K.y[k]);
+    if (x < -m || y < -m || x > CW + m || y > CH + m) continue;
+    if (age >= 0 && age < 1){
+      uaXf(x, y, k * 0.7);
+      ctx.globalAlpha = 1 - age;
+      uaImg(A.cpop, 0, 0, z * (0.6 + 0.6 * age));
+      ctx.globalAlpha = 1; drew = true;
+    }
+    if (K.live[k]){ uaXf(x + Math.sin(now / 23 + k) * z * 0.6, y, Math.sin(now / 37 + k) * 0.4); uaImg(A.cracker, 0, 0, z); drew = true; }
+  }
+  if (drew) uaEnd();
+}
+// パイプオルガンの音の輪: 広がるほど薄くなる線 (大音響は太い金の線)
+function drawNeonOrgans(now){
+  const O = organs, z = zoom;
+  if (!O.n) return;
+  ctx.globalCompositeOperation = "lighter";
+  for (let k = 0; k < ORGAN_MAX; k++){
+    if (!O.live[k] || now < O.at[k]) continue;
+    const f = O.r[k] / O.max[k];
+    ctx.globalAlpha = 0.75 * (1 - f) + 0.1;
+    ctx.strokeStyle = O.big[k] ? "#ffd84a" : "#c9a0ff"; ctx.lineWidth = Math.max(1, (O.big[k] ? 2.4 : 1.2) * z);
+    ctx.beginPath(); ctx.arc(toScreenX(O.x[k]), toScreenY(O.y[k]), O.r[k] * z, 0, 6.283); ctx.stroke();
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
 }

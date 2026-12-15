@@ -29,6 +29,8 @@
      ボット: からくり蜘蛛 equip/bot_spider (糸巻き。蜘蛛 fx/spider。糸はキャンバスの線)
      機首: 音叉砲 equip/gun_fork (共鳴の輪はキャンバスの線)
      両翼: シャボン玉 equip/bubble_soap (吹き口 equip/bubble_soap_one・漂う泡 fx/bubble・はじけた輪 fx/bubble_pop)
+     ボム: 爆竹 equip/bomb_cracker (束 equip/cracker_ball・割れ fx/crack_burst・鳴っている爆竹 fx/cracker・はじけた火花 fx/crack_pop)
+     ボット: パイプオルガン equip/bot_organ (音の輪はキャンバスの線)
      ボム: 蒸気釜 equip/bomb_boil (玉 equip/boil_ball・割れ fx/boil_burst・残った釜 fx/boiler。蒸気はキャンバスの線)
      ボット: 鉄球ボット equip/bot_pend (滑車。鉄球 fx/pend_ball・鎖はキャンバスの線)
    色はネオンの星と同じ: 霧の青緑 #5fc9b4 / ガス灯の琥珀 #ffb347 / 緋 #c23a4c / 真鍮 #c99a45 / 錆 #a35a2c。鉄は青みの黒
@@ -1173,3 +1175,56 @@ awi("gun_fork", 3, `${[4, 7, 10].map(r => `<circle cx="12" cy="12" r="${r}" fill
 awi("bubble_soap", 1, `${awiBub(12, 12, 8)}`);
 awi("bubble_soap", 2, `${awiBub(7, 9, 3.6)}${awiBub(15, 8, 3.2)}${awiBub(12, 17, 4)}<path d="M10 11L13 10M14 12L13 14" stroke="#ffffff" stroke-width=".7"/>`);
 awi("bubble_soap", 3, `${avRing(7, 7.5, (x, y) => awiBub(nf(12 + x), nf(12 + y), 2.4), 0)}`);
+
+/* ---------- 爆竹 (ボム) ----------
+   束 equip/cracker_ball (原点 = 束の中心)・はじけた所 fx/crack_burst・鳴っている爆竹 fx/cracker・はじけた火花 fx/crack_pop。段 1 = 金の帯 / 段 2 = 導火線の火 / 段 3 = 金の束と光 */
+function neCrackBall(p, t){
+  let s = `<defs>${SV.lin(p + "r", -3, 0, 3, 0, [[0, "#ff8a96"], [0.45, "#c23a4c"], [1, "#5a1020"]])}${SV.lin(p + "g", -3, 0, 3, 0, NE_GOLD)}</defs>`;
+  if (t === 3) s += avAura(p + "a", 0, 0, 4.6, 4.6, "#ffd84a", 0.35);
+  s += [-1.8, 0, 1.8].map(x => `<rect x="${nf(x - 0.85)}" y="-2.8" width="1.7" height="5.6" rx=".4" fill="url(#$${p}${t === 3 ? "g" : "r"})" stroke="#2a0810" stroke-width=".25"/>`).join("");
+  s += `<rect x="-2.8" y="${t >= 1 ? -0.5 : -0.3}" width="5.6" height="${t >= 1 ? 1 : 0.6}" fill="${t >= 1 ? "#ffd84a" : "#c99a45"}"/>`;
+  s += `<path d="M0 -2.8Q.6 -3.8 1.4 -3.6" stroke="#4a3a20" stroke-width=".35" fill="none"/>`;
+  if (t >= 2) s += `<circle cx="1.5" cy="-3.6" r=".7" fill="#ffd27a"/><circle cx="1.5" cy="-3.6" r=".3" fill="#ffffff"/>`;
+  return s;
+}
+const neCrackIn = (p, x, t) => `<g transform="translate(${x} 0) scale(${BOMB_IN_RACK})">${neCrackBall(p, t)}</g>`;
+defSVG("equip/cracker_ball", [-4, -4.6, 8, 8.6], () => neCrackBall("c", 0), { canvas: true, dom: true });
+defAwake("equip/cracker_ball", [[-4, -4.6, 8, 8.6], [-4, -4.6, 8, 8.6], [-5, -5.2, 10, 10.4]], (a, t) => neCrackBall("c", t), { canvas: true, dom: true });
+defSVG("equip/bomb_cracker", [-5.6, -5.4, 11.6, 10.8], () => bombRack("r") + neCrackIn("a", -BOMB_RACK_X, 0) + neCrackIn("b", BOMB_RACK_X, 0), { canvas: true, dom: true });
+defAwake("equip/bomb_cracker", AV_RACK_VB, (a, t) => avRack("r", t) + neCrackIn("a", -BOMB_RACK_X, t) + neCrackIn("b", BOMB_RACK_X, t), { canvas: true, dom: true });
+defSVG("fx/crack_burst", [-12, -12, 24, 24], () => `<defs>${SV.radBox("g", [[0.15, "#ffffff", 0.9], [0.5, "#ffd27a", 0.55], [1, "#c23a4c", 0]])}</defs><circle r="9" fill="url(#$g)"/>
+  ${avRing(8, 8, (x, y, k, a) => `<rect transform="translate(${nf(x)} ${nf(y)}) rotate(${nf(a)})" x="-1" y="-.3" width="2" height=".6" fill="#c23a4c"/>`, 0)}`, { canvas: true });
+defSVG("fx/cracker", [-3, -3, 6, 6], `<rect x="-.8" y="-2" width="1.6" height="4" rx=".4" fill="#c23a4c" stroke="#2a0810" stroke-width=".25"/><rect x="-.8" y="-.3" width="1.6" height=".6" fill="#ffd84a"/><circle cx="0" cy="-2.4" r=".6" fill="#ffd27a"/>`, { canvas: true });
+defSVG("fx/crack_pop", [-12, -12, 24, 24], () => `<defs>${SV.radBox("g", [[0, "#ffffff", 0.95], [0.4, "#ffd27a", 0.6], [1, "#ff6a1a", 0]])}</defs><circle r="6" fill="url(#$g)"/>
+  ${avRing(6, 8, (x, y, k, a) => `<path transform="translate(${nf(x)} ${nf(y)}) rotate(${nf(a)})" d="M-2 0H2" stroke="#ffd27a" stroke-width=".7"/>`, 15)}`, { canvas: true });
+
+/* ---------- パイプオルガン (ボット) ----------
+   equip/bot_organ (原点 = 中心)。並んだパイプ。音の輪はキャンバスの線。段 1 = 真鍮のパイプ / 段 2 = パイプが増える / 段 3 = 金のパイプと光 */
+function neOrgan(p, t){
+  let s = `<defs>${SV.lin(p + "p", -4, 0, 4, 0, t >= 1 ? (t === 3 ? NE_GOLD : NE_BRASS) : [[0, "#e8eef4"], [0.5, "#aab4c4"], [1, "#5a6478"]])}${SV.lin(p + "i", 0, -2, 0, 2, NE_IRON)}</defs>`;
+  if (t === 3) s += avAura(p + "a", 0, -1, 5, 5, "#ffd84a", 0.35);
+  const pipes = t >= 2 ? [[-3.6, 3], [-2.2, 4.2], [-0.8, 5.2], [0.6, 4.6], [2, 3.6], [3.4, 2.6]] : [[-2.8, 3.2], [-1.2, 4.6], [0.4, 4], [2, 3]];
+  s += pipes.map(([x, h]) => `<rect x="${nf(x - 0.6)}" y="${nf(1 - h)}" width="1.2" height="${nf(h)}" rx=".3" fill="url(#$${p}p)" stroke="#0c1018" stroke-width=".22"/><path d="M${nf(x - 0.4)} ${nf(1.6 - h)}H${nf(x + 0.4)}" stroke="#0c1018" stroke-width=".25"/>`).join("");
+  s += `<rect x="-4.4" y="1" width="8.8" height="2.6" rx=".6" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".3"/><path d="M-3.4 2.3H3.4" stroke="#c99a45" stroke-width=".35" stroke-dasharray=".6 .5"/>`;
+  return s;
+}
+defSVG("equip/bot_organ", [-5, -5, 10, 9.2], () => neOrgan("o", 0), { canvas: true, dom: true });
+defAwake("equip/bot_organ", [[-5, -5, 10, 9.2], [-5, -5, 10, 9.2], [-6, -6.4, 12, 10.6]], (a, t) => neOrgan("o", t), { canvas: true, dom: true });
+
+/* ---------- 覚醒の追加効果の絵 (爆竹・パイプオルガン) ---------- */
+// 癇癪玉 (FXB): 大きな赤い火の玉
+defSVG("fx/awk_tantrum", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.95], [0.35, "#ffd27a", 0.75], [0.7, "#ff3a4a", 0.45], [1, "#5a1020", 0]])}</defs>
+  <circle r="10" fill="url(#$c)"/>${avRing(10, 9, (x, y, k, a) => `<path transform="translate(${nf(x)} ${nf(y)}) rotate(${nf(a)})" d="M-1.6 0H1.6" stroke="#ffd27a" stroke-width=".7"/>`, 0)}`, { canvas: true });
+// 低音 (FXB): 紫の重い波
+defSVG("fx/awk_bass", FXB, () => `<defs>${SV.radBox("c", [[0.3, "#ffffff", 0], [0.7, "#c9a0ff", 0.55], [1, "#4a2a8a", 0]])}</defs>
+  <circle r="10" fill="url(#$c)"/><circle r="5" fill="none" stroke="#e8d8ff" stroke-width=".6"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (爆竹・パイプオルガン) ---------- */
+const awiCrack = (x, y, a) => `<g transform="translate(${x} ${y}) rotate(${a})"><rect x="-1.4" y="-3.4" width="2.8" height="6.8" rx=".6" fill="#c23a4c" stroke="#2a0810" stroke-width=".5"/><rect x="-1.4" y="-.5" width="2.8" height="1" fill="#ffd84a"/></g>`;
+const awiPipes = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})">${[[-4, 5], [-1.4, 7], [1.2, 6], [3.8, 4.4]].map(([px, h]) => `<rect x="${px - 1}" y="${2 - h}" width="2" height="${h}" rx=".5" fill="#c99a45" stroke="#3a2408" stroke-width=".5"/>`).join("")}<rect x="-5.6" y="2" width="11.2" height="3" rx=".8" fill="#4a5468"/></g>`;
+awi("bomb_cracker", 1, `${awiCrack(7, 14, -20)}<circle cx="16" cy="11" r="6" fill="#ff3a4a" opacity=".7"/><circle cx="16" cy="11" r="3" fill="#ffd27a"/>`);
+awi("bomb_cracker", 2, `<path d="M4 20L10 13L16 7M10 13L18 17" stroke="#ffd27a" stroke-width="1" fill="none" stroke-dasharray="1.4 1"/>${awiCrack(17, 6, 30)}${awiCrack(19, 17, -30)}`);
+awi("bomb_cracker", 3, `${[[5, 6, -20], [12, 4, 10], [19, 7, 30], [7, 15, 15], [15, 14, -25], [12, 20, 0]].map(([x, y, a]) => awiCrack(x, y, a)).join("")}`);
+awi("bot_organ", 1, `${awiPipes(9, 13, 1)}<circle cx="18" cy="9" r="4.4" fill="#c9a0ff" opacity=".8"/><circle cx="18" cy="9" r="2" fill="#ffffff"/>`);
+awi("bot_organ", 2, `${awiPipes(8, 14, 0.9)}<path d="M14 6Q19 12 14 18" stroke="#e8d8ff" stroke-width="1" fill="none"/><path d="M17 4Q23 12 17 20" stroke="#e8d8ff" stroke-width=".8" fill="none" opacity=".6"/>`);
+awi("bot_organ", 3, `${[5, 8, 11].map(r => `<circle cx="12" cy="12" r="${r}" fill="none" stroke="#e8d8ff" stroke-width=".8" opacity="${1 - r / 14}"/>`).join("")}${awiPipes(12, 12, 0.6)}`);

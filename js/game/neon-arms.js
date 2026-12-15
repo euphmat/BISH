@@ -19,7 +19,7 @@ const SHARD_MAX = 192;        // 飛んでいるかけらの数の上限
 const SHARD_FAN = 0.75;       // かけらが飛び散る扇の半分の開き (rad)
 const SHARD_SPEED = 330;      // かけらの速さ
 const SHARD_R = 3;            // かけらの当たりの半径
-const NQ = { bell: 2, horn: 2, rose: 3, nave: 4, swing: 5, blaze: 6, volley: 2, ring: 5, city: 2, mine: 6, storm: 5, glow: 2, cut: 5, quake: 7, cloud: 2, fleet: 5, steam: 7, barrage: 2, haymaker: 5, leadrain: 6, grand: 1, foam: 4 };   // 船の c.awk の番号 (機首 0〜2・両翼 3〜5: game/awake.js の AWK_Q と同じ分け方)
+const NQ = { bell: 2, horn: 2, rose: 3, nave: 4, swing: 5, blaze: 6, volley: 2, ring: 5, city: 2, mine: 6, storm: 5, glow: 2, cut: 5, quake: 7, cloud: 2, fleet: 5, steam: 7, barrage: 2, haymaker: 5, leadrain: 6, grand: 1, foam: 4, crackrain: 7 };   // 船の c.awk の番号 (機首 0〜2・両翼 3〜5: game/awake.js の AWK_Q と同じ分け方)
 const WAVE_MAX = 32;          // 広がっている霧笛の波の数の上限
 const WAVE_STEP = BS * 0.9;   // 波がブロックに当たる輪の間かく (この幅ごとに 1 回)
 const WAVE_PT = BS * 0.8;     // 輪の上で当てる点の間かく
@@ -77,9 +77,14 @@ const LEAD_RANGE = 360;       // 鉛玉が飛べる長さ (これを過ぎると
 const SPIDER_POP = { kind: "owl" };   // からくり蜘蛛の数字の色
 const FORK_FX = 16;           // 音叉砲の共鳴の輪の絵の数 (リング)
 const BUBBLE_MAX = 64;        // 漂っている泡の数の上限 (リング)
+const CRACK_MAX = 32;          // 鳴っている爆竹の数の上限 (リング)
+const CRACK_GAP = 0.12;        // 爆竹が 1 回鳴る間かく (秒)
+const CRACK_HOP = 40;          // 爆竹が次に跳ぶ遠さ
+const ORGAN_MAX = 24;          // 広がっている音の輪の数の上限 (リング)
+const ORGAN_SPEED = 160;       // 音の輪が広がる速さ
 const JET_FX = 64;            // 蒸気の絵の数 (リング)
 const PEND_POP = { kind: "bell" };   // 鉄球の数字の色
-const neonArm = { ticks: 0, stacks: 0, booms: 0, shards: 0, shardHits: 0, bells: 0, waves: 0, waveHits: 0, echoes: 0, gas: 0, gasCells: 0, burns: 0, gasHits: 0, owlPecks: 0, owlPerches: 0, owlDeep: 0, flaps: 0, feathers: 0, rusts: 0, rustBites: 0, rustSpread: 0, rustFalls: 0, decays: 0, hooks: 0, hookLatches: 0, hookYanks: 0, hookHops: 0, hookRips: 0, chainHits: 0, swings: 0, gearGrinds: 0, gearSparks: 0, gearBites: 0, bigGears: 0, shells: 0, shellDigs: 0, shellBooms: 0, shraps: 0, reBooms: 0, volleys: 0, bats: 0, batBites: 0, batSonics: 0, batCalls: 0, nightfalls: 0, reaps: 0, reapHits: 0, mistBlades: 0, backReaps: 0, reapRings: 0, bellsLeft: 0, tolls: 0, tollHits: 0, tollEchoes: 0, bellShards: 0, vespers: 0, tubes: 0, tubeLinks: 0, tubeZaps: 0, tubeHits: 0, tubeBursts: 0, tubeBranches: 0, neonCities: 0, fireworks: 0, blooms: 0, fireStars: 0, willows: 0, doubleBlooms: 0, starmines: 0, umbSpins: 0, umbHits: 0, umbDrops: 0, umbExtra: 0, umbStorms: 0, mice: 0, mouseDigs: 0, mouseGnaws: 0, mouseKids: 0, mouseMarches: 0, heatShots: 0, heatHits: 0, erupts: 0, heatSpread: 0, melts: 0, glows: 0, wires: 0, wireHits: 0, wireDoubles: 0, wireSparks: 0, wireSweeps: 0, wedges: 0, wedgeBooms: 0, wedgeHits: 0, wedgeCracks: 0, wedgeTwins: 0, quakes: 0, lamps: 0, lampHits: 0, lampTwins: 0, lampScorches: 0, lampFloods: 0, arcShots: 0, arcHits: 0, arcJumps: 0, arcCharges: 0, arcForks: 0, arcClouds: 0, planes: 0, planeHits: 0, confetti: 0, planeTurns: 0, fleets: 0, boilers: 0, jets: 0, jetHits: 0, scalds: 0, boilEights: 0, boilRoars: 0, pends: 0, pendHits: 0, pendSmashes: 0, pendTwins: 0, pendSpins: 0, gatVolleys: 0, gatBullets: 0, incends: 0, gatTwins: 0, gatBarrShots: 0, barrages: 0, fists: 0, fistHits: 0, fistWaves: 0, fistCombos: 0, haymakers: 0, leadBooms: 0, pellets: 0, leadMelts: 0, leadBounces: 0, leadRains: 0, spiderBites: 0, spiderHits: 0, venoms: 0, spiderTwins: 0, webs: 0, forkShots: 0, forkHits: 0, overtones: 0, chords: 0, grands: 0, bubbles: 0, bubblePops: 0, bubbleHits: 0, bigBubbles: 0, bubbleChains: 0, foams: 0 };   // 点検用の数
+const neonArm = { ticks: 0, stacks: 0, booms: 0, shards: 0, shardHits: 0, bells: 0, waves: 0, waveHits: 0, echoes: 0, gas: 0, gasCells: 0, burns: 0, gasHits: 0, owlPecks: 0, owlPerches: 0, owlDeep: 0, flaps: 0, feathers: 0, rusts: 0, rustBites: 0, rustSpread: 0, rustFalls: 0, decays: 0, hooks: 0, hookLatches: 0, hookYanks: 0, hookHops: 0, hookRips: 0, chainHits: 0, swings: 0, gearGrinds: 0, gearSparks: 0, gearBites: 0, bigGears: 0, shells: 0, shellDigs: 0, shellBooms: 0, shraps: 0, reBooms: 0, volleys: 0, bats: 0, batBites: 0, batSonics: 0, batCalls: 0, nightfalls: 0, reaps: 0, reapHits: 0, mistBlades: 0, backReaps: 0, reapRings: 0, bellsLeft: 0, tolls: 0, tollHits: 0, tollEchoes: 0, bellShards: 0, vespers: 0, tubes: 0, tubeLinks: 0, tubeZaps: 0, tubeHits: 0, tubeBursts: 0, tubeBranches: 0, neonCities: 0, fireworks: 0, blooms: 0, fireStars: 0, willows: 0, doubleBlooms: 0, starmines: 0, umbSpins: 0, umbHits: 0, umbDrops: 0, umbExtra: 0, umbStorms: 0, mice: 0, mouseDigs: 0, mouseGnaws: 0, mouseKids: 0, mouseMarches: 0, heatShots: 0, heatHits: 0, erupts: 0, heatSpread: 0, melts: 0, glows: 0, wires: 0, wireHits: 0, wireDoubles: 0, wireSparks: 0, wireSweeps: 0, wedges: 0, wedgeBooms: 0, wedgeHits: 0, wedgeCracks: 0, wedgeTwins: 0, quakes: 0, lamps: 0, lampHits: 0, lampTwins: 0, lampScorches: 0, lampFloods: 0, arcShots: 0, arcHits: 0, arcJumps: 0, arcCharges: 0, arcForks: 0, arcClouds: 0, planes: 0, planeHits: 0, confetti: 0, planeTurns: 0, fleets: 0, boilers: 0, jets: 0, jetHits: 0, scalds: 0, boilEights: 0, boilRoars: 0, pends: 0, pendHits: 0, pendSmashes: 0, pendTwins: 0, pendSpins: 0, gatVolleys: 0, gatBullets: 0, incends: 0, gatTwins: 0, gatBarrShots: 0, barrages: 0, fists: 0, fistHits: 0, fistWaves: 0, fistCombos: 0, haymakers: 0, leadBooms: 0, pellets: 0, leadMelts: 0, leadBounces: 0, leadRains: 0, spiderBites: 0, spiderHits: 0, venoms: 0, spiderTwins: 0, webs: 0, forkShots: 0, forkHits: 0, overtones: 0, chords: 0, grands: 0, bubbles: 0, bubblePops: 0, bubbleHits: 0, bigBubbles: 0, bubbleChains: 0, foams: 0, crackers: 0, crackForks: 0, crackRains: 0, crackHits: 0, crackPops: 0, tantrums: 0, organRings: 0, organEchoes: 0, organBlasts: 0, organHits: 0, basses: 0 };   // 点検用の数
 
 /* ---------- 時限砲 ---------- */
 const ticks = {
@@ -1963,6 +1968,112 @@ function bubbleStorm(c, e, now){
   neonArm.foams++; awkCount(e, 3);
 }
 
+/* ---------- 爆竹 ---------- */
+// はじけた所から爆竹が鳴りだし、CRACK_GAP 秒ごとに半径 crackR ではじけては、近くのむき出しのブロックへ跳んで pops 回まで鳴る (crackers のリング)
+const crackers = {
+  x: new Float32Array(CRACK_MAX), y: new Float32Array(CRACK_MAX), left: new Uint8Array(CRACK_MAX), at: new Float64Array(CRACK_MAX), dmg: new Int32Array(CRACK_MAX),
+  own: new Uint8Array(CRACK_MAX), live: new Uint8Array(CRACK_MAX), fx: new Float64Array(CRACK_MAX).fill(-1e9), n: 0, head: 0,
+};
+function crackAdd(c, x, y, n, dmg, now){
+  const K = crackers, k = K.head;
+  K.head = (k + 1) % CRACK_MAX;
+  if (!K.live[k]) K.n++;
+  K.x[k] = x; K.y[k] = y; K.left[k] = Math.min(255, n); K.at[k] = now + CRACK_GAP * 1000; K.dmg[k] = dmg; K.own[k] = c.id; K.live[k] = 1;
+  neonArm.crackers++;
+}
+function crackBoom(c, e, x, y, dmg, now){
+  const n = Math.round(weaponStat(e, "pops")), d = Math.max(1, Math.round(dmg * e.crackPct / 100));
+  crackAdd(c, x, y, n, d, now);
+  const B = awkOf(e, 2);
+  if (B){ crackAdd(c, x, y, Math.max(1, Math.round(n * B.k)), awkDmg(d, B.mul), now); neonArm.crackForks++; awkCount(e, 2); }   // ふた筋
+  const C = awkOf(e, 3), q = c.awk;
+  if (C && now >= q[NQ.crackrain]){   // 爆竹の雨: まわりのむき出しのブロック m か所から
+    q[NQ.crackrain] = now + C.cd * 1000;
+    crackAt.x = x; crackAt.y = y;
+    for (let j = 0; j < Math.round(C.n); j++){
+      const i = mouseFind(crackAt, C.range);
+      if (i >= 0) crackAdd(c, g2w(i % D) + BS / 2, g2w((i / D) | 0) + BS / 2, n, awkDmg(d, C.mul), now);
+    }
+    neonArm.crackRains++; awkCount(e, 3);
+  }
+}
+const crackAt = { x: 0, y: 0 };
+function crackersStep(now){
+  const K = crackers;
+  if (!K.n) return;
+  const e = EQUIPS.bomb_cracker, A = awkOf(e, 1);
+  for (let k = 0; k < CRACK_MAX; k++){
+    if (!K.live[k] || now < K.at[k]) continue;
+    const c = SHIPS[K.own[k]];
+    if (!c.live() || c.docked()){ K.live[k] = 0; K.n--; continue; }
+    const x = K.x[k], y = K.y[k];
+    hitOwn = c.id;
+    if (cutCircle(x, y, e.crackR, 1, K.dmg[k], now, awkHitO, x, y, e)) neonArm.crackHits++;
+    hitOwn = 0;
+    K.fx[k] = now; neonArm.crackPops++;
+    if (A && Math.random() < A.p){ awkBlast(c, e, x, y, A.r, awkDmg(K.dmg[k], A.mul), now, AWK_FX.tantrum, 260); neonArm.tantrums++; awkCount(e, 1); }   // 癇癪玉
+    if (!c.id && (neonArm.crackPops & 3) === 0) sfxAt("bomb/boom", x, y, 0.12, 2.4);
+    if (--K.left[k] <= 0){ K.live[k] = 0; K.n--; continue; }
+    crackAt.x = x; crackAt.y = y;
+    const i = mouseFind(crackAt, CRACK_HOP);
+    if (i < 0){ K.live[k] = 0; K.n--; continue; }
+    K.x[k] = g2w(i % D) + BS / 2; K.y[k] = g2w((i / D) | 0) + BS / 2; K.at[k] = now + CRACK_GAP * 1000;
+  }
+}
+
+/* ---------- パイプオルガン ---------- */
+// オルガンは持ち主のそばを回り、1 秒に hz 回、音の輪を出す。輪は速さ ORGAN_SPEED で ringR まで広がり、輪の縁にふれたブロックに 1 回ずつ当てる (organs のリング)
+const organs = {
+  x: new Float32Array(ORGAN_MAX), y: new Float32Array(ORGAN_MAX), r: new Float32Array(ORGAN_MAX), max: new Float32Array(ORGAN_MAX), dmg: new Int32Array(ORGAN_MAX),
+  own: new Uint8Array(ORGAN_MAX), id: new Uint32Array(ORGAN_MAX), at: new Float64Array(ORGAN_MAX), live: new Uint8Array(ORGAN_MAX), big: new Uint8Array(ORGAN_MAX), n: 0, head: 0, seq: 0,
+};
+let organSeen = null;   // セルごとに、最後に当てた輪の番号 (同じ輪で 2 度当てない)
+function organAdd(c, x, y, max, dmg, at, big){
+  const O = organs, k = O.head;
+  O.head = (k + 1) % ORGAN_MAX;
+  if (!O.live[k]) O.n++;
+  O.x[k] = x; O.y[k] = y; O.r[k] = 4; O.max[k] = max; O.dmg[k] = dmg; O.own[k] = c.id; O.id[k] = ++O.seq; O.at[k] = at; O.big[k] = big ? 1 : 0; O.live[k] = 1;
+}
+function organStep(b, c, e, o, live, dt, now){
+  b.orbit = (b.orbit + dt * 0.7) % (Math.PI * 2);
+  const tx = o.x + Math.cos(b.orbit + b.k * 2.1) * BOT_ORBIT_R, ty = o.y + Math.sin(b.orbit + b.k * 2.1) * BOT_ORBIT_R * 0.8 - 12, dx = tx - b.x, dy = ty - b.y, l = Math.hypot(dx, dy);
+  if (l > 1){ const k = Math.min(1, e.speed * 1.5 * dt / l); b.x += dx * k; b.y += dy * k; }
+  if (!live || c.docked() || now < b.aw[0]) return;
+  b.aw[0] = now + 1000 / weaponStat(e, "hz");
+  const B = awkOf(e, 2), C = awkOf(e, 3), dmg = weaponDmg(e), R = weaponStat(e, "ringR");
+  organAdd(c, b.x, b.y, R, dmg, now, false);
+  neonArm.organRings++; b.zapAt = now;
+  if (B){ organAdd(c, b.x, b.y, R, awkDmg(dmg, B.mul), now + B.sec * 1000, false); neonArm.organEchoes++; awkCount(e, 2); }   // 残響
+  if (C && now >= b.aw[2]){ b.aw[2] = now + C.cd * 1000; organAdd(c, b.x, b.y, R * C.k, awkDmg(dmg, C.mul), now, true); neonArm.organBlasts++; awkCount(e, 3); }   // 大音響
+  if (!c.id) sfxAt("gun/prism", b.x, b.y, 0.12, 0.5);
+}
+function organsStep(dt, now){
+  const O = organs;
+  if (!O.n) return;
+  if (!organSeen) organSeen = new Uint32Array(NCELL);
+  const e = EQUIPS.bot_organ, A = awkOf(e, 1);
+  for (let k = 0; k < ORGAN_MAX; k++){
+    if (!O.live[k] || now < O.at[k]) continue;
+    const c = SHIPS[O.own[k]];
+    if (!c.live() || c.docked()){ O.live[k] = 0; O.n--; continue; }
+    const r = O.r[k] = Math.min(O.max[k], O.r[k] + ORGAN_SPEED * dt), x = O.x[k], y = O.y[k], m = Math.max(8, Math.ceil(r * 6.2832 / (BS * 0.7))), id = O.id[k];
+    hitOwn = c.id;
+    for (let j = 0; j < m; j++){
+      const a = j * 6.2832 / m, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r, gx = w2g(px), gy = w2g(py);
+      if (!blockAlive(gx, gy)) continue;
+      const i = gy * D + gx;
+      if (organSeen[i] === id) continue;
+      organSeen[i] = id;
+      const cx = g2w(gx) + BS / 2, cy = g2w(gy) + BS / 2;
+      if (cutCircle(cx, cy, BS * 0.3, 1, O.dmg[k], now, awkHitO, x, y, e)){
+        neonArm.organHits++;
+        if (A && Math.random() < A.p){ awkBlast(c, e, cx, cy, A.r, awkDmg(O.dmg[k], A.mul), now, AWK_FX.bass, 260); neonArm.basses++; awkCount(e, 1); }   // 低音
+      }
+    }
+    hitOwn = 0;
+    if (r >= O.max[k]){ O.live[k] = 0; O.n--; }
+  }
+}
 /* ---------- まとめ ---------- */
 // 飛び道具を撃った (game/gun.js の gunStep から。前にブロックがあるときだけ)
 function neonGunFire(c, e, now){
@@ -2014,6 +2125,8 @@ function neonArmsClear(){
   spiders.on.fill(0); spiders.tgt.fill(-1);
   forks.at.fill(-1e9); forkLast.fill(-1);
   bubbles.live.fill(0); bubbles.n = 0; bubbles.popAt.fill(-1e9);
+  crackers.live.fill(0); crackers.n = 0; crackers.fx.fill(-1e9);
+  organs.live.fill(0); organs.n = 0;
 }
 // 毎フレーム (game/loop.js)
 function updateNeonArms(dt, now){
@@ -2034,4 +2147,6 @@ function updateNeonArms(dt, now){
   planesStep(dt, now);
   boilersStep(now);
   bubblesStep(dt, now);
+  crackersStep(now);
+  organsStep(dt, now);
 }

@@ -786,7 +786,7 @@ const EQUIPS = {
     awake: { name: "傘の大きさ", key: "umbR", per: 1, pct: true },   // 覚醒 10 で 200%
     neon: 1,   // ネオンの星の装備の印
     cost: { smog: 40, glass: 40, mistcrystal: 6 },
-    up: rampCost(99, { sludge: [1, 4] }),   // 汚泥だけ
+    up: rampCost(99, { ash: [1, 4] }),   // 灰だけ
   },
   /* ぜんまい鼠 (ボット。煉瓦・真鍮管・遺物): 巣箱は持ち主のそばを回り、1 秒に hz 匹、まわり range のむき出しのブロックへ鼠を放つ。
      鼠はブロックに入るとまっすぐ burrow マス掘り進み、マスごとに威力そのまま (game/neon-arms.js の mice)。ボットなので耐久は使わない。
@@ -979,6 +979,19 @@ const EQUIPS = {
     cost: { cobble: 40, soot: 40, relic: 4 },
     up: rampCost(99, { ashstone: [1, 4] }),   // 灰岩だけ
   },
+  /* 爆竹 (ボム。白亜・赤葉・霧の核): はじけた所から爆竹が鳴りだし、CRACK_GAP 秒ごとに半径 crackR ではじけては (威力 × crackPct %)、
+     近くのむき出しのブロックへ跳んで pops 回まで鳴る (game/neon-arms.js の crackers)。数字の色は時限砲と同じ。覚醒で鳴る回数が増える。強化は灰だけ */
+  bomb_cracker: {
+    slot: "bomb", kind: "bomb", popKind: "tick", art: "equip/bomb_cracker",
+    name: "爆竹",
+    desc: "裏通りの祭りの爆竹を束ねた。はじけるとパチパチ鳴りながら跳ねまわり、まわりのブロックを少しずつ砕く。",
+    dmg: lvTable(9, 160), hz: 1, radius: 10, throwV: 90, range: 420, count: 1,
+    pops: 5, crackR: 8, crackPct: 50,   // 鳴る回数 / 1 回の半径 / 威力 (%)
+    awake: { name: "鳴る回数", key: "pops", per: 1, unit: "回" },   // 覚醒 10 で 15 回
+    neon: 1,   // ネオンの星の装備の印
+    cost: { chalk: 40, redleaf: 20, mistcore: 2 },
+    up: rampCost(99, { ash: [1, 4] }),   // 灰だけ
+  },
   /* からくり蜘蛛 (ボット。緋木・煤・霧の核): 糸巻きは持ち主のそばを回り、蜘蛛が糸を垂らして、持ち主から silk 以内のむき出しのブロックへ這っていく (速さ crawl)。
      着いたら 1 秒に hz 回かむ (半径 biteR: game/neon-arms.js の spiderStep)。ボットなので耐久は使わない。数字の色はからくり梟と同じ。覚醒で糸が長くなる。強化は真鍮管だけ */
   bot_spider: {
@@ -991,6 +1004,19 @@ const EQUIPS = {
     neon: 1,   // ネオンの星の装備の印
     cost: { redwood: 40, soot: 40, mistcore: 2 },
     up: rampCost(99, { pipe: [1, 4] }),   // 真鍮管だけ
+  },
+  /* パイプオルガン (ボット。灰岩・光る鈴・黒曜石): 持ち主のそばを回り、1 秒に hz 回、音の輪を出す。輪は ORGAN_SPEED で ringR まで広がり、
+     輪の縁にふれたブロックに 1 回ずつ当てる (game/neon-arms.js の organs)。ボットなので耐久は使わない。数字の色は霧笛砲と同じ。覚醒で輪が広がる。強化は煤だけ */
+  bot_organ: {
+    slot: "bot", kind: "bot", popKind: "horn", art: "equip/bot_organ",
+    name: "パイプオルガン",
+    desc: "霧の聖堂の小さなパイプオルガン。音の輪が広がって、輪にふれたブロックを順に震わせて崩す。",
+    dmg: lvTable(8, 130), hz: 1, ringR: 60, speed: 220,   // 音の輪の広さ
+    organ: 1,
+    awake: { name: "音の輪の広さ", key: "ringR", per: 14, pct: true },   // 覚醒 10 で 240%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { ashstone: 40, glowbell: 20, obsidian: 4 },
+    up: rampCost(99, { soot: [1, 4] }),   // 煤だけ
   },
   /* 鉄球ボット (ボット。錆鉄・黒鉄鉱・黒曜石): 滑車は持ち主のそばを回り、長さ rope の鎖で下 (星の中心のほう) に吊った鉄球を、振れ幅 amp で振る。
      1 秒に hz 回、鉄球のいる所で半径 ballR を削る (game/neon-arms.js の pendStep)。ボットなので耐久は使わない。
@@ -1237,6 +1263,12 @@ const AWK = {
   bubble_soap: [{ name: "大玉", desc: "大きな泡がときどき出る", p: 0.25, k: 1.8, mul: 1.6 },                             // 確率 p で、k 倍の大きさ・威力 × mul の泡
     { name: "泡つなぎ", desc: "はじけると近くの泡も", reach: 40 },                                                  // はじけると、reach 以内の同じ船の泡も次にはじける
     { name: "泡の嵐", desc: "まわり全部へ泡を吹く", cd: 5, n: 10, mul: 1 }],                                          // cd 秒ごとに、まわり全部へ n 個
+  bomb_cracker: [{ name: "癇癪玉", desc: "ときどき大きく爆ぜる", p: 0.2, r: 12, mul: 1 },                            // 鳴るたびに 確率 p で、半径 r ではじける
+    { name: "ふた筋", desc: "爆竹が二手に分かれる", k: 0.6, mul: 0.8 },                                              // はじけた所から、もう 1 本 (回数 × k・威力 × mul)
+    { name: "爆竹の雨", desc: "まわりで爆竹が鳴りだす", cd: 5, n: 5, range: 90, mul: 1 }],                            // cd 秒ごとに、まわり range の n か所からも鳴りだす
+  bot_organ: [{ name: "低音", desc: "低い音で奥まで崩す", p: 0.15, r: 10, mul: 0.6 },                                // 輪が当たるたびに 確率 p で、半径 r ではじける
+    { name: "残響", desc: "音の輪がもう一度来る", sec: 0.4, mul: 0.7 },                                              // sec 秒あとに、同じ輪がもう 1 つ (威力 × mul)
+    { name: "大音響", desc: "大きな音の輪が広がる", cd: 5, k: 2.2, mul: 1.5 }],                                       // cd 秒ごとに、広さ × k の輪 (威力 × mul)
   bot_spider: [{ name: "毒牙", desc: "かんだ所に毒が回る", p: 0.35, r: 10, mul: 0.6 },                                  // かむたびに 確率 p ではじける
     { name: "八つ脚", desc: "となりのブロックもかむ", mul: 0.6 },                                                   // となりのむき出しのブロックも (威力 × mul)
     { name: "蜘蛛の巣", desc: "まわりに巣を張って締める", cd: 5, r: 26, mul: 1.6 }],                                // cd 秒ごとに、蜘蛛のまわり r に巣 (威力 × mul)
@@ -1318,7 +1350,9 @@ const AWK_GROW = {
   bomb_lead: [{ p: 0.55, r: 12, mul: 0.7 }, { k: 2 }],                     // よく溶けて・大きく / 何度も跳ねる
   gun_fork: [{ p: 0.3, r: 10, mul: 0.6 }, { mul: 1 }],                      // よく弾けて・大きく / ちがう素材も強く
   bubble_soap: [{ p: 0.45, k: 2.2, mul: 1.8 }, { reach: 64 }],            // よく出て・大きく / 遠くの泡も
-  bot_spider: [{ p: 0.6, r: 13, mul: 0.7 }, { mul: 0.9 }],                 // よく毒が回って・大きく / となりも強く
+  bot_spider: [{ p: 0.6, r: 13, mul: 0.7 }, { mul: 0.9 }],
+  bomb_cracker: [{ p: 0.35, r: 15, mul: 1.2 }, { k: 0.9, mul: 1 }],          // よく爆ぜて・大きく / 二本目も長く・強く
+  bot_organ: [{ p: 0.3, r: 13, mul: 0.7 }, { mul: 0.9 }],                  // よく弾けて・大きく / 残響が強く                 // よく毒が回って・大きく / となりも強く
   bot_trilo: [{ depth: 4, mul: 0.9 }, { max: 40 }],                         // 音波が奥まで / 装甲の消える所が増える
   bot_ammo: [{ n: 5, endR: 18 }, { cd: 2.3, max: 46 }],                     // 泡が増える / 早く・たくさん飲む
   bot_ptera: [{ cd: 0.8, mul: 1.9 }, { mul: 1.4 }],                         // つかみ取りが早く・強く / 追い風が強く
