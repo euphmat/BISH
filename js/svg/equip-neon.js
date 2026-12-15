@@ -57,6 +57,8 @@
      両翼: 活字の判 equip/stamp_type (判 equip/stamp_type_one・押した跡 fx/stamp_press)
      ボム: 張り綱の玉 equip/bomb_tether (玉 equip/tether_ball・結び目 fx/tether_knot)
      ボット: ネオンの蝸牛 equip/bot_snail (粘液 fx/snail_slime)
+     メイン: 霧の写真機 equip/gun_camera
+     両翼: 灰岩の水切り石 equip/stone_skip (石 equip/stone_skip_one・跳ねる石 fx/skip_stone)
      ボム: 十字路の信号玉 equip/bomb_cross (玉 equip/cross_ball・はじけた所 fx/cross_burst)
      ボット: 伝書鳩 equip/bot_pigeon (手紙 fx/pigeon_letter)
      ボム: 蒸気釜 equip/bomb_boil (玉 equip/boil_ball・割れ fx/boil_burst・残った釜 fx/boiler。蒸気はキャンバスの線)
@@ -2148,3 +2150,63 @@ awi("bomb_tether", 3, `${awiRope(4, 4, 20, 20, "#ffd84a")}${awiRope(20, 4, 4, 20
 awi("bot_snail", 1, `${awiSnailShell(9, 10, 1.3, "#5fc9b4")}<circle cx="17" cy="18" r="3.4" fill="#8ff0dc" opacity=".85"/>`);
 awi("bot_snail", 2, `${awiSnailShell(7, 12, 1, "#5fc9b4")}<path d="M12 12L20 6M12 12L20 18" stroke="#8ff0dc" stroke-width="1.6" stroke-linecap="round"/>`);
 awi("bot_snail", 3, `${awiSnailShell(5, 16, .7, "#ffd84a")}${awiSnailShell(12, 12, .7, "#ffd84a")}${awiSnailShell(19, 8, .7, "#ffd84a")}`);
+
+/* ---------- 霧の写真機 (機首) ----------
+   equip/gun_camera (原点 = スロット、+x が前)。真鍮と黒革の蛇腹の大判カメラ。前にレンズ、上にフラッシュの皿。
+   段 1 = レンズが青緑に光る / 段 2 = フラッシュの皿が 2 つ / 段 3 = 金の胴と光 */
+const CAM_LENS = 13;
+function neCamera(p, t){
+  let s = `<defs>${DP_HB()}${SV.lin(p + "k", 0, -2.6, 0, 2.6, t === 3 ? NE_GOLD : [[0, "#4a4440"], [0.5, "#24201c"], [1, "#0c0a08"]])}${SV.rad(p + "l", -.3, -.3, 1.6, t >= 1 ? [[0, "#e8fff8"], [0.5, "#5fc9b4"], [1, "#0e2e2a"]] : [[0, "#c9d6e2"], [0.5, "#4a5468"], [1, "#0c1018"]])}${SV.lin(p + "f", 0, -1, 0, 1, [[0, "#f0d08a"], [1, "#8a5a20"]])}</defs>
+    ${dpHub()}`;
+  s += `<rect x="1.4" y="-2.6" width="4.6" height="5.2" rx=".6" fill="url(#$${p}k)" stroke="#c99a45" stroke-width=".3"/>`;   // 胴
+  for (let j = 0; j < 4; j++) s += `<path d="M${nf(6 + j * 1.4)} ${nf(-2.4 + j * .3)}L${nf(6.7 + j * 1.4)} ${nf(-2.1 + j * .3)}V${nf(2.1 - j * .3)}L${nf(6 + j * 1.4)} ${nf(2.4 - j * .3)}Z" fill="#1c1816" stroke="#3a3430" stroke-width=".2"/>`;   // 蛇腹
+  s += `<rect x="11.4" y="-1.8" width="1.2" height="3.6" fill="#c99a45" stroke="#3a2008" stroke-width=".2"/>`;
+  s += `<circle cx="${CAM_LENS}" cy="0" r="1.5" fill="url(#$${p}l)" stroke="#c99a45" stroke-width=".35"/><circle cx="${nf(CAM_LENS - .5)}" cy="-.5" r=".4" fill="#ffffff" opacity=".6"/>`;
+  const fl = t >= 2 ? [2.4, 5] : [3.6];
+  fl.forEach(x => { s += `<path d="M${nf(x)} -2.6V-3.6" stroke="#8a7a64" stroke-width=".35"/><path d="M${nf(x - 1.3)} -4.6Q${nf(x)} -3.2 ${nf(x + 1.3)} -4.6Z" fill="url(#$${p}f)" stroke="#3a2008" stroke-width=".2"/><circle cx="${nf(x)}" cy="-4.2" r=".35" fill="#fff4c0"/>`; });
+  if (t === 3) s += avAura(p + "a", CAM_LENS - 2, 0, 5, 4.6, "#ffd84a", 0.35);
+  return s;
+}
+defSVG("equip/gun_camera", [-1, -5.4, 16, 10.4], () => neCamera("c", 0), { canvas: true, dom: true });
+defAwake("equip/gun_camera", [[-1, -5.4, 16, 10.4], [-1, -5.4, 16, 10.4], [-1, -5.8, 17, 11.2]], (a, t) => neCamera("c", t), { canvas: true, dom: true });
+
+/* ---------- 灰岩の水切り石 (両翼) ----------
+   翼の投石器 equip/stone_skip_one (原点 = 付け根、+x が前、-y が外側)。鉄の腕の先に、平たい灰岩の石を挟んだ投石器。
+   跳ねる石は fx/skip_stone。段 1 = 石に青緑の筋 / 段 2 = 石が 2 枚 / 段 3 = 金の石と光 */
+function neSkipOne(p, t, lo){
+  let s = `<defs>${dvG(p + "mt", -1.6, 1.6, DV_MOUNT, lo)}${neG(p + "a", -.6, .6, [[0, "#b0b6c0"], [1, "#3a3e48"]], lo)}${neG(p + "s", -1, 1, t === 3 ? [[0, "#fff6c8"], [0.5, "#ffd84a"], [1, "#8a5a08"]] : [[0, "#c8c4bc"], [0.5, "#8a8478"], [1, "#4a4640"]], lo)}</defs>`;
+  s += `<path d="M2 -.5L9 -1.6L9.4 -.6L2 .5Z" fill="url(#$${p}a)" stroke="#0c1018" stroke-width=".2"/>`;   // 腕
+  s += `<path d="M9 -2.4Q10.6 -2.8 11.6 -1.6M9 .4Q10.6 .8 11.6 -.4" fill="none" stroke="#6a707c" stroke-width=".35"/>`;   // 挟む爪
+  const st = t >= 2 ? [-1.6, -.2] : [-1];
+  st.forEach(y => { s += `<ellipse cx="11.2" cy="${nf(y)}" rx="2.2" ry=".7" fill="url(#$${p}s)" stroke="#1c1a16" stroke-width=".22"/>`; if (t >= 1) s += `<path d="M9.6 ${nf(y)}H12.8" stroke="#5fc9b4" stroke-width=".22"/>`; });
+  if (t === 3) s += avAura(p + "x", 11, -1, 4.4, 3.6, "#ffd84a", 0.35);
+  s += `<rect x="-1.5" y="-1.5" width="3.8" height="3" rx=".8" fill="url(#$${p}mt)" stroke="#c9d6e2" stroke-width=".35"/><circle cx=".2" cy="0" r=".45" fill="#e8eef4"/>`;
+  return s;
+}
+const SKIP_VB = [-2, -4, 16.2, 6.6];
+defSVG("equip/stone_skip_one", SKIP_VB, (a) => neSkipOne("k", 0, !!a.lo), { canvas: true, dom: true });
+defAwake("equip/stone_skip_one", [SKIP_VB, SKIP_VB, [-2, -5, 17.2, 8.6]], (a, t) => neSkipOne("k", t, !!a.lo), { canvas: true, dom: true });
+const neSkipPair = t => `<g transform="translate(0 ${-GUN_SAND_ROOT_Y})">${neSkipOne("u", t, false)}</g><g transform="translate(0 ${GUN_SAND_ROOT_Y}) scale(1 -1)">${neSkipOne("l", t, true)}</g>`;
+defSVG("equip/stone_skip", [-2, -24, 16.2, 48], () => neSkipPair(0), { dom: true });
+defAwake("equip/stone_skip", [[-2, -24, 16.2, 48], [-2, -24, 16.2, 48], [-2, -25, 17.2, 50]], (a, t) => neSkipPair(t), { dom: true });
+// 跳ねる石と、着いた所のしぶき
+defSVG("fx/skip_stone", [-6, -6, 12, 12], (a) => `<defs>${SV.radBox("g", [[0, "#ffffff", 0.7], [0.5, a.big ? "#ffd84a" : "#8ff0dc", 0.35], [1, "#0e2e2a", 0]])}</defs>
+  <circle r="5.6" fill="url(#$g)"/><ellipse rx="3" ry="1" fill="${a.big ? "#ffd84a" : "#a8a49c"}" stroke="#2a2824" stroke-width=".3"/><path d="M-2 -.4H2" stroke="#ffffff" stroke-width=".3" opacity=".6"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果の絵 (霧の写真機・灰岩の水切り石) ---------- */
+// 現像 (FXB): 白い四角の光が浮かび上がる
+defSVG("fx/awk_develop", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.95], [0.45, "#8ff0dc", 0.5], [1, "#0e2e2a", 0]])}</defs>
+  <circle r="12" fill="url(#$c)"/><rect x="-6" y="-5" width="12" height="10" fill="none" stroke="#ffffff" stroke-width="1.2"/><path d="M-6 -5L-3 -5M6 5L3 5" stroke="#5fc9b4" stroke-width="1.6"/>`, { canvas: true });
+// 波紋 (FXB): 青緑の輪が重なって広がる
+defSVG("fx/awk_ripple", FXB, () => `<defs>${SV.radBox("c", [[0, "#e8fff8", 0.7], [0.5, "#5fc9b4", 0.35], [1, "#0e2e2a", 0]])}</defs>
+  <circle r="12" fill="url(#$c)"/><circle r="4" fill="none" stroke="#ffffff" stroke-width="1"/><circle r="7.4" fill="none" stroke="#8ff0dc" stroke-width=".9"/><circle r="10.6" fill="none" stroke="#5fc9b4" stroke-width=".7" opacity=".7"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (霧の写真機・灰岩の水切り石) ---------- */
+const awiPhoto = (x, y, s, c) => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-5" y="-4" width="10" height="8" rx=".6" fill="none" stroke="${c}" stroke-width="1.2"/><path d="M-5 -4H-2M-5 -4V-1M5 4H2M5 4V1" stroke="#ffffff" stroke-width="1"/></g>`;
+const awiSkipArc = (x1, x2, y, c) => `<path d="M${x1} ${y}Q${(x1 + x2) / 2} ${y - 7} ${x2} ${y}" fill="none" stroke="${c}" stroke-width="1.3" stroke-dasharray="1.6 1"/>`;
+awi("gun_camera", 1, `${awiPhoto(10, 11, 1.3, "#8ff0dc")}<rect x="14" y="14" width="6" height="6" fill="#ffffff"/>`);
+awi("gun_camera", 2, `${awiPhoto(9, 9, 1.1, "#8ff0dc")}${awiPhoto(15, 15, 1.1, "#5fc9b4")}`);
+awi("gun_camera", 3, `<rect x="2" y="7" width="20" height="10" rx=".8" fill="none" stroke="#ffd84a" stroke-width="1.8"/><path d="M5 14L9 10L12 13L15 9L19 14" fill="none" stroke="#ffffff" stroke-width="1.1"/>`);
+awi("stone_skip", 1, `${awiSkipArc(3, 11, 16, "#a8a49c")}<circle cx="15" cy="16" r="2" fill="none" stroke="#8ff0dc" stroke-width="1"/><circle cx="15" cy="16" r="4.6" fill="none" stroke="#5fc9b4" stroke-width=".9"/>`);
+awi("stone_skip", 2, `${awiSkipArc(3, 11, 10, "#a8a49c")}${awiSkipArc(11, 19, 10, "#a8a49c")}${awiSkipArc(3, 12, 19, "#8ff0dc")}${awiSkipArc(12, 21, 19, "#8ff0dc")}`);
+awi("stone_skip", 3, `${awiSkipArc(2, 8, 18, "#ffd84a")}${awiSkipArc(8, 14, 18, "#ffd84a")}${awiSkipArc(14, 20, 18, "#ffd84a")}<path d="M3 6L21 6M5 10L19 10" stroke="#ffd84a" stroke-width=".9" stroke-dasharray="1 1.4"/>`);

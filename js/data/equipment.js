@@ -1166,6 +1166,38 @@ const EQUIPS = {
     cost: { ashsoil: 30, ironwork: 10, magistone: 2 },
     up: rampCost(99, { ashsoil: [2, 8] }),   // 灰土だけ
   },
+  /* 霧の写真機 (メインウェポン。煉瓦・煤・黒曜石): 撃つたびに機首の前 camAt へ四角い枠 (横の半分 camW・奥行きの半分 CAM_D) を写し、
+     枠に写ったむき出しのブロックをまとめて削る (威力 × camPct %)。写った素材の種類が多いほど強い (1 種増えるごとに CAM_KIND %: game/neon-arms.js の cameraFire)。
+     数字の色はプリズム砲と同じ。覚醒で枠が広がる。強化は煉瓦だけ */
+  gun_camera: {
+    slot: "nose", kind: "camera", popKind: "prism", art: "equip/gun_camera",
+    name: "霧の写真機",
+    desc: "霧の街の写真屋の蛇腹カメラ。フラッシュで四角く写したブロックをまとめて削る。写った素材の種類が多いほど強い。",
+    dmg: lvTable(9, 150), hz: 1, count: 1,
+    camAt: 34, camW: 20, camPct: 60,   // 写す枠のまんなかまでの長さ / 枠の横の半分 / 威力 (%)
+    shot: { mode: "camera", speed: 900, range: 120, r: 3, snd: "gun/prism" },
+    muzzles: [[14, 0]],
+    awake: { name: "写す広さ", key: "camW", per: 2, pct: true },   // 覚醒 10 で 200%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { brick: 30, soot: 20, obsidian: 2 },
+    up: rampCost(99, { brick: [2, 8] }),   // 煉瓦だけ
+  },
+  /* 灰岩の水切り石 (サブウェポン。灰岩・瓦礫・魔石): 撃つたびに左右の翼が交互に平たい石を投げる。石は地面の上を跳ね、
+     跳ねるたびにその所を削って星の丸みにそって先へ (skipHops 回。1 回ごとに威力が SKIP_FALL % に: game/neon-arms.js の skipFire)。
+     数字の色はコーラルブーメランと同じ。覚醒で跳ねる数が増える。強化は瓦礫だけ */
+  stone_skip: {
+    slot: "wing", kind: "skip", popKind: "coral", art: "equip/stone_skip", icon: "equip/stone_skip_one",
+    name: "灰岩の水切り石",
+    desc: "霧の海の浜で拾う平たい灰岩。投げると地面の上を何度も跳ね、跳ねた所を次々に削る。",
+    dmg: lvTable(9, 140), hz: 2, count: 1,
+    skipHops: 3,   // 跳ねる数
+    shot: { mode: "skip", speed: 900, range: 80, r: 2, spread: 0, jit: 0, snd: "blade/swing" },
+    muzzles: [[10, -12], [10, 12]],
+    awake: { name: "跳ねる数", key: "skipHops", per: 1 },   // 覚醒 10 で 13 回
+    neon: 1,   // ネオンの星の装備の印
+    cost: { ashstone: 30, rubble: 20, magistone: 2 },
+    up: rampCost(99, { rubble: [2, 8] }),   // 瓦礫だけ
+  },
   /* 鉛玉の壺 (ボム。石畳・黒鉄鉱・遺物): はじけると、星の外側へ扇 (±fan rad) に pellets 粒の鉛玉を速さ lift で打ち上げる。
      鉛玉は重さで星へ落ちて当たる (覚醒の飛ぶもの awkShotAdd の grav。威力 × leadPct %: game/neon-arms.js の leadBoom)。数字の色は錆の瓶と同じ。覚醒で粒が増える。強化は煉瓦だけ */
   bomb_lead: {
@@ -1753,6 +1785,12 @@ const AWK = {
   bot_snail: [{ name: "粘液だまり", desc: "這った所がぬるりと弾ける", p: 0.3, r: 7, mul: 0.8 },                       // かじるたびに確率 p で、いまの所を半径 r
     { name: "分かれ道", desc: "となりも一緒にかじる", k: 1, mul: 0.6 },                                                // もう一方のとなりを半径 SNAIL_HIT × k
     { name: "大行列", desc: "一気に先まで這う", cd: 5, n: 6, r: 6, mul: 1 }],                                         // cd 秒ごとに、n 歩ぶん一気に這って半径 r で
+  gun_camera: [{ name: "現像", desc: "写った一つが弾ける", p: 0.4, r: 8, mul: 0.8 },                         // 写すたびに確率 p で、写ったブロックの 1 つを半径 r
+    { name: "二重露光", desc: "同じ所を重ねて写す", mul: 0.6 },                                                         // 同じ枠をもう 1 度
+    { name: "パノラマ", desc: "横長に大きく写す", cd: 6, k: 3, mul: 1 }],                                               // cd 秒ごとに、横 × k の大きな枠
+  stone_skip: [{ name: "波紋", desc: "最後に跳ねた所が波打つ", p: 0.4, r: 8, mul: 0.8 },                               // 投げるたびに確率 p で、最後に跳ねた所を半径 r
+    { name: "二枚投げ", desc: "もう一方の翼からも投げる", k: 1.5, mul: 0.6 },                                         // もう一方の翼から、跳ねる長さ × k
+    { name: "百段跳び", desc: "扇に石を何枚も投げる", cd: 5, n: 5, mul: 1 }],                                          // cd 秒ごとに、扇に n 個
   bot_spider: [{ name: "毒牙", desc: "かんだ所に毒が回る", p: 0.35, r: 10, mul: 0.6 },                                  // かむたびに 確率 p ではじける
     { name: "八つ脚", desc: "となりのブロックもかむ", mul: 0.6 },                                                   // となりのむき出しのブロックも (威力 × mul)
     { name: "蜘蛛の巣", desc: "まわりに巣を張って締める", cd: 5, r: 26, mul: 1.6 }],                                // cd 秒ごとに、蜘蛛のまわり r に巣 (威力 × mul)
@@ -1861,6 +1899,8 @@ const AWK_GROW = {
   stamp_type: [{ p: 0.8, r: 10, mul: 1 }, { k: 1.4, mul: 0.9 }],             // よくにじんで・大きく / もっと奥へ
   bomb_tether: [{ p: 0.9, r: 12, mul: 1 }, { k: 1.4, mul: 0.9 }],            // よく弾けて・大きく / もっと遠くとも
   bot_snail: [{ p: 0.7, r: 11, mul: 1 }, { k: 1.6, mul: 0.9 }],              // よく弾けて・大きく / となりを大きく
+  gun_camera: [{ p: 0.8, r: 12, mul: 1 }, { mul: 1 }],                       // よく弾けて・大きく / 重ねた 1 枚も強く
+  stone_skip: [{ p: 0.8, r: 12, mul: 1 }, { k: 2.2, mul: 0.9 }],             // よく波打って・大きく / もっと長く跳ねる
   gun_helix: [{ p: 0.3, r: 11, mul: 0.7 }, { mul: 0.9 }],                  // よく弾けて・大きく / まん中も強く
   pinch_iron: [{ p: 0.6, r: 11, mul: 0.8 }, { mul: 1 }],                   // よくむしり・大きく / もう一方も強く
   gun_rail: [{ p: 0.25, r: 11, mul: 0.6 }, { mul: 0.9 }],                  // よく弾けて・大きく / 二本目も強く

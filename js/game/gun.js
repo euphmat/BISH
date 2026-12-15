@@ -115,6 +115,8 @@ function gunFire(c, e, now){
   if (mode === "wind") return windFire(c, e, now);     // ゼンマイ羽根 (game/neon-arms.js)
   if (mode === "quake") return quakeFire(c, e, now);   // 震源砲 (game/neon-arms.js)
   if (mode === "stamp") return stampFire(c, e, now);   // 活字の判 (game/neon-arms.js)
+  if (mode === "camera") return cameraFire(c, e, now); // 霧の写真機 (game/neon-arms.js)
+  if (mode === "skip") return skipFire(c, e, now);     // 灰岩の水切り石 (game/neon-arms.js)
   const n = weaponStat(e, "count"), fan = e.shot.spread, jit = e.shot.jit, a0 = c.body.angle;
   for (let k = 0; k < e.muzzles.length; k++){
     const o = gunMuzzle(c, e.muzzles[k]), x = o.x, y = o.y;

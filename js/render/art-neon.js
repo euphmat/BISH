@@ -768,6 +768,35 @@ Object.assign(EQUIP_ART, {
       uaEnd();
     },
   },
+  /* 霧の写真機: 蛇腹の大判カメラ (撃つとレンズが光る。写した枠の光は drawNeonCams) */
+  gun_camera: {
+    body: svgBake("equip/gun_camera", 4.5),
+    tb: [null, null, null, null],   // 覚醒の段ごと (レンズが光る → フラッシュが 2 つ → 金の胴)
+    flash: svgBake("fx/awk_develop", 2),
+    shot: svgBake("fx/skip_stone", 7, { big: 0 }),
+    hit: svgBake("fx/awk_develop", 3),
+    draw(slot, S, now, c){
+      const g = c.guns.nose, t = awakeTier(EQUIPS.gun_camera);
+      uaImg(t ? tierArt(this.tb, t, "equip/gun_camera", 4.5) : this.body, slot.x * S, slot.y * S, S);
+      if (g.flash > 0.05){
+        ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = g.flash * 0.8;
+        uaImg(this.flash, (slot.x + CAM_LENS) * S, 0, S * (0.2 + 0.25 * g.flash));
+        ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+      }
+    },
+  },
+  /* 灰岩の水切り石: 両翼の投石器 (跳ねる石の弧は drawNeonSkips) */
+  stone_skip: {
+    up: svgBake("equip/stone_skip_one", 4.5, { lo: false }, "u"), lo: svgBake("equip/stone_skip_one", 4.5, { lo: true }, "l"),
+    tu: [null, null, null, null], tl: [null, null, null, null],   // 覚醒の段ごと (石に筋 → 石が 2 枚 → 金の石)
+    shot: svgBake("fx/skip_stone", 7, { big: 0 }),
+    hit: svgBake("fx/skip_stone", 3, { big: 0 }),
+    draw(slot, S, now, c){
+      const x = slot.x * S, y = GUN_SAND_ROOT_Y * S, t = awakeTier(EQUIPS.stone_skip);
+      uaImg(t ? tierArt(this.tu, t, "equip/stone_skip_one", 4.5, { lo: false }, "u") : this.up, x, -y, S);
+      uaImg(t ? tierArt(this.tl, t, "equip/stone_skip_one", 4.5, { lo: true }, "l") : this.lo, x, y, S);
+    },
+  },
   /* 鉄球ボット: 滑車から鎖が下り、鉄球が振れる (鎖と鉄球もここで描く: 位置は pendAt と同じ式) */
   bot_pend: {
     body: svgBake("equip/bot_pend", 6),
@@ -892,7 +921,7 @@ const neArtGet = () => neArt || (neArt = {
   bomb: svgBake("fx/tick_bomb", 4), hand: svgBake("fx/tick_hand", 6), boom: svgBake("fx/tick_boom", 3),
   shard: [0, 1, 2, 3].map(h => svgBake("fx/glass_shard", 7, { h }, "h" + h)),
   puff: svgBake("fx/gas_puff", 3), fire: svgBake("fx/gas_fire", 3), coat: svgBake("fx/rust_coat", 3), head: svgBake("fx/hook_head", 6), link: svgBake("fx/hook_link", 6),
-  shell: svgBake("fx/mortar_shell", 7), mboom: svgBake("fx/mortar_boom", 3), bat: [0, 1].map(f => svgBake("fx/bat", 7, { f }, "f" + f)), toll: svgBake("fx/toll_bell", 6), tring: svgBake("fx/toll_ring", 3), tube: svgBake("fx/neon_tube", 6), umb: [0, 1, 2, 3].map(t => svgBake("fx/umbrella", 6, { t }, "t" + t)), mouse: [0, 1].map(f => svgBake("fx/mouse", 7, { f }, "f" + f)), hglow: svgBake("fx/heat_glow", 3), wedge: svgBake("fx/wedge", 6), plane: [0, 1].map(f => svgBake("fx/paper_plane", 7, { f }, "f" + f)), fist: svgBake("fx/fist", 7), bubble: svgBake("fx/bubble", 6), bpop: svgBake("fx/bubble_pop", 3), cracker: svgBake("fx/cracker", 6), cpop: svgBake("fx/crack_pop", 3), yoyo: [0, 1, 2, 3].map(t => svgBake("fx/yoyo", 6, { t }, "t" + t)), domino: svgBake("fx/domino", 6), twig: svgBake("fx/twig_tip", 6), pin: svgBake("fx/pin", 6), vortex: svgBake("fx/vortex_ring", 4), smoke: svgBake("fx/smoke_ring", 4), gate: svgBake("fx/warp_gate", 5), gateBig: svgBake("fx/warp_gate", 5, { big: 1 }, "b"), grit: svgBake("fx/grind_spark", 5), gritBig: svgBake("fx/grind_spark", 5, { big: 1 }, "b"), cburst: svgBake("fx/cross_burst", 4), rodPin: svgBake("fx/rod_pin", 5), bolt: svgBake("fx/rod_bolt", 4), boltBig: svgBake("fx/rod_bolt", 4, { big: 1 }, "b"), snap: svgBake("fx/wind_snap", 5), snapBig: svgBake("fx/wind_snap", 5, { big: 1 }, "b"), gburst: svgBake("fx/grate_burst", 4), qhit: svgBake("fx/quake_hit", 4), spress: svgBake("fx/stamp_press", 4), tknot: svgBake("fx/tether_knot", 4, { big: 0 }, "s"), tknotB: svgBake("fx/tether_knot", 4, { big: 1 }, "b"), helix: svgBake("fx/helix_bead", 6), helixR: svgBake("fx/helix_bead", 6, { c: "#ff5a6a" }, "r"), jaw: svgBake("fx/pinch_jaw", 5), jawBig: svgBake("fx/pinch_jaw", 5, { big: 1 }, "b"), anchor: [0, 1, 2, 3].map(t => svgBake("fx/anchor", 6, { t }, "t" + t)), boiler: svgBake("fx/boiler", 6),
+  shell: svgBake("fx/mortar_shell", 7), mboom: svgBake("fx/mortar_boom", 3), bat: [0, 1].map(f => svgBake("fx/bat", 7, { f }, "f" + f)), toll: svgBake("fx/toll_bell", 6), tring: svgBake("fx/toll_ring", 3), tube: svgBake("fx/neon_tube", 6), umb: [0, 1, 2, 3].map(t => svgBake("fx/umbrella", 6, { t }, "t" + t)), mouse: [0, 1].map(f => svgBake("fx/mouse", 7, { f }, "f" + f)), hglow: svgBake("fx/heat_glow", 3), wedge: svgBake("fx/wedge", 6), plane: [0, 1].map(f => svgBake("fx/paper_plane", 7, { f }, "f" + f)), fist: svgBake("fx/fist", 7), bubble: svgBake("fx/bubble", 6), bpop: svgBake("fx/bubble_pop", 3), cracker: svgBake("fx/cracker", 6), cpop: svgBake("fx/crack_pop", 3), yoyo: [0, 1, 2, 3].map(t => svgBake("fx/yoyo", 6, { t }, "t" + t)), domino: svgBake("fx/domino", 6), twig: svgBake("fx/twig_tip", 6), pin: svgBake("fx/pin", 6), vortex: svgBake("fx/vortex_ring", 4), smoke: svgBake("fx/smoke_ring", 4), gate: svgBake("fx/warp_gate", 5), gateBig: svgBake("fx/warp_gate", 5, { big: 1 }, "b"), grit: svgBake("fx/grind_spark", 5), gritBig: svgBake("fx/grind_spark", 5, { big: 1 }, "b"), cburst: svgBake("fx/cross_burst", 4), rodPin: svgBake("fx/rod_pin", 5), bolt: svgBake("fx/rod_bolt", 4), boltBig: svgBake("fx/rod_bolt", 4, { big: 1 }, "b"), snap: svgBake("fx/wind_snap", 5), snapBig: svgBake("fx/wind_snap", 5, { big: 1 }, "b"), gburst: svgBake("fx/grate_burst", 4), qhit: svgBake("fx/quake_hit", 4), spress: svgBake("fx/stamp_press", 4), tknot: svgBake("fx/tether_knot", 4, { big: 0 }, "s"), tknotB: svgBake("fx/tether_knot", 4, { big: 1 }, "b"), skip: svgBake("fx/skip_stone", 4, { big: 0 }, "s"), skipB: svgBake("fx/skip_stone", 4, { big: 1 }, "b"), helix: svgBake("fx/helix_bead", 6), helixR: svgBake("fx/helix_bead", 6, { c: "#ff5a6a" }, "r"), jaw: svgBake("fx/pinch_jaw", 5), jawBig: svgBake("fx/pinch_jaw", 5, { big: 1 }, "b"), anchor: [0, 1, 2, 3].map(t => svgBake("fx/anchor", 6, { t }, "t" + t)), boiler: svgBake("fx/boiler", 6),
 });
 // 仕掛けた時限弾・はじけた所・色ガラスのかけら (render/draw.js の drawEquipWorld から)
 function drawNeonArms(now){
@@ -941,6 +970,8 @@ function drawNeonArms(now){
   drawNeonQuakes(now);
   drawNeonStamps(now);
   drawNeonTethers(now);
+  drawNeonCams(now);
+  drawNeonSkips(now);
   drawNeonBoilers(now);
   if (!T.n && !H.n && !boomOn) return;
   const A = neArtGet();
@@ -1878,6 +1909,50 @@ function drawNeonTethers(now){
     const kn = F.big[k] ? A.tknotB : A.tknot;
     uaXf(x1, y1, 0); uaImg(kn, 0, 0, z * 0.6); uaEnd();
     uaXf(x2, y2, 0); uaImg(kn, 0, 0, z * 0.6); uaEnd();
+  }
+  if (on){ ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
+}
+const NE_CAM_MS = 320;    // 霧の写真機のフラッシュの枠が消えるまで
+const NE_SKIP_MS = 360;   // 灰岩の水切り石の跳ねた弧が消えるまで
+// 霧の写真機: 写した四角い枠 (はじめは白くまぶしく、あとは青緑の枠が薄れる)
+function drawNeonCams(now){
+  const F = camfx, z = zoom;
+  let on = false;
+  for (let k = 0; k < CAM_FX; k++){
+    const age = (now - F.at[k]) / NE_CAM_MS;
+    if (age < 0 || age >= 1) continue;
+    if (!on){ on = true; ctx.globalCompositeOperation = "lighter"; }
+    const w = F.w[k] * z, d = CAM_D * z, big = F.big[k];
+    uaXf(toScreenX(F.x[k]), toScreenY(F.y[k]), F.a[k]);
+    if (age < 0.25){ ctx.globalAlpha = (1 - age * 4) * 0.35; ctx.fillStyle = "#ffffff"; ctx.fillRect(-d, -w, d * 2, w * 2); }
+    ctx.globalAlpha = (1 - age) * 0.85;
+    ctx.strokeStyle = big ? "#ffd84a" : "#8ff0dc"; ctx.lineWidth = Math.max(0.6, (big ? 1.8 : 1) * z);
+    ctx.strokeRect(-d, -w, d * 2, w * 2);
+    const c = Math.min(d, w) * 0.35;   // 四隅のかぎ
+    ctx.strokeStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.moveTo(-d, -w + c); ctx.lineTo(-d, -w); ctx.lineTo(-d + c, -w);
+    ctx.moveTo(d, w - c); ctx.lineTo(d, w); ctx.lineTo(d - c, w);
+    ctx.stroke();
+    uaEnd();
+  }
+  if (on){ ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
+}
+// 灰岩の水切り石: 跳ねた弧 (星の外側へふくらむ) と、着いた所の石
+function drawNeonSkips(now){
+  const F = skipfx, A = neArtGet(), z = zoom;
+  let on = false;
+  for (let k = 0; k < SKIP_FX; k++){
+    const age = (now - F.at[k]) / NE_SKIP_MS;
+    if (age < 0 || age >= 1) continue;
+    if (!on){ on = true; ctx.globalCompositeOperation = "lighter"; }
+    const x1 = F.x1[k], y1 = F.y1[k], x2 = F.x2[k], y2 = F.y2[k], mx = (x1 + x2) / 2, my = (y1 + y2) / 2, h = Math.hypot(mx, my) || 1, L = Math.hypot(x2 - x1, y2 - y1) * 0.35;
+    const qx = toScreenX(mx + mx / h * L), qy = toScreenY(my + my / h * L), sp = Math.min(1, age * 4);
+    ctx.globalAlpha = (1 - age) * 0.8;
+    ctx.strokeStyle = F.big[k] ? "#ffd84a" : "#8ff0dc"; ctx.lineWidth = Math.max(0.6, (F.big[k] ? 1.4 : 0.8) * z);
+    ctx.beginPath(); ctx.moveTo(toScreenX(x1), toScreenY(y1)); ctx.quadraticCurveTo(qx, qy, toScreenX(x1 + (x2 - x1) * sp), toScreenY(y1 + (y2 - y1) * sp)); ctx.stroke();
+    ctx.globalAlpha = 1 - age;
+    uaXf(toScreenX(x2), toScreenY(y2), 0); uaImg(F.big[k] ? A.skipB : A.skip, 0, 0, z * (0.5 + 0.4 * age)); uaEnd();
   }
   if (on){ ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
 }
