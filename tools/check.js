@@ -253,7 +253,7 @@ function boot(){
     stickAxis, stickSnap, touchAxis, readMoveInput, STICK_DEAD, STICK_SNAP,
     awk, awkClear, awkShots, awkZones, awkLater, AWK_SHOT_MAX, AWK_ZONE_MAX, AWK_LATER_MAX, AWK_FX, AWK_FX_ART, AWK_KEYS, AWK_GAIN, AWK_SUFFIX, AWAKE_TIERS, awakeTier, awkOf, awkNow, awkGrowN, awkGrowF, awkGain, AWK_GROW, AWK_INT, AWK_GROW_GAIN, awkLux, awkLuxRefresh, AWK_LUX, equipArt, equipIcon, awakeTiers, awakeFragAt, awakeWord, FOS_LV, FOS_EVO_FRAG, fosFx, WEAK, shipWind, cellAr, weakClear,
     BOOST, BOOST_MULS, boostLv, boostMul, boostEnergy, boostUpgrade,
-    SAVE_KEY, OUT_HALF_W, OUT_BOT, OUT_GAP, outBoxHas, outWX, outWY, craftItem, REX_POP, OUT_N, OUT_NAMES, OUT_COLORS, OUT_CAP, OUT_LOAD, OUT_REP, OUT_COST, OUT_X, OUT_Y, OUT_R, OUT_ANGS, OUT_WAIT, outpost, outLv, outBuilt, outCap, outRep, outUpgrade, siloCount, portAt, nearestPort, outBank, updateOutposts, outFlyAt, insideOut, depositMain,
+    SAVE_KEY, defaultState, loadState, OUT_HALF_W, OUT_BOT, OUT_GAP, outBoxHas, outWX, outWY, craftItem, REX_POP, OUT_N, OUT_NAMES, OUT_COLORS, OUT_CAP, OUT_LOAD, OUT_REP, OUT_COST, OUT_X, OUT_Y, OUT_R, OUT_ANGS, OUT_WAIT, outpost, outLv, outBuilt, outCap, outRep, outUpgrade, siloCount, portAt, nearestPort, outBank, updateOutposts, outFlyAt, insideOut, depositMain,
     FOSSILS, FOS_BY_KEY, FOS_HOME, FOS_PARTS, FOS_FULL, FOS_EVERY, FOS_WAKE_MUL, fosMask, fosCount, fosDone, fosAllDone, fosMul, fosPow, fossil, fossilFound, fossilWake, biomeAt, fosAnc, fosAncMul, ancMulOf, fosSize, fosBody, FOS_ANC_EVO, FOS_SIZE_TIER, get hitAnc(){ return hitAnc; }, set hitAnc(v){ hitAnc = v; },
     trilo, WEAK_MAX, weakKeep, fosBot, MUS_DY, setMuseum, get museumOpen(){ return museumOpen; }, renderMuseum,
     NEWS, NEWS_TAGS, setNews, setSettings, restorePlanets, get newsOpen(){ return newsOpen; }, get settingsOpen(){ return settingsOpen; },
@@ -4998,6 +4998,13 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     G.applyPowerSave();
     const top = G.dprCap(), down = run(25, 12), dprLow = G.DPR(), up = run(T, 14), back = run(25, 5), hold = run(T, 30), topLow = G.dprTop();
     G.applyPowerSave(); run(T, 2); G.trackFrameRate(5000, T, now += 5000); const hiccup = run(T, 3);
+    // スマホでも 60fps が既定 (ユーザーの指示): 新しいセーブは省電力 OFF・前のセーブの ON は一度 OFF・自分で ON にし直した分はそのまま
+    store[G.SAVE_KEY] = JSON.stringify({ v: 3, powerSave: true });
+    const mig = G.loadState();
+    store[G.SAVE_KEY] = JSON.stringify({ v: 3, powerSave: true, ps60: true });
+    const keep = G.loadState();
+    check(G.defaultState().powerSave === false && mig.powerSave === false && mig.ps60 === true && keep.powerSave === true,
+      "60fps が既定: 新しいセーブは省電力 OFF・前のセーブの省電力 ON は一度 OFF・ON にし直した分はそのまま");
     check(top === 2 && down.join() === "2,1.75,1.5,1.25,1" && dprLow === 1 && up.join() === "1,1.25" && back.join() === "1.25,1" && hold.join() === "1" && topLow === 1 && hiccup.join() === "2",
       `解像度の段: 遅いと ${down.join(" → ")} 倍・軽くなると ${up.join(" → ")}・戻してすぐ遅いと ${back.join(" → ")} で止まる (30 秒 ${hold.join()})・裏から戻った 1 回の長いフレームでは下げない`);
     for (const k in store) delete store[k];

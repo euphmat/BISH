@@ -68,7 +68,8 @@ function defaultState(){
     tab: "",               // 右パネルの強化で選んでいるもの (ui/panel.js の PANEL_ITEMS のキー: 装備のキー / hull / cargo / subs / 施設のキー)
     zoom: 1.1,
     fxLow: false,
-    powerSave: TOUCH_UI,   // スマホは最初から省電力
+    powerSave: false,      // 省電力モード (30fps)。スマホでも最初は OFF で 60fps (ユーザーの指示)
+    ps60: true,            // 60fps を既定にした移行が済んだ印 (前のセーブは読み込むときに省電力を一度 OFF にする)
     dev: false,            // 開発者表示 (重さの計測。ui/devhud.js)
     musicVol: 0.7,         // 音楽の音量 (0〜1。sound/mixer.js の volCurve で倍率にする)
     sfxVol: 0.8,           // 効果音の音量
@@ -92,6 +93,9 @@ function loadState(){
     else if (typeof d === "number"){ if (typeof v === "number" && (isFinite(v) || isNaN(d))) s[k] = v; }
     else if (typeof v === typeof d) s[k] = v;
   }
+  // スマホでも 60fps を既定に (ユーザーの指示): 前はスマホで最初から省電力 (30fps) だったので、
+  // その既定のまま保存されているセーブも一度 OFF にする。あとで自分で ON にした分は ps60 があるのでそのまま
+  if (raw.ps60 !== true){ s.powerSave = false; s.ps60 = true; }
   // 前の形 (サブ機が 1 機だけの state.sub) のセーブ: 1 機目にする
   if (!Array.isArray(raw.subs) && isPlainObj(raw.sub) && raw.sub.own === true) s.subs = [raw.sub];
   return s;
