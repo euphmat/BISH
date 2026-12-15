@@ -107,6 +107,8 @@ function gunFire(c, e, now){
   if (mode === "net") return netFire(c, e, now);       // 鋼の投網 (game/neon-arms.js)
   if (mode === "twig") return twigFire(c, e, now);     // 枝分かれ砲 (game/neon-arms.js)
   if (mode === "pin") return pinFire(c, e, now);       // 縫い針 (game/neon-arms.js)
+  if (mode === "helix") return helixFire(c, e, now);   // 二重螺旋砲 (game/neon-arms.js)
+  if (mode === "pinch") return pinchFire(c, e, now);   // 鉄のやっとこ (game/neon-arms.js)
   const n = weaponStat(e, "count"), fan = e.shot.spread, jit = e.shot.jit, a0 = c.body.angle;
   for (let k = 0; k < e.muzzles.length; k++){
     const o = gunMuzzle(c, e.muzzles[k]), x = o.x, y = o.y;

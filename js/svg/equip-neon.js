@@ -43,6 +43,8 @@
      両翼: 縫い針 equip/pin_sew (針刺し equip/pin_sew_one・刺さった針 fx/pin)
      ボム: 霧の渦玉 equip/bomb_vortex (玉 equip/vortex_ball・渦の輪 fx/vortex_ring)
      ボット: 鏡の人形 equip/bot_mirror (叩いた所の光 fx/mirror_flash)
+     機首: 二重螺旋砲 equip/gun_helix (弾 fx/helix_bead。尾はキャンバスの線)
+     両翼: 鉄のやっとこ equip/pinch_iron (やっとこ equip/pinch_iron_one・挟んだ所 fx/pinch_jaw)
      ボム: 蒸気釜 equip/bomb_boil (玉 equip/boil_ball・割れ fx/boil_burst・残った釜 fx/boiler。蒸気はキャンバスの線)
      ボット: 鉄球ボット equip/bot_pend (滑車。鉄球 fx/pend_ball・鎖はキャンバスの線)
    色はネオンの星と同じ: 霧の青緑 #5fc9b4 / ガス灯の琥珀 #ffb347 / 緋 #c23a4c / 真鍮 #c99a45 / 錆 #a35a2c。鉄は青みの黒
@@ -1589,3 +1591,70 @@ awi("bomb_vortex", 3, `${awiSwirl(12, 12, 3.2, "#ffd84a")}${awiSwirl(12, 12, 1.8
 awi("bot_mirror", 1, `${awiDoll(8, 13, 1.6)}${awiGlass(17, 9, 2)}<path d="M17 9L21 3" stroke="#ffffff" stroke-width="1"/>`);
 awi("bot_mirror", 2, `${awiGlass(6, 12, 1.8)}${awiGlass(18, 12, 1.8)}${awiGlass(12, 5, 1.8)}${awiGlass(12, 19, 1.8)}`);
 awi("bot_mirror", 3, `${avRing(6, 8, (x, y) => awiGlass(nf(12 + x), nf(12 + y), 1.3), 0)}${awiDoll(12, 13, 1.3)}`);
+
+/* ---------- 二重螺旋砲 (機首) ----------
+   equip/gun_helix (原点 = スロット、+x が前)。真鍮の筒に 2 本の溝 (緋と青緑) がねじれて巻き、先に光の玉。飛ぶ弾は fx/helix_bead。
+   段 1 = 鋳鉄の輪 / 段 2 = 溝が 3 本に / 段 3 = 金の筒と光 */
+const HELIX_TIP = 14;
+function neHelixGun(p, t){
+  let s = `<defs>${DP_HB()}${SV.lin(p + "k", 0, -2.4, 0, 2.4, t === 3 ? NE_GOLD : [[0, "#f0d08a"], [0.5, "#c99a45"], [1, "#5a3a10"]])}${SV.rad(p + "g", 0, 0, 3, [[0, "#ffffff"], [0.5, "#8af0e0"], [1, "#1a6a60"]])}</defs>
+    ${dpHub()}`;
+  s += `<rect x="1.6" y="-2" width="${nf(HELIX_TIP - 3)}" height="4" rx="1.4" fill="url(#$${p}k)" stroke="#0c1018" stroke-width=".3"/>`;
+  const cols = t >= 2 ? ["#ff5a6a", "#5fc9b4", "#ffd84a"] : ["#ff5a6a", "#5fc9b4"];
+  cols.forEach((col, j) => {
+    let d = "";
+    for (let x = 2.2; x <= HELIX_TIP - 1.6; x += 0.5){
+      const y = 1.7 * Math.sin((x - 2) / 3.2 * 6.2832 + j * 6.2832 / cols.length);
+      d += (d ? "L" : "M") + nf(x) + " " + nf(y);
+    }
+    s += `<path d="${d}" stroke="${col}" stroke-width=".55" fill="none" opacity=".9"/>`;
+  });
+  if (t >= 1) s += `<rect x="3.4" y="-2.4" width="1.1" height="4.8" rx=".4" fill="#3a4250" stroke="#0c1018" stroke-width=".2"/><rect x="${nf(HELIX_TIP - 3.6)}" y="-2.4" width="1.1" height="4.8" rx=".4" fill="#3a4250" stroke="#0c1018" stroke-width=".2"/>`;
+  s += `<circle cx="${nf(HELIX_TIP)}" cy="0" r="1.5" fill="url(#$${p}g)"/>`;
+  if (t === 3) s += avAura(p + "a", HELIX_TIP - 2, 0, 5, 4.6, "#ffd84a", 0.35);
+  return s;
+}
+defSVG("equip/gun_helix", [-1, -5, 18, 10], () => neHelixGun("g", 0), { canvas: true, dom: true });
+defAwake("equip/gun_helix", [[-1, -5, 18, 10], [-1, -5, 18, 10], [-1, -6.8, 19, 13.6]], (a, t) => neHelixGun("g", t), { canvas: true, dom: true });
+defSVG("fx/helix_bead", [-6, -6, 12, 12], (a) => `<defs>${SV.radBox("g", [[0, "#ffffff", 0.95], [0.4, a.c || "#8af0e0", 0.65], [1, a.c || "#8af0e0", 0]])}</defs><circle r="5" fill="url(#$g)"/><circle r="1.4" fill="#ffffff"/>`, { canvas: true });
+
+/* ---------- 鉄のやっとこ (両翼) ----------
+   翼のやっとこ equip/pinch_iron_one (原点 = 付け根、+x が前、-y が外側)。鋳鉄の柄と、前で口を開いた 2 枚の顎。挟んだ所の光は fx/pinch_jaw (+x が奥)。
+   段 1 = 真鍮の留め金 / 段 2 = 顎にぎざぎざの歯 / 段 3 = 金の顎と光 */
+function nePinchOne(p, t, lo){
+  let s = `<defs>${dvG(p + "mt", -1.6, 1.6, DV_MOUNT, lo)}${neG(p + "i", -1.4, 1.4, t === 3 ? NE_GOLD : [[0, "#9aa6b8"], [0.5, "#4a5262"], [1, "#161a22"]], lo)}</defs>`;
+  s += `<rect x="1.6" y="-.9" width="6" height="1.8" rx=".6" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".3"/>`;
+  const jaw = (sg) => `<path d="M7 ${nf(sg * 0.5)}Q10 ${nf(sg * 2.6)} 13.4 ${nf(sg * 1.2)}L12.6 ${nf(sg * 0.5)}Q10 ${nf(sg * 1.4)} 7.6 ${nf(sg * 0.1)}Z" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".25"/>`;
+  s += jaw(-1) + jaw(1);
+  if (t >= 2) for (let j = 0; j < 3; j++){ const x = 9.4 + j * 1.2; s += `<path d="M${nf(x)} ${nf(-1.1 + j * 0.15)}l.4 .7l.4 -.7M${nf(x)} ${nf(1.1 - j * 0.15)}l.4 -.7l.4 .7" stroke="#e8eef4" stroke-width=".25" fill="none"/>`; }
+  s += `<circle cx="7.2" cy="0" r=".8" fill="${t >= 1 ? "#c99a45" : "#8a96a8"}" stroke="#0c1018" stroke-width=".2"/>`;
+  if (t === 3) s += avAura(p + "a", 11.5, 0, 3.2, 2.8, "#ffd84a", 0.35);
+  s += `<rect x="-1.5" y="-1.5" width="3.8" height="3" rx=".8" fill="url(#$${p}mt)" stroke="#c9d6e2" stroke-width=".35"/><circle cx=".2" cy="0" r=".45" fill="#e8eef4"/>`;
+  return s;
+}
+const PINCH_VB = [-2, -3, 16.4, 6];
+defSVG("equip/pinch_iron_one", PINCH_VB, (a) => nePinchOne("s", 0, !!a.lo), { canvas: true, dom: true });
+defAwake("equip/pinch_iron_one", [PINCH_VB, PINCH_VB, [-2, -3.6, 17, 7.2]], (a, t) => nePinchOne("s", t, !!a.lo), { canvas: true, dom: true });
+const nePinchPair = t => `<g transform="translate(0 ${-GUN_SAND_ROOT_Y})">${nePinchOne("u", t, false)}</g><g transform="translate(0 ${GUN_SAND_ROOT_Y}) scale(1 -1)">${nePinchOne("l", t, true)}</g>`;
+defSVG("equip/pinch_iron", [-2, -21, 16.4, 42], () => nePinchPair(0), { dom: true });
+defAwake("equip/pinch_iron", [[-2, -21, 16.4, 42], [-2, -21, 16.4, 42], [-2, -21, 16.4, 42]], (a, t) => nePinchPair(t), { dom: true });
+defSVG("fx/pinch_jaw", [-8, -8, 16, 16], (a) => `<defs>${SV.radBox("g", [[0, "#ffffff", 0.9], [0.5, a.big ? "#ffd84a" : "#c8d4e8", 0.55], [1, "#141a24", 0]])}</defs>
+  <circle r="6" fill="url(#$g)"/><path d="M-6 -5Q0 -1 5 -1.2M-6 5Q0 1 5 1.2" stroke="${a.big ? "#ffd84a" : "#e8eef4"}" stroke-width="1.2" fill="none" stroke-linecap="round"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果の絵 (二重螺旋砲・鉄のやっとこ) ---------- */
+// ねじ山 (FXB): 青緑のねじれた輪がはじける
+defSVG("fx/awk_thread", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.9], [0.45, "#8af0e0", 0.55], [1, "#1a6a60", 0]])}</defs>
+  <circle r="9" fill="url(#$c)"/><path d="M-7 0Q-3.5 -5 0 0T7 0M-7 0Q-3.5 5 0 0T7 0" stroke="#ffffff" stroke-width=".7" fill="none" opacity=".85"/>`, { canvas: true });
+// 引きちぎり (FXB): 鉄色のかけらが奥へ飛ぶ
+defSVG("fx/awk_tear", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.85], [0.45, "#9aa6b8", 0.55], [1, "#161a22", 0]])}</defs>
+  <circle r="9" fill="url(#$c)"/>${avRing(5, 6, (x, y) => `<path d="M${nf(x - 1)} ${nf(y - 1)}L${nf(x + 1.4)} ${nf(y)}L${nf(x - 0.6)} ${nf(y + 1.2)}Z" fill="#e8eef4" opacity=".85"/>`, -90)}`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (二重螺旋砲・鉄のやっとこ) ---------- */
+const awiHelix = (n, c) => { let s = ""; for (let j = 0; j < n; j++){ let d = ""; for (let x = 3; x <= 21; x += 1){ const y = 12 + 6 * Math.sin((x - 3) / 9 * 6.2832 + j * 6.2832 / n); d += (d ? "L" : "M") + x + " " + nf(y); } s += `<path d="${d}" stroke="${c[j % c.length]}" stroke-width="1.4" fill="none"/>`; } return s; };
+const awiJaw = (x, y, c) => `<path d="M${x - 7} ${y - 5}Q${x} ${y - 1} ${x + 6} ${y - 1.5}M${x - 7} ${y + 5}Q${x} ${y + 1} ${x + 6} ${y + 1.5}" stroke="${c}" stroke-width="1.8" fill="none" stroke-linecap="round"/>`;
+awi("gun_helix", 1, `${awiHelix(2, ["#ff5a6a", "#5fc9b4"])}<circle cx="18" cy="12" r="3.4" fill="#8af0e0" opacity=".8"/>`);
+awi("gun_helix", 2, `${awiHelix(3, ["#ff5a6a", "#5fc9b4", "#ffd84a"])}`);
+awi("gun_helix", 3, `<path d="M3 12Q7.5 1 12 12T21 12M3 12Q7.5 23 12 12T21 12" stroke="#ffd84a" stroke-width="2.2" fill="none"/>`);
+awi("pinch_iron", 1, `${awiJaw(10, 12, "#c8d4e8")}<path d="M17 9L21 7M17 12L22 12M17 15L21 17" stroke="#e8eef4" stroke-width="1.2" stroke-linecap="round"/>`);
+awi("pinch_iron", 2, `${awiJaw(12, 7, "#c8d4e8")}${awiJaw(12, 17, "#c8d4e8")}`);
+awi("pinch_iron", 3, `<circle cx="12" cy="12" r="9" fill="none" stroke="#ffd84a" stroke-width="1" opacity=".6"/>${awiJaw(13, 12, "#ffd84a")}`);

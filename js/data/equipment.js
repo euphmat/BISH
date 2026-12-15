@@ -1043,6 +1043,36 @@ const EQUIPS = {
     cost: { redleaf: 40, chalk: 20, magistone: 2 },
     up: rampCost(99, { rubble: [1, 4] }),   // 瓦礫だけ
   },
+  /* 二重螺旋砲 (メインウェポン。錆鉄・真鍮管・魔石): 機首から 2 本の弾を撃つ。2 本は前へ進みながら幅 helixW で揺れて絡み合い、ブロックを突き抜けながら
+     半径 helixR を削っていく (game/neon-arms.js の helices)。数字の色はプリズム砲と同じ。覚醒で螺旋の幅が広がる。強化は灰土だけ */
+  gun_helix: {
+    slot: "nose", kind: "helix", popKind: "prism", art: "equip/gun_helix",
+    name: "二重螺旋砲",
+    desc: "工場街の時計職人が作ったねじれ溝の砲。絡み合う二本の光が、壁を縫うように突き抜けて削る。",
+    dmg: lvTable(9, 150), hz: 2, count: 1,
+    helixW: 10, helixR: 6,   // 螺旋の幅 / 削る半径
+    shot: { mode: "helix", speed: 360, range: 110, r: 3, snd: "gun/prism" },
+    muzzles: [[14, 0]],
+    awake: { name: "螺旋の幅", key: "helixW", per: 2, pct: true },   // 覚醒 10 で 300%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { rust: 40, pipe: 20, magistone: 2 },
+    up: rampCost(99, { ashsoil: [1, 4] }),   // 灰土だけ
+  },
+  /* 鉄のやっとこ (サブウェポン。鋳鉄・瓦礫・黒鉄鉱): 両翼から交互に、前の reach 以内のむき出しのブロックのうち いちばん傷んだものを 1 つ挟む。
+     傷んでいるほど強い (威力 × (1 + pinchPct % × 減った HP の割合)。game/neon-arms.js の pinchFire)。数字の色は岩盤ハンマーと同じ。覚醒で届く所が広がる。強化は錆鉄だけ */
+  pinch_iron: {
+    slot: "wing", kind: "pinch", popKind: "hammer", art: "equip/pinch_iron", icon: "equip/pinch_iron_one",
+    name: "鉄のやっとこ",
+    desc: "鍛冶屋の大きなやっとこ。ひびの入ったブロックを選んで挟み、弱っているほど強くつぶす。",
+    dmg: lvTable(9, 150), hz: 4, count: 1,
+    reach: 60, pinchPct: 200,   // 届く長さ / 傷んだブロックへの上乗せ (%)
+    shot: { mode: "pinch", speed: 900, range: 90, r: 2, spread: 0, jit: 0, snd: "blade/slice" },
+    muzzles: [[10, -12], [10, 12]],
+    awake: { name: "届く長さ", key: "reach", per: 6, pct: true },   // 覚醒 10 で 200%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { ironwork: 30, rubble: 30, blackiron: 2 },
+    up: rampCost(99, { rust: [1, 4] }),   // 錆鉄だけ
+  },
   /* 鉛玉の壺 (ボム。石畳・黒鉄鉱・遺物): はじけると、星の外側へ扇 (±fan rad) に pellets 粒の鉛玉を速さ lift で打ち上げる。
      鉛玉は重さで星へ落ちて当たる (覚醒の飛ぶもの awkShotAdd の grav。威力 × leadPct %: game/neon-arms.js の leadBoom)。数字の色は錆の瓶と同じ。覚醒で粒が増える。強化は煉瓦だけ */
   bomb_lead: {
@@ -1474,6 +1504,12 @@ const AWK = {
   bot_mirror: [{ name: "合わせ鏡", desc: "真後ろにも映して叩く", p: 0.3, r: 12, mul: 0.7 },                              // 確率 p で、持ち主の反対側に映した所を半径 r
     { name: "万華鏡", desc: "四方に映して叩く", mul: 0.7 },                                                                // 持ち主のまわりに 90° 回した 2 か所も (威力 × mul)
     { name: "鏡の間", desc: "ぐるりに映して砕く", cd: 5, n: 8, k: 1, r: 12, mul: 1 }],                                    // cd 秒ごとに、持ち主のまわりぐるりに n か所 (距離 × k・半径 r)
+  gun_helix: [{ name: "ねじ山", desc: "削った所がねじれて弾ける", p: 0.18, r: 9, mul: 0.5 },                              // 弾が削るたびに 確率 p ではじける
+    { name: "三重螺旋", desc: "まん中にもう一本走る", mul: 0.7 },                                                      // まっすぐ進む 3 本目 (威力 × mul)
+    { name: "大螺旋", desc: "太い螺旋が大きくうねる", cd: 6, k: 2.4, r: 10, mul: 1.2 }],                               // cd 秒ごとに、幅 × k・半径 r の太い 2 本
+  pinch_iron: [{ name: "引きちぎり", desc: "壊すと奥もむしり取る", p: 0.4, r: 8, mul: 0.6 },                         // 挟んで壊したら 確率 p で、その奥の半径 r も
+    { name: "二丁やっとこ", desc: "両方の翼で別々に挟む", mul: 0.8 },                                                  // もう一方の翼も別のブロックを挟む (威力 × mul)
+    { name: "閻魔のやっとこ", desc: "弱った所をまとめて挟む", cd: 5, n: 8, k: 2.5, mul: 1.1 }],                         // cd 秒ごとに、まわり reach × k のいちばん傷んだ n 個
   bot_spider: [{ name: "毒牙", desc: "かんだ所に毒が回る", p: 0.35, r: 10, mul: 0.6 },                                  // かむたびに 確率 p ではじける
     { name: "八つ脚", desc: "となりのブロックもかむ", mul: 0.6 },                                                   // となりのむき出しのブロックも (威力 × mul)
     { name: "蜘蛛の巣", desc: "まわりに巣を張って締める", cd: 5, r: 26, mul: 1.6 }],                                // cd 秒ごとに、蜘蛛のまわり r に巣 (威力 × mul)
@@ -1568,6 +1604,8 @@ const AWK_GROW = {
   pin_sew: [{ r: 70, mul: 0.8 }, { d: 12 }],                                // 遠くまでつながり・強く / もっと奥へ
   bomb_vortex: [{ r: 20, mul: 1 }, { k: 0.65, mul: 0.9 }],                  // 大きく・強く / 内の渦も大きく
   bot_mirror: [{ p: 0.5, r: 16, mul: 0.9 }, { mul: 0.9 }],                  // よく映して・大きく / 四方も強く
+  gun_helix: [{ p: 0.3, r: 11, mul: 0.7 }, { mul: 0.9 }],                  // よく弾けて・大きく / まん中も強く
+  pinch_iron: [{ p: 0.6, r: 11, mul: 0.8 }, { mul: 1 }],                   // よくむしり・大きく / もう一方も強く
   gun_rail: [{ p: 0.25, r: 11, mul: 0.6 }, { mul: 0.9 }],                  // よく弾けて・大きく / 二本目も強く
   net_iron: [{ p: 0.28, r: 11, mul: 0.6 }, { mul: 0.9 }],                   // よく弾けて・大きく / 二度目も強く
   bot_trilo: [{ depth: 4, mul: 0.9 }, { max: 40 }],                         // 音波が奥まで / 装甲の消える所が増える

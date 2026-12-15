@@ -5100,7 +5100,7 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     for (let r = 0; ; r++){ const s = Object.values(bySlot).map(l => l[r]).filter(Boolean); if (!s.length) break; sets.push(s); }
     let t = 230000, worst = 0, mostT = 0, mostS = 0, mostW = 0, mostG = 0, mostR = 0, mostSh = 0, mostTl = 0, mostTb = 0, mostMc = 0, mostHt = 0, mostWd = 0, mostPl = 0, mostBo = 0, mostBu = 0, mostCk = 0, mostOg = 0, mostDm = 0, dnMax = 0, dworst = 0;
     for (let r = 0; r < sets.length; r++){
-      { const x = [300, -300, 560, -560, 130, -130, 430, -1000, 1100, 1400, -1700][r % 11]; let y = 6000; while (G.locationAt(x, y).depth < depthAt) y -= 12; p.x = x; p.y = y; p.angle = -Math.PI / 2; }
+      { const x = [300, -300, 560, -560, 130, -130, 430, -1000, 1100, 1400, -1700, -1250][r % 12]; let y = 6000; while (G.locationAt(x, y).depth < depthAt) y -= 12; p.x = x; p.y = y; p.angle = -Math.PI / 2; }
       for (const q of G.SLOT_KEYS) G.unequipSlot(q);
       for (const k of sets[r]){ G.state.owned[k] = true; G.state.wlv[k] = G.weaponMaxLv(G.EQUIPS[k]); G.equipItem(k); }
       key("w", true);
@@ -5155,6 +5155,8 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     if (has("pin_sew") && !(d("pinShots") > 0 && d("pinHits") > 0 && d("pinBursts") > 0 && d("pinLinks") > 0 && d("pinBacks") > 0 && d("bigPins") > 0 && d("bigPinHits") > 0)) bad.push("縫い針");
     if (has("bomb_vortex") && !(d("vortexBooms") > 0 && d("vortexSteps") > d("vortexBooms") && d("vortexHits") > 0 && d("vortexCores") > 0 && d("vortexTwins") > 0 && d("bigVortexes") > 0 && d("bigVortexHits") > 0)) bad.push("霧の渦玉");
     if (has("bot_mirror") && !(d("mirrorShots") > 0 && d("mirrorHits") > 0 && d("mirrorTwins") > 0 && d("mirrorBacks") > 0 && d("kaleidos") > 0 && d("bigMirrors") > 0 && d("bigMirrorHits") > 0)) bad.push("鏡の人形");
+    if (has("gun_helix") && !(d("helixShots") > 0 && d("helixHits") > d("helixShots") && d("helixThreads") > 0 && d("helixTriples") > 0 && d("bigHelixes") > 0 && d("bigHelixHits") > 0)) bad.push("二重螺旋砲");
+    if (has("pinch_iron") && !(d("pinches") > 0 && d("pinchDeep") > 0 && d("pinchRips") > 0 && d("pinchTwins") > 0 && d("bigPinches") > 0 && d("bigPinchHits") > d("bigPinches"))) bad.push("鉄のやっとこ");
     if (has("bomb_anchor") && !(d("anchorBooms") > 0 && d("anchorSteps") > d("anchorBooms") && d("anchorHits") > 0 && d("anchorChains") > 0 && d("anchorTwins") > 0 && d("bigAnchors") > 0)) bad.push("鉄の錨");
     if (has("bot_jelly") && !(d("jellyStings") > 0 && d("jellyHits") > 0 && d("jellyShocks") > 0 && d("jellyExtra") > 0 && d("bigJellies") > 0 && d("bigJellyHits") > 0)) bad.push("ネオンクラゲ");
     if (has("gun_rail") && !(d("rails") > 0 && d("railHits") > d("rails") && d("railBurns") > 0 && d("railTwins") > 0 && d("bigRails") > 0 && d("bigRailHits") > 0)) bad.push("レールガン");
@@ -5195,6 +5197,8 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
       + `針 ${d("pinShots")} 回 (刺さった ${d("pinHits")}・はじけた ${d("pinBursts")}・糸引き ${d("pinLinks")}・返し針 ${d("pinBacks")}・千本針 ${d("bigPins")} (${d("bigPinHits")})) / `
       + `渦 ${d("vortexBooms")} 回 (段 ${d("vortexSteps")}・当たり ${d("vortexHits")}・渦の芯 ${d("vortexCores")}・二重渦 ${d("vortexTwins")}・大渦 ${d("bigVortexes")} (${d("bigVortexHits")})) / `
       + `鏡 ${d("mirrorShots")} 回 (当たり ${d("mirrorHits")}・映した ${d("mirrorTwins")}・合わせ鏡 ${d("mirrorBacks")}・万華鏡 ${d("kaleidos")}・鏡の間 ${d("bigMirrors")} (${d("bigMirrorHits")})) / `
+      + `螺旋 ${d("helixShots")} 回 (当たり ${d("helixHits")}・ねじ山 ${d("helixThreads")}・三重螺旋 ${d("helixTriples")}・大螺旋 ${d("bigHelixes")} (${d("bigHelixHits")})) / `
+      + `やっとこ ${d("pinches")} 回 (傷んだ所 ${d("pinchDeep")}・引きちぎり ${d("pinchRips")}・二丁 ${d("pinchTwins")}・閻魔 ${d("bigPinches")} (${d("bigPinchHits")})) / `
       + `錨 ${d("anchorBooms")} 回 (沈む ${d("anchorSteps")}・当たり ${d("anchorHits")}・底 ${d("anchorEnds")}・錨鎖 ${d("anchorChains")}・二本錨 ${d("anchorTwins")}・大錨 ${d("bigAnchors")}) / `
       + `クラゲ ${d("jellyStings")} 回 (当たり ${d("jellyHits")}・しびれ ${d("jellyShocks")}・絡む触手 ${d("jellyExtra")}・大クラゲ ${d("bigJellies")} (${d("bigJellyHits")})) / `
       + `レール ${d("rails")} 回 (当たり ${d("railHits")}・焼け溝 ${d("railBurns")}・二条 ${d("railTwins")}・惑星貫通 ${d("bigRails")} (${d("bigRailHits")})) / `
