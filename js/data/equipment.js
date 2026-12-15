@@ -923,6 +923,19 @@ const EQUIPS = {
     cost: { rust: 40, slate: 40, obsidian: 4 },
     up: rampCost(99, { spore: [1, 4] }),   // 胞子茸だけ
   },
+  /* 鉛玉の壺 (ボム。石畳・黒鉄鉱・遺物): はじけると、星の外側へ扇 (±fan rad) に pellets 粒の鉛玉を速さ lift で打ち上げる。
+     鉛玉は重さで星へ落ちて当たる (覚醒の飛ぶもの awkShotAdd の grav。威力 × leadPct %: game/neon-arms.js の leadBoom)。数字の色は錆の瓶と同じ。覚醒で粒が増える。強化は煉瓦だけ */
+  bomb_lead: {
+    slot: "bomb", kind: "bomb", popKind: "rust", art: "equip/bomb_lead",
+    name: "鉛玉の壺",
+    desc: "鋳物工場の鉛玉を壺に詰めた。はじけると鉛玉が空へ打ち上がり、重さでまっすぐ落ちてきてブロックを砕く。",
+    dmg: lvTable(9, 160), hz: 1, radius: 10, throwV: 90, range: 420, count: 1,
+    pellets: 6, fan: 0.9, lift: 170, leadPct: 45,   // 粒の数 / 扇の広さ (rad) / 打ち上げる速さ / 威力 (%)
+    awake: { name: "鉛玉の数", key: "pellets", per: 1, unit: "粒" },   // 覚醒 10 で 16 粒
+    neon: 1,   // ネオンの星の装備の印
+    cost: { cobble: 40, blackiron: 20, relic: 4 },
+    up: rampCost(99, { brick: [1, 4] }),   // 煉瓦だけ
+  },
   /* 蒸気釜 (ボム。石畳・煤・遺物): はじけた所に釜が残り、BOIL_GAP 秒ごとに まわり 4 方向へ長さ jetLen の蒸気を噴く (puffs 回)。
      蒸気の線のそば (BOIL_NEAR) のブロックに 威力 × jetPct % (game/neon-arms.js の boilers)。数字の色は連続発破と同じ。覚醒で噴く回数が増える。強化は灰岩だけ */
   bomb_boil: {
@@ -935,6 +948,19 @@ const EQUIPS = {
     neon: 1,   // ネオンの星の装備の印
     cost: { cobble: 40, soot: 40, relic: 4 },
     up: rampCost(99, { ashstone: [1, 4] }),   // 灰岩だけ
+  },
+  /* からくり蜘蛛 (ボット。緋木・煤・霧の核): 糸巻きは持ち主のそばを回り、蜘蛛が糸を垂らして、持ち主から silk 以内のむき出しのブロックへ這っていく (速さ crawl)。
+     着いたら 1 秒に hz 回かむ (半径 biteR: game/neon-arms.js の spiderStep)。ボットなので耐久は使わない。数字の色はからくり梟と同じ。覚醒で糸が長くなる。強化は真鍮管だけ */
+  bot_spider: {
+    slot: "bot", kind: "bot", popKind: "owl", art: "equip/bot_spider",
+    name: "からくり蜘蛛",
+    desc: "時計職人が作った真鍮の蜘蛛。糸を垂らしてブロックへ降り、這いまわりながら端からかじっていく。",
+    dmg: lvTable(8, 130), hz: 3, silk: 80, crawl: 90, biteR: 7, speed: 220,   // 糸の長さ / 這う速さ / かむ半径
+    spider: 1,
+    awake: { name: "糸の長さ", key: "silk", per: 14, pct: true },   // 覚醒 10 で 240%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { redwood: 40, soot: 40, mistcore: 2 },
+    up: rampCost(99, { pipe: [1, 4] }),   // 真鍮管だけ
   },
   /* 鉄球ボット (ボット。錆鉄・黒鉄鉱・黒曜石): 滑車は持ち主のそばを回り、長さ rope の鎖で下 (星の中心のほう) に吊った鉄球を、振れ幅 amp で振る。
      1 秒に hz 回、鉄球のいる所で半径 ballR を削る (game/neon-arms.js の pendStep)。ボットなので耐久は使わない。
@@ -1172,6 +1198,12 @@ const AWK = {
   fist_spring: [{ name: "拳圧", desc: "殴った先まで衝撃が届く", d: 14, r: 9, mul: 0.5 },                               // 殴った所の d 先ではじける
     { name: "連打", desc: "もう片方の拳も出る", p: 0.4, mul: 0.8 },                                                // 確率 p で、反対の翼の拳も続けて
     { name: "大振りかぶり", desc: "両の拳で大きく殴る", cd: 5, r: 22, mul: 2 }],                                     // cd 秒ごとに、両翼の大きな拳 (半径 r・威力 × mul)
+  bomb_lead: [{ name: "溶けた鉛", desc: "落ちた玉が熱く弾ける", p: 0.35, r: 9, mul: 0.6 },                              // 鉛玉が 確率 p で、落ちるとはじける玉になる
+    { name: "跳ね玉", desc: "玉がもう一度跳ねて砕く", k: 1 },                                                       // 鉛玉が k 個多くのブロックに当たる
+    { name: "鉛の豪雨", desc: "空から鉛玉が降りそそぐ", cd: 5, n: 10, w: 90, mul: 1.2 }],                              // cd 秒ごとに、はじけた所の上から n 粒 (幅 w) がまっすぐ降る
+  bot_spider: [{ name: "毒牙", desc: "かんだ所に毒が回る", p: 0.35, r: 10, mul: 0.6 },                                  // かむたびに 確率 p ではじける
+    { name: "八つ脚", desc: "となりのブロックもかむ", mul: 0.6 },                                                   // となりのむき出しのブロックも (威力 × mul)
+    { name: "蜘蛛の巣", desc: "まわりに巣を張って締める", cd: 5, r: 26, mul: 1.6 }],                                // cd 秒ごとに、蜘蛛のまわり r に巣 (威力 × mul)
   // 化石ボットの進化 (game/fossil-bot.js。威力は fosFx = 進化の追加効果の威力の表 fxDmg × 太古の目覚め。ティラノはかむ力)。ボットなので耐久は使わない
   bot_trilo: [{ name: "共鳴音波", desc: "削った列の奥まで響く", depth: 2, mul: 0.7 },                                   // 削った列から音波が岩の奥へ響き、奥 depth 列のブロックも揺さぶる (装甲を無視)
     { name: "弱点看破", desc: "まわりの装甲が消える", r: 4, max: 28, sec: 20 },                                         // 削った所のまわり r ブロックは、sec 秒のあいだ装甲が消える (どの船のどの武器でも)
@@ -1247,6 +1279,8 @@ const AWK_GROW = {
   bot_pend: [{ p: 0.6, r: 13, mul: 0.7 }, { mul: 0.9 }],                   // よく砕けて・大きく / 2 つ目が強く
   gun_gatling: [{ p: 0.5, r: 11, mul: 0.6 }, { mul: 0.9 }],               // よく燃えて・大きく / 二本目が強く
   fist_spring: [{ d: 20, r: 12, mul: 0.65 }, { p: 0.7, mul: 0.9 }],        // 遠くまで・大きく / よく続いて・強く
+  bomb_lead: [{ p: 0.55, r: 12, mul: 0.7 }, { k: 2 }],                     // よく溶けて・大きく / 何度も跳ねる
+  bot_spider: [{ p: 0.6, r: 13, mul: 0.7 }, { mul: 0.9 }],                 // よく毒が回って・大きく / となりも強く
   bot_trilo: [{ depth: 4, mul: 0.9 }, { max: 40 }],                         // 音波が奥まで / 装甲の消える所が増える
   bot_ammo: [{ n: 5, endR: 18 }, { cd: 2.3, max: 46 }],                     // 泡が増える / 早く・たくさん飲む
   bot_ptera: [{ cd: 0.8, mul: 1.9 }, { mul: 1.4 }],                         // つかみ取りが早く・強く / 追い風が強く

@@ -3,7 +3,7 @@
    render/art-neon.js - ネオンの星の装備をキャンバスに描く (ユーザーの指示: ネオンの星の武器の開発)
 
    きまりは render/art.js と同じ: 絵 (svg/equip-neon.js) は焼いておき、毎フレームは drawImage だけ。毎フレーム配列やオブジェクトを作らない
-     EQUIP_ART.gun_tick / gun_glass / gun_horn (機体に付く部分。弾としぶきは drawShots の GUN_ART) / bomb_gas・bomb_rust (背中の台と玉) / gun_heat (機首。光線と熱いブロックは drawNeonHeat) / wire_saw (両翼の糸巻き。糸は drawNeonWires) / bomb_wedge (背中の台と楔。打ち込まれている楔は drawNeonWedges) / bot_lamp (飛ぶ灯。光は drawNeonLamps) / gun_arc (機首。電気は drawNeonArcs) / plane_paper (両翼の発射台。紙飛行機は drawNeonPlanes) / gun_gatling (機首。弾は覚醒の飛ぶもの) / fist_spring (両翼の箱。伸びた拳は drawNeonFists) / bomb_boil (背中の台と釜。残った釜と蒸気は drawNeonBoilers) / bot_pend (滑車と鎖と鉄球) / umb_mist (両翼の留め具。回る傘は drawNeonUmbs) / bot_mouse (巣箱。鼠は drawNeonMice) / gun_tube (機首。刺さった管は drawNeonTubes) / bomb_fire (背中の台と玉) / bomb_toll (背中の台と玉。残った鐘は drawNeonTolls) / scythe_mist (両翼の鎌。薙いだ扇は drawNeonSweeps) / bot_owl・bot_gear・bot_bat (飛ぶボット) / gun_mortar (砲弾は drawNeonShells) / hook_chain (両翼の腕。鉤と鎖は drawNeonHooks)
+     EQUIP_ART.gun_tick / gun_glass / gun_horn (機体に付く部分。弾としぶきは drawShots の GUN_ART) / bomb_gas・bomb_rust (背中の台と玉) / gun_heat (機首。光線と熱いブロックは drawNeonHeat) / wire_saw (両翼の糸巻き。糸は drawNeonWires) / bomb_wedge (背中の台と楔。打ち込まれている楔は drawNeonWedges) / bot_lamp (飛ぶ灯。光は drawNeonLamps) / gun_arc (機首。電気は drawNeonArcs) / plane_paper (両翼の発射台。紙飛行機は drawNeonPlanes) / gun_gatling (機首。弾は覚醒の飛ぶもの) / fist_spring (両翼の箱。伸びた拳は drawNeonFists) / bomb_boil (背中の台と釜。残った釜と蒸気は drawNeonBoilers) / bot_pend (滑車と鎖と鉄球) / bomb_lead (背中の台と壺。鉛玉は覚醒の飛ぶもの) / bot_spider (糸巻きと糸と蜘蛛) / umb_mist (両翼の留め具。回る傘は drawNeonUmbs) / bot_mouse (巣箱。鼠は drawNeonMice) / gun_tube (機首。刺さった管は drawNeonTubes) / bomb_fire (背中の台と玉) / bomb_toll (背中の台と玉。残った鐘は drawNeonTolls) / scythe_mist (両翼の鎌。薙いだ扇は drawNeonSweeps) / bot_owl・bot_gear・bot_bat (飛ぶボット) / gun_mortar (砲弾は drawNeonShells) / hook_chain (両翼の腕。鉤と鎖は drawNeonHooks)
      drawNeonArms = 仕掛けた時限弾 (針が回り、はじける前に赤く点滅)・はじけた所・色ガラスのかけら・霧笛の波・広がったガスと炎 (game/neon-arms.js)
    drawNeonArms は render/draw.js の drawEquipWorld から 1 回だけ呼ぶ (自機とサブ機の分をまとめて)
    ========================================================= */
@@ -255,6 +255,35 @@ Object.assign(EQUIP_ART, {
     ball: svgBake("equip/boil_ball", 5),
     burst: svgBake("fx/boil_burst", 3),
     draw(slot, S, now, c){ drawBombRack(this, slot, S, c); },
+  },
+  /* 鉛玉の壺: 土爆弾と同じ台に、壺が 2 つ (鉛玉は覚醒の飛ぶもの) */
+  bomb_lead: {
+    key: "bomb_lead", ballName: "equip/lead_ball", tb: [null, null, null, null],   // 覚醒の段ごとの玉 (口金 → 鉛の粒 → 金の壺)
+    rack: svgBake("equip/bomb_rack", 4.5),
+    ball: svgBake("equip/lead_ball", 5),
+    burst: svgBake("fx/lead_burst", 3),
+    draw(slot, S, now, c){ drawBombRack(this, slot, S, c); },
+  },
+  /* からくり蜘蛛: 糸巻きから糸が下り、蜘蛛が這う (蜘蛛の位置は spiders。どの蜘蛛かは spiderOf で探す) */
+  bot_spider: {
+    body: svgBake("equip/bot_spider", 6),
+    leg: [0, 1].map(f => svgBake("fx/spider", 6, { f }, "f" + f)),
+    tb: [null, null, null, null],   // 覚醒の段ごと (真鍮の糸巻き → 赤い目 → 金の糸巻き)
+    drawBot(now, b){
+      if (!b.active) return;
+      const e = EQUIPS.bot_spider, S = shipPx(), t = awakeTier(e), bx = toScreenX(b.x), by = toScreenY(b.y), s = spiderOf(b);
+      if (s >= 0){
+        const P = spiders, x = toScreenX(P.x[s]), y = toScreenY(P.y[s]), biting = now - P.bite[s] < 120;
+        ctx.strokeStyle = "#f4efe2"; ctx.globalAlpha = 0.6; ctx.lineWidth = Math.max(0.6, 0.5 * zoom);
+        ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(x, y); ctx.stroke(); ctx.globalAlpha = 1;
+        uaXf(x, y, Math.atan2(-P.y[s], -P.x[s]));
+        uaImg(this.leg[((now / 110) | 0) & 1], 0, 0, zoom * (biting ? 1.15 : 1));
+        uaEnd();
+      }
+      uaXf(bx, by, 0);
+      uaImg(t ? tierArt(this.tb, t, "equip/bot_spider", 6) : this.body, 0, 0, S);
+      uaEnd();
+    },
   },
   /* 鉄球ボット: 滑車から鎖が下り、鉄球が振れる (鎖と鉄球もここで描く: 位置は pendAt と同じ式) */
   bot_pend: {
@@ -822,4 +851,9 @@ function drawNeonFists(now){
     uaXf(x1, y1, a); uaImg(A.fist, 0, 0, z * 0.9 * F.sz[k]); uaEnd();
   }
   if (on) ctx.lineJoin = "miter";
+}
+// からくり蜘蛛: ボット b の蜘蛛の番号 (spiders。-1 = まだ)
+function spiderOf(b){
+  for (let s = 0; s < SHIPS.length; s++) if (SHIPS[s].bots[b.k] === b) return spiders.on[s * 3 + b.k] ? s * 3 + b.k : -1;
+  return -1;
 }

@@ -19,7 +19,7 @@ const SHARD_MAX = 192;        // 飛んでいるかけらの数の上限
 const SHARD_FAN = 0.75;       // かけらが飛び散る扇の半分の開き (rad)
 const SHARD_SPEED = 330;      // かけらの速さ
 const SHARD_R = 3;            // かけらの当たりの半径
-const NQ = { bell: 2, horn: 2, rose: 3, nave: 4, swing: 5, blaze: 6, volley: 2, ring: 5, city: 2, mine: 6, storm: 5, glow: 2, cut: 5, quake: 7, cloud: 2, fleet: 5, steam: 7, barrage: 2, haymaker: 5 };   // 船の c.awk の番号 (機首 0〜2・両翼 3〜5: game/awake.js の AWK_Q と同じ分け方)
+const NQ = { bell: 2, horn: 2, rose: 3, nave: 4, swing: 5, blaze: 6, volley: 2, ring: 5, city: 2, mine: 6, storm: 5, glow: 2, cut: 5, quake: 7, cloud: 2, fleet: 5, steam: 7, barrage: 2, haymaker: 5, leadrain: 6 };   // 船の c.awk の番号 (機首 0〜2・両翼 3〜5: game/awake.js の AWK_Q と同じ分け方)
 const WAVE_MAX = 32;          // 広がっている霧笛の波の数の上限
 const WAVE_STEP = BS * 0.9;   // 波がブロックに当たる輪の間かく (この幅ごとに 1 回)
 const WAVE_PT = BS * 0.8;     // 輪の上で当てる点の間かく
@@ -73,9 +73,11 @@ const BOIL_NEAR = BS * 0.6;   // 蒸気の線から、中心がこの距離ま�
 const GAT_REST = 0.6;         // 回転砲: この秒数撃たないと砲身が止まる
 const FIST_FX = 16;           // 伸びた拳の絵の数 (リング)
 const FIST_MS = 160;          // 拳が伸びて戻るまで (ms。絵だけ)
+const LEAD_RANGE = 360;       // 鉛玉が飛べる長さ (これを過ぎると消える)
+const SPIDER_POP = { kind: "owl" };   // からくり蜘蛛の数字の色
 const JET_FX = 64;            // 蒸気の絵の数 (リング)
 const PEND_POP = { kind: "bell" };   // 鉄球の数字の色
-const neonArm = { ticks: 0, stacks: 0, booms: 0, shards: 0, shardHits: 0, bells: 0, waves: 0, waveHits: 0, echoes: 0, gas: 0, gasCells: 0, burns: 0, gasHits: 0, owlPecks: 0, owlPerches: 0, owlDeep: 0, flaps: 0, feathers: 0, rusts: 0, rustBites: 0, rustSpread: 0, rustFalls: 0, decays: 0, hooks: 0, hookLatches: 0, hookYanks: 0, hookHops: 0, hookRips: 0, chainHits: 0, swings: 0, gearGrinds: 0, gearSparks: 0, gearBites: 0, bigGears: 0, shells: 0, shellDigs: 0, shellBooms: 0, shraps: 0, reBooms: 0, volleys: 0, bats: 0, batBites: 0, batSonics: 0, batCalls: 0, nightfalls: 0, reaps: 0, reapHits: 0, mistBlades: 0, backReaps: 0, reapRings: 0, bellsLeft: 0, tolls: 0, tollHits: 0, tollEchoes: 0, bellShards: 0, vespers: 0, tubes: 0, tubeLinks: 0, tubeZaps: 0, tubeHits: 0, tubeBursts: 0, tubeBranches: 0, neonCities: 0, fireworks: 0, blooms: 0, fireStars: 0, willows: 0, doubleBlooms: 0, starmines: 0, umbSpins: 0, umbHits: 0, umbDrops: 0, umbExtra: 0, umbStorms: 0, mice: 0, mouseDigs: 0, mouseGnaws: 0, mouseKids: 0, mouseMarches: 0, heatShots: 0, heatHits: 0, erupts: 0, heatSpread: 0, melts: 0, glows: 0, wires: 0, wireHits: 0, wireDoubles: 0, wireSparks: 0, wireSweeps: 0, wedges: 0, wedgeBooms: 0, wedgeHits: 0, wedgeCracks: 0, wedgeTwins: 0, quakes: 0, lamps: 0, lampHits: 0, lampTwins: 0, lampScorches: 0, lampFloods: 0, arcShots: 0, arcHits: 0, arcJumps: 0, arcCharges: 0, arcForks: 0, arcClouds: 0, planes: 0, planeHits: 0, confetti: 0, planeTurns: 0, fleets: 0, boilers: 0, jets: 0, jetHits: 0, scalds: 0, boilEights: 0, boilRoars: 0, pends: 0, pendHits: 0, pendSmashes: 0, pendTwins: 0, pendSpins: 0, gatVolleys: 0, gatBullets: 0, incends: 0, gatTwins: 0, gatBarrShots: 0, barrages: 0, fists: 0, fistHits: 0, fistWaves: 0, fistCombos: 0, haymakers: 0 };   // 点検用の数
+const neonArm = { ticks: 0, stacks: 0, booms: 0, shards: 0, shardHits: 0, bells: 0, waves: 0, waveHits: 0, echoes: 0, gas: 0, gasCells: 0, burns: 0, gasHits: 0, owlPecks: 0, owlPerches: 0, owlDeep: 0, flaps: 0, feathers: 0, rusts: 0, rustBites: 0, rustSpread: 0, rustFalls: 0, decays: 0, hooks: 0, hookLatches: 0, hookYanks: 0, hookHops: 0, hookRips: 0, chainHits: 0, swings: 0, gearGrinds: 0, gearSparks: 0, gearBites: 0, bigGears: 0, shells: 0, shellDigs: 0, shellBooms: 0, shraps: 0, reBooms: 0, volleys: 0, bats: 0, batBites: 0, batSonics: 0, batCalls: 0, nightfalls: 0, reaps: 0, reapHits: 0, mistBlades: 0, backReaps: 0, reapRings: 0, bellsLeft: 0, tolls: 0, tollHits: 0, tollEchoes: 0, bellShards: 0, vespers: 0, tubes: 0, tubeLinks: 0, tubeZaps: 0, tubeHits: 0, tubeBursts: 0, tubeBranches: 0, neonCities: 0, fireworks: 0, blooms: 0, fireStars: 0, willows: 0, doubleBlooms: 0, starmines: 0, umbSpins: 0, umbHits: 0, umbDrops: 0, umbExtra: 0, umbStorms: 0, mice: 0, mouseDigs: 0, mouseGnaws: 0, mouseKids: 0, mouseMarches: 0, heatShots: 0, heatHits: 0, erupts: 0, heatSpread: 0, melts: 0, glows: 0, wires: 0, wireHits: 0, wireDoubles: 0, wireSparks: 0, wireSweeps: 0, wedges: 0, wedgeBooms: 0, wedgeHits: 0, wedgeCracks: 0, wedgeTwins: 0, quakes: 0, lamps: 0, lampHits: 0, lampTwins: 0, lampScorches: 0, lampFloods: 0, arcShots: 0, arcHits: 0, arcJumps: 0, arcCharges: 0, arcForks: 0, arcClouds: 0, planes: 0, planeHits: 0, confetti: 0, planeTurns: 0, fleets: 0, boilers: 0, jets: 0, jetHits: 0, scalds: 0, boilEights: 0, boilRoars: 0, pends: 0, pendHits: 0, pendSmashes: 0, pendTwins: 0, pendSpins: 0, gatVolleys: 0, gatBullets: 0, incends: 0, gatTwins: 0, gatBarrShots: 0, barrages: 0, fists: 0, fistHits: 0, fistWaves: 0, fistCombos: 0, haymakers: 0, leadBooms: 0, pellets: 0, leadMelts: 0, leadBounces: 0, leadRains: 0, spiderBites: 0, spiderHits: 0, venoms: 0, spiderTwins: 0, webs: 0 };   // 点検用の数
 
 /* ---------- 時限砲 ---------- */
 const ticks = {
@@ -1763,6 +1765,64 @@ function fistHaymaker(c, e, now){
   neonArm.haymakers++; awkCount(e, 3);
 }
 
+/* ---------- 鉛玉の壺 ---------- */
+// はじけると、外 (星の外側) へ扇に pellets 粒の鉛玉を打ち上げる。鉛玉は重さで星へ落ちて当たる (覚醒の飛ぶもの awkShotAdd の grav)
+function leadBoom(c, e, x, y, dmg, now){
+  const l = Math.hypot(x, y) || 1, up = Math.atan2(y / l, x / l), n = Math.round(weaponStat(e, "pellets")), d = Math.max(1, Math.round(dmg * e.leadPct / 100));
+  const A = awkOf(e, 1), B = awkOf(e, 2), pierce = 1 + (B ? Math.round(B.k) : 0);
+  for (let j = 0; j < n; j++){
+    const a = up + (n > 1 ? (j / (n - 1) - 0.5) * 2 * e.fan : 0) + (Math.random() - 0.5) * 0.15, melt = A && Math.random() < A.p;
+    awkShotAdd(c, e, x, y, a, e.lift * (0.85 + Math.random() * 0.3), LEAD_RANGE, 3, d, pierce, AWK_FX.lead, true, melt ? AWK_END.blast : AWK_END.none, melt ? A.r : 0, melt ? awkDmg(d, A.mul) : 0, AWK_FX.leadmelt);
+    if (melt){ neonArm.leadMelts++; awkCount(e, 1); }
+    if (B){ neonArm.leadBounces++; awkCount(e, 2); }   // 跳ね玉
+  }
+  neonArm.leadBooms++; neonArm.pellets += n;
+  const C = awkOf(e, 3), q = c.awk;
+  if (C && now >= q[NQ.leadrain]){   // 鉛の豪雨: 空から n 粒がまっすぐ降る
+    q[NQ.leadrain] = now + C.cd * 1000;
+    const ux = x / l, uy = y / l, m = Math.round(C.n), dd = awkDmg(d, C.mul);
+    for (let j = 0; j < m; j++){
+      const s = (j / Math.max(1, m - 1) - 0.5) * C.w, h = 70 + Math.random() * 30, px = x + ux * h - uy * s, py = y + uy * h + ux * s;
+      awkShotAdd(c, e, px, py, up + Math.PI, 160, LEAD_RANGE, 3, dd, pierce, AWK_FX.lead, true, AWK_END.blast, 7, dd, AWK_FX.leadmelt);
+    }
+    neonArm.leadRains++; awkCount(e, 3);
+    sfxAt("bomb/boom", x, y, c.id ? 0.3 : 0.6, 0.8);
+  }
+}
+
+/* ---------- からくり蜘蛛 ---------- */
+// 糸巻きは持ち主のそばを回り、蜘蛛は糸を垂らして、持ち主から silk 以内のむき出しのブロックへ這っていき、1 秒に hz 回かむ (半径 biteR)。
+// 蜘蛛の位置と狙いは船とボットごと (spiders。番号 = 船の番号 × 3 + ボットの受け口)
+const spiders = { x: new Float32Array(SHIP_ID_MAX * 3), y: new Float32Array(SHIP_ID_MAX * 3), tgt: new Int32Array(SHIP_ID_MAX * 3).fill(-1), on: new Uint8Array(SHIP_ID_MAX * 3), bite: new Float64Array(SHIP_ID_MAX * 3).fill(-1e9) };
+function spiderStep(b, c, e, o, live, dt, now){
+  b.orbit = (b.orbit + dt * 0.9) % (Math.PI * 2);
+  const tx = o.x + Math.cos(b.orbit + b.k * 2.1) * BOT_ORBIT_R, ty = o.y + Math.sin(b.orbit + b.k * 2.1) * BOT_ORBIT_R * 0.8 - 12, dx = tx - b.x, dy = ty - b.y, l = Math.hypot(dx, dy);
+  if (l > 1){ const k = Math.min(1, e.speed * 1.5 * dt / l); b.x += dx * k; b.y += dy * k; }
+  const P = spiders, s = c.id * 3 + b.k, silk = weaponStat(e, "silk");
+  if (!P.on[s] || Math.hypot(P.x[s] - b.x, P.y[s] - b.y) > silk * 2){ P.x[s] = b.x; P.y[s] = b.y; P.tgt[s] = -1; P.on[s] = 1; }
+  let t = P.tgt[s];
+  if (t >= 0 && (!blockAlive(t % D, (t / D) | 0) || Math.hypot(g2w(t % D) + BS / 2 - o.x, g2w((t / D) | 0) + BS / 2 - o.y) > silk * 1.2)) t = P.tgt[s] = -1;
+  if (t < 0 && live && !c.docked()) t = P.tgt[s] = mouseFind(o, silk);
+  const gx = t >= 0 ? g2w(t % D) + BS / 2 : b.x, gy = t >= 0 ? g2w((t / D) | 0) + BS / 2 : b.y, mx = gx - P.x[s], my = gy - P.y[s], ml = Math.hypot(mx, my);
+  if (ml > 1){ const k = Math.min(1, e.crawl * dt / ml); P.x[s] += mx * k; P.y[s] += my * k; }
+  if (!live || c.docked() || t < 0 || ml > BS * 0.7 || now < b.aw[0]) return;
+  b.aw[0] = now + 1000 / weaponStat(e, "hz");
+  const A = awkOf(e, 1), B = awkOf(e, 2), C = awkOf(e, 3), dmg = weaponDmg(e), x = P.x[s], y = P.y[s];
+  hitOwn = c.id;
+  const hit = cutCircle(x, y, e.biteR, 1, dmg, now, awkHitO, b.x, b.y, SPIDER_POP);
+  if (B){   // 八つ脚: となりのむき出しのブロックも
+    spiderAt.x = x; spiderAt.y = y;
+    const j = mouseFind(spiderAt, BS * 1.6);
+    if (j >= 0 && cutCircle(g2w(j % D) + BS / 2, g2w((j / D) | 0) + BS / 2, e.biteR, 1, awkDmg(dmg, B.mul), now, awkHitO, x, y, SPIDER_POP)){ neonArm.spiderTwins++; awkCount(e, 2); }
+  }
+  hitOwn = 0;
+  neonArm.spiderBites++; P.bite[s] = now;
+  if (hit){ neonArm.spiderHits++; b.zapAt = now; }
+  if (A && hit && Math.random() < A.p){ awkBlast(c, e, x, y, A.r, awkDmg(dmg, A.mul), now, AWK_FX.venom, 300); neonArm.venoms++; awkCount(e, 1); }   // 毒牙
+  if (C && now >= b.aw[2]){ b.aw[2] = now + C.cd * 1000; awkBlast(c, e, x, y, C.r, awkDmg(dmg, C.mul), now, AWK_FX.web, 520); neonArm.webs++; awkCount(e, 3); }   // 蜘蛛の巣
+}
+const spiderAt = { x: 0, y: 0 };
+
 /* ---------- まとめ ---------- */
 // 飛び道具を撃った (game/gun.js の gunStep から。前にブロックがあるときだけ)
 function neonGunFire(c, e, now){
@@ -1809,6 +1869,7 @@ function neonArmsClear(){
   planes.live.fill(0); planes.n = 0;
   boilers.live.fill(0); boilers.n = 0; jets.at.fill(-1e9);
   gatSpin.fill(0); gatBarr.fill(0); punches.at.fill(-1e9);
+  spiders.on.fill(0); spiders.tgt.fill(-1);
 }
 // 毎フレーム (game/loop.js)
 function updateNeonArms(dt, now){

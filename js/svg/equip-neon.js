@@ -25,6 +25,8 @@
      両翼: 紙飛行機 equip/plane_paper (発射台 equip/plane_paper_one・飛んでいる紙飛行機 fx/paper_plane)
      機首: 回転砲 equip/gun_gatling (弾は覚醒の飛ぶもの fx/awk_gatshot)
      両翼: ばね仕掛けの拳 equip/fist_spring (箱 equip/fist_spring_one・伸びた拳 fx/fist。ばねはキャンバスの線)
+     ボム: 鉛玉の壺 equip/bomb_lead (玉 equip/lead_ball・割れ fx/lead_burst・鉛玉は覚醒の飛ぶもの fx/awk_lead)
+     ボット: からくり蜘蛛 equip/bot_spider (糸巻き。蜘蛛 fx/spider。糸はキャンバスの線)
      ボム: 蒸気釜 equip/bomb_boil (玉 equip/boil_ball・割れ fx/boil_burst・残った釜 fx/boiler。蒸気はキャンバスの線)
      ボット: 鉄球ボット equip/bot_pend (滑車。鉄球 fx/pend_ball・鎖はキャンバスの線)
    色はネオンの星と同じ: 霧の青緑 #5fc9b4 / ガス灯の琥珀 #ffb347 / 緋 #c23a4c / 真鍮 #c99a45 / 錆 #a35a2c。鉄は青みの黒
@@ -1052,3 +1054,63 @@ awi("gun_gatling", 3, `${[[5, 5], [12, 4], [19, 6], [6, 12], [14, 12], [20, 13],
 awi("fist_spring", 1, `${awiFist(8, 12, 1)}${[0, 1, 2].map(k => `<path d="M${14 + k * 3} ${7 - k}Q${17 + k * 3} 12 ${14 + k * 3} ${17 + k}" stroke="#ffffff" stroke-width="1" fill="none" opacity="${1 - k * 0.25}"/>`).join("")}`);
 awi("fist_spring", 2, `<path d="M2 7L6 9L4 11L8 13" stroke="#c9d6e2" stroke-width=".9" fill="none"/><path d="M2 13L6 15L4 17L8 19" stroke="#c9d6e2" stroke-width=".9" fill="none"/>${awiFist(13, 9, 0.8)}${awiFist(17, 16, 0.8)}`);
 awi("fist_spring", 3, `<circle cx="12" cy="12" r="10" fill="#ffd27a" opacity=".3"/>${awiFist(12, 12, 1.6)}`);
+
+/* ---------- 鉛玉の壺 (ボム) ----------
+   背中の台の玉 equip/lead_ball (土爆弾と同じ台に 2 つ)・はじけた所 fx/lead_burst。段 1 = 真鍮の口金 / 段 2 = 鉛の粒が見える / 段 3 = 金の壺 */
+function neLeadBall(p, t){
+  let s = `<defs>${SV.rad(p + "j", -1.2, -1.4, 5.2, t === 3 ? [[0, "#fff2c0"], [0.5, "#e0b040"], [1, "#6a4a10"]] : [[0, "#8a96a8"], [0.55, "#4a5468"], [1, "#1c2230"]])}${SV.lin(p + "b", 0, -1, 0, 1, NE_BRASS)}</defs>`;
+  s += `<path d="M-2.6 -1.4Q-3.6 1.6 -1.6 3.2H1.6Q3.6 1.6 2.6 -1.4Z" fill="url(#$${p}j)" stroke="#0c1018" stroke-width=".3"/>`;
+  s += `<rect x="-1.6" y="-2.6" width="3.2" height="1.3" rx=".4" fill="${t >= 1 ? `url(#$${p}b)` : "#6a7488"}" stroke="#0c1018" stroke-width=".25"/>`;
+  if (t >= 2) s += [[-1, 0.8], [0.6, 1.6], [1.2, 0.2], [-0.4, 2.2]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".5" fill="#aab4c4" stroke="#2a3040" stroke-width=".15"/>`).join("");
+  if (t === 3) s += avAura(p + "a", 0, 0.6, 4, 4, "#ffd84a", 0.35);
+  return s;
+}
+const neLeadIn = (p, x, t) => `<g transform="translate(${x} 0) scale(${BOMB_IN_RACK})">${neLeadBall(p, t)}</g>`;
+defSVG("equip/lead_ball", [-4, -4, 8, 8], () => neLeadBall("p", 0), { canvas: true, dom: true });
+defAwake("equip/lead_ball", [[-4, -4, 8, 8], [-4, -4, 8, 8], [-4.6, -4.6, 9.2, 9.2]], (a, t) => neLeadBall("p", t), { canvas: true, dom: true });
+defSVG("equip/bomb_lead", [-5.6, -5.4, 11.6, 10.8], () => bombRack("r") + neLeadIn("a", -BOMB_RACK_X, 0) + neLeadIn("b", BOMB_RACK_X, 0), { canvas: true, dom: true });
+defAwake("equip/bomb_lead", AV_RACK_VB, (a, t) => avRack("r", t) + neLeadIn("a", -BOMB_RACK_X, t) + neLeadIn("b", BOMB_RACK_X, t), { canvas: true, dom: true });
+defSVG("fx/lead_burst", [-12, -12, 24, 24], () => `<defs>${SV.radBox("g", [[0.2, "#ffffff", 0.8], [0.55, "#c9d6e2", 0.5], [1, "#4a5468", 0]])}</defs><circle r="9" fill="url(#$g)"/>
+  ${avRing(8, 7, (x, y, k, a) => `<circle cx="${nf(x)}" cy="${nf(y)}" r=".9" fill="#8a96a8"/>`, 0)}`, { canvas: true });
+
+/* ---------- からくり蜘蛛 (ボット) ----------
+   equip/bot_spider = 糸巻き (原点 = 中心)・fx/spider = 蜘蛛 (+x が頭。f = 脚の形 0 / 1)。糸はキャンバスの線。段 1 = 真鍮の糸巻き / 段 2 = 赤い目 / 段 3 = 金の糸巻き */
+function neSpiderReel(p, t){
+  let s = `<defs>${SV.lin(p + "i", 0, -3, 0, 3, t === 3 ? NE_GOLD : NE_IRON)}${SV.lin(p + "b", 0, -3, 0, 3, NE_BRASS)}</defs>`;
+  s += `<rect x="-3.4" y="-2.6" width="6.8" height="5.2" rx="1" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".3"/>`;
+  s += `<rect x="-2" y="-1.8" width="4" height="3.6" rx=".6" fill="${t >= 1 ? `url(#$${p}b)` : "#8a96a8"}" stroke="#0c1018" stroke-width=".25"/>`;
+  s += `<path d="M-1.6 -1H1.6M-1.6 0H1.6M-1.6 1H1.6" stroke="#f4efe2" stroke-width=".35"/>`;
+  if (t >= 2) s += `<circle cx="2.6" cy="-1.8" r=".55" fill="#ff3a4a"/><circle cx="2.6" cy="1.8" r=".55" fill="#ff3a4a"/>`;
+  if (t === 3) s += avAura(p + "a", 0, 0, 4.6, 4.6, "#ffd84a", 0.35);
+  return s;
+}
+defSVG("equip/bot_spider", [-4.4, -4.4, 8.8, 8.8], () => neSpiderReel("r", 0), { canvas: true, dom: true });
+defAwake("equip/bot_spider", [[-4.4, -4.4, 8.8, 8.8], [-4.4, -4.4, 8.8, 8.8], [-5.4, -5.4, 10.8, 10.8]], (a, t) => neSpiderReel("r", t), { canvas: true, dom: true });
+defSVG("fx/spider", [-5, -5, 10, 10], (a) => {
+  const legs = [-1, 1].map(sd => [0, 1, 2, 3].map(k => { const bx = -1.2 + k * 0.9, sw = ((k + (a.f ? 1 : 0)) & 1 ? 0.7 : -0.7); return `<path d="M${nf(bx)} ${nf(sd * 0.8)}L${nf(bx + sw)} ${nf(sd * 3)}L${nf(bx + sw * 1.6 - 0.4)} ${nf(sd * 4.4)}" stroke="#1c2230" stroke-width=".45" fill="none"/>`; }).join("")).join("");
+  return `${legs}<ellipse cx="-1.6" cy="0" rx="2.2" ry="1.8" fill="#3a4258" stroke="#0c1018" stroke-width=".3"/><circle cx="1.4" cy="0" r="1.3" fill="#4a5468" stroke="#0c1018" stroke-width=".3"/>
+    <circle cx="2.2" cy="-.5" r=".35" fill="#ff5a5a"/><circle cx="2.2" cy=".5" r=".35" fill="#ff5a5a"/><path d="M-3 -.6L-.6 0L-3 .6" stroke="#c99a45" stroke-width=".3" fill="none"/>`;
+}, { canvas: true });
+
+/* ---------- 覚醒の追加効果の絵 (鉛玉の壺・からくり蜘蛛) ---------- */
+// 鉛玉 (3 の大きさ)
+defSVG("fx/awk_lead", [-3, -3, 6, 6], `<circle r="1.5" fill="#8a96a8" stroke="#2a3040" stroke-width=".3"/><circle cx="-.5" cy="-.5" r=".5" fill="#e8eef4"/>`, { canvas: true });
+// 溶けた鉛 (FXB): 白く光るしぶき
+defSVG("fx/awk_leadmelt", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.95], [0.4, "#ffe0a0", 0.6], [1, "#8a96a8", 0]])}</defs>
+  <circle r="9" fill="url(#$c)"/>${avRing(7, 8.5, (x, y, k, a) => `<circle cx="${nf(x)}" cy="${nf(y)}" r="1" fill="#e8eef4"/>`, 0)}`, { canvas: true });
+// 毒牙 (FXB): 緑の毒のしぶき
+defSVG("fx/awk_venom", FXB, () => `<defs>${SV.radBox("c", [[0, "#f0ffd0", 0.9], [0.45, "#8ee05a", 0.55], [1, "#2a6a1a", 0]])}</defs>
+  <circle r="9.5" fill="url(#$c)"/>${avRing(6, 8, (x, y, k, a) => `<circle cx="${nf(x)}" cy="${nf(y)}" r="1.1" fill="#b6f07a"/>`, 0)}`, { canvas: true });
+// 蜘蛛の巣 (FXB): 白い糸の巣
+defSVG("fx/awk_web", FXB, () => `${avRing(8, 10.5, (x, y, k, a) => `<path d="M0 0L${nf(x)} ${nf(y)}" stroke="#f4efe2" stroke-width=".35"/>`, 0)}
+  ${[3.5, 6.5, 9.5].map(r => `<polygon points="${avRing(8, r, (x, y) => `${nf(x)},${nf(y)} `, 0)}" fill="none" stroke="#f4efe2" stroke-width=".3"/>`).join("")}`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (鉛玉の壺・からくり蜘蛛) ---------- */
+const awiLead = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#8a96a8" stroke="#2a3040" stroke-width=".5"/>`;
+const awiSpider = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})">${[-1, 1].map(sd => [-2, 0, 2].map(k => `<path d="M${k} 0L${k + 1.4} ${sd * 3}L${k + 2} ${sd * 5}" stroke="#1c2230" stroke-width=".8" fill="none"/>`).join("")).join("")}<ellipse cx="-1" cy="0" rx="3" ry="2.4" fill="#3a4258"/><circle cx="2.6" cy="0" r="1.8" fill="#4a5468"/><circle cx="3.6" cy="-.6" r=".5" fill="#ff5a5a"/><circle cx="3.6" cy=".6" r=".5" fill="#ff5a5a"/></g>`;
+awi("bomb_lead", 1, `${awiLead(8, 8, 2.4)}<circle cx="14" cy="15" r="6" fill="#ffe0a0" opacity=".7"/><circle cx="14" cy="15" r="3" fill="#ffffff"/>`);
+awi("bomb_lead", 2, `<path d="M3 20Q7 8 11 20Q15 10 19 20" stroke="#aab4c4" stroke-width="1" fill="none" stroke-dasharray="1.6 1.2"/>${awiLead(19, 19, 2.2)}`);
+awi("bomb_lead", 3, `<ellipse cx="12" cy="5" rx="9" ry="3.4" fill="#4a5468"/>${[[6, 11], [11, 14], [16, 10], [8, 18], [14, 20], [19, 16]].map(([x, y]) => awiLead(x, y, 1.6)).join("")}`);
+awi("bot_spider", 1, `${awiSpider(9, 10, 1)}<circle cx="17" cy="17" r="4.4" fill="#8ee05a" opacity=".8"/><circle cx="17" cy="17" r="2" fill="#f0ffd0"/>`);
+awi("bot_spider", 2, `${awiSpider(8, 8, 0.8)}${awiSpider(15, 16, 0.8)}`);
+awi("bot_spider", 3, `${avRing(8, 10, (x, y) => `<path d="M12 12L${nf(12 + x)} ${nf(12 + y)}" stroke="#f4efe2" stroke-width=".7"/>`, 0)}<polygon points="${avRing(8, 6, (x, y) => `${nf(12 + x)},${nf(12 + y)} `, 0)}" fill="none" stroke="#f4efe2" stroke-width=".6"/>${awiSpider(12, 12, 0.7)}`);
