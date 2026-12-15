@@ -1073,6 +1073,36 @@ const EQUIPS = {
     cost: { ironwork: 30, rubble: 30, blackiron: 2 },
     up: rampCost(99, { rust: [1, 4] }),   // 錆鉄だけ
   },
+  /* 転送砲 (メインウェポン。色ガラス・白亜・霧晶): 前の shot.range 以内で最初に当たるブロック (入口) から、さらに warpD 奥 (出口) へ跳んで、
+     出口の半径 warpR をまとめて削る。入口は削らない (game/neon-arms.js の warpFire)。数字の色はプリズム砲と同じ。覚醒で跳ぶ長さが伸びる。強化は真鍮管だけ */
+  gun_warp: {
+    slot: "nose", kind: "warp", popKind: "prism", art: "equip/gun_warp",
+    name: "転送砲",
+    desc: "霧の街の奇術師が作った門の砲。弾が壁を素通りして奥へ跳び、思いがけない所ではじける。",
+    dmg: lvTable(9, 150), hz: 2, count: 1,
+    warpD: 30, warpR: 8,   // 入口から出口までの長さ / 出口で削る半径
+    shot: { mode: "warp", speed: 900, range: 120, r: 3, snd: "gun/prism" },
+    muzzles: [[14, 0]],
+    awake: { name: "跳ぶ長さ", key: "warpD", per: 3, pct: true },   // 覚醒 10 で 200%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { glass: 30, chalk: 20, mistcrystal: 2 },
+    up: rampCost(99, { pipe: [1, 4] }),   // 真鍮管だけ
+  },
+  /* 砥石車 (サブウェポン。歯車・瓦礫・黒鉄鉱): 両翼の砥石を外側へ押し当て、翼の付け根から横へ reach までの線の上を GRIND_PT ごとに半径 grindR 削る
+     (前ではなく横 = 掘った穴を左右へ広げる。game/neon-arms.js の grindFire)。数字の色は岩盤ハンマーと同じ。覚醒で届く長さが伸びる。強化は煤だけ */
+  grind_iron: {
+    slot: "wing", kind: "grind", popKind: "hammer", art: "equip/grind_iron", icon: "equip/grind_iron_one",
+    name: "砥石車",
+    desc: "刃物研ぎの屋台の砥石。翼の外側へ押し当てて火花を散らし、掘った穴を左右へ削り広げる。",
+    dmg: lvTable(9, 140), hz: 3, count: 1,
+    reach: 30, grindR: 5,   // 横へ届く長さ / 1 点が削る半径
+    shot: { mode: "grind", speed: 900, range: 80, r: 2, spread: 0, jit: 0, snd: "blade/slice" },
+    muzzles: [[10, -12], [10, 12]],
+    awake: { name: "届く長さ", key: "reach", per: 3, pct: true },   // 覚醒 10 で 200%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { gear: 20, rubble: 30, blackiron: 2 },
+    up: rampCost(99, { soot: [1, 4] }),   // 煤だけ
+  },
   /* 鉛玉の壺 (ボム。石畳・黒鉄鉱・遺物): はじけると、星の外側へ扇 (±fan rad) に pellets 粒の鉛玉を速さ lift で打ち上げる。
      鉛玉は重さで星へ落ちて当たる (覚醒の飛ぶもの awkShotAdd の grav。威力 × leadPct %: game/neon-arms.js の leadBoom)。数字の色は錆の瓶と同じ。覚醒で粒が増える。強化は煉瓦だけ */
   bomb_lead: {
@@ -1543,6 +1573,12 @@ const AWK = {
   bot_moth: [{ name: "鱗粉の帯", desc: "飛んだ跡にも粉が舞う", p: 0.5, r: 8, mul: 0.6 },                                 // 目当てのまわりで MOTH_TRAIL 秒ごとに確率 p で、蛾のいる所を半径 r
     { name: "番いの蛾", desc: "もう一匹が別を狙う", k: 0.8, mul: 0.7 },                                                    // 鱗粉をまくたびに、別のむき出しのブロックを半径 × k (威力 × mul)
     { name: "蛾の大群", desc: "群れが一斉に舞い降りる", cd: 5, n: 7, k: 1.3, r: 10, mul: 1 }],                          // cd 秒ごとに、まわり range × k の n か所を半径 r
+  gun_warp: [{ name: "空間の傷", desc: "入口の壁も裂けて崩れる", p: 0.3, r: 9, mul: 0.6 },                                  // 撃つたびに確率 p で、入口を半径 r
+    { name: "二段転送", desc: "出口からさらに奥へ跳ぶ", k: 0.8, mul: 0.7 },                                               // 出口から warpD × k 奥にもう 1 つ出口 (威力 × mul)
+    { name: "大転移", desc: "門がいくつも並んで開く", cd: 5, n: 5, k: 2.2, r: 10, mul: 1 }],                              // cd 秒ごとに、入口から warpD × k までに n 個の出口
+  grind_iron: [{ name: "研ぎ火花", desc: "火の粉が前ではじける", p: 0.3, d: 14, r: 8, mul: 0.6 },                       // 削れたら確率 p で、線のまん中から d 前を半径 r
+    { name: "両刃研ぎ", desc: "斜め前も削り広げる", k: 0.8, mul: 0.7 },                                                    // 斜め前へも reach × k の線 (威力 × mul)
+    { name: "大砥石", desc: "まわり一面を研ぎ払う", cd: 5, n: 8, k: 1.6, r: 6, mul: 1 }],                                 // cd 秒ごとに、まわり n 本の線 (長さ reach × k)
   bot_spider: [{ name: "毒牙", desc: "かんだ所に毒が回る", p: 0.35, r: 10, mul: 0.6 },                                  // かむたびに 確率 p ではじける
     { name: "八つ脚", desc: "となりのブロックもかむ", mul: 0.6 },                                                   // となりのむき出しのブロックも (威力 × mul)
     { name: "蜘蛛の巣", desc: "まわりに巣を張って締める", cd: 5, r: 26, mul: 1.6 }],                                // cd 秒ごとに、蜘蛛のまわり r に巣 (威力 × mul)
@@ -1639,6 +1675,8 @@ const AWK_GROW = {
   bot_mirror: [{ p: 0.5, r: 16, mul: 0.9 }, { mul: 0.9 }],                  // よく映して・大きく / 四方も強く
   bomb_smoke: [{ p: 0.6, r: 14, mul: 0.9 }, { k: 0.95, mul: 0.9 }],         // よくはじけて・大きく / 二つ目も大きく
   bot_moth: [{ p: 0.8, r: 12, mul: 0.8 }, { k: 1, mul: 0.9 }],              // よく舞って・大きく / もう一匹も同じ広さで
+  gun_warp: [{ p: 0.5, r: 12, mul: 0.8 }, { k: 1, mul: 0.9 }],              // よく裂けて・大きく / 二つ目も遠く
+  grind_iron: [{ p: 0.5, r: 11, mul: 0.8 }, { k: 1, mul: 0.9 }],            // よく散って・大きく / 斜めも長く
   gun_helix: [{ p: 0.3, r: 11, mul: 0.7 }, { mul: 0.9 }],                  // よく弾けて・大きく / まん中も強く
   pinch_iron: [{ p: 0.6, r: 11, mul: 0.8 }, { mul: 1 }],                   // よくむしり・大きく / もう一方も強く
   gun_rail: [{ p: 0.25, r: 11, mul: 0.6 }, { mul: 0.9 }],                  // よく弾けて・大きく / 二本目も強く

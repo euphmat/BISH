@@ -47,6 +47,8 @@
      両翼: 鉄のやっとこ equip/pinch_iron (やっとこ equip/pinch_iron_one・挟んだ所 fx/pinch_jaw)
      ボム: 煤の煙玉 equip/bomb_smoke (玉 equip/smoke_ball・煙の輪 fx/smoke_ring)
      ボット: ネオンの蛾 equip/bot_moth (鱗粉 fx/moth_dust)
+     機首: 転送砲 equip/gun_warp (門 fx/warp_gate)
+     両翼: 砥石車 equip/grind_iron (砥石 equip/grind_iron_one・火花 fx/grind_spark)
      ボム: 蒸気釜 equip/bomb_boil (玉 equip/boil_ball・割れ fx/boil_burst・残った釜 fx/boiler。蒸気はキャンバスの線)
      ボット: 鉄球ボット equip/bot_pend (滑車。鉄球 fx/pend_ball・鎖はキャンバスの線)
    色はネオンの星と同じ: 霧の青緑 #5fc9b4 / ガス灯の琥珀 #ffb347 / 緋 #c23a4c / 真鍮 #c99a45 / 錆 #a35a2c。鉄は青みの黒
@@ -1732,3 +1734,69 @@ awi("bomb_smoke", 3, `${avRing(8, 8, (x, y) => awiPuff(nf(12 + x), nf(12 + y), 0
 awi("bot_moth", 1, `${awiMoth(9, 10, 1.3, "#ff6ec7")}<circle cx="16" cy="16" r="1" fill="#ffd0f0"/><circle cx="19" cy="19" r=".8" fill="#ffd0f0"/><circle cx="15" cy="20" r=".7" fill="#7df9ff"/>`);
 awi("bot_moth", 2, `${awiMoth(8, 9, 1.1, "#ff6ec7")}${awiMoth(16, 15, 1.1, "#7df9ff")}`);
 awi("bot_moth", 3, `${avRing(5, 7, (x, y) => awiMoth(nf(12 + x), nf(12 + y), 0.6, "#ffd84a"), 0)}${awiMoth(12, 12, 0.9, "#ff6ec7")}`);
+
+/* ---------- 転送砲 (機首) ----------
+   equip/gun_warp (原点 = スロット、+x が前)。鋳鉄の胴に真鍮の輪が 2 つ、先に紫の門 (輪の中に霧の渦)。入口と出口の光は fx/warp_gate。
+   段 1 = 輪が光る / 段 2 = 輪が 3 つに / 段 3 = 金の胴と光 */
+const WARP_TIP = 14;
+function neWarpGun(p, t){
+  let s = `<defs>${DP_HB()}${SV.lin(p + "k", 0, -2.4, 0, 2.4, t === 3 ? NE_GOLD : [[0, "#8a96a8"], [0.5, "#3a4250"], [1, "#12161e"]])}${SV.rad(p + "g", 0, 0, 3.4, [[0, "#ffffff"], [0.45, "#d49aff"], [1, "#3a1a6a"]])}</defs>
+    ${dpHub()}`;
+  s += `<rect x="1.6" y="-2" width="${nf(WARP_TIP - 4)}" height="4" rx="1.2" fill="url(#$${p}k)" stroke="#0c1018" stroke-width=".3"/>`;
+  const rings = t >= 2 ? [4.2, 7, 9.8] : [5, 9];
+  rings.forEach(x => { s += `<rect x="${nf(x)}" y="-2.6" width="1" height="5.2" rx=".4" fill="${t >= 1 ? "#ffd84a" : "#c99a45"}" stroke="#0c1018" stroke-width=".2"/>`; });
+  s += `<ellipse cx="${nf(WARP_TIP - 1)}" cy="0" rx="1.4" ry="3.2" fill="url(#$${p}g)" stroke="#c99a45" stroke-width=".45"/>`;
+  s += `<path d="M${nf(WARP_TIP - 1)} -1.8Q${nf(WARP_TIP - 0.2)} 0 ${nf(WARP_TIP - 1)} 1.8" stroke="#ffffff" stroke-width=".3" fill="none" opacity=".8"/>`;
+  if (t >= 1) s += `<ellipse cx="${nf(WARP_TIP - 1)}" cy="0" rx="2.4" ry="4.2" fill="none" stroke="#d49aff" stroke-width=".25" opacity=".7"/>`;
+  if (t === 3) s += avAura(p + "a", WARP_TIP - 2, 0, 5, 4.8, "#ffd84a", 0.35);
+  return s;
+}
+defSVG("equip/gun_warp", [-1, -5, 18, 10], () => neWarpGun("w", 0), { canvas: true, dom: true });
+defAwake("equip/gun_warp", [[-1, -5, 18, 10], [-1, -5, 18, 10], [-1, -6.8, 19, 13.6]], (a, t) => neWarpGun("w", t), { canvas: true, dom: true });
+// 門 (入口と出口の光): 紫の楕円の輪と、渦を巻く光
+defSVG("fx/warp_gate", [-10, -10, 20, 20], (a) => `<defs>${SV.radBox("g", [[0, "#ffffff", 0.9], [0.4, a.big ? "#ffd84a" : "#d49aff", 0.6], [1, "#3a1a6a", 0]])}</defs>
+  <circle r="8" fill="url(#$g)"/><circle r="6" fill="none" stroke="${a.big ? "#ffd84a" : "#e8c8ff"}" stroke-width=".9"/>
+  <path d="M0 -4Q4 -4 4 0T0 4M0 4Q-4 4 -4 0T0 -4" stroke="#ffffff" stroke-width=".6" fill="none" opacity=".85"/>`, { canvas: true });
+
+/* ---------- 砥石車 (両翼) ----------
+   翼の砥石 equip/grind_iron_one (原点 = 付け根、+x が前、-y が外側)。鋳鉄の腕の先に、外側へ向いた丸い砥石。削った所の火花は fx/grind_spark。
+   段 1 = 真鍮の軸 / 段 2 = 砥石が 2 枚重ね / 段 3 = 金の砥石と光 */
+function neGrindOne(p, t, lo){
+  let s = `<defs>${dvG(p + "mt", -1.6, 1.6, DV_MOUNT, lo)}${neG(p + "i", -1.4, 1.4, [[0, "#9aa6b8"], [0.5, "#4a5262"], [1, "#161a22"]], lo)}${SV.rad(p + "w", 0, 0, 3.4, t === 3 ? [[0, "#fff6c8"], [0.6, "#ffd84a"], [1, "#8a5a08"]] : [[0, "#e0d8cc"], [0.6, "#9a9080"], [1, "#4a4438"]])}</defs>`;
+  s += `<rect x="1.6" y="-.8" width="5.4" height="1.6" rx=".6" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".3"/>`;
+  s += `<rect x="6.2" y="-3.4" width="1.4" height="3.4" rx=".5" fill="url(#$${p}i)" stroke="#0c1018" stroke-width=".25"/>`;
+  if (t >= 2) s += `<circle cx="9.6" cy="-3.6" r="3" fill="url(#$${p}w)" stroke="#0c1018" stroke-width=".25" opacity=".85"/>`;
+  s += `<circle cx="7" cy="-4" r="3" fill="url(#$${p}w)" stroke="#0c1018" stroke-width=".3"/>`;
+  for (let j = 0; j < 6; j++){ const q = j * 1.0472; s += `<path d="M${nf(7 + Math.cos(q) * 1.2)} ${nf(-4 + Math.sin(q) * 1.2)}L${nf(7 + Math.cos(q) * 2.7)} ${nf(-4 + Math.sin(q) * 2.7)}" stroke="#2a2620" stroke-width=".25" opacity=".6"/>`; }
+  s += `<circle cx="7" cy="-4" r=".8" fill="${t >= 1 ? "#ffd84a" : "#8a96a8"}" stroke="#0c1018" stroke-width=".2"/>`;
+  if (t === 3) s += avAura(p + "a", 7, -4, 4.4, 4.4, "#ffd84a", 0.35);
+  s += `<rect x="-1.5" y="-1.5" width="3.8" height="3" rx=".8" fill="url(#$${p}mt)" stroke="#c9d6e2" stroke-width=".35"/><circle cx=".2" cy="0" r=".45" fill="#e8eef4"/>`;
+  return s;
+}
+const GRIND_VB = [-2, -8, 15, 10];
+defSVG("equip/grind_iron_one", GRIND_VB, (a) => neGrindOne("s", 0, !!a.lo), { canvas: true, dom: true });
+defAwake("equip/grind_iron_one", [GRIND_VB, GRIND_VB, [-2, -9, 16, 11.4]], (a, t) => neGrindOne("s", t, !!a.lo), { canvas: true, dom: true });
+const neGrindPair = t => `<g transform="translate(0 ${-GUN_SAND_ROOT_Y})">${neGrindOne("u", t, false)}</g><g transform="translate(0 ${GUN_SAND_ROOT_Y}) scale(1 -1)">${neGrindOne("l", t, true)}</g>`;
+defSVG("equip/grind_iron", [-2, -26, 16, 52], () => neGrindPair(0), { dom: true });
+defAwake("equip/grind_iron", [[-2, -26, 16, 52], [-2, -26, 16, 52], [-2, -27, 17, 54]], (a, t) => neGrindPair(t), { dom: true });
+// 削った所の火花 (+x が外側): 橙の光と、扇に散る火の粉
+defSVG("fx/grind_spark", [-8, -8, 16, 16], (a) => `<defs>${SV.radBox("g", [[0, "#ffffff", 0.9], [0.45, a.big ? "#ffd84a" : "#ffb347", 0.6], [1, "#5a2a08", 0]])}</defs>
+  <circle r="5" fill="url(#$g)"/>${avRing(6, 5.6, (x, y) => `<path d="M0 0L${nf(x)} ${nf(y)}" stroke="${a.big ? "#fff3b0" : "#ffd27a"}" stroke-width=".7" stroke-linecap="round" opacity=".9"/>`, -75)}`, { canvas: true });
+
+/* ---------- 覚醒の追加効果の絵 (転送砲・砥石車) ---------- */
+// 空間の傷 (FXB): 紫の裂け目
+defSVG("fx/awk_rift", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.85], [0.45, "#d49aff", 0.55], [1, "#3a1a6a", 0]])}</defs>
+  <circle r="9" fill="url(#$c)"/><path d="M-2 -8L1 -3L-1.5 0L2 3.5L0 8" stroke="#ffffff" stroke-width="1" fill="none" stroke-linejoin="round" opacity=".9"/>`, { canvas: true });
+// 研ぎ火花 (FXB): 橙の火の粉が飛び散る
+defSVG("fx/awk_whet", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.85], [0.45, "#ffb347", 0.55], [1, "#5a2a08", 0]])}</defs>
+  <circle r="9" fill="url(#$c)"/>${avRing(8, 7, (x, y) => `<circle cx="${nf(x)}" cy="${nf(y)}" r=".9" fill="#fff3b0" opacity=".9"/>`, 0)}`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (転送砲・砥石車) ---------- */
+const awiGate = (x, y, s, c) => `<ellipse cx="${x}" cy="${y}" rx="${nf(2 * s)}" ry="${nf(4.4 * s)}" fill="none" stroke="${c}" stroke-width="1.5"/>`;
+const awiWheel = (x, y, r, c) => `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${c}" stroke-width="1.6"/><circle cx="${x}" cy="${y}" r="1.2" fill="${c}"/>`;
+awi("gun_warp", 1, `${awiGate(6, 12, 1, "#d49aff")}<path d="M5 6L7 10L5 13L7 18" stroke="#ffffff" stroke-width="1.2" fill="none"/>${awiGate(18, 12, 1, "#d49aff")}`);
+awi("gun_warp", 2, `${awiGate(5, 12, 0.8, "#d49aff")}${awiGate(12, 12, 0.8, "#d49aff")}${awiGate(19, 12, 0.8, "#d49aff")}<path d="M7 12H10M14 12H17" stroke="#e8c8ff" stroke-width="1"/>`);
+awi("gun_warp", 3, `<path d="M3 12H21" stroke="#ffd84a" stroke-width=".8" opacity=".7"/>${[5, 10, 15, 20].map(x => awiGate(x, 12, 0.7, "#ffd84a")).join("")}`);
+awi("grind_iron", 1, `${awiWheel(9, 13, 5, "#c8c0b0")}<path d="M14 9L20 5M15 12L21 11M14 15L19 18" stroke="#ffb347" stroke-width="1.2" stroke-linecap="round"/>`);
+awi("grind_iron", 2, `${awiWheel(8, 15, 4.4, "#c8c0b0")}${awiWheel(15, 8, 4.4, "#c8c0b0")}`);
+awi("grind_iron", 3, `${awiWheel(12, 12, 8, "#ffd84a")}${avRing(6, 8, (x, y) => `<circle cx="${nf(12 + x)}" cy="${nf(12 + y)}" r="1" fill="#fff3b0"/>`, 0)}`);
