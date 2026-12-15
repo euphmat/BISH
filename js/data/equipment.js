@@ -1108,6 +1108,19 @@ const EQUIPS = {
     cost: { rubble: 40, blackiron: 20, mistcrystal: 2 },
     up: rampCost(99, { slate: [1, 4] }),   // スレートだけ
   },
+  /* 霧の渦玉 (ボム。霧・胞子茸・黒曜石): はじけた所に渦が巻き、渦の輪が半径 vortexR から中心へ縮みながら、輪の上を削っていく
+     (威力 × vortexPct %。game/neon-arms.js の vorts)。数字の色は水鉄砲と同じ。覚醒で渦が大きくなる。強化は霧だけ */
+  bomb_vortex: {
+    slot: "bomb", kind: "bomb", popKind: "water", art: "equip/bomb_vortex",
+    name: "霧の渦玉",
+    desc: "霧の海の渦を硝子玉に閉じこめた。はじけると大きな渦が巻き、外側から中心へ向かってブロックを削りこむ。",
+    dmg: lvTable(9, 160), hz: 1, radius: 10, throwV: 90, range: 420, count: 1,
+    vortexR: 40, vortexPct: 45,   // 渦の半径 / 威力 (%)
+    awake: { name: "渦の大きさ", key: "vortexR", per: 4, pct: true },   // 覚醒 10 で 200%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { fume: 40, spore: 30, obsidian: 2 },
+    up: rampCost(99, { fume: [1, 4] }),   // 霧だけ
+  },
   /* からくり蜘蛛 (ボット。緋木・煤・霧の核): 糸巻きは持ち主のそばを回り、蜘蛛が糸を垂らして、持ち主から silk 以内のむき出しのブロックへ這っていく (速さ crawl)。
      着いたら 1 秒に hz 回かむ (半径 biteR: game/neon-arms.js の spiderStep)。ボットなので耐久は使わない。数字の色はからくり梟と同じ。覚醒で糸が長くなる。強化は真鍮管だけ */
   bot_spider: {
@@ -1174,6 +1187,19 @@ const EQUIPS = {
     neon: 1,   // ネオンの星の装備の印
     cost: { glass: 30, fume: 30, magistone: 2 },
     up: rampCost(99, { brick: [1, 4] }),   // 煉瓦だけ
+  },
+  /* 鏡の人形 (ボット。煤煙・錆鉄・遺物): 持ち主のそばを回り、1 秒に hz 回、まわり range のむき出しのブロックを 1 つ叩く (半径 mirHit)。
+     同時に、持ち主の向きの線で左右に映した所も叩く (game/neon-arms.js の mirrorStep)。ボットなので耐久は使わない。数字の色はフロストレイと同じ。覚醒で叩く所が大きくなる。強化は灰岩だけ */
+  bot_mirror: {
+    slot: "bot", kind: "bot", popKind: "ice", art: "equip/bot_mirror",
+    name: "鏡の人形",
+    desc: "霧の街の見世物小屋にいた、手鏡を持つ陶器の人形。叩いたブロックを鏡に映し、反対側の壁も同じように崩す。",
+    dmg: lvTable(8, 130), hz: 3, range: 110, mirHit: 6, speed: 220,   // 探す広さ / 叩く半径
+    mirror: 1,
+    awake: { name: "映す大きさ", key: "mirHit", per: 1, pct: true },   // 覚醒 10 で 267%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { smog: 30, rust: 20, relic: 2 },
+    up: rampCost(99, { ashstone: [1, 4] }),   // 灰岩だけ
   },
 };
 for (const k in EQUIPS) EQUIPS[k].key = k;
@@ -1442,6 +1468,12 @@ const AWK = {
   pin_sew: [{ name: "糸引き", desc: "糸でつながった針も弾ける", r: 40, mul: 0.6 },                                    // はじけたとき、r 以内のいちばん近い刺さった所も
     { name: "返し針", desc: "奥のブロックにも針を刺す", d: 8 },                                                       // 刺さった所の d 奥にも 1 本
     { name: "千本針", desc: "扇いっぱいに針を放つ", cd: 5, n: 12, fan: 1.6, k: 1.4, mul: 1.1 }],                       // cd 秒ごとに、開き fan の扇に n 本 (長さ × k)
+  bomb_vortex: [{ name: "渦の芯", desc: "中心で霧がはじける", r: 14, mul: 0.8 },                                           // 渦が中心に着くと、半径 r ではじける
+    { name: "二重渦", desc: "内側にもう一つ渦を巻く", k: 0.55, mul: 0.7 },                                               // 半径 × k の渦をもう 1 つ (威力 × mul)
+    { name: "霧の大渦", desc: "大きな渦が巻きこむ", cd: 6, k: 2.2, mul: 1.1 }],                                          // cd 秒ごとに、半径 × k の大きな渦
+  bot_mirror: [{ name: "合わせ鏡", desc: "真後ろにも映して叩く", p: 0.3, r: 12, mul: 0.7 },                              // 確率 p で、持ち主の反対側に映した所を半径 r
+    { name: "万華鏡", desc: "四方に映して叩く", mul: 0.7 },                                                                // 持ち主のまわりに 90° 回した 2 か所も (威力 × mul)
+    { name: "鏡の間", desc: "ぐるりに映して砕く", cd: 5, n: 8, k: 1, r: 12, mul: 1 }],                                    // cd 秒ごとに、持ち主のまわりぐるりに n か所 (距離 × k・半径 r)
   bot_spider: [{ name: "毒牙", desc: "かんだ所に毒が回る", p: 0.35, r: 10, mul: 0.6 },                                  // かむたびに 確率 p ではじける
     { name: "八つ脚", desc: "となりのブロックもかむ", mul: 0.6 },                                                   // となりのむき出しのブロックも (威力 × mul)
     { name: "蜘蛛の巣", desc: "まわりに巣を張って締める", cd: 5, r: 26, mul: 1.6 }],                                // cd 秒ごとに、蜘蛛のまわり r に巣 (威力 × mul)
@@ -1534,6 +1566,8 @@ const AWK_GROW = {
   bot_jelly: [{ p: 0.22, r: 11, mul: 0.7 }, { mul: 0.9 }],                 // よく弾けて・大きく / 外の触手も強く
   gun_twig: [{ p: 0.35, r: 11, mul: 0.7 }, { mul: 0.9 }],                  // よく咲いて・大きく / まん中も強く
   pin_sew: [{ r: 70, mul: 0.8 }, { d: 12 }],                                // 遠くまでつながり・強く / もっと奥へ
+  bomb_vortex: [{ r: 20, mul: 1 }, { k: 0.65, mul: 0.9 }],                  // 大きく・強く / 内の渦も大きく
+  bot_mirror: [{ p: 0.5, r: 16, mul: 0.9 }, { mul: 0.9 }],                  // よく映して・大きく / 四方も強く
   gun_rail: [{ p: 0.25, r: 11, mul: 0.6 }, { mul: 0.9 }],                  // よく弾けて・大きく / 二本目も強く
   net_iron: [{ p: 0.28, r: 11, mul: 0.6 }, { mul: 0.9 }],                   // よく弾けて・大きく / 二度目も強く
   bot_trilo: [{ depth: 4, mul: 0.9 }, { max: 40 }],                         // 音波が奥まで / 装甲の消える所が増える

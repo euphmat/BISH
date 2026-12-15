@@ -41,6 +41,8 @@
      ボット: ネオンクラゲ equip/bot_jelly (触手はキャンバスの線)
      機首: 枝分かれ砲 equip/gun_twig (枝の先 fx/twig_tip。枝はキャンバスの線)
      両翼: 縫い針 equip/pin_sew (針刺し equip/pin_sew_one・刺さった針 fx/pin)
+     ボム: 霧の渦玉 equip/bomb_vortex (玉 equip/vortex_ball・渦の輪 fx/vortex_ring)
+     ボット: 鏡の人形 equip/bot_mirror (叩いた所の光 fx/mirror_flash)
      ボム: 蒸気釜 equip/bomb_boil (玉 equip/boil_ball・割れ fx/boil_burst・残った釜 fx/boiler。蒸気はキャンバスの線)
      ボット: 鉄球ボット equip/bot_pend (滑車。鉄球 fx/pend_ball・鎖はキャンバスの線)
    色はネオンの星と同じ: 霧の青緑 #5fc9b4 / ガス灯の琥珀 #ffb347 / 緋 #c23a4c / 真鍮 #c99a45 / 錆 #a35a2c。鉄は青みの黒
@@ -1524,3 +1526,66 @@ awi("gun_twig", 3, `<path d="M3 21L12 12L12 3M12 12L21 3M12 12L21 21M7 16L3 12M1
 awi("pin_sew", 1, `${awiPin(8, 8, 30, "#e8eef4")}${awiPin(16, 16, 30, "#e8eef4")}<path d="M8 8Q14 6 16 16" stroke="#ff7a9a" stroke-width="1" fill="none"/>`);
 awi("pin_sew", 2, `${awiPin(10, 12, 0, "#e8eef4")}${awiPin(16, 12, 0, "#c9d6e2")}`);
 awi("pin_sew", 3, `${[-40, -20, 0, 20, 40].map(a => awiPin(12, 12, a, "#ffd84a")).join("")}`);
+
+/* ---------- 霧の渦玉 (ボム) ----------
+   台の玉 equip/vortex_ball (原点 = 玉の中心。硝子の玉の中に青緑の霧の渦)・はじけた所 fx/vortex_burst・縮んでいく渦の輪 fx/vortex_ring (原点 = 中心・半径 16)。
+   段 1 = 真鍮の帯 / 段 2 = 渦が二重 / 段 3 = 金の帯と光 */
+function neVortexBall(p, t){
+  let s = `<defs>${SV.rad(p + "b", -.8, -.9, 3.4, [[0, "#e8fff8", 0.95], [0.5, "#5fc9b4", 0.8], [1, "#12403a", 0.9]])}</defs>`;
+  if (t === 3) s += avAura(p + "a", 0, 0, 4.4, 4.4, "#ffd84a", 0.35);
+  s += `<circle r="3" fill="url(#$${p}b)" stroke="#0c2a26" stroke-width=".3"/>`;
+  s += `<path d="M0 0Q1.6 -.2 1.4 -1.4Q1 -2.4 -.4 -2.2Q-2.2 -1.8 -2.2 .2Q-2 2.2 .2 2.3Q2.4 2.2 2.6 .4" fill="none" stroke="#ffffff" stroke-width=".35" stroke-linecap="round" opacity=".85"/>`;
+  if (t >= 2) s += `<path d="M0 0Q-.8 .4 -.6 1Q-.2 1.4 .6 1Q1.2 .4 1 -.4" fill="none" stroke="#c9fff2" stroke-width=".3" stroke-linecap="round"/>`;
+  if (t >= 1) s += `<path d="M-3 -.4H3" stroke="${t === 3 ? "#e0b040" : "#c99a45"}" stroke-width=".55"/>`;
+  s += `<ellipse cx="-1.1" cy="-1.5" rx=".7" ry=".4" fill="#ffffff" opacity=".7"/>`;
+  return s;
+}
+const neVortexIn = (p, x, t) => `<g transform="translate(${x} 0) scale(${BOMB_IN_RACK})">${neVortexBall(p, t)}</g>`;
+defSVG("equip/vortex_ball", [-4, -4, 8, 8], () => neVortexBall("d", 0), { canvas: true, dom: true });
+defAwake("equip/vortex_ball", [[-4, -4, 8, 8], [-4, -4, 8, 8], [-5, -5, 10, 10]], (a, t) => neVortexBall("d", t), { canvas: true, dom: true });
+defSVG("equip/bomb_vortex", [-5.6, -5.4, 11.6, 10.8], () => bombRack("r") + neVortexIn("a", -BOMB_RACK_X, 0) + neVortexIn("b", BOMB_RACK_X, 0), { canvas: true, dom: true });
+defAwake("equip/bomb_vortex", AV_RACK_VB, (a, t) => avRack("r", t) + neVortexIn("a", -BOMB_RACK_X, t) + neVortexIn("b", BOMB_RACK_X, t), { canvas: true, dom: true });
+defSVG("fx/vortex_burst", [-12, -12, 24, 24], () => `<defs>${SV.radBox("g", [[0.15, "#ffffff", 0.85], [0.55, "#5fc9b4", 0.45], [1, "#12403a", 0]])}</defs><circle r="9" fill="url(#$g)"/>`, { canvas: true });
+// 渦の輪: 4 本の腕が巻きこむ (半径 16)
+defSVG("fx/vortex_ring", [-18, -18, 36, 36], () => {
+  let s = "";
+  for (let j = 0; j < 4; j++) s += `<path transform="rotate(${j * 90})" d="M16 0Q14 9 6 13Q0 15 -4 13" fill="none" stroke="#9ff0dc" stroke-width="1.6" stroke-linecap="round" opacity=".85"/>`;
+  return s + `<circle r="15" fill="none" stroke="#5fc9b4" stroke-width=".6" opacity=".6"/>`;
+}, { canvas: true });
+
+/* ---------- 鏡の人形 (ボット) ----------
+   equip/bot_mirror (原点 = 人形の中心)。手鏡を持った陶器の人形。段 1 = 真鍮の額 / 段 2 = 鏡が 2 枚 / 段 3 = 金の額と光 */
+function neMirrorDoll(p, t){
+  let s = `<defs>${SV.lin(p + "m", 0, -1, 0, 1, [[0, "#ffffff"], [0.5, "#b8d8f0"], [1, "#6a8aa8"]])}${SV.rad(p + "f", -.3, -2.6, 1.6, [[0, "#fff4ec"], [1, "#d8b8a8"]])}</defs>`;
+  if (t === 3) s += avAura(p + "a", 0, -.4, 4.6, 4.6, "#ffd84a", 0.35);
+  s += `<path d="M-1.6 3.4L-1 -.6H1L1.6 3.4Z" fill="#3a4458" stroke="#12161e" stroke-width=".25"/>`;
+  s += `<circle cx="0" cy="-1.9" r="1.4" fill="url(#$${p}f)" stroke="#5a3a2a" stroke-width=".2"/><path d="M-1.4 -2.2Q0 -3.9 1.4 -2.2Q.6 -2.9 0 -2.7Q-.6 -2.9 -1.4 -2.2Z" fill="#2a1a2a"/>`;
+  s += `<circle cx="-.45" cy="-1.8" r=".18" fill="#1a1a2a"/><circle cx=".45" cy="-1.8" r=".18" fill="#1a1a2a"/>`;
+  const fr = t === 3 ? "#e0b040" : t >= 1 ? "#c99a45" : "#8a96a8";
+  s += `<ellipse cx="2.6" cy=".2" rx="1.2" ry="1.6" fill="url(#$${p}m)" stroke="${fr}" stroke-width=".4"/><path d="M1.6 .8L1 1.6" stroke="${fr}" stroke-width=".4"/>`;
+  if (t >= 2) s += `<ellipse cx="-2.6" cy=".2" rx="1.2" ry="1.6" fill="url(#$${p}m)" stroke="${fr}" stroke-width=".4"/><path d="M-1.6 .8L-1 1.6" stroke="${fr}" stroke-width=".4"/>`;
+  return s;
+}
+defSVG("equip/bot_mirror", [-4.4, -4.4, 8.8, 8.4], () => neMirrorDoll("m", 0), { canvas: true, dom: true });
+defAwake("equip/bot_mirror", [[-4.4, -4.4, 8.8, 8.4], [-4.4, -4.4, 8.8, 8.4], [-5.4, -5.4, 10.8, 10.4]], (a, t) => neMirrorDoll("m", t), { canvas: true, dom: true });
+// 叩いた所に光るひし形の鏡のかけら
+defSVG("fx/mirror_flash", [-6, -6, 12, 12], () => `<defs>${SV.radBox("g", [[0, "#ffffff", 0.95], [0.5, "#b8d8f0", 0.55], [1, "#6a8aa8", 0]])}</defs><circle r="5.5" fill="url(#$g)"/><path d="M0 -4L2.4 0L0 4L-2.4 0Z" fill="#ffffff" opacity=".85"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果の絵 (霧の渦玉・鏡の人形) ---------- */
+// 渦の芯 (FXB): 中心で巻きこんではじける霧
+defSVG("fx/awk_swirl", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.9], [0.45, "#5fc9b4", 0.6], [1, "#12403a", 0]])}</defs>
+  <circle r="12" fill="url(#$c)"/>${avRing(3, 0, (x, y, k, a) => `<path transform="rotate(${nf(a)})" d="M2 0Q8 1 10 6" fill="none" stroke="#e8fff8" stroke-width=".8" stroke-linecap="round"/>`, 0)}`, { canvas: true });
+// 合わせ鏡・鏡の間 (FXB): 青白い鏡の光
+defSVG("fx/awk_mirror", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.95], [0.4, "#b8d8f0", 0.6], [1, "#3a5a78", 0]])}</defs>
+  <circle r="11" fill="url(#$c)"/><path d="M0 -9L5 0L0 9L-5 0Z" fill="none" stroke="#ffffff" stroke-width=".7"/><path d="M0 -5L2.6 0L0 5L-2.6 0Z" fill="#ffffff" opacity=".6"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (霧の渦玉・鏡の人形) ---------- */
+const awiSwirl = (x, y, s, c) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 0Q2 -.2 1.8 -1.8Q1.2 -3 -.6 -2.8Q-2.8 -2.2 -2.8 .2Q-2.6 2.8 .2 3Q3 2.8 3.4 .4" fill="none" stroke="${c}" stroke-width=".8" stroke-linecap="round"/></g>`;
+const awiDoll = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><circle cy="-1.9" r="1.4" fill="#fff4ec"/><path d="M-1.6 3.4L-1 -.6H1L1.6 3.4Z" fill="#3a4458"/></g>`;
+const awiGlass = (x, y, s) => `<ellipse cx="${x}" cy="${y}" rx="${1.2 * s}" ry="${1.6 * s}" fill="#b8d8f0" stroke="#c99a45" stroke-width=".6"/>`;
+awi("bomb_vortex", 1, `${awiSwirl(12, 12, 2.4, "#5fc9b4")}<circle cx="12" cy="12" r="3.2" fill="#e8fff8"/>`);
+awi("bomb_vortex", 2, `${awiSwirl(12, 12, 2.6, "#5fc9b4")}${awiSwirl(12, 12, 1.3, "#c9fff2")}`);
+awi("bomb_vortex", 3, `${awiSwirl(12, 12, 3.2, "#ffd84a")}${awiSwirl(12, 12, 1.8, "#5fc9b4")}`);
+awi("bot_mirror", 1, `${awiDoll(8, 13, 1.6)}${awiGlass(17, 9, 2)}<path d="M17 9L21 3" stroke="#ffffff" stroke-width="1"/>`);
+awi("bot_mirror", 2, `${awiGlass(6, 12, 1.8)}${awiGlass(18, 12, 1.8)}${awiGlass(12, 5, 1.8)}${awiGlass(12, 19, 1.8)}`);
+awi("bot_mirror", 3, `${avRing(6, 8, (x, y) => awiGlass(nf(12 + x), nf(12 + y), 1.3), 0)}${awiDoll(12, 13, 1.3)}`);

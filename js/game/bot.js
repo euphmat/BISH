@@ -69,6 +69,7 @@ const botMake = k => ({
   worm: false, wx: new Float32Array(WORM_MAX + 1), wy: new Float32Array(WORM_MAX + 1), wa: 0, wph: k * 2, wn: 0, dig: 0, bites: 0,   // ワームボットの頭と節の位置・向き・くねり・節の数・もぐっている強さ (game/worm.js)
   drop: -1, dropT: 0,      // フラワーボットが取りに行っている落とし物 (drops の番号。-1 = なし) と、その秒
   aw: new Float64Array(4), // 覚醒の大技を次に出せる時刻 (ms) など (game/awake.js・化石ボットの進化 game/fossil-bot.js)
+  mx: new Float32Array(2), my: new Float32Array(2),   // 鏡の人形が叩いた 2 か所 (描画。game/neon-arms.js の mirrorStep)
   gm: gemBotMake(),        // 宝石 (ジェム) の効果の間かく (game/gem.js の GQB)
   ek: "",                  // いま付いているボットの装備のキー (付け替えたら狙い・間かくを初めから)
   tur: 0, turT: 0, aimA: 0, ring: -1e9, ringK: 1,   // 砲台ボット: 0 = 移る / 1 = 脚を下ろした・下ろしてからの秒 / 土鈴ボットが最後に鳴った時刻と響きの大きさ (描画。game/delve-bot.js)
@@ -145,6 +146,7 @@ function updateOneBot(b, c, dt, now){
   if (e.organ){ organStep(b, c, e, o, live, dt, now); return; }     // パイプオルガン (game/neon-arms.js)
   if (e.wisp){ wispStep(b, c, e, o, live, dt, now); return; }       // 鬼火のランタン (game/neon-arms.js)
   if (e.jelly){ jellyStep(b, c, e, o, live, dt, now); return; }     // ネオンクラゲ (game/neon-arms.js)
+  if (e.mirror){ mirrorStep(b, c, e, o, live, dt, now); return; }   // 鏡の人形 (game/neon-arms.js)
 
   // 大水晶 (ユーザーの指示: ボットも大水晶を攻撃する): 持ち主が宇宙基地に入港していて共鳴があれば、ブロックの代わりに大水晶へ雷を落とす (game/crystal.js)
   const cry = live && shipAtCrystal(c);
