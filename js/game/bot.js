@@ -151,6 +151,7 @@ function updateOneBot(b, c, dt, now){
   if (e.pigeon){ pigeonStep(b, c, e, o, live, dt, now); return; }   // 伝書鳩 (game/neon-arms.js)
   if (e.scopeBot){ scopeStep(b, c, e, o, live, dt, now); return; }   // 測量の望遠鏡 (game/neon-arms.js)
   if (e.snailBot){ snailStep(b, c, e, o, live, dt, now); return; }   // ネオンの蝸牛 (game/neon-arms.js)
+  if (e.knightBot){ knightStep(b, c, e, o, live, dt, now); return; }   // 鉄の騎士駒 (game/neon-arms.js)
 
   // 大水晶 (ユーザーの指示: ボットも大水晶を攻撃する): 持ち主が宇宙基地に入港していて共鳴があれば、ブロックの代わりに大水晶へ雷を落とす (game/crystal.js)
   const cry = live && shipAtCrystal(c);

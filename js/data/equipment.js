@@ -1328,6 +1328,19 @@ const EQUIPS = {
     cost: { rust: 30, sludge: 10, relic: 2 },
     up: rampCost(99, { rust: [2, 8] }),   // 錆鉄だけ
   },
+  /* 導火線の玉 (ボム。煤・煤煙・遺物): はじけると、そこから導火線が星の中心の側へくねくねと燃え進み、
+     FUSE_STEP ごとに少し間をあけて小さく爆ぜる (長さ fuseLen・威力 × fusePct %: game/neon-arms.js の fuseBoom)。数字の色は時限砲と同じ。覚醒で導火線が長くなる。強化は煤だけ */
+  bomb_fuse: {
+    slot: "bomb", kind: "bomb", popKind: "tick", art: "equip/bomb_fuse",
+    name: "導火線の玉",
+    desc: "鉱山の発破に使う長い導火線を巻いた鉄の玉。はじけると導火線が地中をくねくねと燃え進み、次々に小さく爆ぜる。",
+    dmg: lvTable(9, 160), hz: 1, radius: 8, throwV: 90, range: 420, count: 1,
+    fuseLen: 120, fusePct: 40,   // 導火線の長さ / 1 点の威力 (%)
+    awake: { name: "導火線の長さ", key: "fuseLen", per: 12, pct: true },   // 覚醒 10 で 200%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { soot: 30, smog: 20, relic: 2 },
+    up: rampCost(99, { soot: [2, 8] }),   // 煤だけ
+  },
   /* からくり蜘蛛 (ボット。緋木・煤・霧の核): 糸巻きは持ち主のそばを回り、蜘蛛が糸を垂らして、持ち主から silk 以内のむき出しのブロックへ這っていく (速さ crawl)。
      着いたら 1 秒に hz 回かむ (半径 biteR: game/neon-arms.js の spiderStep)。ボットなので耐久は使わない。数字の色はからくり梟と同じ。覚醒で糸が長くなる。強化は真鍮管だけ */
   bot_spider: {
@@ -1463,6 +1476,20 @@ const EQUIPS = {
     neon: 1,   // ネオンの星の装備の印
     cost: { spore: 30, sludge: 10, mistcrystal: 2 },
     up: rampCost(99, { ashstone: [2, 8] }),   // 灰岩だけ
+  },
+  /* 鉄の騎士駒 (ボット。黒鉄鉱・灰土・霧晶): 持ち主から range 以内のブロックに取り付き、1 秒に hz 回、チェスの騎士の跳び方 (前へ 2・横へ 1) で
+     となりのブロックを飛び越えて跳び移り、着いた所を突く (game/neon-arms.js の knightStep)。ボットなので耐久は使わない。
+     数字の色はパイルバンカーと同じ。覚醒で跳ぶ広さが広がる。強化は黒鉄鉱だけ */
+  bot_knight: {
+    slot: "bot", kind: "bot", popKind: "pile", art: "equip/bot_knight",
+    name: "鉄の騎士駒",
+    desc: "霧の街の公園の大きなチェス盤から抜け出した鋳鉄の騎士。ブロックを飛び越えて跳び移り、着いた所を突く。",
+    dmg: lvTable(8, 130), hz: 2, range: 160, speed: 200,   // 跳ぶ広さ
+    knightBot: 1,
+    awake: { name: "跳ぶ広さ", key: "range", per: 16, pct: true },   // 覚醒 10 で 200%
+    neon: 1,   // ネオンの星の装備の印
+    cost: { blackiron: 30, ashsoil: 20, mistcrystal: 2 },
+    up: rampCost(99, { blackiron: [2, 8] }),   // 黒鉄鉱だけ
   },
 };
 for (const k in EQUIPS) EQUIPS[k].key = k;
@@ -1791,6 +1818,12 @@ const AWK = {
   stone_skip: [{ name: "波紋", desc: "最後に跳ねた所が波打つ", p: 0.4, r: 8, mul: 0.8 },                               // 投げるたびに確率 p で、最後に跳ねた所を半径 r
     { name: "二枚投げ", desc: "もう一方の翼からも投げる", k: 1.5, mul: 0.6 },                                         // もう一方の翼から、跳ねる長さ × k
     { name: "百段跳び", desc: "扇に石を何枚も投げる", cd: 5, n: 5, mul: 1 }],                                          // cd 秒ごとに、扇に n 個
+  bomb_fuse: [{ name: "口火", desc: "燃え尽きた先が爆ぜる", p: 0.5, r: 10, mul: 1 },                                  // 確率 p で、導火線の先を半径 r
+    { name: "枝火", desc: "先で左右に分かれる", k: 1, mul: 0.6 },                                                      // 導火線の先から左右へ (長さ × 0.5 × k)
+    { name: "大導火線", desc: "太い火が四方へ走る", cd: 6, n: 4, k: 1.2, r: 8, mul: 0.8 }],                          // cd 秒ごとに、太さ r の導火線を n 本 (長さ × k)
+  bot_knight: [{ name: "駒取り", desc: "跳んだ先がはじける", p: 0.3, r: 8, mul: 0.8 },                                // 跳ぶたびに確率 p で、着いた所を半径 r
+    { name: "両取り", desc: "二か所を同時に突く", k: 1, mul: 0.6 },                                                    // 着いた所から跳べるもう 1 か所を半径 KNIGHT_HIT × k
+    { name: "八方跳び", desc: "跳び先を八つ同時に突く", cd: 5, r: 6, mul: 0.8 }],                                     // cd 秒ごとに、跳べる 8 か所を半径 r
   bot_spider: [{ name: "毒牙", desc: "かんだ所に毒が回る", p: 0.35, r: 10, mul: 0.6 },                                  // かむたびに 確率 p ではじける
     { name: "八つ脚", desc: "となりのブロックもかむ", mul: 0.6 },                                                   // となりのむき出しのブロックも (威力 × mul)
     { name: "蜘蛛の巣", desc: "まわりに巣を張って締める", cd: 5, r: 26, mul: 1.6 }],                                // cd 秒ごとに、蜘蛛のまわり r に巣 (威力 × mul)
@@ -1901,6 +1934,8 @@ const AWK_GROW = {
   bot_snail: [{ p: 0.7, r: 11, mul: 1 }, { k: 1.6, mul: 0.9 }],              // よく弾けて・大きく / となりを大きく
   gun_camera: [{ p: 0.8, r: 12, mul: 1 }, { mul: 1 }],                       // よく弾けて・大きく / 重ねた 1 枚も強く
   stone_skip: [{ p: 0.8, r: 12, mul: 1 }, { k: 2.2, mul: 0.9 }],             // よく波打って・大きく / もっと長く跳ねる
+  bomb_fuse: [{ p: 0.9, r: 14, mul: 1.2 }, { k: 1.6, mul: 0.9 }],            // よく爆ぜて・大きく / 枝を長く
+  bot_knight: [{ p: 0.7, r: 12, mul: 1 }, { k: 1.6, mul: 0.9 }],             // よくはじけて・大きく / もう 1 か所を大きく
   gun_helix: [{ p: 0.3, r: 11, mul: 0.7 }, { mul: 0.9 }],                  // よく弾けて・大きく / まん中も強く
   pinch_iron: [{ p: 0.6, r: 11, mul: 0.8 }, { mul: 1 }],                   // よくむしり・大きく / もう一方も強く
   gun_rail: [{ p: 0.25, r: 11, mul: 0.6 }, { mul: 0.9 }],                  // よく弾けて・大きく / 二本目も強く

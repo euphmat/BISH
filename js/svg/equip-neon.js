@@ -59,6 +59,8 @@
      ボット: ネオンの蝸牛 equip/bot_snail (粘液 fx/snail_slime)
      メイン: 霧の写真機 equip/gun_camera
      両翼: 灰岩の水切り石 equip/stone_skip (石 equip/stone_skip_one・跳ねる石 fx/skip_stone)
+     ボム: 導火線の玉 equip/bomb_fuse (玉 equip/fuse_ball・燃える点 fx/fuse_spark)
+     ボット: 鉄の騎士駒 equip/bot_knight
      ボム: 十字路の信号玉 equip/bomb_cross (玉 equip/cross_ball・はじけた所 fx/cross_burst)
      ボット: 伝書鳩 equip/bot_pigeon (手紙 fx/pigeon_letter)
      ボム: 蒸気釜 equip/bomb_boil (玉 equip/boil_ball・割れ fx/boil_burst・残った釜 fx/boiler。蒸気はキャンバスの線)
@@ -2210,3 +2212,68 @@ awi("gun_camera", 3, `<rect x="2" y="7" width="20" height="10" rx=".8" fill="non
 awi("stone_skip", 1, `${awiSkipArc(3, 11, 16, "#a8a49c")}<circle cx="15" cy="16" r="2" fill="none" stroke="#8ff0dc" stroke-width="1"/><circle cx="15" cy="16" r="4.6" fill="none" stroke="#5fc9b4" stroke-width=".9"/>`);
 awi("stone_skip", 2, `${awiSkipArc(3, 11, 10, "#a8a49c")}${awiSkipArc(11, 19, 10, "#a8a49c")}${awiSkipArc(3, 12, 19, "#8ff0dc")}${awiSkipArc(12, 21, 19, "#8ff0dc")}`);
 awi("stone_skip", 3, `${awiSkipArc(2, 8, 18, "#ffd84a")}${awiSkipArc(8, 14, 18, "#ffd84a")}${awiSkipArc(14, 20, 18, "#ffd84a")}<path d="M3 6L21 6M5 10L19 10" stroke="#ffd84a" stroke-width=".9" stroke-dasharray="1 1.4"/>`);
+
+/* ---------- 導火線の玉 (ボム) ----------
+   台の玉 equip/fuse_ball (原点 = 玉の中心。煤けた鉄の玉に真鍮の口金と、くるくる巻いた長い導火線と火花)・燃える点 fx/fuse_spark。
+   段 1 = 導火線が赤く光る / 段 2 = 導火線が 2 本 / 段 3 = 金の玉と光 */
+function neFuseBall(p, t){
+  let s = `<defs>${SV.rad(p + "b", -.9, -1, 3.4, t === 3 ? [[0, "#fff0a0"], [0.5, "#c99a45"], [1, "#4a3008"]] : [[0, "#6a6e78"], [0.5, "#2e323a"], [1, "#0a0c10"]])}</defs>`;
+  if (t === 3) s += avAura(p + "a", 0, -1, 4.6, 4.8, "#ffd84a", 0.35);
+  s += `<circle r="3" fill="url(#$${p}b)" stroke="#06080c" stroke-width=".3"/>`;
+  s += `<path d="M-1.6 2.4Q0 3.2 1.6 2.4" fill="none" stroke="#c99a45" stroke-width=".35" opacity=".7"/>`;   // 帯
+  s += `<rect x="-.9" y="-3.5" width="1.8" height="1" rx=".25" fill="#c99a45" stroke="#3a2008" stroke-width=".2"/>`;   // 口金
+  const cord = t >= 1 ? "#ff6a4a" : "#a88a5a", fs = t >= 2 ? [-1, 1] : [1];
+  fs.forEach(k => {
+    const path = `M0 -3.5Q${nf(k * .4)} -4.6 ${nf(k * 1.4)} -4.4Q${nf(k * 2.4)} -4.1 ${nf(k * 2)} -5.1Q${nf(k * 1.6)} -6 ${nf(k * 2.6)} -6.2`;
+    s += `<path d="${path}" fill="none" stroke="#1a1008" stroke-width=".7" stroke-linecap="round"/><path d="${path}" fill="none" stroke="${cord}" stroke-width=".36" stroke-linecap="round"/>`;
+    s += `<circle cx="${nf(k * 2.6)}" cy="-6.2" r=".8" fill="#ffd84a" opacity=".55"/><circle cx="${nf(k * 2.6)}" cy="-6.2" r=".38" fill="#ffffff"/>`;
+  });
+  s += `<ellipse cx="-1.2" cy="-1.6" rx=".6" ry=".32" fill="#ffffff" opacity=".3"/>`;
+  return s;
+}
+const neFuseIn = (p, x, t) => `<g transform="translate(${x} 0) scale(${BOMB_IN_RACK})">${neFuseBall(p, t)}</g>`;
+defSVG("equip/fuse_ball", [-4, -7.2, 8, 11.2], () => neFuseBall("d", 0), { canvas: true, dom: true });
+defAwake("equip/fuse_ball", [[-4, -7.2, 8, 11.2], [-4, -7.2, 8, 11.2], [-5, -7.6, 10, 12]], (a, t) => neFuseBall("d", t), { canvas: true, dom: true });
+defSVG("equip/bomb_fuse", [-5.6, -5.4, 11.6, 10.8], () => bombRack("r") + neFuseIn("a", -BOMB_RACK_X, 0) + neFuseIn("b", BOMB_RACK_X, 0), { canvas: true, dom: true });
+defAwake("equip/bomb_fuse", AV_RACK_VB, (a, t) => avRack("r", t) + neFuseIn("a", -BOMB_RACK_X, t) + neFuseIn("b", BOMB_RACK_X, t), { canvas: true, dom: true });
+// 燃える点: 火花の星 (big = 大導火線の金の火)
+defSVG("fx/fuse_spark", [-8, -8, 16, 16], (a) => `<defs>${SV.radBox("g", [[0, "#ffffff", 0.95], [0.4, a.big ? "#ffd84a" : "#ff9a4a", 0.6], [1, "#5a1a08", 0]])}</defs>
+  <circle r="6" fill="url(#$g)"/><path d="M0 -7L1 -1L7 0L1 1L0 7L-1 1L-7 0L-1 -1Z" fill="${a.big ? "#fff3b0" : "#ffe0b0"}" opacity=".85"/>`, { canvas: true });
+
+/* ---------- 鉄の騎士駒 (ボット) ----------
+   equip/bot_knight (原点 = 駒の中心・右向き。鋳鉄のチェスの騎士の駒。目と、たてがみのリベットが青緑に光る)。コマ f (0・1) で目がまたたく。
+   段 1 = たてがみに光の線 / 段 2 = 真鍮の兜飾り / 段 3 = 金の駒と光 */
+function neKnight(p, t, f){
+  const g1 = t === 3 ? "#fff0a0" : "#8a92a2", g2 = t === 3 ? "#a8781c" : "#1e232c";
+  let s = `<defs>${SV.lin(p + "k", -2, -5, 2, 4, [[0, g1], [1, g2]])}${SV.lin(p + "s", 0, 2.6, 0, 4.4, [[0, t === 3 ? "#ffe9a0" : "#5a6070"], [1, "#14161c"]])}</defs>`;
+  if (t === 3) s += avAura(p + "a", 0, -.6, 5.4, 5.6, "#ffd84a", 0.35);
+  s += `<path d="M-3.4 4.4Q-3.6 3 -2.4 2.6H2.4Q3.6 3 3.4 4.4Z" fill="url(#$${p}s)" stroke="#06080c" stroke-width=".25"/>`;   // 台
+  s += `<path d="M-2.2 2.6Q-2.8 .4 -2 -1.4Q-1.6 -3.4 -.4 -4.4L.2 -5.4L.8 -4.4Q2.6 -4 3.6 -2.2L3.8 -1Q3.4 -.4 2.6 -.6L1.4 -.9Q.6 .4 1.6 1.6L2.2 2.6Z" fill="url(#$${p}k)" stroke="#06080c" stroke-width=".3"/>`;   // 馬の頭
+  s += `<path d="M-1.8 1.6Q-2.4 -.6 -1.4 -2.6Q-.8 -3.8 .2 -4.4" fill="none" stroke="${t >= 1 ? "#8ff0dc" : "#3a404c"}" stroke-width="${t >= 1 ? .45 : .35}"/>`;   // たてがみ
+  for (const [x, y] of [[-1.9, .6], [-1.6, -1.2], [-.9, -2.9]]) s += `<circle cx="${x}" cy="${y}" r=".28" fill="${t >= 1 ? "#e8fff8" : "#5fc9b4"}"/>`;
+  s += `<circle cx="1.6" cy="-2.6" r="${f ? .3 : .46}" fill="#7df9ff"/><circle cx="1.6" cy="-2.6" r="${f ? .7 : .95}" fill="#7df9ff" opacity=".25"/>`;   // 目
+  s += `<path d="M3.4 -1.3H2.8" stroke="#06080c" stroke-width=".25"/>`;   // 口
+  if (t >= 2) s += `<path d="M-.6 -4.6L-1.2 -6.4L.2 -5.2L.8 -6.6L1.2 -4.8" fill="#c99a45" stroke="#3a2008" stroke-width=".2"/>`;
+  s += `<path d="M-1.4 -2.2Q-.6 -3.6 .4 -3.9" fill="none" stroke="#ffffff" stroke-width=".3" opacity=".4"/>`;
+  return s;
+}
+defSVG("equip/bot_knight", [-5, -7.4, 10, 12.4], (a) => neKnight("n", 0, a.f | 0), { canvas: true, dom: true });
+defAwake("equip/bot_knight", [[-5, -7.4, 10, 12.4], [-5, -7.4, 10, 12.4], [-6.4, -8, 12.8, 13.6]], (a, t) => neKnight("n", t, a.f | 0), { canvas: true, dom: true });
+
+/* ---------- 覚醒の追加効果の絵 (導火線の玉・鉄の騎士駒) ---------- */
+// 口火 (FXB): 燃え尽きた先が大きく爆ぜる
+defSVG("fx/awk_fusecap", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.95], [0.4, "#ff9a4a", 0.65], [1, "#5a1a08", 0]])}</defs>
+  <circle r="12" fill="url(#$c)"/>${avRing(8, 10, (x, y) => `<path d="M0 0L${x} ${y}" stroke="#ffd84a" stroke-width="1.1"/>`)}<circle r="2.6" fill="#fff4e0"/>`, { canvas: true });
+// 駒取り (FXB): 十字に光る突き
+defSVG("fx/awk_knightcap", FXB, () => `<defs>${SV.radBox("c", [[0, "#ffffff", 0.9], [0.4, "#7df9ff", 0.55], [1, "#05303c", 0]])}</defs>
+  <circle r="12" fill="url(#$c)"/><path d="M-8 -8L8 8M8 -8L-8 8" stroke="#e8fff8" stroke-width="1.4" stroke-linecap="round"/><rect x="-2.2" y="-2.2" width="4.4" height="4.4" transform="rotate(45)" fill="#ffffff"/>`, { canvas: true });
+
+/* ---------- 覚醒の追加効果のアイコン (導火線の玉・鉄の騎士駒) ---------- */
+const awiFuseLine = (d, c) => `<path d="${d}" fill="none" stroke="#1a1008" stroke-width="2.4" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${c}" stroke-width="1.2" stroke-linecap="round"/>`;
+const awiKnightHead = (x, y, s, c) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-3 4Q-3.6 0 -2.4 -2.4Q-1.6 -4.6 0 -5L.6 -6.4L1.4 -5Q3.6 -4.4 4.4 -2L4.4 -.6Q3.8 .2 2.8 -.2L1.6 -.6Q.6 1 2 2.6L2.6 4Z" fill="${c}" stroke="#06080c" stroke-width=".5"/><circle cx="2" cy="-2.8" r=".7" fill="#7df9ff"/></g>`;
+awi("bomb_fuse", 1, `${awiFuseLine("M3 20Q8 12 6 8Q4 4 10 6Q15 8 14 12", "#ff6a4a")}<circle cx="15" cy="13" r="5" fill="#ff9a4a" opacity=".8"/><circle cx="15" cy="13" r="2.2" fill="#fff4e0"/>`);
+awi("bomb_fuse", 2, `${awiFuseLine("M3 20Q7 14 11 12", "#ff6a4a")}${awiFuseLine("M11 12Q14 6 20 5", "#ffd84a")}${awiFuseLine("M11 12Q17 13 21 18", "#ffd84a")}<circle cx="11" cy="12" r="1.8" fill="#ffffff"/>`);
+awi("bomb_fuse", 3, `${awiFuseLine("M12 12L3 4", "#ffd84a")}${awiFuseLine("M12 12L21 4", "#ffd84a")}${awiFuseLine("M12 12L3 20", "#ffd84a")}${awiFuseLine("M12 12L21 20", "#ffd84a")}<circle cx="12" cy="12" r="3" fill="#ffffff"/>`);
+awi("bot_knight", 1, `${awiKnightHead(9, 13, 1.3, "#8a92a2")}<circle cx="18" cy="7" r="3.6" fill="#7df9ff" opacity=".85"/><circle cx="18" cy="7" r="1.4" fill="#ffffff"/>`);
+awi("bot_knight", 2, `${awiKnightHead(8, 13, 1.1, "#8a92a2")}<path d="M12 9L20 4M12 9L20 15" stroke="#7df9ff" stroke-width="1.6" stroke-linecap="round"/><circle cx="20" cy="4" r="1.6" fill="#e8fff8"/><circle cx="20" cy="15" r="1.6" fill="#e8fff8"/>`);
+awi("bot_knight", 3, `${awiKnightHead(12, 13, 1, "#ffd84a")}${avRing(8, 9.6, (x, y) => `<circle cx="${nf(12 + x)}" cy="${nf(12 + y)}" r="1.4" fill="#ffd84a"/>`)}`);
