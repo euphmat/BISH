@@ -5,6 +5,7 @@
      強化       = 払った素材のアイコンが素材のバーから絵へ吸い込まれ → 絵が光ってはね、光の筋・輪・火花がはじけ、
                   Lv がめくれて効果の数字が金に光り、絵の上に「Lv13」の札。一覧のタイルもはねる
      まとめて   = 吸い込む素材が多く、札は「Lv17」と上がった段の数「+5」
+     一括強化   = 上がったタイルが全部光り、札は「一括強化」と上がった段の合計「+12」
      押しっぱなし = 1 段ごとに軽く (輪と少しの火花・Lv がめくれる)。札は続けて上げた数「+N」
      覚醒       = 詳細いっぱいに金の光、大きな光の波、長く回る光の筋、絵が大きくはねる。札は「覚醒 N」と、新しく付いた効果の名前 (無ければ覚醒の効果)
      制作       = 絵が下から上へ光の線で組み上がり、はじけて「完成」(復元・建設・購入 (解放)・搭載も同じ形)
@@ -53,7 +54,7 @@ function ufxBox(el){
 const ufxPut = (el, x, y) => { el.style.left = x.toFixed(1) + "px"; el.style.top = y.toFixed(1) + "px"; };
 
 /* ---------- 演出 ----------
-   kind = up (強化) / bulk (まとめて) / hold (押しっぱなしの 1 段) / awake (覚醒) / make (制作・復元・建設・購入・搭載)
+   kind = up (強化) / bulk (まとめて) / all (一括強化。o.tiles = 上がったもの) / hold (押しっぱなしの 1 段) / awake (覚醒) / make (制作・復元・建設・購入・搭載)
    o = { mats: 払った素材の表, n: 上げた段の数, tier: 強化する前の覚醒の段, label: ボタンの名前 } */
 function upgradeFx(kind, t, o){
   const now = performance.now();
@@ -62,11 +63,12 @@ function upgradeFx(kind, t, o){
   upFx.n++; upFx.last = { kind, key: t.key, n: o.n };
   if (typeof spawnUpgradeFx === "function") spawnUpgradeFx(kind);   // キャンバス: 自機のまわりの光の輪 (render/fx.js)
   const low = ufxLow(), D = low || kind === "hold" ? 0 : kind === "awake" ? 560 : kind === "make" ? 520 : 380;   // はじける時刻 (ms。音のベルに合わせる)
-  ufxTile(t, kind, D, low);
+  if (kind === "all") for (const u of o.tiles) ufxTile(u, kind, D, low);   // 一括強化: 上がったタイルが全部光る
+  else ufxTile(t, kind, D, low);
   ufxPunch(kind, D, low);
   const a = ufxBox(udEl.art);
   if (low || !a) return;
-  if (kind !== "hold") ufxFlyMats(t, o.mats, a, kind === "bulk" || kind === "awake" ? UFX_FLY : 6);
+  if (kind !== "hold") ufxFlyMats(t, o.mats, a, kind === "bulk" || kind === "all" || kind === "awake" ? UFX_FLY : 6);
   if (kind === "make") ufxBuild(a, D);
   ufxBurst(kind, a, D);
   ufxStamp(kind, t, o, a, D);
@@ -159,7 +161,8 @@ function ufxStamp(kind, t, o, a, D){
     const tier = awakeTier(e);
     main = awakeWord(e) + " " + weaponAwake(e);   // (化石ボットは「進化」)
     sub = tier > o.tier && e.awk ? e.awk[tier - 1].name : e.awake.name + " " + awakeText(e);   // 新しい追加効果 (覚醒 3・6・最大) か、覚醒の効果
-  } else { main = "Lv" + lv; if (kind === "bulk") sub = "+" + o.n; }
+  } else if (kind === "all"){ main = "一括強化"; sub = "+" + o.n; }
+  else { main = "Lv" + lv; if (kind === "bulk") sub = "+" + o.n; }
   setText(N.main, main); setText(N.sub, sub);
   setCls(N.stamp, "ufx-stamp" + (kind === "hold" ? " s" : kind === "awake" ? " awk" : ""));
   ufxPut(N.stamp, a.x, a.t > 56 ? a.t - 4 : a.y + 18);   // 絵の上 (上に場所が無ければ絵に重ねる)。札の下の端を合わせる

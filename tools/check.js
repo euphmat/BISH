@@ -1375,6 +1375,27 @@ if (!QUICK){
     const n3 = B.els.udBulkN._text, on3 = !B.els.udBulk.disabled;
     B.fire("udBulk", "click", {});
     check(n3 === "×3" && on3 && G.weaponLv(e) === 5 && G.state.mats.leaves === 1 && B.els.udBulk.disabled, "「まとめて ×3」で、素材の分だけ一度に強化できる (Lv2 → 5)");
+    // 一括強化: 使っているもの全部を倉庫の素材で上げられるだけ (1 段ずつ順番に)。覚醒の手前で止まる・付けていない装備は上げない
+    {
+      const keep = Object.assign({}, G.state.mats);
+      for (const m in G.state.mats) G.state.mats[m] = 0;
+      G.state.wlv.blade_leaf = 2; G.state.mats.leaves = sum(1, 4) + 1; B.step(15);
+      const nA = B.els.upAllN._text, onA = !B.els.upAll.disabled, fxA = G.upFx.n;
+      B.fire("upAll", "click", {});
+      const lastA = G.upFx.last || {};
+      check(nA === "+3" && onA && G.weaponLv(e) === 5 && G.state.mats.leaves === 1 && B.els.upAll.disabled && G.upFx.n === fxA + 1 && lastA.kind === "all" && lastA.n === 3,
+        `「一括強化 +3」で、付けている装備を倉庫の素材の分だけまとめて強化できる (${nA}・Lv2 → ${G.weaponLv(e)}・演出 ${lastA.kind} +${lastA.n})`);
+      G.state.mats.leaves = 999999; G.state.mats.water = 999999; B.step(15);
+      const gunLv = G.state.owned.gun_water ? G.state.wlv.gun_water : -1, fragA = G.state.frag;
+      B.fire("upAll", "click", {});
+      check(G.weaponLv(e) === 9 && G.state.frag === fragA && (gunLv < 0 || G.state.wlv.gun_water === gunLv || G.itemEquipped({ kind: "equip", key: "gun_water" })),
+        "一括強化は覚醒の手前 (Lv9) で止まり、フラグメントは使わない・付けていない装備は上げない");
+      G.state.mats.leaves = 999999; G.state.wlv.blade_leaf = 2; leaveBase();
+      check(B.els.upAll.disabled && (B.els.upAllN._text || "") !== "", "宇宙基地の外では「一括強化」は押せない (上がる数は出る)");
+      goBase();
+      for (const m in G.state.mats) G.state.mats[m] = keep[m] || 0;
+      G.state.wlv.blade_leaf = 5; B.step(15);
+    }
     // 強化に掘り進みの条件は無い (ユーザーの指示: 地表の制限を完全廃止): 地表を 0% のままでも、素材があれば覚醒の手前まで上げられる
     const left0 = G.layers.left[0];
     G.layers.left[0] = G.layers.total[0]; G.state.wlv.blade_leaf = 5;

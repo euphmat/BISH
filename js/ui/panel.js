@@ -3,6 +3,7 @@
    ui/panel.js - 右パネル (スマホではボトムシート)。強化の画面
    ヘッダー: 惑星の名前と破壊率
    機体カード: 自機と装備の絵 (止まった絵) + 掘る力。押すと装備モーダル (ui/equip-modal.js) が開く
+   一括強化: 機体カードの下の帯。使っているもの全部 (付けている装備・機体と基地) を倉庫の素材で 1 段ずつ順番に上げられるだけ (覚醒の手前まで。panelAll)
    タブ:     メイン | サブ | ボット | ボム | 機体 | 基地 (ユーザーの指示: ジャンルごとに SVG のアイコンのタブで分ける。Ready は不要)。一覧を送っても上に残る
                アイコン (ui/g_<ジャンル>) と小さな名前。開いているタブは選んでいるもののジャンル (ほかの画面から飛んできたら、そのジャンルが開く)
                タブの右上の角に そのジャンルで強化できる数。タブを押すと、そのジャンルで前に選んでいたもの (無ければ先頭) を選ぶ
@@ -227,6 +228,35 @@ function bulkCount(t){
     if (!c || (c[FRAG_KEY] && !sw) || (sw && swordEvoNext(t, lv))) return n;
     for (const m in c){ sum[m] = (sum[m] || 0) + c[m]; if (sum[m] > costHave(m)) return n; }
   }
+}
+
+/* 一括強化 (ユーザーの指示: 一括アップグレードのボタン。詳細の「まとめて」はその 1 つだけ):
+   使っているもの全部 (付けている装備・機体と基地の強化) を、倉庫の素材で上げられるだけ 1 段ずつ順番に上げる (1 つにかたよらない)。
+   フラグメントを払う段 (覚醒・進化) の手前で止まる。作っていない・建てていないもの・付けていない装備・サブ機・オプション・スキル・秘宝・ワープ門は上げない */
+const allOk = t => !itemFleet(t) && t.kind !== "skill" && t.kind !== "sword" && t.kind !== "gate" && !itemNone(t) && !itemLocked(t) && (t.kind !== "equip" || itemEquipped(t));
+const allSum = {}, allLv = {};   // 見積もりの入れ物 (使い回す): 素材 → 使う数 / 項目 → 見積もりの段 (-1 = もう上げない)
+let PANEL_ALL = null;            // 並び (ジャンルの順。秘宝の枠は外す)。初めて使うときに作る (PANEL_ITEMS は下で作るため)
+const panelAllList = () => PANEL_ALL || (PANEL_ALL = PANEL_GROUPS.filter(g => g.key !== "sword").flatMap(g => g.items.map(k => PANEL_ITEMS[k])));
+// いまの倉庫の素材で、一括強化で上がる段の合計 (何も変えない)
+function allCount(){
+  const list = panelAllList();
+  for (const m in allSum) allSum[m] = 0;
+  for (const t of list) allLv[t.key] = allOk(t) ? itemLv(t) : -1;
+  let n = 0;
+  for (let moved = true; moved;){
+    moved = false;
+    for (const t of list){
+      const lv = allLv[t.key];
+      if (lv < 0) continue;
+      const c = itemCostAt(t, lv);
+      let ok = !!c && !c[FRAG_KEY];
+      if (ok) for (const m in c) if ((allSum[m] || 0) + c[m] > costHave(m)){ ok = false; break; }
+      if (!ok){ allLv[t.key] = -1; continue; }   // (使う数は増えるだけなので、一度上げられなくなったらもう上がらない)
+      for (const m in c) allSum[m] = (allSum[m] || 0) + c[m];
+      allLv[t.key] = lv + 1; n++; moved = true;
+    }
+  }
+  return n;
 }
 
 // 強化できるもの全部 (帰還の集計の「次の強化まで」: ui/bank.js)。{ name, icon, cost }
@@ -609,6 +639,29 @@ function panelBulk(t){
   panelDone();
   upgradeFx(done > 1 ? "bulk" : "up", t, { mats, n: done, tier: 0, label: "強化" });
 }
+// 一括強化: 使っているもの全部を 1 段ずつ順番に、上げられるだけ (allCount と同じ順)。音と演出は 1 回
+function panelAll(){
+  if (!atBase()){ sfx("ui/deny"); return; }
+  const list = panelAllList(), got = [];
+  allCount();
+  const mats = {};   // 使う素材 (演出で飛ばす)
+  for (const m in allSum) if (allSum[m]) mats[m] = allSum[m];
+  for (const t of list) allLv[t.key] = allOk(t) ? 0 : -1;   // (ここでは上げた段の数)
+  let done = 0;
+  for (let moved = true; moved;){
+    moved = false;
+    for (const t of list){
+      if (allLv[t.key] < 0) continue;
+      const c = itemCost(t);
+      if (!c || c[FRAG_KEY] || !hasMats(c) || !itemBuy(t)){ if (allLv[t.key] > 0) got.push(t); allLv[t.key] = -1; continue; }
+      allLv[t.key]++; done++; moved = true;
+    }
+  }
+  if (!done){ sfx("ui/deny"); return; }
+  sfx("upgrade"); sndMusicDuck(1.5);
+  panelDone();
+  upgradeFx("all", panelItem(), { mats, n: done, tier: 0, label: "強化", tiles: got });
+}
 // 付け替え: who = "main" (自機) / サブ機の番号 / "o" + オプションの番号。付いている所をもう一度押すと外す
 function panelWho(k, who){
   who = String(who);
@@ -647,6 +700,13 @@ function updatePanel(){
   }
   if (panelDirty) renderPanel(r);
   else panelTick();
+  updateAllBtn();
+}
+// 一括強化のボタン: 上がる段の合計「+N」。宇宙基地の外・上がるものが無いときは押せない
+function updateAllBtn(){
+  const n = allCount();
+  setText($("upAllN"), n ? "+" + n : "");
+  $("upAll").disabled = !(n && atBase());
 }
 // 数字とバーだけ書き換える (変わった所だけ)
 function panelTick(){
@@ -718,6 +778,8 @@ udBtn.buy.addEventListener("click", () => {
   if (!fired) panelBuy(panelItem());   // 押しっぱなしで強化したあとの click は数えない
 });
 udBtn.bulk.addEventListener("click", () => panelBulk(panelItem()));
+$("upAllIco").innerHTML = uiIcon("level", "ua-svg");
+$("upAll").addEventListener("click", panelAll);
 $("tabBody").addEventListener("click", e => {
   const w = e.target.closest("[data-who]");
   if (w){ panelWho(w.dataset.key, w.dataset.who); return; }

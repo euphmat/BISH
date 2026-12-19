@@ -807,6 +807,16 @@ body.rescuing #riskEdge { opacity:1; background:radial-gradient(ellipse at cente
    重さ: ずっと続く動き (無限のアニメーション) はパネルに置かない・バーは transform で動かす (幅を変えない)・タイルの絵に filter を付けない (影は背景のグラデ) */
 .pfilter { position:sticky; top:-10px; z-index:3; flex:none; display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:3px; padding:3px; margin:-3px 0; border-radius:12px;
   border:1px solid rgba(125,249,255,.2); background:#050d14; box-shadow:0 8px 12px rgba(3,7,11,.9); }
+/* 一括強化 (ui/panel.js の panelAll): タブの上の細い帯。使っているもの全部を素材の分だけ上げる。右に上がる段の合計「+N」 */
+.up-all { flex:none; display:flex; align-items:center; justify-content:center; gap:6px; height:34px; padding:0 12px; cursor:pointer; border-radius:10px; touch-action:manipulation;
+  font-size:13px; font-weight:800; letter-spacing:.08em; color:var(--warn); border:1px solid rgba(255,200,61,.6); background:rgba(255,200,61,.1); transition:filter .12s, transform .06s; }
+.up-all b { min-width:22px; padding:0 6px; border-radius:8px; font-size:12px; line-height:18px; color:#241800; background:var(--gold); font-variant-numeric:tabular-nums; }
+.up-all b:empty { display:none; }
+.up-all .ua-svg { width:16px; height:16px; display:block; }
+.up-all:not(:disabled):hover { filter:brightness(1.12); }
+.up-all:not(:disabled):active { transform:translateY(1px) scale(.99); }
+.up-all:disabled { cursor:default; color:var(--mute); border-color:rgba(255,255,255,.12); background:rgba(255,255,255,.03); }
+.up-all:disabled b { color:var(--warn); background:rgba(60,44,8,.95); }
 /* タブ 1 つ: アイコン (主役) と小さな名前。開いているタブはシアンの地・アイコンが少し大きく */
 .pf { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; min-width:0; height:44px; padding:0; cursor:pointer; border:0; border-radius:9px;
   background:none; color:var(--dim); transition:color .12s, background-color .12s; }
