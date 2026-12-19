@@ -238,7 +238,7 @@
 @media (max-width: 380px){
   .uc-art { width:74px; }
   .uc-svg { width:66px; }
-  .uc-btn.bulk { flex-basis:78px; }
+  .uc-btn.bulk, .uc-btn.all { flex-basis:78px; }
   .uw { font-size:11px; gap:3px; }
   .pt-cap { gap:2px; }
   .pt-name { font-size:9px; }

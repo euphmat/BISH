@@ -259,7 +259,7 @@ function boot(){
     FOSSILS, FOS_BY_KEY, FOS_HOME, FOS_PARTS, FOS_FULL, FOS_EVERY, FOS_WAKE_MUL, fosMask, fosCount, fosDone, fosAllDone, fosMul, fosPow, fossil, fossilFound, fossilWake, biomeAt, fosAnc, fosAncMul, ancMulOf, fosSize, fosBody, FOS_ANC_EVO, FOS_SIZE_TIER, get hitAnc(){ return hitAnc; }, set hitAnc(v){ hitAnc = v; },
     trilo, WEAK_MAX, weakKeep, fosBot, MUS_DY, setMuseum, get museumOpen(){ return museumOpen; }, renderMuseum,
     NEWS, NEWS_TAGS, setNews, setSettings, restorePlanets, get newsOpen(){ return newsOpen; }, get settingsOpen(){ return settingsOpen; },
-    upFx, upgradeFx, spawnUpgradeFx, panelShown, panelEl, panelReadyMap, readyBadge, tileCls, itemLv, itemCostAt, panelGo, PANEL_GROUPS, PANEL_ITEMS, PANEL_BRIEF, SHEET_MQ, setSheet, updateHUD, SUB_SKILLS, SKILL_KEYS, PRIO_N, PRIO_VAL, PRIO_RETRY, MAT_LEFT, subSkillBuy, canBuySkill, subSkillCount, subPrioSet, subPrioSync, subPrioReady, subTakes, subCanReach, MAT_LEFT_L, MAT_HP_L, setSkillModal, renderSkillModal, get skillOpen(){ return skillOpen; },
+    upFx, upgradeFx, allCount, ALL_CAP, spawnUpgradeFx, panelShown, panelEl, panelReadyMap, readyBadge, tileCls, itemLv, itemCostAt, panelGo, PANEL_GROUPS, PANEL_ITEMS, PANEL_BRIEF, SHEET_MQ, setSheet, updateHUD, SUB_SKILLS, SKILL_KEYS, PRIO_N, PRIO_VAL, PRIO_RETRY, MAT_LEFT, subSkillBuy, canBuySkill, subSkillCount, subPrioSet, subPrioSync, subPrioReady, subTakes, subCanReach, MAT_LEFT_L, MAT_HP_L, setSkillModal, renderSkillModal, get skillOpen(){ return skillOpen; },
     volt, voltArcs, prism, mirrors, moss, mossFly, updateMoss, mossClear, mirrorsClear, SHIP_POW, hammer, hammerR, hammerHead, MOSS_MAX,
     SWORDS, SWORD_LIST, SWORD_KEYS, SWORD_N, SWORD_WHO, SW_TIER_LAYER, SW_TIER_NAME, SW_ACT, swShots, swZones, swLater, ORE_PER, ORE_CELLS, RARE, oreAt, sword, swordHave, swordStar, swordOf, swordPut, swordTake, swordFree, swordLoad, swordApply, swordOwnedKeys, swordGot, swordClear, DROP_SWORD, DROP_GEM, GEM_N_: () => GEM_N, SW_FOCUS, swordStep, updateSword, swordDmg, SWORD_ON, SWORD_SHIP, SW_SLOTS, SW_HANDS, SW_LV_MAX, SW_EVO_AT, SW_PANEL_PRE, swordLv, swordTier, swordLvUp, swordLvCost, swordLvCostAll, swordPct, swordHz, swordRow, swordCount, swordFreeSlot, swordWhere, subSwordTool, subTool, get swordAnyOn(){ return swordAnyOn; },
     SW_GROW, SW_GROW_INT, SW_LV_HZ, swordGrowAt, swordGrowSet, swordGrowN, swordGrowName, swordGrowKey, swordHzAt, swBurst,
@@ -1375,26 +1375,81 @@ if (!QUICK){
     const n3 = B.els.udBulkN._text, on3 = !B.els.udBulk.disabled;
     B.fire("udBulk", "click", {});
     check(n3 === "×3" && on3 && G.weaponLv(e) === 5 && G.state.mats.leaves === 1 && B.els.udBulk.disabled, "「まとめて ×3」で、素材の分だけ一度に強化できる (Lv2 → 5)");
-    // 一括強化: 使っているもの全部を倉庫の素材で上げられるだけ (1 段ずつ順番に)。覚醒の手前で止まる・付けていない装備は上げない
+    /* 一括強化 (ユーザーの指示: 並んでいるもの全部を払えるだけ・制作できる装備があるのに押せない・秘宝も全部・覚醒と進化も全部払う・右下に):
+       倉庫の素材とフラグメントで 1 段ずつ順番に (使っているものが先)。制作・付けていない装備・秘宝・覚醒と進化も。宇宙基地でだけ */
     {
-      const keep = Object.assign({}, G.state.mats);
-      for (const m in G.state.mats) G.state.mats[m] = 0;
-      G.state.wlv.blade_leaf = 2; G.state.mats.leaves = sum(1, 4) + 1; B.step(15);
+      const keepM = Object.assign({}, G.state.mats), keepW = Object.assign({}, G.state.wlv), keepO = Object.assign({}, G.state.owned), frag0 = G.state.frag;
+      const gw = G.EQUIPS.gun_water, aw = e.up[8], swKeep = [G.state.swords, G.state.swordOn, G.state.swordLv];
+      const zero = () => { for (const m in G.state.mats) G.state.mats[m] = 0; G.state.frag = 0; };
+      for (const k in G.state.owned) if (G.state.owned[k] && k !== "blade_leaf") G.state.wlv[k] = 1;   // (ほかの装備が覚醒の段で取り合わないように)
+      delete G.state.owned.gun_water; delete G.state.wlv.gun_water;
+      const ud = html.slice(html.indexOf('class="ud-act"'), html.indexOf('id="upFx"'));
+      check(ud.includes('id="upAll"') && ud.indexOf('id="upAll"') > ud.indexOf('id="udMax"') && !html.slice(html.indexOf('id="panels"'), html.indexOf('class="udock"')).includes("upAll"),
+        "「一括強化」のボタンは詳細の右下 (強化・まとめての右)");
+      // a. 付けている装備を素材の分だけ (Lv2 → 5)。演出は 1 回
+      zero(); G.state.wlv.blade_leaf = 2; G.state.mats.leaves = sum(1, 4) + 1; B.step(15);
       const nA = B.els.upAllN._text, onA = !B.els.upAll.disabled, fxA = G.upFx.n;
       B.fire("upAll", "click", {});
       const lastA = G.upFx.last || {};
       check(nA === "+3" && onA && G.weaponLv(e) === 5 && G.state.mats.leaves === 1 && B.els.upAll.disabled && G.upFx.n === fxA + 1 && lastA.kind === "all" && lastA.n === 3,
         `「一括強化 +3」で、付けている装備を倉庫の素材の分だけまとめて強化できる (${nA}・Lv2 → ${G.weaponLv(e)}・演出 ${lastA.kind} +${lastA.n})`);
-      G.state.mats.leaves = 999999; G.state.mats.water = 999999; B.step(15);
-      const gunLv = G.state.owned.gun_water ? G.state.wlv.gun_water : -1, fragA = G.state.frag;
+      // b. 付けている装備が上げられなくても、制作できる装備があれば押せる (ユーザーの声「強化、製作できる装備がいっぱいあるのに押せない」)
+      zero(); G.state.mats.water = gw.cost.water; B.step(15);
+      const nB = B.els.upAllN._text, onB = !B.els.upAll.disabled;
       B.fire("upAll", "click", {});
-      check(G.weaponLv(e) === 9 && G.state.frag === fragA && (gunLv < 0 || G.state.wlv.gun_water === gunLv || G.itemEquipped({ kind: "equip", key: "gun_water" })),
-        "一括強化は覚醒の手前 (Lv9) で止まり、フラグメントは使わない・付けていない装備は上げない");
-      G.state.mats.leaves = 999999; G.state.wlv.blade_leaf = 2; leaveBase();
-      check(B.els.upAll.disabled && (B.els.upAllN._text || "") !== "", "宇宙基地の外では「一括強化」は押せない (上がる数は出る)");
+      check(nB === "+1" && onB && G.state.owned.gun_water && G.state.wlv.gun_water === 1 && G.state.mats.water === 0 && B.els.upAll.disabled,
+        `付けている装備が上がらなくても、制作できる装備があれば押せて、制作する (${nB}・水鉄砲)`);
+      // c. 付けていない装備も上がる。覚醒の段はフラグメントで払う (使っているものが先)。払えなければ覚醒の手前で止まる
+      zero(); G.state.wlv.blade_leaf = 2; G.state.mats.leaves = 999999; G.state.mats.water = 999999; G.state.frag = aw[G.FRAG_KEY]; B.step(15);
+      const nC = B.els.upAllN._text;
+      B.fire("upAll", "click", {});
+      const lastC = G.upFx.last || {}, stC = (G.upFx.N.stamp || {}).className || "";
+      check(G.weaponLv(e) === 19 && G.weaponAwake(e) === 1 && G.state.frag === 0 && G.weaponLv(gw) === 9 && !G.isEquipped("gun_water") && lastC.kind === "all" && /\bawk\b/.test(stC),
+        `付けていない装備も上がり、覚醒もフラグメントで払う (付けている装備が先。${nC}・リーフブレード Lv2 → ${G.weaponLv(e)} (覚醒 ${G.weaponAwake(e)})・水鉄砲 → Lv${G.weaponLv(gw)}・札 ${stC})`);
+      // d. 秘宝もフラグメントで上がり、進化もする (Lv1 → 31。Lv30 で進化 1)
+      const sk = G.SWORD_KEYS[3];
+      G.state.swords = { [sk]: 1 }; G.state.swordOn = {}; G.state.swordLv = {}; G.swordLoad();
+      zero(); G.state.wlv.blade_leaf = 15; G.state.wlv.gun_water = 5;
+      let need = 0; for (let lv = 1; lv <= 30; lv++) need += G.swordLvCost(sk, lv);
+      G.state.frag = need; B.step(15);
+      const nD = B.els.upAllN._text;
+      B.fire("upAll", "click", {});
+      check(nD === "+30" && G.swordLv(sk) === 31 && G.swordTier(sk) === 1 && G.state.frag === 0 && G.weaponLv(e) === 15,
+        `秘宝もフラグメントで上がり、進化もする (${nD}・Lv1 → ${G.swordLv(sk)}・進化 ${G.swordTier(sk)})`);
+      // e. 宇宙基地の外では押せない (上がる数は出る)
+      G.state.mats.leaves = 999999; leaveBase();
+      const offA = B.els.upAll.disabled && (B.els.upAllN._text || "") !== "", lvOff = G.weaponLv(e);
+      B.fire("upAll", "click", {});
+      check(offA && G.weaponLv(e) === lvOff, "宇宙基地の外では「一括強化」は押せない (上がる数は出る・押しても上がらない)");
       goBase();
-      for (const m in G.state.mats) G.state.mats[m] = keep[m] || 0;
-      G.state.wlv.blade_leaf = 5; B.step(15);
+      // f. 重さ: 全部の装備と秘宝を持っていて、素材とフラグメントがいくらでもあるとき (数えるのは数回 / 秒・押すのは 1 回)。
+      //    全部が上がるので、ここまでのセーブから別のゲームを起こして試す (このあとの点検の段を変えない)
+      {
+        const snap = Object.assign({}, store), media0 = audio.media, els0 = audio.els;
+        const B2 = boot(), G2 = B2.G, S2 = G2.state;
+        B2.fire("startBtn", "click", {}); B2.step(2);
+        G2.player.x = G2.BASE_X; G2.player.y = G2.BASE_Y; B2.step(15);
+        for (const k in G2.EQUIPS){ S2.owned[k] = true; S2.wlv[k] = 1; }
+        S2.swords = {}; for (const k of G2.SWORD_KEYS) S2.swords[k] = 1; S2.swordOn = {}; S2.swordLv = {}; G2.swordLoad();
+        for (const m of G2.MATS) if (m) S2.mats[m.key] = 1e9; S2.frag = 1e9;   // (フラグメントは 32 ビットの整数で読む所があるので 1e9 まで)
+        let tc = performance.now(); const nF = G2.allCount(); for (let i = 0; i < 9; i++) G2.allCount(); tc = (performance.now() - tc) / 10;
+        B2.step(15);
+        const capF = B2.els.upAllN._text, onF = !B2.els.upAll.disabled, d0 = G2.weaponLv(G2.EQUIPS.drill_starter), s0 = G2.swordLv(G2.SWORD_KEYS[0]);
+        let tb = performance.now(); B2.fire("upAll", "click", {}); tb = performance.now() - tb;
+        const upF = G2.weaponLv(G2.EQUIPS.drill_starter) - d0, swF = G2.swordLv(G2.SWORD_KEYS[0]) - s0;
+        check(tc < 0.5 && tb < 300 && nF === G2.ALL_CAP && capF === "+" + G2.ALL_CAP + "+" && onF && upF > 50 && swF > 50,
+          `一括強化の重さ: 全部の装備と秘宝・素材とフラグメントがいくらでもあっても 数えるのは ${G2.ALL_CAP} 段まで (${tc.toFixed(3)}ms・「${capF}」)・押すと全部上がる (${tb.toFixed(1)}ms・ドリル +${upF}・秘宝 +${swF})`);
+        for (const k in store) delete store[k];
+        Object.assign(store, snap);
+        audio.media = media0; audio.els = els0;
+      }
+      [G.state.swords, G.state.swordOn, G.state.swordLv] = swKeep; G.swordLoad();
+      for (const m in G.state.mats) G.state.mats[m] = keepM[m] || 0;
+      for (const k in G.state.wlv) if (!(k in keepW)) delete G.state.wlv[k];
+      Object.assign(G.state.wlv, keepW);
+      for (const k in G.state.owned) if (!keepO[k]) delete G.state.owned[k];
+      Object.assign(G.state.owned, keepO);
+      G.state.frag = frag0; G.state.wlv.blade_leaf = 5; B.step(15);
     }
     // 強化に掘り進みの条件は無い (ユーザーの指示: 地表の制限を完全廃止): 地表を 0% のままでも、素材があれば覚醒の手前まで上げられる
     const left0 = G.layers.left[0];
@@ -5120,10 +5175,11 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     for (const k of all) (bySlot[G.EQUIPS[k].slot] = bySlot[G.EQUIPS[k].slot] || []).push(k);
     for (let r = 0; ; r++){ const s = Object.values(bySlot).map(l => l[r]).filter(Boolean); if (!s.length) break; sets.push(s); }
     let t = 230000, worst = 0, mostT = 0, mostS = 0, mostW = 0, mostG = 0, mostR = 0, mostSh = 0, mostTl = 0, mostTb = 0, mostMc = 0, mostHt = 0, mostWd = 0, mostPl = 0, mostBo = 0, mostBu = 0, mostCk = 0, mostOg = 0, mostDm = 0, dnMax = 0, dworst = 0;
-    for (let r = 0; r < sets.length; r++){
-      { const x = [300, -300, 560, -560, 130, -130, 430, -1000, 1100, 1400, -1700, 2200, -2200, 1800, -1400, -1900, 1600, -2400][r % 18]; let y = 6000; while (G.locationAt(x, y).depth < depthAt) y -= 12; p.x = x; p.y = y; p.angle = -Math.PI / 2; }
+    const SET_X = [300, -300, 560, -560, 130, -130, 430, -1000, 1100, 1400, -1700, 2200, -2200, 1800, -1400, -1900, 1600, -2400];
+    const runSet = (set, x) => {
+      { let y = 6000; while (G.locationAt(x, y).depth < depthAt) y -= 12; p.x = x; p.y = y; p.angle = -Math.PI / 2; }
       for (const q of G.SLOT_KEYS) G.unequipSlot(q);
-      for (const k of sets[r]){ G.state.owned[k] = true; G.state.wlv[k] = G.weaponMaxLv(G.EQUIPS[k]); G.equipItem(k); }
+      for (const k of set){ G.state.owned[k] = true; G.state.wlv[k] = G.weaponMaxLv(G.EQUIPS[k]); G.equipItem(k); }
       key("w", true);
       const t1 = performance.now();
       for (let i = 0; i < 900; i++, t += 16.7){
@@ -5137,8 +5193,10 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
       worst = Math.max(worst, (performance.now() - t1) / 900);
       G.draw(t);
       const c0 = B.calls.n, t2 = performance.now(); G.draw(t + 16); dworst = Math.max(dworst, performance.now() - t2); dnMax = Math.max(dnMax, B.calls.n - c0);
-    }
+    };
+    for (let r = 0; r < sets.length; r++) runSet(sets[r], SET_X[r % SET_X.length]);
     const d = k => G.neonArm[k] - N0[k], has = k => all.includes(k);
+    const badOf = () => {
     const bad = [];
     if (has("gun_tick") && !(d("ticks") > 0 && d("stacks") > 0 && d("booms") > 0 && d("bells") > 0)) bad.push("時限砲");
     if (has("gun_glass") && !(d("shards") > 0 && d("shardHits") > 0)) bad.push("ステンドグラス砲");
@@ -5210,6 +5268,19 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
     if (has("bomb_domino") && !(d("dominoBooms") > 0 && d("dominos") > d("dominoBooms") && d("dominoHits") > 0 && d("dominoPushes") > 0 && d("dominoStacks") > 0 && d("bigDominos") > 0)) bad.push("ドミノの箱");
     if (has("bot_wisp") && !(d("wispBurns") > 0 && d("wispHits") > 0 && d("foxfires") > 0 && d("wispTwins") > 0 && d("wispParades") > 0)) bad.push("鬼火のランタン");
     if (has("bot_pend") && !(d("pends") > 0 && d("pendHits") > 0 && d("pendSmashes") > 0 && d("pendTwins") > 0 && d("pendSpins") > 0)) bad.push("鉄球ボット");
+    return bad;
+    };
+    /* やり直し: 掘る所の形と乱数しだいで、まれに 1 つの組の効果が出きらないことがある (2026-12-19 には 4 回に 1 回ほど、毎回ちがう装備で落ちていた)。
+       動かなかった装備か、覚醒の追加効果が 1 段でも出なかった装備をふくむ組だけを、まだ掘っていない別の場所でもう一度動かす (数は足していく。3 回まで) */
+    const RETRY_X = [2000, -2050, 2450, -2650, 2850, -2850];
+    const awkMiss = e => e.awk && e.awkI != null && [0, 1, 2].some(q => !G.awk.fired[e.awkI * 3 + q]);
+    let bad = badOf(), retried = 0;
+    for (let tr = 0; tr < 3; tr++){
+      const again = sets.filter(set => set.some(k => bad.includes(G.EQUIPS[k].name) || awkMiss(G.EQUIPS[k])));
+      if (!again.length) break;
+      for (const set of again) runSet(set, RETRY_X[retried++ % RETRY_X.length]);
+      bad = badOf();
+    }
     check(!bad.length && worst < BUDGET.updateMs && mostT <= G.TICK_MAX && mostS <= G.SHARD_MAX && mostW <= G.WAVE_MAX && mostG <= G.GAS_MAX && mostR <= G.RUST_MAX && mostSh <= G.SHELL_MAX && mostTl <= G.TOLL_MAX && mostTb <= G.TUBE_MAX && mostMc <= G.MOUSE_MAX && mostHt <= G.HEAT_MAX && mostWd <= G.WEDGE_MAX && mostPl <= G.PLANE_MAX && mostBo <= G.BOIL_MAX && mostBu <= G.BUBBLE_MAX && mostCk <= G.CRACK_MAX && mostOg <= G.ORGAN_MAX && mostDm <= G.DOMINO_MAX && dnMax < BUDGET.drawCallsDetail && dworst < 8 && !B.calls.bad.length,
       `ネオンの星の装備 ${all.length} 種 (最大の段・${sets.length} 組: 時限弾 ${d("ticks")} 発・重ね ${d("stacks")}・はじけた ${d("booms")}・鐘 ${d("bells")} / かけら ${d("shards").toLocaleString()} 枚 (当たり ${d("shardHits").toLocaleString()}) / `
       + `霧笛の波 ${d("waves")} (反響 ${d("echoes")}・当たり ${d("waveHits").toLocaleString()}) / ガス ${d("gas")} 回 ${d("gasCells")} マス (燃えて当たった ${d("gasHits")}) / `
@@ -5279,7 +5350,7 @@ head("7. 重さ (いちばん描くものが多い「地中」で計る)");
       + `蒸気釜 ${d("boilers")} 個 (蒸気 ${d("jets")}・当たり ${d("jetHits")}・熱湯 ${d("scalds")}・八方 ${d("boilEights")}・釜鳴り ${d("boilRoars")}) / `
       + `鉄球 ${d("pends")} 回 (当たり ${d("pendHits")}・打ち砕き ${d("pendSmashes")}・二連球 ${d("pendTwins")}・大回転 ${d("pendSpins")}) / `
       + `同時に 弾 ${mostT}・かけら ${mostS}・波 ${mostW}・ガス ${mostG}・錆 ${mostR}・砲弾 ${mostSh}・鐘 ${mostTl}・管 ${mostTb}・鼠 ${mostMc}・熱 ${mostHt}・楔 ${mostWd}・紙飛行機 ${mostPl}・釜 ${mostBo}) `
-      + `${worst.toFixed(3)}ms / フレーム・描画命令 ${dnMax.toLocaleString()} 回・JS ${dworst.toFixed(2)}ms` + (bad.length ? ` (動かない: ${bad.join("・")})` : ""));
+      + `${worst.toFixed(3)}ms / フレーム・描画命令 ${dnMax.toLocaleString()} 回・JS ${dworst.toFixed(2)}ms` + (retried ? `・別の場所でやり直した組 ${retried}` : "") + (bad.length ? ` (動かない: ${bad.join("・")})` : ""));
     G.state.wlv = wlvKeep; for (const q of G.SLOT_KEYS) G.unequipSlot(q); Object.assign(G.state.equip, eqKeep); for (const k in G.state.owned) if (!(k in ownKeep)) delete G.state.owned[k];
     p.x = px; p.y = py; p.angle = pa; G.shotsClear(); G.awkClear(); G.bombsClear();
     G.dropsClear();   // (ここで散らばった素材は、このあとの描画の点検に混ざらないように。組が増えるほど増えて、引いたズームの描画命令が目安を超える)

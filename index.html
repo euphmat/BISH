@@ -137,7 +137,6 @@
     <!-- 強化 (ui/panel.js): 機体カード → ジャンルのアイコンのタブ → そのジャンルのタイル → 選んだものの詳細 (いつも下に固定) -->
     <div id="panels">
       <button id="shipCard" class="ship-card" aria-label="装備を変更する"></button>
-      <button id="upAll" class="up-all" aria-label="一括強化" disabled><span id="upAllIco"></span><span>一括強化</span><b id="upAllN"></b></button>
       <div id="panelGenre" class="pfilter" role="tablist" aria-label="ジャンル"></div>
       <div id="panelTabs" class="ugrid" role="tablist" aria-label="強化"></div>
     </div>
@@ -160,6 +159,8 @@
         <button id="udBuy" class="uc-btn big"><span id="udBuyText">強化</span></button>
         <button id="udBulk" class="uc-btn bulk"><small>まとめて</small><b id="udBulkN"></b></button>
         <span id="udMax" class="uc-tag max" hidden>最大</span>
+        <!-- 一括強化 (ui/panel.js の panelAll): 並んでいるもの全部を、払えるだけまとめて。右下 (ユーザーの指示) -->
+        <button id="upAll" class="uc-btn all" aria-label="一括強化" disabled><small><span id="upAllIco"></span>一括強化</small><b id="upAllN"></b></button>
       </div>
     </div>
     <!-- 強化したときの演出 (ui/upgrade-fx.js)。光・輪・火花・飛ぶ素材・札は起動時に作って使い回す -->

@@ -3,7 +3,7 @@
    ui/panel.js - 右パネル (スマホではボトムシート)。強化の画面
    ヘッダー: 惑星の名前と破壊率
    機体カード: 自機と装備の絵 (止まった絵) + 掘る力。押すと装備モーダル (ui/equip-modal.js) が開く
-   一括強化: 機体カードの下の帯。使っているもの全部 (付けている装備・機体と基地) を倉庫の素材で 1 段ずつ順番に上げられるだけ (覚醒の手前まで。panelAll)
+   一括強化: 詳細の右下のボタン。並んでいるもの全部 (制作・建設・付けていない装備・秘宝・覚醒と進化も) を倉庫の素材とフラグメントで 1 段ずつ順番に払えるだけ (panelAll)
    タブ:     メイン | サブ | ボット | ボム | 機体 | 基地 (ユーザーの指示: ジャンルごとに SVG のアイコンのタブで分ける。Ready は不要)。一覧を送っても上に残る
                アイコン (ui/g_<ジャンル>) と小さな名前。開いているタブは選んでいるもののジャンル (ほかの画面から飛んできたら、そのジャンルが開く)
                タブの右上の角に そのジャンルで強化できる数。タブを押すと、そのジャンルで前に選んでいたもの (無ければ先頭) を選ぶ
@@ -230,34 +230,50 @@ function bulkCount(t){
   }
 }
 
-/* 一括強化 (ユーザーの指示: 一括アップグレードのボタン。詳細の「まとめて」はその 1 つだけ):
-   使っているもの全部 (付けている装備・機体と基地の強化) を、倉庫の素材で上げられるだけ 1 段ずつ順番に上げる (1 つにかたよらない)。
-   フラグメントを払う段 (覚醒・進化) の手前で止まる。作っていない・建てていないもの・付けていない装備・サブ機・オプション・スキル・秘宝・ワープ門は上げない */
-const allOk = t => !itemFleet(t) && t.kind !== "skill" && t.kind !== "sword" && t.kind !== "gate" && !itemNone(t) && !itemLocked(t) && (t.kind !== "equip" || itemEquipped(t));
-const allSum = {}, allLv = {};   // 見積もりの入れ物 (使い回す): 素材 → 使う数 / 項目 → 見積もりの段 (-1 = もう上げない)
-let PANEL_ALL = null;            // 並び (ジャンルの順。秘宝の枠は外す)。初めて使うときに作る (PANEL_ITEMS は下で作るため)
-const panelAllList = () => PANEL_ALL || (PANEL_ALL = PANEL_GROUPS.filter(g => g.key !== "sword").flatMap(g => g.items.map(k => PANEL_ITEMS[k])));
-// いまの倉庫の素材で、一括強化で上がる段の合計 (何も変えない)
-function allCount(){
-  const list = panelAllList();
+/* 一括強化 (ユーザーの指示: 一括アップグレードのボタン → 強化・制作できる装備がいっぱいあるのに押せない・秘宝も全て含めて・覚醒と進化も全部払う・右下に。
+   詳細の「まとめて」はその 1 つだけ): 強化の画面に並ぶもの全部を、倉庫の素材とフラグメントで払えるだけ 1 段ずつ順番に上げる (1 つにかたよらない)。
+   まだ作っていない装備の制作・建設、付けていない装備、秘宝、覚醒・進化 (フラグメントを払う段) も入る。
+   1 回り (1 段ずつ) の中の順番は 使っているもの (付けている装備・機体と基地の強化・機体に付けている秘宝) → 持っているだけのもの → まだ作っていないもの。
+   サブ機・オプションの購入とスキルの搭載・開く条件のあるもの (化石の図鑑・遺跡 …) は入れない */
+const allOk = t => !itemFleet(t) && t.kind !== "skill" && !itemLocked(t);
+// 順番の組: 0 = 使っている / 1 = 持っているだけ / 2 = まだ作っていない (制作・建設)
+const allRank = t => itemNone(t) ? 2 : t.kind === "equip" ? (itemEquipped(t) ? 0 : 1) : t.kind === "sword" ? (swordWhere(t.sw) ? 0 : 1) : 0;
+const allSum = {}, allLv = {}, allL0 = {}, allRk = {}, allQ = [];   // 入れ物 (使い回す): 素材 → 使う数 / 項目 → 段 / 項目 → はじめの段 / 項目 → 順番の組 (入れないものは -1) / まだ上がるかもしれないもの (順番どおり)
+let PANEL_ALL = null;            // 並び (ジャンルの順)。初めて使うときに作る
+const panelAllList = () => PANEL_ALL || (PANEL_ALL = PANEL_GROUPS.flatMap(g => g.items.map(k => PANEL_ITEMS[k])));
+/* 一括強化で上がる段の合計。got を渡すと本当に上げ (宇宙基地でだけ)、上がったものを got に入れる。渡さなければ数えるだけ (何も変えない)。
+   数えるときは使う素材を allSum に足していき、上げるときは本当に払う (どちらも 同じ順・同じ費用なので、数えた数だけ上がる)。
+   使う数は増えるだけなので、一度払えなかったものはもう上がらない (allQ から外す = 1 回りで見るのは まだ上がるものだけ。重さ: 手間は上がる段の数ほど) */
+const ALL_CAP = 99;              // ボタンの「+N」は ここまで数える (数えるのは数回 / 秒なので、素材がいくらでもあっても重くしない = 「+99+」。押したときは全部上げる)
+function allRun(got, cap){
+  const list = panelAllList(), buy = !!got;
   for (const m in allSum) allSum[m] = 0;
-  for (const t of list) allLv[t.key] = allOk(t) ? itemLv(t) : -1;
+  allQ.length = 0;
+  for (const t of list) allRk[t.key] = allOk(t) ? allRank(t) : -1;
+  for (let r = 0; r < 3; r++) for (const t of list){
+    if (allRk[t.key] !== r) continue;
+    allLv[t.key] = allL0[t.key] = itemLv(t);
+    allQ.push(t);
+  }
   let n = 0;
-  for (let moved = true; moved;){
-    moved = false;
-    for (const t of list){
-      const lv = allLv[t.key];
-      if (lv < 0) continue;
-      const c = itemCostAt(t, lv);
-      let ok = !!c && !c[FRAG_KEY];
+  for (let pass = 0; allQ.length && n < cap && pass < 1000; pass++){   // (段の数には上限があるので必ず終わる。pass は念のため)
+    let w = 0;
+    for (let i = 0; i < allQ.length && n < cap; i++){
+      const t = allQ[i], lv = allLv[t.key], c = itemCostAt(t, lv);
+      let ok = !!c;
       if (ok) for (const m in c) if ((allSum[m] || 0) + c[m] > costHave(m)){ ok = false; break; }
-      if (!ok){ allLv[t.key] = -1; continue; }   // (使う数は増えるだけなので、一度上げられなくなったらもう上がらない)
-      for (const m in c) allSum[m] = (allSum[m] || 0) + c[m];
-      allLv[t.key] = lv + 1; n++; moved = true;
+      if (ok && buy) ok = itemBuy(t) && itemLv(t) > lv;   // (上がらなかったら止める: くり返さない)
+      if (!ok) continue;
+      if (!buy) for (const m in c) allSum[m] = (allSum[m] || 0) + c[m];
+      else if (lv === allL0[t.key]) got.push(t);
+      allLv[t.key] = lv + 1; n++;
+      allQ[w++] = t;
     }
+    allQ.length = w;
   }
   return n;
 }
+const allCount = () => allRun(null, ALL_CAP);
 
 // 強化できるもの全部 (帰還の集計の「次の強化まで」: ui/bank.js)。{ name, icon, cost }
 function upgradeTargets(){
@@ -639,28 +655,28 @@ function panelBulk(t){
   panelDone();
   upgradeFx(done > 1 ? "bulk" : "up", t, { mats, n: done, tier: 0, label: "強化" });
 }
-// 一括強化: 使っているもの全部を 1 段ずつ順番に、上げられるだけ (allCount と同じ順)。音と演出は 1 回
+// 覚醒・進化の数の合計 (一括強化で覚醒・進化したかを見る。押したときだけ)
+function allAwakeSum(){
+  let n = 0;
+  for (const t of panelAllList()){
+    if (t.kind === "equip"){ const e = EQUIPS[t.key]; if (state.owned[t.key] && e.awake) n += weaponAwake(e); }
+    else if (t.kind === "sword"){ if (swordHave(t.sw) > 0) n += swordTier(t.sw); }
+    else if (t.kind === "golem") n += golemTier(golemLv());
+  }
+  return n;
+}
+// 一括強化: 並んでいるもの全部を 1 段ずつ順番に、払えるだけ (allRun)。音と演出は 1 回 (覚醒・進化したものがあれば覚醒の音と金の光)
 function panelAll(){
   if (!atBase()){ sfx("ui/deny"); return; }
-  const list = panelAllList(), got = [];
-  allCount();
-  const mats = {};   // 使う素材 (演出で飛ばす)
+  allRun(null, Infinity);
+  const mats = {}, got = [], awk0 = allAwakeSum();   // 使う素材 (演出で飛ばす)・上がったもの
   for (const m in allSum) if (allSum[m]) mats[m] = allSum[m];
-  for (const t of list) allLv[t.key] = allOk(t) ? 0 : -1;   // (ここでは上げた段の数)
-  let done = 0;
-  for (let moved = true; moved;){
-    moved = false;
-    for (const t of list){
-      if (allLv[t.key] < 0) continue;
-      const c = itemCost(t);
-      if (!c || c[FRAG_KEY] || !hasMats(c) || !itemBuy(t)){ if (allLv[t.key] > 0) got.push(t); allLv[t.key] = -1; continue; }
-      allLv[t.key]++; done++; moved = true;
-    }
-  }
+  const done = allRun(got, Infinity);
   if (!done){ sfx("ui/deny"); return; }
-  sfx("upgrade"); sndMusicDuck(1.5);
+  const awoke = allAwakeSum() > awk0;
+  if (awoke){ sfx("awaken"); sndMusicDuck(2.5); } else { sfx("upgrade"); sndMusicDuck(1.5); }
   panelDone();
-  upgradeFx("all", panelItem(), { mats, n: done, tier: 0, label: "強化", tiles: got });
+  upgradeFx("all", panelItem(), { mats, n: done, tier: 0, label: "強化", tiles: got, awoke });
 }
 // 付け替え: who = "main" (自機) / サブ機の番号 / "o" + オプションの番号。付いている所をもう一度押すと外す
 function panelWho(k, who){
@@ -698,15 +714,22 @@ function updatePanel(){
     for (const k in r) if (r[k] !== panelEl.ready[k]){ panelDirty = true; break; }
     if (!panelDirty && bulkCount(panelItem()) !== panelEl.bulk) panelDirty = true;
   }
-  if (panelDirty) renderPanel(r);
+  if (panelDirty){ renderPanel(r); allStale = true; }
   else panelTick();
   updateAllBtn();
 }
-// 一括強化のボタン: 上がる段の合計「+N」。宇宙基地の外・上がるものが無いときは押せない
+/* 一括強化のボタン: 上がる段の合計「+N」。宇宙基地の外・上がるものが無いときは押せない。
+   数え直すのは 倉庫の素材かフラグメントが変わったとき・強化の画面を組み直したとき (強化・付け替え …)・念のため 2 秒ごと (重さ: ふだんは足し算だけ) */
+let allN = 0, allSigM = -1, allSigF = -1, allAge = 0, allStale = true;
 function updateAllBtn(){
-  const n = allCount();
-  setText($("upAllN"), n ? "+" + n : "");
-  $("upAll").disabled = !(n && atBase());
+  let ms = 0;
+  for (const m in state.mats) ms += state.mats[m];
+  if (allStale || ms !== allSigM || state.frag !== allSigF || --allAge <= 0){
+    allStale = false; allSigM = ms; allSigF = state.frag; allAge = 10;
+    allN = allCount();
+  }
+  setText($("upAllN"), allN >= ALL_CAP ? "+" + ALL_CAP + "+" : allN ? "+" + allN : "");
+  $("upAll").disabled = !(allN && atBase());
 }
 // 数字とバーだけ書き換える (変わった所だけ)
 function panelTick(){
